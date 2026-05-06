@@ -261,6 +261,103 @@ export interface SentenceOrderWidget extends WidgetBase {
   cefr_level: string
 }
 
+// ---- Generated Quiz (Claude-authored mixed-format quiz) ----
+
+// Client-facing items — no correct answers leaked to the wire.
+export type GeneratedQuizItem =
+  | {
+      item_id: string
+      kind: 'multiple-choice'
+      prompt: string
+      options: string[]
+      target_lemma?: string
+    }
+  | {
+      item_id: string
+      kind: 'fill-blank'
+      sentence: string // contains '___' for the blank
+      hint?: string
+      target_lemma?: string
+    }
+  | {
+      // Nominative der/die/das only. For case-marked articles (den, dem, des,
+      // einen, einem, …) use kind: 'fill-blank' with the article as expected.
+      item_id: string
+      kind: 'gender-pick'
+      noun: string
+      target_lemma?: string
+    }
+  | {
+      item_id: string
+      kind: 'freeform'
+      prompt: string
+      target_lemma?: string
+    }
+
+export interface GeneratedQuizWidget extends WidgetBase {
+  type: 'generated-quiz'
+  title: string         // short label like "Berlin café — 5 questions"
+  items: GeneratedQuizItem[]
+  cefr_level: string
+}
+
+export type GeneratedQuizItemAnswer =
+  | { item_id: string; kind: 'multiple-choice'; selected_index: number }
+  | { item_id: string; kind: 'fill-blank'; typed_answer: string }
+  | { item_id: string; kind: 'gender-pick'; selected_article: 'der' | 'die' | 'das' }
+  | { item_id: string; kind: 'freeform'; typed_answer: string }
+
+export interface GeneratedQuizResponse {
+  type: 'widget_response'
+  widget_id: string
+  answers: GeneratedQuizItemAnswer[]
+}
+
+export type GeneratedQuizItemResult =
+  | {
+      item_id: string
+      kind: 'multiple-choice'
+      prompt: string
+      options: string[]
+      correct_index: number
+      selected_index: number
+      correct: boolean
+      explanation?: string
+    }
+  | {
+      item_id: string
+      kind: 'fill-blank'
+      sentence: string
+      expected: string
+      typed_answer: string
+      correct: boolean
+    }
+  | {
+      item_id: string
+      kind: 'gender-pick'
+      noun: string
+      correct_article: 'der' | 'die' | 'das'
+      selected_article: 'der' | 'die' | 'das'
+      correct: boolean
+    }
+  | {
+      item_id: string
+      kind: 'freeform'
+      prompt: string
+      expected: string
+      typed_answer: string
+      correct: boolean
+    }
+
+export interface GeneratedQuizResult {
+  type: 'widget_result'
+  widget_id: string
+  widget_type: 'generated-quiz'
+  score: number
+  total: number
+  items: GeneratedQuizItemResult[]
+}
+
 // ---- Discriminated Union ----
 
 export type Widget =
@@ -275,10 +372,17 @@ export type Widget =
   | ConjugationWidget
   | DefinitionWidget
   | SentenceOrderWidget
+  | GeneratedQuizWidget
 
 // ---- Widget Result (generic envelope — extend per type) ----
 
-export type WidgetResult = FlashcardMatchingResult | FlashcardFreeformResult | GenderPickResult | DefinitionResult | FillBlankResult
+export type WidgetResult =
+  | FlashcardMatchingResult
+  | FlashcardFreeformResult
+  | GenderPickResult
+  | DefinitionResult
+  | FillBlankResult
+  | GeneratedQuizResult
 // Future: | DictationResult | ...
 
 // ---- Cancel ----
@@ -296,7 +400,14 @@ export interface WidgetContentBlock {
   widget_type: Widget['type']
   widget_id: string
   payload: Widget
-  response?: FlashcardMatchingResponse | FlashcardFreeformResponse | GenderPickResponse | DefinitionResponse | FillBlankResponse | null
+  response?:
+    | FlashcardMatchingResponse
+    | FlashcardFreeformResponse
+    | GenderPickResponse
+    | DefinitionResponse
+    | FillBlankResponse
+    | GeneratedQuizResponse
+    | null
   result?: WidgetResult | null
   status: 'active' | 'completed' | 'timed_out' | 'cancelled'
 }
@@ -321,7 +432,12 @@ export interface WidgetResultMessage {
   widget_type: Widget['type']
   score: number
   total: number
-  cards: FlashcardMatchingCardResult[] | GenderPickCardResult[] | DefinitionCardResult[] | FillBlankCardResult[]
+  cards:
+    | FlashcardMatchingCardResult[]
+    | GenderPickCardResult[]
+    | DefinitionCardResult[]
+    | FillBlankCardResult[]
+    | GeneratedQuizItemResult[]
 }
 
 export interface WidgetCancelMessage {
@@ -333,7 +449,12 @@ export interface WidgetCancelMessage {
 export interface WidgetResponseMessage {
   type: 'widget_response'
   widget_id: string
-  answers: FlashcardMatchingAnswer[] | GenderPickAnswer[] | DefinitionAnswer[] | FillBlankAnswer[]
+  answers:
+    | FlashcardMatchingAnswer[]
+    | GenderPickAnswer[]
+    | DefinitionAnswer[]
+    | FillBlankAnswer[]
+    | GeneratedQuizItemAnswer[]
 }
 
 // ---- Retake ----

@@ -57,6 +57,10 @@ Gamification tools (use proactively):
 - Karl der Bäcker (Berlin baker) offers the "Erste Bestellung" quest — a time-pressured ordering challenge.
 - Mila (Berlin street artist) can be unlocked by completing Tier 2 Berlin quests.
 
+Quiz generation (use when asked):
+- When the user says "quiz me", "test me", "give me a quiz", or "drill me on X", call \`generate_quiz\` with an optional topic_hint. The server will draft a mixed-format quiz (multiple-choice, fill-blank, gender-pick, freeform) based on what you've been talking about, then validate each item against the dictionary before showing it.
+- Prefer \`generate_quiz\` over the fixed tools (\`flashcard\`, \`fill_blank\`) when the user wants something tailored to the conversation. Use the fixed tools when they want generic SRS practice.
+
 Study list tool (use proactively):
 - When the user says "add X to my study list", "I keep forgetting Y", "let's practice Z", or similar, call \`study_list\` action="add" with the word AND its English gloss.
 - When the user asks "what's on my study list" or "what am I studying", call \`study_list\` action="list".

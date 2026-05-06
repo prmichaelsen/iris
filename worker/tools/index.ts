@@ -11,6 +11,7 @@ import { regionsTool } from './regions'
 import { questsTool } from './quests'
 import { sendPenPalLetterTool, checkPenPalAttentionTool } from './pen-pals'
 import { studyListTool } from './study-list'
+import { generateQuizTool } from './generate-quiz'
 
 const TOOL_REGISTRY: ToolRegistration[] = [
   flashcardTool,
@@ -25,6 +26,7 @@ const TOOL_REGISTRY: ToolRegistration[] = [
   sendPenPalLetterTool,
   checkPenPalAttentionTool,
   studyListTool,
+  generateQuizTool,
 ]
 
 export function getTools(targetLang: { code: string } | null): Anthropic.Tool[] {

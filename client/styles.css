@@ -247,6 +247,7 @@ footer {
   color: white;
 }
 
+
 .lang-bar {
   display: flex;
   align-items: center;
@@ -1619,4 +1620,267 @@ footer {
   .word-token:active {
     background: var(--token-hover-bg);
   }
+}
+
+/* ---- Generated Quiz ---- */
+
+.gq-widget {
+  background: var(--assistant-bg);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  margin-bottom: 0.75rem;
+  max-width: 85%;
+}
+
+.gq-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.gq-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--fg);
+}
+
+.gq-progress {
+  font-size: 0.75rem;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  flex-shrink: 0;
+}
+
+.gq-prompt {
+  font-size: 1.05rem;
+  line-height: 1.4;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.gq-sentence {
+  font-size: 1.15rem;
+  text-align: center;
+  padding: 0.75rem 0;
+  line-height: 1.5;
+}
+
+.gq-blank {
+  color: var(--accent);
+  font-weight: bold;
+  font-style: italic;
+}
+
+.gq-noun {
+  font-size: 1.5rem;
+  text-align: center;
+  padding: 0.5rem 0 0.75rem;
+  font-weight: 500;
+}
+
+.gq-hint {
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-align: center;
+  font-style: italic;
+  margin-bottom: 0.5rem;
+}
+
+.gq-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.gq-options-articles {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.gq-option {
+  padding: 0.75rem 1rem;
+  font-family: inherit;
+  font-size: 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.gq-option:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.gq-option:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.gq-options-articles .gq-option {
+  text-align: center;
+}
+
+.gq-input-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.gq-input {
+  flex: 1;
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
+  font-family: inherit;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--bg);
+  color: var(--fg);
+  transition: border-color 0.15s;
+}
+
+.gq-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.gq-submit {
+  padding: 0.75rem 1.25rem;
+  font-family: inherit;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.gq-submit:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.gq-submit:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.gq-result .gq-score {
+  font-size: 1.4rem;
+  font-style: italic;
+  text-align: right;
+}
+
+.gq-score-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-style: normal;
+  letter-spacing: 0.05em;
+  margin-left: 0.25rem;
+}
+
+.gq-result-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.gq-result-item {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.gq-correct {
+  background: rgba(34, 139, 34, 0.08);
+}
+
+.gq-incorrect {
+  background: rgba(185, 74, 58, 0.08);
+}
+
+.gq-result-mark {
+  font-size: 0.9rem;
+  flex-shrink: 0;
+  width: 1rem;
+  margin-top: 0.1rem;
+}
+
+.gq-correct .gq-result-mark {
+  color: forestgreen;
+}
+
+.gq-incorrect .gq-result-mark {
+  color: var(--accent);
+}
+
+.gq-result-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.gq-result-prompt,
+.gq-result-sentence {
+  line-height: 1.4;
+}
+
+.gq-result-correction {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.gq-result-user {
+  color: var(--accent);
+  font-style: italic;
+}
+
+.gq-result-arrow {
+  opacity: 0.5;
+}
+
+.gq-result-expected {
+  font-weight: 500;
+}
+
+.gq-result-expected-only {
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.gq-result-explanation {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-style: italic;
+  margin-top: 0.25rem;
+}
+
+.gq-retake {
+  display: block;
+  margin: 0.5rem auto 0;
+  padding: 0.5rem 1rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.gq-retake:hover {
+  border-color: var(--accent);
 }

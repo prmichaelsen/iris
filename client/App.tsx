@@ -6,6 +6,7 @@ import { FlashcardFreeformActive, FlashcardFreeformResult } from './widgets/Flas
 import { GenderPickActive, GenderPickResult } from './widgets/GenderPick'
 import { DefinitionActive, DefinitionResult } from './widgets/Definition'
 import { FillBlankActive, FillBlankResult } from './widgets/FillBlank'
+import { GeneratedQuizActive, GeneratedQuizResult } from './widgets/GeneratedQuiz'
 import TimerCountdown from './TimerCountdown'
 import { WordHoverText } from './WordHoverText'
 import type { AuthUser } from './AuthGate'
@@ -26,6 +27,9 @@ import type {
   FillBlankWidget,
   FillBlankAnswer,
   FillBlankCardResult,
+  GeneratedQuizWidget,
+  GeneratedQuizItemAnswer,
+  GeneratedQuizItemResult,
   WidgetContentBlock,
   ContentBlock,
   Widget,
@@ -683,6 +687,31 @@ export default function App({ user, signOut }: AppProps) {
                         key={wt.widget.widget_id}
                         widget={wt.widget as FillBlankWidget}
                         onSubmit={(answers) => {
+                          wsRef.current?.send(JSON.stringify({
+                            type: 'widget_response',
+                            widget_id: wt.widget.widget_id,
+                            answers,
+                          }))
+                        }}
+                      />
+                    ) : null
+                  } else if (wt.widget.type === 'generated-quiz') {
+                    return wt.result ? (
+                      <GeneratedQuizResult
+                        key={wt.widget.widget_id}
+                        widget={wt.widget as GeneratedQuizWidget}
+                        items={wt.result.items as GeneratedQuizItemResult[]}
+                        score={wt.result.score}
+                        total={wt.result.total}
+                        onRetake={() => {
+                          wsRef.current?.send(JSON.stringify({ type: 'widget_retake', widget_id: wt.widget.widget_id }))
+                        }}
+                      />
+                    ) : isActive ? (
+                      <GeneratedQuizActive
+                        key={wt.widget.widget_id}
+                        widget={wt.widget as GeneratedQuizWidget}
+                        onSubmit={(answers: GeneratedQuizItemAnswer[]) => {
                           wsRef.current?.send(JSON.stringify({
                             type: 'widget_response',
                             widget_id: wt.widget.widget_id,
