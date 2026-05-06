@@ -640,6 +640,15 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
   let liveStarting = false
   let liveTurnChain: Promise<void> = Promise.resolve()
 
+  // Echo gate: while the client is playing TTS through laptop speakers, the
+  // mic picks up Iris's own voice. Browser AEC helps but doesn't fully kill
+  // it. The client sends `playback_state` events around playBlob; we suppress
+  // upstream PCM and inbound STT events while the gate is closed (plus a
+  // grace window for in-flight buffers after playback ends).
+  const ECHO_GRACE_MS = 800
+  let micSuppressUntil = 0
+  const micSuppressed = () => Date.now() < micSuppressUntil
+
   const stopLive = () => {
     if (!liveSTT) return
     liveSTT.close()
@@ -653,8 +662,12 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       liveSTT = await openRealtimeSTT({
         env,
         language: nextLanguage,
-        onPartial: (text) => send({ type: 'transcript_partial', text }),
+        onPartial: (text) => {
+          if (micSuppressed()) return
+          send({ type: 'transcript_partial', text })
+        },
         onCommitted: (text) => {
+          if (micSuppressed()) return
           liveTurnChain = liveTurnChain
             .then(() => runTurn(text))
             .catch((err) => {
@@ -848,6 +861,13 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         } else if (msg.type === 'live_stop') {
           stopLive()
           send({ type: 'live_closed' })
+        } else if (msg.type === 'playback_state') {
+          // Client toggles the echo gate around playBlob().
+          if (msg.playing) {
+            micSuppressUntil = Number.MAX_SAFE_INTEGER
+          } else {
+            micSuppressUntil = Date.now() + ECHO_GRACE_MS
+          }
         }
       } catch {}
       return
@@ -870,6 +890,10 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       // Live mode: stream PCM up to ElevenLabs, transcripts come back via
       // the onPartial / onCommitted callbacks above.
       if (liveSTT) {
+        // Skip frames captured while Iris is talking to the speakers — the
+        // mic is hearing her own voice. The grace window covers in-flight
+        // audio that's already in the speaker→mic→Scribe pipeline.
+        if (micSuppressed()) return
         liveSTT.sendPCM(buf)
         return
       }

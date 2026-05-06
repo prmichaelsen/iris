@@ -174,12 +174,19 @@ export default function App({ user, signOut }: AppProps) {
             setHistory((h) => [...h, { role: 'assistant', text: finalText, audio: audio ?? undefined }])
           }
           if (audio) {
+            // Tell the worker to gate the live mic for the duration of
+            // playback — laptop speakers feed back into the mic and Scribe
+            // happily transcribes Iris's own voice as a user turn otherwise.
+            const ws = wsRef.current
             try {
+              ws?.send(JSON.stringify({ type: 'playback_state', playing: true }))
               setStatus('speaking')
               const handle = await playBlob(audio)
               await handle.done
             } catch {
               // iOS may reject autoplay; ▶ button still works
+            } finally {
+              ws?.send(JSON.stringify({ type: 'playback_state', playing: false }))
             }
           }
           setStatus('idle')
