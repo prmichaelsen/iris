@@ -20,7 +20,7 @@ import type {
   GeneratedQuizResult,
 } from '../../shared/types/widgets'
 import { lookupWord } from '../word-lookup'
-import { updateSm2, newId, type ToolContext, type ToolRegistration } from './shared'
+import { updateSm2, newId, nowSec, type ToolContext, type ToolRegistration } from './shared'
 
 const WIDGET_TIMEOUT_MS = 300_000
 const MAX_ITEMS = 10
@@ -153,6 +153,7 @@ async function executeGenerateQuiz(
   }
 
   ctx.pendingWidget.widgetId = widgetId
+  const startedAt = nowSec()
   send({ type: 'widget', widget })
 
   let answers: GeneratedQuizItemAnswer[]
@@ -185,6 +186,20 @@ async function executeGenerateQuiz(
     items: itemResults,
   }
   send(result as unknown as Record<string, unknown>)
+
+  // Persist the attempt and per-answer rows (non-critical; fail silently).
+  storeQuizAttempt(
+    env.DB,
+    userId,
+    targetLang.code,
+    topicHint,
+    cefrLevel,
+    startedAt,
+    validated,
+    itemResults,
+  ).catch((err) => {
+    console.warn('[iris] generate_quiz: failed to store attempt:', err)
+  })
 
   // SM-2 update for any items that referenced a known lemma.
   for (let i = 0; i < validated.length; i++) {
@@ -579,11 +594,118 @@ function describeItemResult(r: GeneratedQuizItemResult): string {
   return r.prompt.slice(0, 60)
 }
 
-// Exported for tests.
+// ---------------------------------------------------------------------------
+// Quiz attempt persistence
+// ---------------------------------------------------------------------------
+
+/** Extract display prompt and correct answer text from a graded result. */
+export function extractPromptExpected(r: GeneratedQuizItemResult): {
+  prompt: string
+  expected: string
+} {
+  if (r.kind === 'multiple-choice') {
+    return { prompt: r.prompt, expected: r.options[r.correct_index] ?? '' }
+  }
+  if (r.kind === 'fill-blank') {
+    return { prompt: r.sentence, expected: r.expected }
+  }
+  if (r.kind === 'gender-pick') {
+    return { prompt: r.noun, expected: r.correct_article }
+  }
+  // freeform
+  return { prompt: r.prompt, expected: r.expected }
+}
+
+/** Extract what the user actually typed or selected (null = skipped). */
+export function extractUserAnswer(r: GeneratedQuizItemResult): string | null {
+  if (r.kind === 'multiple-choice') {
+    return r.selected_index >= 0 ? (r.options[r.selected_index] ?? null) : null
+  }
+  if (r.kind === 'fill-blank') {
+    return r.typed_answer || null
+  }
+  if (r.kind === 'gender-pick') {
+    return r.selected_article
+  }
+  // freeform
+  return r.typed_answer || null
+}
+
+async function storeQuizAttempt(
+  db: D1Database,
+  userId: string,
+  language: string,
+  topic: string | undefined,
+  cefrLevel: string,
+  startedAt: number,
+  specs: QuizItemSpec[],
+  results: GeneratedQuizItemResult[],
+): Promise<string> {
+  const attemptId = newId()
+  const now = nowSec()
+  const correctCount = results.filter((r) => r.correct).length
+
+  await db
+    .prepare(
+      `INSERT INTO quiz_attempts
+         (id, user_id, language, source, topic, cefr_level,
+          started_at, completed_at, score_correct, score_total, created_at)
+       VALUES (?, ?, ?, 'generate_quiz', ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      attemptId,
+      userId,
+      language,
+      topic ?? null,
+      cefrLevel,
+      startedAt,
+      now,
+      correctCount,
+      results.length,
+      now,
+    )
+    .run()
+
+  if (results.length > 0) {
+    const stmts = results.map((r, i) => {
+      const spec = specs[i]
+      const { prompt, expected } = extractPromptExpected(r)
+      const userAnswer = extractUserAnswer(r)
+      return db
+        .prepare(
+          `INSERT INTO quiz_answers
+             (id, attempt_id, question_index, prompt, expected,
+              user_answer, correct, lemma, answered_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          newId(),
+          attemptId,
+          i,
+          prompt,
+          expected,
+          userAnswer,
+          r.correct ? 1 : 0,
+          spec.target_lemma ?? null,
+          now,
+        )
+    })
+    await db.batch(stmts)
+  }
+
+  return attemptId
+}
+
+// ---------------------------------------------------------------------------
+// Exported for tests
+// ---------------------------------------------------------------------------
+
 export const __test__ = {
   parseItem,
   validateOne,
   gradeItems,
   normalizeGerman,
   matchesFreeform,
+  extractPromptExpected,
+  extractUserAnswer,
 }

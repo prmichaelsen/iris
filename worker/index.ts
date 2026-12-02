@@ -219,6 +219,14 @@ export default {
       return handleWordLookup(request, env)
     }
 
+    if (url.pathname === '/api/quizzes' && request.method === 'GET') {
+      return handleListQuizzes(request, env)
+    }
+    const quizDetailMatch = url.pathname.match(/^\/api\/quizzes\/([A-Za-z0-9]+)$/)
+    if (quizDetailMatch && request.method === 'GET') {
+      return handleGetQuiz(request, env, quizDetailMatch[1])
+    }
+
     if (url.pathname === '/healthz') {
       return Response.json({ ok: true })
     }
@@ -355,6 +363,113 @@ async function handleWordLookup(request: Request, env: Env): Promise<Response> {
 
   const result = await lookupWord(env.DB, env.ANTHROPIC_API_KEY, q, lang)
   return Response.json(result)
+}
+
+// ---- Quiz history endpoints ----
+
+async function handleListQuizzes(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  const url = new URL(request.url)
+  const language = url.searchParams.get('language')
+  const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10))
+  const limit = 20
+  const offset = (page - 1) * limit
+
+  type AttemptRow = {
+    id: string
+    language: string
+    topic: string | null
+    cefr_level: string | null
+    started_at: number
+    completed_at: number
+    score_correct: number
+    score_total: number
+    created_at: number
+  }
+
+  let result: { results: AttemptRow[] }
+  if (language) {
+    result = await env.DB
+      .prepare(
+        `SELECT id, language, topic, cefr_level, started_at, completed_at,
+                score_correct, score_total, created_at
+         FROM quiz_attempts
+         WHERE user_id = ? AND language = ?
+         ORDER BY completed_at DESC
+         LIMIT ? OFFSET ?`,
+      )
+      .bind(session.user.id, language, limit, offset)
+      .all<AttemptRow>()
+  } else {
+    result = await env.DB
+      .prepare(
+        `SELECT id, language, topic, cefr_level, started_at, completed_at,
+                score_correct, score_total, created_at
+         FROM quiz_attempts
+         WHERE user_id = ?
+         ORDER BY completed_at DESC
+         LIMIT ? OFFSET ?`,
+      )
+      .bind(session.user.id, limit, offset)
+      .all<AttemptRow>()
+  }
+
+  return Response.json({ attempts: result.results ?? [], page })
+}
+
+async function handleGetQuiz(
+  request: Request,
+  env: Env,
+  attemptId: string,
+): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  const attempt = await env.DB
+    .prepare(
+      `SELECT id, language, topic, cefr_level, started_at, completed_at,
+              score_correct, score_total, created_at
+       FROM quiz_attempts
+       WHERE id = ? AND user_id = ?`,
+    )
+    .bind(attemptId, session.user.id)
+    .first<{
+      id: string
+      language: string
+      topic: string | null
+      cefr_level: string | null
+      started_at: number
+      completed_at: number
+      score_correct: number
+      score_total: number
+      created_at: number
+    }>()
+
+  if (!attempt) return jsonError('not found', 404)
+
+  const answers = await env.DB
+    .prepare(
+      `SELECT id, question_index, prompt, expected, user_answer,
+              correct, lemma, answered_at
+       FROM quiz_answers
+       WHERE attempt_id = ?
+       ORDER BY question_index ASC`,
+    )
+    .bind(attemptId)
+    .all<{
+      id: string
+      question_index: number
+      prompt: string
+      expected: string
+      user_answer: string | null
+      correct: number
+      lemma: string | null
+      answered_at: number
+    }>()
+
+  return Response.json({ attempt, answers: answers.results ?? [] })
 }
 
 async function handleWebSocket(request: Request, env: Env): Promise<Response> {
