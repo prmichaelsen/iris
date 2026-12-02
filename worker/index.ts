@@ -423,8 +423,12 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
     }),
   )
 
-  // Find or create the user's active conversation, then load history from D1.
-  const conversationId = await getOrCreateActiveConversation(env.DB, userId)
+  // Find or create the conversation for the user's current language.
+  // conversationId is mutable so language-switch can swap it in the WS handler.
+  let conversationId = await getOrCreateConversationForLanguage(env.DB, userId, targetLang?.code ?? null)
+
+  // Send the languages the user already has chats in (for Change Language sheet).
+  await sendUserChats(env.DB, userId, server)
 
   // Initialize conversation state for strike tracking
   const conversationState = getOrCreateConversationState(conversationId, activeCharacterId, activeQuest || undefined)
@@ -886,6 +890,32 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
               .bind(msg.code, msg.name, msg.english, userId)
               .run()
           }
+          // Switch to (or create) the conversation for the new language.
+          // This persists the new lang's history to the client immediately.
+          const newConvId = await getOrCreateConversationForLanguage(
+            env.DB, userId, targetLang?.code ?? null,
+          )
+          if (newConvId !== conversationId) {
+            conversationId = newConvId
+            // Load new conversation history into the in-memory buffer
+            const freshHistory = await loadHistory(env.DB, conversationId)
+            history.length = 0
+            history.push(...freshHistory.slice(-HISTORY_CAP))
+          }
+          // Send updated history to client
+          const newClientHistory = await loadHistoryForClient(env.DB, conversationId)
+          send({
+            type: 'history',
+            turns: newClientHistory.map((m) => ({
+              role: m.role,
+              text: m.content_blocks
+                ? m.content_blocks.filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text').map((b) => b.text).join('')
+                : (isJson(m.content) ? '' : m.content),
+              content_blocks: m.content_blocks,
+            })),
+          })
+          // Update the client's user_chats list (may include a new language)
+          await sendUserChats(env.DB, userId, server)
           // Switching languages mid-call requires a new STT session — its
           // language_code is fixed at connection time.
           if (liveSTT) {
@@ -1422,6 +1452,7 @@ async function markVocabSeen(
 
 // ---- Conversation persistence (D1) ----
 
+/** @deprecated Use getOrCreateConversationForLanguage instead */
 async function getOrCreateActiveConversation(db: D1Database, userId: string): Promise<string> {
   const existing = await db
     .prepare('SELECT id FROM conversations WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1')
@@ -1436,6 +1467,69 @@ async function getOrCreateActiveConversation(db: D1Database, userId: string): Pr
     .bind(id, userId, null, t, t)
     .run()
   return id
+}
+
+/**
+ * Find or create the most recent conversation for a (user, language) pair.
+ * langCode = null means the user has not picked a language yet.
+ * Language is fixed at conversation creation; this function never changes
+ * lang_code on an existing row.
+ */
+async function getOrCreateConversationForLanguage(
+  db: D1Database,
+  userId: string,
+  langCode: string | null,
+): Promise<string> {
+  if (langCode) {
+    const existing = await db
+      .prepare('SELECT id FROM conversations WHERE user_id = ? AND lang_code = ? ORDER BY updated_at DESC LIMIT 1')
+      .bind(userId, langCode)
+      .first<{ id: string }>()
+    if (existing) return existing.id
+    const id = newId()
+    const t = nowSec()
+    await db
+      .prepare('INSERT INTO conversations (id, user_id, title, lang_code, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(id, userId, null, langCode, t, t)
+      .run()
+    return id
+  } else {
+    const existing = await db
+      .prepare('SELECT id FROM conversations WHERE user_id = ? AND lang_code IS NULL ORDER BY updated_at DESC LIMIT 1')
+      .bind(userId)
+      .first<{ id: string }>()
+    if (existing) return existing.id
+    const id = newId()
+    const t = nowSec()
+    await db
+      .prepare('INSERT INTO conversations (id, user_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(id, userId, null, t, t)
+      .run()
+    return id
+  }
+}
+
+/**
+ * Send a user_chats WS message listing the ISO 639-3 lang codes
+ * the user already has conversations in (most recently used first).
+ */
+async function sendUserChats(db: D1Database, userId: string, ws: WebSocket): Promise<void> {
+  const rows = await db
+    .prepare(`
+      SELECT lang_code, MAX(updated_at) AS last_used
+      FROM conversations
+      WHERE user_id = ? AND lang_code IS NOT NULL
+      GROUP BY lang_code
+      ORDER BY last_used DESC
+    `)
+    .bind(userId)
+    .all<{ lang_code: string }>()
+  try {
+    ws.send(JSON.stringify({
+      type: 'user_chats',
+      lang_codes: (rows.results || []).map((r) => r.lang_code),
+    }))
+  } catch { /* socket closed */ }
 }
 
 interface HistoryMessage {

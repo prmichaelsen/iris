@@ -37,33 +37,277 @@ body {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: 2rem 1.5rem;
+  padding: 0 1.5rem 1rem;
   overflow: hidden;
 }
 
-header {
-  text-align: center;
-  margin-bottom: 1.5rem;
+/* Compact 56px header */
+header.app-header {
+  height: 56px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  position: relative;
+  border-bottom: 1px solid var(--border);
 }
 
-header h1 {
-  font-size: 2.5rem;
-  margin: 0;
+.app-title {
+  font-size: 24px;
   font-style: italic;
+  font-weight: bold;
   letter-spacing: 0.02em;
+  line-height: 1;
 }
 
-.subtitle {
+.lang-pill {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.85rem;
   color: var(--muted);
-  margin: 0.25rem 0 0;
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.more-btn {
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  border-radius: 0.4rem;
+  flex-shrink: 0;
+}
+
+.more-btn:hover {
+  background: var(--user-bg);
+}
+
+/* "..." popover menu */
+.more-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 220px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+  z-index: 100;
+  overflow: hidden;
+}
+
+.more-menu-email {
+  padding: 0.75rem 1rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.more-menu-label {
+  display: block;
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 0.15rem;
+}
+
+.more-menu-user {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--fg);
+  font-style: italic;
+  word-break: break-all;
+}
+
+.more-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
   font-size: 0.95rem;
+  font-family: inherit;
+  background: transparent;
+  border: none;
+  color: var(--fg);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.1s;
+}
+
+.more-menu-item:hover {
+  background: var(--user-bg);
+}
+
+.more-menu-signout {
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+
+/* Change language bottom sheet */
+.lang-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 200;
+  display: flex;
+  align-items: flex-end;
+}
+
+.lang-sheet {
+  width: 100%;
+  max-height: 85dvh;
+  background: var(--bg);
+  border-radius: 1rem 1rem 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.lang-sheet-title-row {
+  padding: 1.25rem 1.25rem 0;
+  flex-shrink: 0;
+}
+
+.lang-sheet-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-style: italic;
+}
+
+.lang-sheet-copy {
+  margin: 0.5rem 1.25rem 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.lang-sheet-search {
+  display: block;
+  width: calc(100% - 2.5rem);
+  margin: 0.75rem 1.25rem;
+  padding: 0.6rem 0.8rem;
+  font-size: 16px; /* 16px prevents iOS auto-zoom */
+  font-family: inherit;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--bg);
+  color: var(--fg);
+  flex-shrink: 0;
+}
+
+.lang-sheet-search:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.lang-sheet-lists {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.lang-sheet-section {
+  padding: 0.4rem 1.25rem 0.2rem;
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  text-transform: uppercase;
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  z-index: 1;
+}
+
+.lang-sheet-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lang-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.25rem;
+  cursor: pointer;
+  transition: background 0.1s;
+  min-height: 44px;
+}
+
+.lang-sheet-item:hover {
+  background: var(--user-bg);
+}
+
+.lang-sheet-item.is-selected {
+  background: var(--user-bg);
+}
+
+.lang-sheet-item-name {
+  font-style: italic;
+  font-size: 0.95rem;
+}
+
+.lang-sheet-item-sub {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.lang-sheet-check {
+  margin-left: auto;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.lang-sheet-footer {
+  flex-shrink: 0;
+  padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.lang-sheet-confirm {
+  padding: 0.85rem 1.25rem;
+  font-size: 1rem;
+  font-family: inherit;
+  font-style: italic;
+  border: 2px solid var(--accent);
+  border-radius: 0.4rem;
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+}
+
+.lang-sheet-cancel {
+  padding: 0.65rem 1.25rem;
+  font-size: 0.9rem;
+  font-family: inherit;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.lang-sheet-cancel:hover {
+  color: var(--fg);
+  border-color: var(--fg);
 }
 
 .transcript {
   flex: 1;
   min-height: 0;
   height: 0;
-  padding: 1rem 0;
+  padding: 0.75rem 0;
 }
 
 /* Virtuoso requires a positioned parent with explicit height. The default
@@ -203,21 +447,7 @@ footer {
   opacity: 0.7;
 }
 
-.reset {
-  padding: 0.75rem 1rem;
-  font-size: 0.9rem;
-  font-family: inherit;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--fg);
-  cursor: pointer;
-}
-
-.reset:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
+/* .reset removed — no "new chat" button in compact UI */
 
 .mic-live {
   background: #b94a3a;

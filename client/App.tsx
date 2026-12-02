@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { searchLanguages, findLanguage } from './languages'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { Recorder, LiveRecorder, StreamingPlayer, playBlob, unlockAudioPlayback, stopActivePlayback, type PlaybackHandle } from './audio'
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
@@ -10,8 +11,6 @@ import { GeneratedQuizActive, GeneratedQuizResult } from './widgets/GeneratedQui
 import TimerCountdown from './TimerCountdown'
 import { WordHoverText } from './WordHoverText'
 import type { AuthUser } from './AuthGate'
-import LanguagePicker from './LanguagePicker'
-import { findLanguage } from './languages'
 import type {
   FlashcardMatchingWidget,
   FlashcardMatchingAnswer,
@@ -64,6 +63,14 @@ export default function App({ user, signOut }: AppProps) {
   const [activeWidget, setActiveWidget] = useState<Widget | null>(null)
   const [playingTurnIndex, setPlayingTurnIndex] = useState<number | null>(null)
   const playbackRef = useRef<PlaybackHandle | null>(null)
+
+  // Header menu + language sheet
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [langSheetOpen, setLangSheetOpen] = useState(false)
+  const [langSheetQuery, setLangSheetQuery] = useState('')
+  const [langSheetSelection, setLangSheetSelection] = useState<string | null>(null)
+  const [userChatCodes, setUserChatCodes] = useState<string[]>([])
+  const menuRef = useRef<HTMLDivElement>(null)
 
   // Timer state for Karl's time pressure
   const [timerEnabled, setTimerEnabled] = useState(false)
@@ -138,7 +145,9 @@ export default function App({ user, signOut }: AppProps) {
       if (!active) return
       if (typeof e.data === 'string') {
         const msg = JSON.parse(e.data)
-        if (msg.type === 'history') {
+        if (msg.type === 'user_chats') {
+          setUserChatCodes(msg.lang_codes as string[])
+        } else if (msg.type === 'history') {
           setHistory(
             (msg.turns as { role: 'user' | 'assistant'; text: string; content_blocks?: ContentBlock[] | null }[]).map((t) => {
               const turn: Turn = { role: t.role, text: t.text }
@@ -449,6 +458,10 @@ export default function App({ user, signOut }: AppProps) {
 
   const setLanguage = (next: string) => {
     setLang(next)
+    // Clear local history immediately; server will re-send the new lang's history
+    setHistory([])
+    partialRef.current = ''
+    setPartial('')
     if (next === 'auto') {
       wsRef.current?.send(JSON.stringify({ type: 'language', code: 'auto' }))
     } else {
@@ -459,6 +472,32 @@ export default function App({ user, signOut }: AppProps) {
         )
       }
     }
+  }
+
+  // Close the "..." menu when clicking outside it
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDocClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onDocClick)
+    return () => document.removeEventListener('mousedown', onDocClick)
+  }, [menuOpen])
+
+  const openLangSheet = () => {
+    setMenuOpen(false)
+    setLangSheetQuery('')
+    setLangSheetSelection(lang !== 'auto' ? lang : null)
+    setLangSheetOpen(true)
+  }
+
+  const confirmLangSheet = () => {
+    if (langSheetSelection) {
+      setLanguage(langSheetSelection)
+    }
+    setLangSheetOpen(false)
   }
 
   useEffect(() => {
@@ -484,15 +523,69 @@ export default function App({ user, signOut }: AppProps) {
     }
   }, [status, liveActive])
 
+  // Languages the user has existing chats for (excluding current)
+  const sheetUserChats = useMemo(
+    () => userChatCodes.map((c) => findLanguage(c)).filter(Boolean),
+    [userChatCodes],
+  )
+
+  // Filtered "all languages" for the bottom sheet (excludes already-shown user chats)
+  const sheetAllLangs = useMemo(() => {
+    const userSet = new Set(userChatCodes)
+    return searchLanguages(langSheetQuery, 100).filter((l) => !userSet.has(l.code))
+  }, [langSheetQuery, userChatCodes])
+
+  const selectionMeta = langSheetSelection ? findLanguage(langSheetSelection) : null
+  const selectionIsExisting = langSheetSelection ? userChatCodes.includes(langSheetSelection) : false
+  const currentLangMeta = lang !== 'auto' ? findLanguage(lang) : null
+
   return (
     <main className="app">
-      <header>
-        <h1>Iris</h1>
-        <p className="subtitle">Bilingual voice chat — German & English</p>
-        <div className="user-bar">
-          <span className="user-email">{user.email}</span>
-          <button className="signout" onClick={signOut} title="Sign out">sign out</button>
-        </div>
+      {/* Compact 56px header */}
+      <header className="app-header" ref={menuRef}>
+        <span className="app-title">Iris</span>
+        {currentLangMeta && (
+          <span className="lang-pill" data-testid="lang-pill">{currentLangMeta.name}</span>
+        )}
+        <button
+          className="more-btn"
+          aria-label="More"
+          onClick={() => setMenuOpen((v) => !v)}
+          data-testid="more-btn"
+        >
+          {/* three dots — horizontal */}
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <circle cx="4" cy="10" r="1.8" />
+            <circle cx="10" cy="10" r="1.8" />
+            <circle cx="16" cy="10" r="1.8" />
+          </svg>
+        </button>
+        {menuOpen && (
+          <div className="more-menu" data-testid="more-menu">
+            <div className="more-menu-email">
+              <span className="more-menu-label">SIGNED IN AS</span>
+              <span className="more-menu-user">{user.email}</span>
+            </div>
+            <button
+              className="more-menu-item"
+              onClick={openLangSheet}
+              data-testid="change-language-btn"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+              </svg>
+              Change language
+            </button>
+            <button
+              className="more-menu-item more-menu-signout"
+              onClick={signOut}
+              data-testid="sign-out-btn"
+            >
+              Sign out
+            </button>
+          </div>
+        )}
       </header>
 
       {displayItems.length === 0 && status === 'idle' ? (
@@ -761,11 +854,6 @@ export default function App({ user, signOut }: AppProps) {
         </div>
       )}
 
-      <div className="lang-bar">
-        <span className="lang-bar-label">learning</span>
-        <LanguagePicker value={lang} onChange={setLanguage} />
-      </div>
-
       <footer>
         {liveActive ? (
           <button
@@ -808,10 +896,106 @@ export default function App({ user, signOut }: AppProps) {
         >
           {liveStarting ? 'starting…' : liveActive ? 'live ●' : 'go live'}
         </button>
-        <button className="reset" onClick={reset} disabled={history.length === 0}>
-          new chat
-        </button>
       </footer>
+
+      {/* Change language bottom sheet */}
+      {langSheetOpen && (
+        <div
+          className="lang-sheet-overlay"
+          onClick={() => setLangSheetOpen(false)}
+          data-testid="lang-sheet-overlay"
+        >
+          <div className="lang-sheet" onClick={(e) => e.stopPropagation()} data-testid="lang-sheet">
+            <div className="lang-sheet-title-row">
+              <h2 className="lang-sheet-title">Change language</h2>
+            </div>
+            <p className="lang-sheet-copy">
+              Each language has its own ongoing chat with Iris. Pick one to continue it,
+              or start one for a new language.
+            </p>
+            <input
+              type="text"
+              className="lang-sheet-search"
+              placeholder="Search 50+ languages"
+              value={langSheetQuery}
+              onChange={(e) => {
+                setLangSheetQuery(e.target.value)
+              }}
+              autoComplete="off"
+              data-testid="lang-sheet-search"
+            />
+            <div className="lang-sheet-lists">
+              {sheetUserChats.length > 0 && (
+                <>
+                  <div className="lang-sheet-section">YOUR CHATS</div>
+                  <ul className="lang-sheet-list" role="listbox">
+                    {sheetUserChats.map((meta) => {
+                      if (!meta) return null
+                      const isCurrent = meta.code === lang
+                      const isSelected = meta.code === langSheetSelection
+                      return (
+                        <li
+                          key={meta.code}
+                          role="option"
+                          aria-selected={isSelected}
+                          className={`lang-sheet-item${isSelected ? ' is-selected' : ''}`}
+                          onClick={() => setLangSheetSelection(meta.code)}
+                        >
+                          <span className="lang-sheet-item-name">{meta.name}</span>
+                          <span className="lang-sheet-item-sub">{meta.english}</span>
+                          {isCurrent && (
+                            <svg className="lang-sheet-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-label="current">
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </>
+              )}
+              <div className="lang-sheet-section">ALL LANGUAGES</div>
+              <ul className="lang-sheet-list" role="listbox">
+                {sheetAllLangs.map((meta) => {
+                  const isSelected = meta.code === langSheetSelection
+                  return (
+                    <li
+                      key={meta.code}
+                      role="option"
+                      aria-selected={isSelected}
+                      className={`lang-sheet-item${isSelected ? ' is-selected' : ''}`}
+                      onClick={() => setLangSheetSelection(meta.code)}
+                    >
+                      <span className="lang-sheet-item-name">{meta.name}</span>
+                      <span className="lang-sheet-item-sub">{meta.english}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+            <div className="lang-sheet-footer">
+              {selectionMeta && (
+                <button
+                  className="lang-sheet-confirm"
+                  onClick={confirmLangSheet}
+                  data-testid="lang-sheet-confirm"
+                >
+                  {selectionIsExisting
+                    ? `Continue in ${selectionMeta.name}`
+                    : `Start in ${selectionMeta.name}`}
+                </button>
+              )}
+              <button
+                className="lang-sheet-cancel"
+                onClick={() => setLangSheetOpen(false)}
+                data-testid="lang-sheet-cancel"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   )
 }
