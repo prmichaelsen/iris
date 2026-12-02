@@ -7,6 +7,7 @@
   --user-bg: #efebe3;
   --assistant-bg: #f7f3ea;
   --border: #e5e0d4;
+  --hairline: rgba(0,0,0,0.10);
   font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
 }
 
@@ -18,6 +19,7 @@
     --user-bg: #2a2622;
     --assistant-bg: #221f1c;
     --border: #3a352f;
+    --hairline: rgba(240,235,225,0.14);
   }
 }
 
@@ -37,7 +39,9 @@ body {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: 0 1.5rem 1rem;
+  padding: 0 0.75rem 1rem;
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
   overflow: hidden;
 }
 
@@ -49,7 +53,7 @@ header.app-header {
   align-items: center;
   gap: 0.5rem;
   position: relative;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
 }
 
 .app-title {
@@ -399,6 +403,7 @@ footer {
   gap: 0.75rem;
   align-items: center;
   justify-content: center;
+  border-top: 1px solid var(--hairline);
   padding-top: 1rem;
 }
 

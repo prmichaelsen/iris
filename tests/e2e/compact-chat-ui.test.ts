@@ -150,6 +150,50 @@ describe('getOrCreateConversationForLanguage', () => {
   })
 })
 
+// ----- CSS layout regression tests ------------------------------------------
+
+describe('CSS layout regressions', () => {
+  let css: string
+
+  beforeEach(() => {
+    const fs = require('fs')
+    css = fs.readFileSync(
+      require('path').resolve(__dirname, '../../client/styles.css'),
+      'utf8',
+    )
+  })
+
+  it('.app horizontal padding is 0.75rem (halved from 1.5rem)', () => {
+    // Matches: padding: 0 0.75rem ...  (shorthand)
+    expect(css).toMatch(/\.app\s*\{[^}]*padding:\s*0\s+0\.75rem/s)
+  })
+
+  it('--hairline token is defined for light mode', () => {
+    // Light mode: rgba(0,0,0,0.10) in :root (outside any @media)
+    expect(css).toMatch(/--hairline:\s*rgba\(0,0,0,0\.10\)/)
+  })
+
+  it('--hairline token is defined for dark mode', () => {
+    // Dark mode: rgba(240,235,225,0.14) inside @media (prefers-color-scheme: dark)
+    expect(css).toMatch(/--hairline:\s*rgba\(240,235,225,0\.14\)/)
+  })
+
+  it('header.app-header uses var(--hairline) for bottom border', () => {
+    expect(css).toMatch(/header\.app-header\s*\{[^}]*border-bottom:\s*1px solid var\(--hairline\)/s)
+  })
+
+  it('footer has a top border using var(--hairline)', () => {
+    // footer { ... border-top: 1px solid var(--hairline) ... }
+    expect(css).toMatch(/^footer\s*\{[^}]*border-top:\s*1px solid var\(--hairline\)/ms)
+  })
+
+  it('--hairline is not the same as --border in dark mode token values', () => {
+    // --border is #3a352f (nearly invisible in dark), --hairline must differ
+    // Simple check: rgba() pattern is present (not a hex)
+    expect(css).not.toMatch(/--hairline:\s*#3a352f/)
+  })
+})
+
 // ----- iOS 16px regression test ----------------------------------------------
 
 describe('iOS input font-size regression', () => {
