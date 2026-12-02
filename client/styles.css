@@ -54,6 +54,11 @@ header.app-header {
   gap: 0.5rem;
   position: relative;
   border-bottom: 1px solid var(--hairline);
+  /* Full-bleed hairline: pull to viewport edges, re-pad content */
+  margin-left: calc(-1 * max(0.75rem, env(safe-area-inset-left, 0px)));
+  margin-right: calc(-1 * max(0.75rem, env(safe-area-inset-right, 0px)));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
 }
 
 .app-title {
@@ -405,6 +410,11 @@ footer {
   justify-content: center;
   border-top: 1px solid var(--hairline);
   padding-top: 1rem;
+  /* Full-bleed hairline: pull to viewport edges */
+  margin-left: calc(-1 * max(0.75rem, env(safe-area-inset-left, 0px)));
+  margin-right: calc(-1 * max(0.75rem, env(safe-area-inset-right, 0px)));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
 }
 
 .mic {
