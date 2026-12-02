@@ -736,7 +736,15 @@ export default function App({ user, signOut }: AppProps) {
         />
       )}
 
-      {error && <div className="error">{error}</div>}
+      {error && (
+        <div className="error">
+          {error.includes('\n\n')
+            ? error.split('\n\n').map((para, i) => (
+                <p key={i} style={{ margin: i === 0 ? '0' : '0.5em 0 0' }}>{para}</p>
+              ))
+            : error}
+        </div>
+      )}
 
       {timerEnabled && (
         <div className="timer-container">

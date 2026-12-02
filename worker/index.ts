@@ -39,6 +39,13 @@ const MODEL = 'claude-opus-4-7'
 const DEFAULT_VOICE_ID = 'XB0fDUnXU5powFXDhCwa'
 const MAX_TOOL_ITERATIONS = 10
 
+import {
+  IrisProviderError,
+  classifyElevenLabsStatus,
+  classifyAnthropicError,
+  friendlyMessage,
+} from './provider-errors'
+
 const BASE_PROMPT = `You are Iris, a warm and patient language tutor. The user's native language is English; you should treat English as their fallback for explanations.
 
 Style guidelines:
@@ -611,7 +618,16 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
     }
 
     if (fullAssistantText.trim()) {
-      await streamTTS(fullAssistantText, server, env, activeVoiceId)
+      try {
+        await streamTTS(fullAssistantText, server, env, activeVoiceId)
+      } catch (ttsErr) {
+        // TTS failure: the text reply is already in the client via response_text
+        // events. Send a friendly note so the user knows audio is out without
+        // surfacing a raw status code. Do not rethrow — the turn continues.
+        console.error('[iris] TTS failed in runTurn:', ttsErr)
+        const kind = ttsErr instanceof IrisProviderError ? ttsErr.kind : 'temporary'
+        send({ type: 'error', message: friendlyMessage(kind, 'tts') })
+      }
     }
 
     if (characterUsesTimer(activeCharacterId)) {
@@ -672,10 +688,10 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
             .then(() => runTurn(text))
             .catch((err) => {
               console.error('[iris] live turn failed:', err)
-              send({
-                type: 'error',
-                message: err instanceof Error ? err.message : String(err),
-              })
+              const msg = err instanceof IrisProviderError
+                ? friendlyMessage(err.kind, err.source)
+                : friendlyMessage(classifyAnthropicError(err), 'ai')
+              send({ type: 'error', message: msg })
               send({ type: 'done' })
             })
         },
@@ -688,10 +704,17 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       send({ type: 'live_started' })
     } catch (err) {
       console.error('[iris] live start failed:', err)
-      send({
-        type: 'error',
-        message: err instanceof Error ? err.message : String(err),
-      })
+      let startErrMsg: string
+      if (err instanceof IrisProviderError) {
+        startErrMsg = friendlyMessage(err.kind, err.source)
+      } else if (err instanceof Error && err.message.startsWith('realtime STT upgrade failed:')) {
+        const statusMatch = err.message.match(/failed: (\d+)/)
+        const status = statusMatch ? parseInt(statusMatch[1], 10) : 0
+        startErrMsg = friendlyMessage(classifyElevenLabsStatus(status, err.message), 'stt')
+      } else {
+        startErrMsg = friendlyMessage('temporary', 'stt')
+      }
+      send({ type: 'error', message: startErrMsg })
       send({ type: 'live_closed' })
     } finally {
       liveStarting = false
@@ -754,7 +777,12 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
             if (failureText.trim()) {
               history.push({ role: 'assistant', content: failureText })
               await persistMessage(env.DB, conversationId, 'assistant', failureText, activeCharacterId)
-              await streamTTS(failureText, server, env, activeVoiceId)
+              try {
+                await streamTTS(failureText, server, env, activeVoiceId)
+              } catch (ttsErr) {
+                // TTS failure on quest-fail path: don't block quest_failed event
+                console.error('[iris] TTS failed in timeout handler:', ttsErr)
+              }
             }
 
             send({ type: 'quest_failed', reason: 'timeout', strikes: state.strikes })
@@ -821,7 +849,15 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
             history.push({ role: 'assistant', content: fullAssistantText || '(widget interaction)' })
             await persistMessage(env.DB, conversationId, 'assistant', turnWidgetBlocks.length > 0 ? blocks : fullAssistantText, activeCharacterId)
           }
-          if (fullAssistantText.trim()) await streamTTS(fullAssistantText, server, env, activeVoiceId)
+          if (fullAssistantText.trim()) {
+            try {
+              await streamTTS(fullAssistantText, server, env, activeVoiceId)
+            } catch (ttsErr) {
+              console.error('[iris] TTS failed in widget_retake:', ttsErr)
+              const kind = ttsErr instanceof IrisProviderError ? ttsErr.kind : 'temporary'
+              send({ type: 'error', message: friendlyMessage(kind, 'tts') })
+            }
+          }
           send({ type: 'done' })
           return
         } else if (msg.type === 'language') {
@@ -916,10 +952,10 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       await runTurn(transcript)
     } catch (err) {
       console.error('[iris] turn failed:', err)
-      send({
-        type: 'error',
-        message: err instanceof Error ? err.message : String(err),
-      })
+      const msg = err instanceof IrisProviderError
+        ? friendlyMessage(err.kind, err.source)
+        : friendlyMessage(classifyAnthropicError(err), 'ai')
+      send({ type: 'error', message: msg })
       send({ type: 'done' })
     }
   })
@@ -950,7 +986,9 @@ async function transcribe(
   })
   if (!res.ok) {
     const body = await res.text().catch(() => '')
-    throw new Error(`Scribe ${res.status}: ${body.slice(0, 200)}`)
+    const rawMsg = `Scribe ${res.status}: ${body.slice(0, 200)}`
+    console.error('[iris] STT upstream error:', rawMsg)
+    throw new IrisProviderError(classifyElevenLabsStatus(res.status, body), 'stt', rawMsg)
   }
   const json = (await res.json()) as {
     text?: string
@@ -979,7 +1017,9 @@ async function streamTTS(text: string, ws: WebSocket, env: Env, voiceId: string 
   }))
   if (!res.ok || !res.body) {
     const body = await res.text().catch(() => '')
-    throw new Error(`TTS ${res.status}: ${body.slice(0, 200)}`)
+    const rawMsg = `TTS ${res.status}: ${body.slice(0, 200)}`
+    console.error('[iris] TTS upstream error:', rawMsg)
+    throw new IrisProviderError(classifyElevenLabsStatus(res.status, body), 'tts', rawMsg)
   }
   const reader = res.body.getReader()
   for (;;) {
