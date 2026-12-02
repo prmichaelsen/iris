@@ -11,7 +11,7 @@
  * bilingual and an error can occur before we know the user's display language.
  */
 
-export const SUPPORT_EMAIL = 'postmaster@askiris.site'
+export const SUPPORT_EMAIL = 'support@askiris.site'
 
 /** Thrown by streamTTS / transcribe when a provider returns an error. */
 export class IrisProviderError extends Error {
@@ -42,7 +42,10 @@ export function classifyElevenLabsStatus(
     lower.includes('max_character_limit_exceeded') ||
     lower.includes('monthly_character_limit_exceeded') ||
     lower.includes('free tier') ||
-    lower.includes('upgrade your plan')
+    lower.includes('upgrade your plan') ||
+    lower.includes('paid_plan_required') ||
+    lower.includes('payment_required') ||
+    lower.includes('free users cannot')
   ) {
     return 'billing'
   }
