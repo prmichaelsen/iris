@@ -14,9 +14,9 @@
  * Uses the shared `usePopoverPosition` hook from WordHoverText for edge-aware
  * floating-popover geometry.
  */
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import { WordHoverText, usePopoverPosition } from './WordHoverText'
+import { WordHoverText, usePopoverPosition, claimPopover } from './WordHoverText'
 import { InlineSpinner } from './InlineSpinner'
 
 // ---- Shared types (mirror of worker/index.ts — not imported from worker) ----
@@ -296,12 +296,31 @@ function EnglishWordToken({ word, entry }: { word: string; entry: WordMapEntry }
   const [open, setOpen] = useState(false)
   const spanRef = useRef<HTMLSpanElement>(null)
   const popoverRef = useRef<HTMLSpanElement>(null)
-  const pos = usePopoverPosition(open, spanRef, popoverRef, () => setOpen(false))
+  // Holds the release function returned by claimPopover.
+  const releaseClaim = useRef<(() => void) | null>(null)
+
+  // Stable close: used by both outside-click handler and global singleton.
+  const closePopover = useCallback(() => {
+    setOpen(false)
+    releaseClaim.current?.()
+    releaseClaim.current = null
+  }, [])
+
+  const pos = usePopoverPosition(open, spanRef, popoverRef, closePopover)
+
+  // Unmount cleanup.
+  useEffect(() => () => { releaseClaim.current?.() }, [])
 
   const toggleTap = (e: React.MouseEvent | React.TouchEvent) => {
     e.preventDefault()
-    e.stopPropagation()
-    setOpen((o) => !o)
+    if (open) {
+      closePopover()
+      return
+    }
+    // Claim the global singleton (closes any other open word popover first).
+    releaseClaim.current?.()
+    releaseClaim.current = claimPopover(closePopover)
+    setOpen(true)
   }
 
   useEffect(() => {
@@ -310,11 +329,11 @@ function EnglishWordToken({ word, entry }: { word: string; entry: WordMapEntry }
       const target = ev.target as Node
       if (spanRef.current?.contains(target)) return
       if (popoverRef.current?.contains(target)) return
-      setOpen(false)
+      closePopover()
     }
     document.addEventListener('click', onDocClick)
     return () => document.removeEventListener('click', onDocClick)
-  }, [open])
+  }, [open, closePopover])
 
   const headline = entry.german_article
     ? `${entry.german_article} ${entry.german_form}`

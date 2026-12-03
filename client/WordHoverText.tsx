@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect, type RefObject } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, useCallback, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { InlineSpinner } from './InlineSpinner'
 
@@ -8,11 +8,46 @@ import { InlineSpinner } from './InlineSpinner'
  * is preserved verbatim. Only applies to assistant (Iris/character) messages.
  *
  * Behavior:
- *   - Hover on desktop, tap on mobile
- *   - Single popover visible at a time
+ *   - Hover on desktop (150ms delay open, 200ms grace close), tap on mobile
+ *   - Click/tap pins the popover (stays open on mouse leave)
+ *   - Single popover visible at a time, app-wide (global singleton)
+ *   - Escape key and outside click close the active popover
  *   - Client-side cache for repeated lookups in the same session
  *   - Graceful loading / error states
  */
+
+// ---- Global singleton: at most one word popover open at a time ----
+// Both WordToken (here) and EnglishWordToken (TranslateSwap.tsx) use this
+// so hovering across German words and English-mapped words never stacks.
+
+let _activeClose: (() => void) | null = null
+
+/**
+ * Register the close callback for a newly opened popover.
+ * Automatically closes any previously open popover first.
+ * Returns a cleanup function; call it when the popover closes.
+ */
+export function claimPopover(onClose: () => void): () => void {
+  // Close previous (if different from the new one)
+  if (_activeClose && _activeClose !== onClose) _activeClose()
+  _activeClose = onClose
+  return () => {
+    if (_activeClose === onClose) _activeClose = null
+  }
+}
+
+/** For test isolation: reset singleton state between test cases. */
+export function resetPopoverSingleton(): void {
+  _activeClose = null
+}
+
+// Global Escape key listener — set up once per module load.
+// Uses capture so it fires even when a child called stopPropagation.
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && _activeClose) _activeClose()
+  }, true)
+}
 
 interface WordDefinition {
   lemma: string
@@ -205,51 +240,42 @@ export function usePopoverPosition(
 
 function WordToken({ word, lang }: { word: string; lang: string }) {
   const [open, setOpen] = useState(false)
+  const [pinned, setPinned] = useState(false)
   const [def, setDef] = useState<WordDefinition | null>(null)
   const [loading, setLoading] = useState(false)
   const spanRef = useRef<HTMLSpanElement>(null)
   const popoverRef = useRef<HTMLSpanElement>(null)
   const hoverTimerRef = useRef<number | null>(null)
   const leaveTimerRef = useRef<number | null>(null)
-  const pos = usePopoverPosition(open, spanRef, popoverRef, () => setOpen(false), [def, loading])
+  // Holds the release function returned by claimPopover; called when this popover closes.
+  const releaseClaim = useRef<(() => void) | null>(null)
 
-  const beginHover = () => {
-    if (leaveTimerRef.current) {
-      window.clearTimeout(leaveTimerRef.current)
-      leaveTimerRef.current = null
-    }
-    if (hoverTimerRef.current) return
-    hoverTimerRef.current = window.setTimeout(() => {
-      hoverTimerRef.current = null
-      setOpen(true)
-      if (!def && !loading) {
-        setLoading(true)
-        lookupWord(word, lang)
-          .then((d) => setDef(d))
-          .catch(() => setDef({ lemma: word, article: null, gloss: 'lookup failed', cefr_level: null, example_de: null, example_en: null, error: 'lookup_failed' }))
-          .finally(() => setLoading(false))
-      }
-    }, 150)
-  }
+  // Stable close function. All timers, state, and claim release live here.
+  // Registered in the global singleton so any OTHER popover opening calls it.
+  const closePopover = useCallback(() => {
+    if (hoverTimerRef.current) { window.clearTimeout(hoverTimerRef.current); hoverTimerRef.current = null }
+    if (leaveTimerRef.current) { window.clearTimeout(leaveTimerRef.current); leaveTimerRef.current = null }
+    setOpen(false)
+    setPinned(false)
+    releaseClaim.current?.()
+    releaseClaim.current = null
+  }, []) // empty deps: setOpen/setPinned are stable; refs are mutable but stable references
 
-  const endHover = () => {
-    if (hoverTimerRef.current) {
-      window.clearTimeout(hoverTimerRef.current)
-      hoverTimerRef.current = null
-    }
-    leaveTimerRef.current = window.setTimeout(() => {
-      setOpen(false)
-      leaveTimerRef.current = null
-    }, 200)
-  }
+  const pos = usePopoverPosition(open, spanRef, popoverRef, closePopover, [def, loading])
 
-  const toggleTap = (e: React.MouseEvent | React.TouchEvent) => {
-    e.preventDefault()
-    if (open) {
-      setOpen(false)
-      return
-    }
+  // Unmount cleanup: release singleton claim if still held.
+  useEffect(() => () => {
+    if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current)
+    if (leaveTimerRef.current) window.clearTimeout(leaveTimerRef.current)
+    releaseClaim.current?.()
+  }, [])
+
+  const openPopover = (pin = false) => {
+    // Register with singleton (closes any other open popover).
+    releaseClaim.current?.()
+    releaseClaim.current = claimPopover(closePopover)
     setOpen(true)
+    if (pin) setPinned(true)
     if (!def && !loading) {
       setLoading(true)
       lookupWord(word, lang)
@@ -259,18 +285,56 @@ function WordToken({ word, lang }: { word: string; lang: string }) {
     }
   }
 
-  // Close popover on outside click (for tap mode)
+  // Desktop: hover opens after 150ms, closes after 200ms grace period.
+  const beginHover = () => {
+    if (leaveTimerRef.current) {
+      window.clearTimeout(leaveTimerRef.current)
+      leaveTimerRef.current = null
+    }
+    if (open || hoverTimerRef.current) return
+    hoverTimerRef.current = window.setTimeout(() => {
+      hoverTimerRef.current = null
+      openPopover(false) // hover → not pinned
+    }, 150)
+  }
+
+  const endHover = () => {
+    if (hoverTimerRef.current) {
+      window.clearTimeout(hoverTimerRef.current)
+      hoverTimerRef.current = null
+    }
+    if (pinned) return // pinned: stay open on mouse leave
+    leaveTimerRef.current = window.setTimeout(() => {
+      leaveTimerRef.current = null
+      closePopover()
+    }, 200)
+  }
+
+  // Click/tap: opens+pins if closed, pins if open-but-not-pinned, closes if pinned.
+  // Also handles touch (no hover on mobile → tap toggles directly).
+  const handleClick = (e: React.MouseEvent | React.TouchEvent) => {
+    e.preventDefault()
+    if (!open) {
+      openPopover(true)
+    } else if (!pinned) {
+      setPinned(true)
+    } else {
+      closePopover()
+    }
+  }
+
+  // Outside click closes a pinned popover.
   useEffect(() => {
     if (!open) return
     const onDocClick = (e: MouseEvent) => {
       const target = e.target as Node
       if (spanRef.current?.contains(target)) return
       if (popoverRef.current?.contains(target)) return
-      setOpen(false)
+      closePopover()
     }
     document.addEventListener('click', onDocClick)
     return () => document.removeEventListener('click', onDocClick)
-  }, [open])
+  }, [open, closePopover])
 
   return (
     <span
@@ -278,7 +342,7 @@ function WordToken({ word, lang }: { word: string; lang: string }) {
       className="word-token"
       onMouseEnter={beginHover}
       onMouseLeave={endHover}
-      onClick={toggleTap}
+      onClick={handleClick}
       role="button"
       tabIndex={0}
     >
@@ -294,6 +358,7 @@ function WordToken({ word, lang }: { word: string; lang: string }) {
             ['--arrow-left' as any]: `${pos?.arrowLeft ?? 0}px`,
           }}
           onMouseEnter={() => {
+            // Cancel leave timer when pointer moves into the popover itself.
             if (leaveTimerRef.current) { window.clearTimeout(leaveTimerRef.current); leaveTimerRef.current = null }
           }}
           onMouseLeave={endHover}
