@@ -7,7 +7,7 @@ import { FlashcardFreeformActive, FlashcardFreeformResult } from './widgets/Flas
 import { GenderPickActive, GenderPickResult } from './widgets/GenderPick'
 import { DefinitionActive, DefinitionResult } from './widgets/Definition'
 import { FillBlankActive, FillBlankResult } from './widgets/FillBlank'
-import { QuizChatEntry, QuizFullScreen, QuizResultsScreen, QuizGradingOverlay, loadProgress } from './widgets/GeneratedQuiz'
+import { QuizChatEntry, QuizFullScreen, QuizResultsScreen, buildClientResults, computeQuizScore, loadProgress } from './widgets/GeneratedQuiz'
 import TimerCountdown from './TimerCountdown'
 import { WordHoverText } from './WordHoverText'
 import { TranslateSwapBlock } from './TranslateSwap'
@@ -208,8 +208,12 @@ export default function App({ user, signOut }: AppProps) {
   const [playingTurnIndex, setPlayingTurnIndex] = useState<number | null>(null)
   // Full-screen quiz: which widget_id is open (null = closed)
   const [quizOpenId, setQuizOpenId] = useState<string | null>(null)
-  // True while the server is grading submitted answers (async Haiku calls).
-  const [quizGrading, setQuizGrading] = useState(false)
+  // Client-side results built the moment the user taps "fertig" (before server responds).
+  const [quizClientResults, setQuizClientResults] = useState<Map<string, GeneratedQuizItemResult[]>>(new Map())
+  // Last submitted answers per widget — used for retry on save failure.
+  const [quizLastAnswers, setQuizLastAnswers] = useState<Map<string, GeneratedQuizItemAnswer[]>>(new Map())
+  // Save state per widget: 'saving' while waiting for widget_result, 'saved', 'error'.
+  const [quizSaveMap, setQuizSaveMap] = useState<Map<string, 'saving' | 'saved' | 'error'>>(new Map())
   // Per-quiz progress (current question index), tracked for the compact entry display
   const [quizProgress, setQuizProgress] = useState<Map<string, number>>(new Map())
   const playbackRef = useRef<PlaybackHandle | null>(null)
@@ -528,7 +532,12 @@ export default function App({ user, signOut }: AppProps) {
         } else if (msg.type === 'widget_result') {
           const result = msg as any
           setActiveWidget(null)
-          setQuizGrading(false)
+          // Mark save as persisted on the server.
+          setQuizSaveMap((m) => {
+            const n = new Map(m)
+            n.set(result.widget_id, 'saved')
+            return n
+          })
           // Attach widget result to the turn that holds the matching widget.
           // Search all assistant turns in reverse — the quiz turn may not be
           // the last one if Iris has spoken since the quiz was created.
@@ -1635,6 +1644,56 @@ export default function App({ user, signOut }: AppProps) {
             if (wt.widget.type !== 'generated-quiz') continue
             const qWidget = wt.widget as GeneratedQuizWidget
             const qResult = wt.result
+            const clientResults = quizClientResults.get(qWidget.widget_id)
+            const saveState = quizSaveMap.get(qWidget.widget_id)
+
+            const handleRetakeSave = () => {
+              const lastAnswers = quizLastAnswers.get(qWidget.widget_id) ?? []
+              setQuizSaveMap((m) => { const n = new Map(m); n.set(qWidget.widget_id, 'saving'); return n })
+              wsRef.current?.send(JSON.stringify({
+                type: 'widget_response',
+                widget_id: qWidget.widget_id,
+                answers: lastAnswers,
+              }))
+            }
+
+            const handleCloseResults = () => {
+              // Clear client results so next open uses server results
+              setQuizClientResults((m) => { const n = new Map(m); n.delete(qWidget.widget_id); return n })
+              setQuizSaveMap((m) => { const n = new Map(m); n.delete(qWidget.widget_id); return n })
+              setQuizOpenId(null)
+            }
+
+            // If the user just submitted this session: show results immediately.
+            // Use server results if they've arrived (may contain "almost" upgrades),
+            // else use client-computed results.
+            if (clientResults) {
+              const displayItems =
+                qResult ? (qResult.items as GeneratedQuizItemResult[]) : clientResults
+              const displayScore = computeQuizScore(displayItems)
+              return (
+                <QuizResultsScreen
+                  key={`results-${qWidget.widget_id}`}
+                  widget={qWidget}
+                  items={displayItems}
+                  score={displayScore}
+                  total={displayItems.length}
+                  saveState={saveState}
+                  onRetrySave={saveState === 'error' ? handleRetakeSave : undefined}
+                  onRetake={() => {
+                    wsRef.current?.send(JSON.stringify({
+                      type: 'widget_retake',
+                      widget_id: qWidget.widget_id,
+                    }))
+                    setQuizClientResults((m) => { const n = new Map(m); n.delete(qWidget.widget_id); return n })
+                    setQuizOpenId(null)
+                  }}
+                  onClose={handleCloseResults}
+                />
+              )
+            }
+
+            // Previous session: results already in history from server.
             if (qResult) {
               return (
                 <QuizResultsScreen
@@ -1654,23 +1713,26 @@ export default function App({ user, signOut }: AppProps) {
                 />
               )
             }
-            if (quizGrading) {
-              return <QuizGradingOverlay key={`grading-${qWidget.widget_id}`} widget={qWidget} />
-            }
+
+            // Quiz not yet submitted: show questions.
             return (
               <QuizFullScreen
                 key={qWidget.widget_id}
                 widget={qWidget}
                 initialIndex={quizProgress.get(qWidget.widget_id) ?? 0}
                 onComplete={(answers) => {
-                  setQuizGrading(true)
+                  // Build client-side results immediately so the results screen
+                  // appears without waiting for the server.
+                  const clientRes = buildClientResults(qWidget, answers)
+                  setQuizClientResults((m) => { const n = new Map(m); n.set(qWidget.widget_id, clientRes); return n })
+                  setQuizLastAnswers((m) => { const n = new Map(m); n.set(qWidget.widget_id, answers); return n })
+                  setQuizSaveMap((m) => { const n = new Map(m); n.set(qWidget.widget_id, 'saving'); return n })
+                  // Fire background save — no blocking on the response.
                   wsRef.current?.send(JSON.stringify({
                     type: 'widget_response',
                     widget_id: qWidget.widget_id,
                     answers,
                   }))
-                  // Keep quizOpenId set; widget_result event will update history,
-                  // which triggers switch to QuizResultsScreen automatically.
                 }}
                 onClose={(currentIndex) => {
                   // Tell the server the pending widget was abandoned so a

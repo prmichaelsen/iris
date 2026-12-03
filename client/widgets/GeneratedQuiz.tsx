@@ -6,6 +6,7 @@ import type {
   GeneratedQuizItemAnswer,
   GeneratedQuizItemResult,
 } from '../../shared/types/widgets'
+import { InlineSpinner } from '../InlineSpinner'
 
 // ---- Icons ----
 
@@ -32,20 +33,33 @@ function IconListChecks() {
   )
 }
 
+/** Hand-drawn organic check mark (tapered, slight slant). */
 function IconCheck() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7f9a6a"
-      strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20 6 9 17l-5-5"/>
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z"
+        fill="#7fa86a" stroke="#7fa86a" strokeWidth="1.3" strokeLinejoin="round"
+        transform="skewX(-6) translate(1.5 0)"
+      />
     </svg>
   )
 }
 
+/** Hand-drawn organic cross (tapered, slight slant). */
 function IconX() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c75d3a"
-      strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-      <path d="M18 6 6 18M6 6l12 12"/>
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M5.2 5.8c4.6 3.4 8.9 7.6 13.4 13.1-.2.6-.7.9-1.3.8C13.1 14.9 9.3 11 4.6 7c-.2-.6.1-1.1.6-1.2z"
+        fill="#d07a55" stroke="#d07a55" strokeWidth="1.3" strokeLinejoin="round"
+        transform="skewX(-8) translate(1.5 0)"
+      />
+      <path
+        d="M18.6 4.6c-4.1 4.6-8.4 9.4-12.6 14.6-.6 0-1-.4-1-1 3.9-5.4 8-10.4 12.3-14.8.6-.2 1.2.4 1.3 1.2z"
+        fill="#d07a55" stroke="#d07a55" strokeWidth="1.3" strokeLinejoin="round"
+        transform="skewX(-8) translate(1.5 0)"
+      />
     </svg>
   )
 }
@@ -54,58 +68,117 @@ function IconRotateCcw() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
       <path d="M3 3v5h5"/>
     </svg>
   )
 }
 
-/** Amber half-filled circle icon for "almost correct" results.
- *  Left half of circle is filled; right half is outline only.
- *  The vertical diameter acts as the visual divider. */
+/** Amber half-filled circle for "almost correct". Left half filled. */
 function IconAlmost() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-      {/* Full circle outline */}
-      <circle cx="12" cy="12" r="9" fill="none" stroke="#b87a2a" strokeWidth="2" />
-      {/* Left half filled: arc counter-clockwise from top (12,3) to bottom (12,21), closed */}
-      <path d="M12 3 A9 9 0 0 0 12 21 Z" fill="#b87a2a" />
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="#d1a24a" strokeWidth="2.2" />
+      <path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="#d1a24a" />
     </svg>
   )
 }
 
-/** Spinner shown while grading is in progress. */
-function IconSpinner() {
+/** Right-pointing arrow used in the "your answer → correct answer" correction line. */
+function IconArrowRight() {
   return (
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2" strokeLinecap="round" aria-hidden="true"
-      style={{ animation: 'quiz-spin 0.9s linear infinite' }}>
-      <circle cx="12" cy="12" r="9" strokeOpacity="0.25"/>
-      <path d="M12 3a9 9 0 0 1 9 9"/>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12h14M13 6l6 6-6 6"/>
     </svg>
   )
 }
 
-// ---- Grading overlay ----
+// ---- Client-side result computation ----
 
-/** Full-screen overlay shown while the server is grading answers (Haiku calls). */
-export function QuizGradingOverlay({ widget }: { widget: GeneratedQuizWidget }) {
-  useEffect(() => {
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = prev }
-  }, [])
+/** Build GeneratedQuizItemResult[] from widget specs + submitted answers.
+ *  Uses the same string-match logic as getFeedback() so the results screen
+ *  appears instantly without waiting for the server. Server results (which
+ *  add "almost" verdicts via Haiku) are merged in later when they arrive. */
+export function buildClientResults(
+  widget: GeneratedQuizWidget,
+  answers: GeneratedQuizItemAnswer[],
+): GeneratedQuizItemResult[] {
+  const answerMap = new Map(answers.map((a) => [a.item_id, a]))
+  return widget.items.map((item): GeneratedQuizItemResult => {
+    const answer = answerMap.get(item.item_id)
 
-  const overlay = (
-    <div className="quiz-overlay quiz-grading-overlay" role="status" aria-label="Grading quiz">
-      <div className="quiz-grading-inner">
-        <IconSpinner />
-        <span className="quiz-grading-label">Grading…</span>
-        <span className="quiz-grading-sub">{shortTitle(widget.title)}</span>
-      </div>
-    </div>
-  )
-  return createPortal(overlay, document.body)
+    if (item.kind === 'multiple-choice') {
+      const a = answer as Extract<GeneratedQuizItemAnswer, { kind: 'multiple-choice' }> | undefined
+      return {
+        item_id: item.item_id,
+        kind: 'multiple-choice',
+        prompt: item.prompt,
+        options: item.options,
+        correct_index: item.correct_index,
+        selected_index: a?.selected_index ?? -1,
+        correct: a?.selected_index === item.correct_index,
+      }
+    }
+
+    if (item.kind === 'fill-blank') {
+      const a = answer as Extract<GeneratedQuizItemAnswer, { kind: 'fill-blank' }> | undefined
+      const typed = a?.typed_answer ?? ''
+      const expected = item.expected ?? ''
+      const correct =
+        expected !== '' &&
+        normalizeGermanClient(typed) === normalizeGermanClient(expected)
+      return {
+        item_id: item.item_id,
+        kind: 'fill-blank',
+        sentence: item.sentence,
+        expected,
+        typed_answer: typed,
+        correct,
+      }
+    }
+
+    if (item.kind === 'gender-pick') {
+      const a = answer as Extract<GeneratedQuizItemAnswer, { kind: 'gender-pick' }> | undefined
+      return {
+        item_id: item.item_id,
+        kind: 'gender-pick',
+        noun: item.noun,
+        correct_article: item.correct_article,
+        selected_article: a?.selected_article ?? 'der',
+        correct: a?.selected_article === item.correct_article,
+      }
+    }
+
+    // freeform
+    const a = answer as Extract<GeneratedQuizItemAnswer, { kind: 'freeform' }> | undefined
+    const typed = a?.typed_answer ?? ''
+    const expected = item.expected ?? ''
+    const normTyped = normalizeGermanClient(typed)
+    const normExpected = normalizeGermanClient(expected)
+    const correct =
+      expected !== '' &&
+      (normTyped === normExpected ||
+        (normTyped.length >= 2 &&
+          normExpected.length >= 2 &&
+          (normTyped.includes(normExpected) || normExpected.includes(normTyped))))
+    return {
+      item_id: item.item_id,
+      kind: 'freeform',
+      prompt: item.prompt,
+      expected,
+      typed_answer: typed,
+      correct,
+    }
+  })
+}
+
+/** Count correct (+ almost) items from a result set. */
+export function computeQuizScore(results: GeneratedQuizItemResult[]): number {
+  return results.filter((r) => {
+    if (r.kind === 'fill-blank' || r.kind === 'freeform') return r.correct || !!r.almost
+    return r.correct
+  }).length
 }
 
 // ---- Short title ----
@@ -353,9 +426,11 @@ export function QuizFullScreen({
       // tabIndex -1 allows programmatic focus on the overlay itself as a last resort
       tabIndex={-1}
     >
-      {/* Top bar: controls constrained to column width */}
+      {/* Top bar: title + counter on the left, X on the right */}
       <div className="quiz-topbar">
         <div className="quiz-topbar-inner">
+          <span className="quiz-topbar-title" title={widget.title}>{shortTitle(widget.title)}</span>
+          <span className="quiz-topbar-counter">{index + 1}&thinsp;/&thinsp;{total}</span>
           <button
             className="quiz-close-btn"
             onClick={handleClose}
@@ -363,8 +438,6 @@ export function QuizFullScreen({
           >
             <IconClose />
           </button>
-          <span className="quiz-topbar-title" title={widget.title}>{shortTitle(widget.title)}</span>
-          <span className="quiz-topbar-counter">{index + 1}&thinsp;/&thinsp;{total}</span>
         </div>
       </div>
 
@@ -405,6 +478,9 @@ interface QuizResultsProps {
   total: number
   onRetake: () => void
   onClose: () => void
+  /** 'saving' = server call in flight; 'saved' = persisted; 'error' = failed */
+  saveState?: 'saving' | 'saved' | 'error'
+  onRetrySave?: () => void
 }
 
 export function QuizResultsScreen({
@@ -414,6 +490,8 @@ export function QuizResultsScreen({
   total,
   onRetake,
   onClose,
+  saveState,
+  onRetrySave,
 }: QuizResultsProps) {
   const overlayRef = useRef<HTMLDivElement>(null)
   const scoreRef = useRef<HTMLDivElement>(null)
@@ -453,16 +531,21 @@ export function QuizResultsScreen({
     if (e.key === 'Escape') { e.stopPropagation(); onClose() }
   }
 
+  const almostCount = items.filter(
+    (r) => (r.kind === 'fill-blank' || r.kind === 'freeform') && !!r.almost
+  ).length
+
   const overlay = (
     <div ref={overlayRef} className="quiz-overlay" role="dialog" aria-modal="true"
       aria-label={`Results: ${widget.title}`} onKeyDown={handleKeyDown} tabIndex={-1}>
+      {/* Top bar: title + counter on the left, X on the right */}
       <div className="quiz-topbar">
         <div className="quiz-topbar-inner">
+          <span className="quiz-topbar-title" title={widget.title}>{shortTitle(widget.title)}</span>
+          <span className="quiz-topbar-counter">done</span>
           <button className="quiz-close-btn" onClick={onClose} aria-label="Close quiz">
             <IconClose />
           </button>
-          <span className="quiz-topbar-title" title={widget.title}>{shortTitle(widget.title)}</span>
-          <span className="quiz-topbar-counter">done</span>
         </div>
       </div>
       <div className="quiz-progress-bar">
@@ -471,21 +554,46 @@ export function QuizResultsScreen({
         </div>
       </div>
       <div className="quiz-body quiz-body-results">
-        <div ref={scoreRef} className="quiz-score-big" tabIndex={-1}
-          aria-label={`Score: ${score} out of ${total}`}>{score}&thinsp;/&thinsp;{total}</div>
-        <div className="quiz-result-rows">
+        {/* Score */}
+        <div className="quiz-score-wrap">
+          <div ref={scoreRef} className="quiz-score-big" tabIndex={-1}
+            aria-label={`Score: ${score} out of ${total}`}>
+            {score}&thinsp;/&thinsp;{total}
+          </div>
+          <div className="quiz-score-sub">
+            correct{almostCount > 0 ? ` · ${almostCount} almost` : ''}
+          </div>
+        </div>
+
+        {/* Result rows */}
+        <div className="quiz-result-rows" aria-label="Answer review">
           {items.map((r) => {
             const isAlmost = (r.kind === 'fill-blank' || r.kind === 'freeform') && !!r.almost
             const feedback = (r.kind === 'fill-blank' || r.kind === 'freeform') ? r.feedback : undefined
+            const needsCorrection = !r.correct || isAlmost
+            const userAns = getUserAnswer(r)
+            const correctAns = getCorrectAnswer(r)
+            // Show inline spinner for wrong written answers while server is confirming
+            const isPending =
+              saveState === 'saving' &&
+              (r.kind === 'fill-blank' || r.kind === 'freeform') &&
+              !r.correct &&
+              !r.almost
+
             const rowClass = isAlmost
               ? 'quiz-result-row quiz-result-almost'
               : r.correct
               ? 'quiz-result-row quiz-result-correct'
               : 'quiz-result-row quiz-result-incorrect'
-            const icon = isAlmost ? <IconAlmost /> : r.correct ? <IconCheck /> : <IconX />
-            const needsCorrection = !r.correct || isAlmost
-            const userAns = getUserAnswer(r)
-            const correctAns = getCorrectAnswer(r)
+
+            const icon = isPending
+              ? <InlineSpinner size={18} />
+              : isAlmost
+              ? <IconAlmost />
+              : r.correct
+              ? <IconCheck />
+              : <IconX />
+
             return (
               <div key={r.item_id} className={rowClass}>
                 <span className="quiz-result-icon">{icon}</span>
@@ -493,14 +601,16 @@ export function QuizResultsScreen({
                   <div className="quiz-result-prompt">{getPromptText(r)}</div>
                   <div className="quiz-result-correction">
                     {needsCorrection ? (
-                      /* Incorrect / almost: struck-through user answer → green correct, one line */
                       <div className="quiz-result-correction-row">
-                        <span className="quiz-result-wrong">{userAns}</span>
-                        <span className="quiz-result-arrow">→</span>
+                        <span className={`quiz-result-wrong${isAlmost ? ' quiz-result-wrong-almost' : ''}`}>
+                          {userAns}
+                        </span>
+                        <span className="quiz-result-arrow" aria-hidden="true">
+                          <IconArrowRight />
+                        </span>
                         <span className="quiz-result-right">{correctAns}</span>
                       </div>
                     ) : (
-                      /* Correct: show what they gave (green) */
                       <span className="quiz-result-answer-given">{userAns}</span>
                     )}
                     {feedback && (
@@ -512,12 +622,24 @@ export function QuizResultsScreen({
             )
           })}
         </div>
+
+        {/* Actions */}
         <div className="quiz-result-actions">
           <button className="quiz-action-ghost" onClick={onRetake}>
             <IconRotateCcw /> Take again
           </button>
-          <button className="quiz-action-ghost" onClick={onClose}>Exit quiz</button>
+          <button className="quiz-action-primary" onClick={onClose}>Exit quiz</button>
         </div>
+
+        {/* Non-blocking save error banner */}
+        {saveState === 'error' && (
+          <div className="quiz-save-error" role="alert">
+            Couldn't save your result.{' '}
+            {onRetrySave && (
+              <button className="quiz-save-retry-btn" onClick={onRetrySave}>Retry</button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )
