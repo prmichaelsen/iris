@@ -43,6 +43,7 @@ import {
   createCheckoutSession,
   handleStripeWebhook,
   getBillingPageData,
+  runExpiredCreditRefunds,
   CUSTOM_MIN_CENTS,
   CUSTOM_MAX_CENTS,
   PACKS,
@@ -217,6 +218,12 @@ async function pickVocab(
 }
 
 export default {
+  async scheduled(_event: ScheduledEvent, env: Env, _ctx: ExecutionContext): Promise<void> {
+    // Daily cron: refund purchased credits still unused after 12 months.
+    // Configured via wrangler.toml [triggers] crons = ["0 2 * * *"].
+    await runExpiredCreditRefunds(env)
+  },
+
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
 

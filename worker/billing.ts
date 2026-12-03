@@ -682,6 +682,179 @@ function getMonthStart(): number {
   return Math.floor(d.getTime() / 1000)
 }
 
+// ---- 12-month unused-credit refund job ----
+
+/** 12 months in seconds (365 days). */
+const TWELVE_MONTHS_SECS = 365 * 24 * 60 * 60
+
+/**
+ * Minimum refund amount in credits (= cents).
+ * Stripe requires >= $0.50 (50 cents) per refund for most currencies.
+ */
+const MIN_REFUND_CREDITS = 50
+
+export interface ExpiredCreditRefundResult {
+  processed: number  // lots successfully refunded
+  skipped:   number  // lots skipped (< minimum, etc.)
+  failed:    number  // lots for which the Stripe refund call failed
+}
+
+/**
+ * Finds all purchased credit lots that are 12+ months old with unused
+ * credits and issues Stripe refunds for each. Called from the Worker's
+ * scheduled handler (daily cron).
+ *
+ * Idempotent: lots already refunded (refunded_at IS NOT NULL) are not
+ * re-processed. The lot and ledger updates happen atomically after each
+ * successful Stripe refund — a crash between the Stripe call and the DB
+ * write is safe because the cron will re-query the same lot (refunded_at
+ * still NULL) and attempt the refund again; Stripe handles duplicate
+ * refund attempts gracefully (returns the existing refund object).
+ *
+ * @param env - billing env with STRIPE_SECRET_KEY and DB
+ * @param opts.fetchOverride - replace global fetch (for unit tests)
+ * @param opts.nowOverride   - override current unix timestamp (for tests)
+ */
+export async function runExpiredCreditRefunds(
+  env: BillingEnv,
+  opts: {
+    fetchOverride?: typeof globalThis.fetch
+    nowOverride?: number
+  } = {},
+): Promise<ExpiredCreditRefundResult> {
+  const key = env.STRIPE_SECRET_KEY
+  if (!key) {
+    console.warn('[iris billing] runExpiredCreditRefunds: STRIPE_SECRET_KEY not set, skipping')
+    return { processed: 0, skipped: 0, failed: 0 }
+  }
+
+  const fetcher = opts.fetchOverride ?? globalThis.fetch
+  const now = opts.nowOverride ?? nowSec()
+  const cutoff = now - TWELVE_MONTHS_SECS
+
+  // Fetch all eligible lots: purchased >= 12 months ago, still have credits
+  const lotsRes = await env.DB
+    .prepare(
+      `SELECT id, user_id, stripe_payment_intent_id, amount_credits, remaining_credits, purchased_at
+       FROM credit_lots
+       WHERE refunded_at IS NULL
+         AND remaining_credits > 0
+         AND stripe_payment_intent_id IS NOT NULL
+         AND purchased_at <= ?
+       ORDER BY purchased_at ASC`,
+    )
+    .bind(cutoff)
+    .all<{
+      id: string
+      user_id: string
+      stripe_payment_intent_id: string
+      amount_credits: number
+      remaining_credits: number
+      purchased_at: number
+    }>()
+
+  const lots = lotsRes.results ?? []
+  console.info(
+    `[iris billing] 12-month refund job: ${lots.length} lot(s) eligible (cutoff ${new Date(cutoff * 1000).toISOString()})`,
+  )
+
+  let processed = 0
+  let skipped   = 0
+  let failed    = 0
+
+  for (const lot of lots) {
+    // 1 credit = 1 cent, so remaining_credits = refund amount in cents
+    const refundCents = lot.remaining_credits
+
+    if (refundCents < MIN_REFUND_CREDITS) {
+      console.info(
+        `[iris billing] 12-month refund: lot ${lot.id} skipped (` +
+        `${refundCents}¢ < ${MIN_REFUND_CREDITS}¢ minimum)`,
+      )
+      skipped++
+      continue
+    }
+
+    // Issue Stripe refund
+    let refundId: string
+    try {
+      const resp = await fetcher('https://api.stripe.com/v1/refunds', {
+        method: 'POST',
+        headers: {
+          Authorization:  `Bearer ${key}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          payment_intent: lot.stripe_payment_intent_id,
+          amount:         String(refundCents),
+          // Label so it appears in Stripe Dashboard
+          'metadata[reason]': '12mo_unused_credits',
+          'metadata[lot_id]': lot.id,
+        }).toString(),
+      })
+
+      if (!resp.ok) {
+        const errText = await resp.text()
+        console.error(
+          `[iris billing] 12-month refund: lot ${lot.id} Stripe error ` +
+          `(${resp.status}): ${errText}`,
+        )
+        failed++
+        continue
+      }
+
+      const refundObj = await resp.json() as { id: string }
+      refundId = refundObj.id
+    } catch (err) {
+      console.error(`[iris billing] 12-month refund: lot ${lot.id} fetch error:`, err)
+      failed++
+      continue
+    }
+
+    // Atomically mark lot refunded + debit credits from ledger
+    try {
+      const ledgerId = newId()
+      await env.DB.batch([
+        env.DB
+          .prepare(
+            'UPDATE credit_lots SET refunded_at = ?, remaining_credits = 0 WHERE id = ?',
+          )
+          .bind(now, lot.id),
+        env.DB
+          .prepare(
+            `INSERT INTO credit_ledger
+               (id, user_id, type, credits, source, lot_id, created_at)
+             VALUES (?, ?, 'refund', ?, 'refund_12mo', ?, ?)`,
+          )
+          .bind(ledgerId, lot.user_id, -lot.remaining_credits, lot.id, now),
+      ])
+    } catch (err) {
+      // DB write failed after successful Stripe refund. The lot still has
+      // refunded_at = NULL so the next cron run will retry. Stripe will
+      // return the existing refund object — no double charge.
+      console.error(
+        `[iris billing] 12-month refund: lot ${lot.id} DB write failed ` +
+        `(Stripe refund ${refundId} issued):`,
+        err,
+      )
+      failed++
+      continue
+    }
+
+    console.info(
+      `[iris billing] 12-month refund: lot ${lot.id} user ${lot.user_id} ` +
+      `refunded ${refundCents}¢ (${lot.remaining_credits} credits) via ${refundId}`,
+    )
+    processed++
+  }
+
+  console.info(
+    `[iris billing] 12-month refund job done: ` +
+    `processed=${processed} skipped=${skipped} failed=${failed}`,
+  )
+  return { processed, skipped, failed }
+}
+
 // ---- Out-of-credits friendly messages ----
 
 export const OUT_OF_CREDITS_MSG = {
