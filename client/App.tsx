@@ -249,6 +249,9 @@ export default function App({ user, signOut }: AppProps) {
   const partialSegmentsRef = useRef<TurnSegment[]>([])
   // Holds a romanization that arrived before `done` so it can be attached to the turn.
   const pendingRomanizationRef = useRef<string | null>(null)
+  // Holds audio for a previous speaker's bubble that must play before the final `done` audio.
+  // Set by bubble_audio_flush; consumed and played by the done handler.
+  const pendingBubbleAudioRef = useRef<Blob | null>(null)
 
   // Live mode ("voice call"): mic stays open, server-side VAD endpoints
   // utterances. Independent of `status` — status still tracks the
@@ -362,9 +365,11 @@ export default function App({ user, signOut }: AppProps) {
           // Server finished TTS for the previous character's segment.
           // Assign the accumulated audio blob to the most recent assistant
           // bubble that is still without audio (the one the character_state
-          // flush added to history).
+          // flush added to history). Also stash it in pendingBubbleAudioRef
+          // so the done handler can play it in order before Iris's audio.
           const blob = playerRef.current.takeBlob()
           if (blob) {
+            pendingBubbleAudioRef.current = blob
             setHistory((h) => {
               const copy = [...h]
               for (let i = copy.length - 1; i >= 0; i--) {
@@ -396,16 +401,24 @@ export default function App({ user, signOut }: AppProps) {
               segments: hasBadges ? [...finalSegs] : undefined,
             }])
           }
-          if (audio) {
-            // Tell the worker to gate the live mic for the duration of
-            // playback — laptop speakers feed back into the mic and Scribe
-            // happily transcribes Iris's own voice as a user turn otherwise.
+          // Play any pending bubble audio (previous speaker's last line) then
+          // this turn's audio in one gated window so the mic stays muted
+          // across the full multi-speaker sequence.
+          const pendingBubbleAudio = pendingBubbleAudioRef.current
+          pendingBubbleAudioRef.current = null
+          if (pendingBubbleAudio || audio) {
             const ws = wsRef.current
             try {
               ws?.send(JSON.stringify({ type: 'playback_state', playing: true }))
               setStatus('speaking')
-              const handle = await playBlob(audio)
-              await handle.done
+              if (pendingBubbleAudio) {
+                const handle = await playBlob(pendingBubbleAudio)
+                await handle.done
+              }
+              if (audio) {
+                const handle = await playBlob(audio)
+                await handle.done
+              }
             } catch {
               // iOS may reject autoplay; ▶ button still works
             } finally {
