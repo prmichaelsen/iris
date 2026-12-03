@@ -1,24 +1,65 @@
 import Database from 'better-sqlite3'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
+const MIGRATIONS_DIR = join(process.cwd(), 'migrations')
+
 const GAMIFICATION_MIGRATION = join(
-  process.cwd(),
-  'migrations/0008_initial_gamification.sql',
+  MIGRATIONS_DIR,
+  '0008_initial_gamification.sql',
 )
 const QUEST_CHARACTER_MIGRATION = join(
-  process.cwd(),
-  'migrations/0010_quest_character_association.sql',
+  MIGRATIONS_DIR,
+  '0010_quest_character_association.sql',
 )
-const CORE_MIGRATION = join(process.cwd(), 'migrations/0001_initial.sql')
+const CORE_MIGRATION = join(MIGRATIONS_DIR, '0001_initial.sql')
+
+// Seed migrations that are unsafe to apply in a fresh in-memory DB
+// (large INSERTs, INSERT INTO ... SELECT FROM existing rows, etc.).
+const SEED_MIGRATIONS = new Set([
+  '0004_seed_goethe.sql',
+  '0018_welcome_credits.sql',
+  '0019_welcome_credits_1000.sql',
+  '0023_backfill_user_progress.sql',
+])
+
+/**
+ * Full-schema DB with ALL migrations applied and PRAGMA foreign_keys = ON.
+ *
+ * Use this for integration tests that must catch FK constraint failures.
+ * The FK-OFF createGamificationDb() below is kept for existing unit tests
+ * whose minimal fixtures do not set up all required parent rows.
+ *
+ * Lesson: 2026-12-03 — the FK-OFF default allowed the Karl quest activation
+ * FK bug to pass tests for weeks. Any new test that exercises a DB write path
+ * end-to-end should use createGamificationDbFull().
+ */
+export function createGamificationDbFull(): Database.Database {
+  const db = new Database(':memory:')
+  db.pragma('journal_mode = WAL')
+  db.pragma('foreign_keys = ON')
+
+  const files = readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith('.sql'))
+    .sort()
+
+  for (const file of files) {
+    if (SEED_MIGRATIONS.has(file)) continue
+    const sql = readFileSync(join(MIGRATIONS_DIR, file), 'utf-8')
+    db.exec(sql)
+  }
+
+  return db
+}
 
 // Create an in-memory D1-compatible DB with the gamification schema applied.
 // Minimal core `users` table is also created so foreign-keyable refs work.
 export function createGamificationDb(): D1Database {
   const db = new Database(':memory:')
   db.pragma('journal_mode = WAL')
-  // Foreign keys OFF — some gamification tables reference user_progress but
-  // tests insert into a more minimal fixture; enforcing FKs is noisy.
+  // Foreign keys OFF — this minimal fixture does not set up all required parent
+  // rows that FK constraints would demand. For FK-enforcing tests use
+  // createGamificationDbFull() (applies all migrations with foreign_keys = ON).
   db.pragma('foreign_keys = OFF')
 
   // Apply gamification migration
