@@ -4,12 +4,16 @@ import App from './App'
 import AuthGate from './AuthGate'
 import TermsPage from './TermsPage'
 import PrivacyPage from './PrivacyPage'
+import SignUpPage from './SignUpPage'
+import SignInPage from './SignInPage'
 import './styles.css'
 
 function Root() {
   const path = window.location.pathname
   if (path === '/terms') return <TermsPage />
   if (path === '/privacy') return <PrivacyPage />
+  if (path === '/sign-up') return <SignUpPage />
+  if (path === '/sign-in') return <SignInPage />
   return (
     <AuthGate>{(user, signOut) => <App user={user} signOut={signOut} />}</AuthGate>
   )

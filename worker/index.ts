@@ -231,6 +231,9 @@ export default {
     if (url.pathname === '/api/auth/me' && request.method === 'GET') {
       return handleMe(request, env)
     }
+    if (url.pathname === '/api/auth/reset-request' && request.method === 'POST') {
+      return handlePasswordResetRequest(request, env)
+    }
 
     if (url.pathname === '/api/word' && request.method === 'GET') {
       return handleWordLookup(request, env)
@@ -300,6 +303,7 @@ export default {
 interface AuthBody {
   email?: unknown
   password?: unknown
+  lang?: unknown
 }
 
 async function handleSignup(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -314,6 +318,20 @@ async function handleSignup(request: Request, env: Env, ctx: ExecutionContext): 
   if (!email) return jsonError('Invalid email', 400)
   if (!password) return jsonError('Password must be 8+ characters', 400)
 
+  // Optional language selection from sign-up page
+  let langToSet: { code: string; name: string; english: string } | null = null
+  if (
+    body.lang &&
+    typeof body.lang === 'object' &&
+    body.lang !== null &&
+    typeof (body.lang as Record<string, unknown>).code === 'string' &&
+    typeof (body.lang as Record<string, unknown>).name === 'string' &&
+    typeof (body.lang as Record<string, unknown>).english === 'string'
+  ) {
+    const l = body.lang as Record<string, string>
+    langToSet = { code: l.code, name: l.name, english: l.english }
+  }
+
   const existing = await env.DB
     .prepare('SELECT id FROM users WHERE email = ?')
     .bind(email)
@@ -326,6 +344,15 @@ async function handleSignup(request: Request, env: Env, ctx: ExecutionContext): 
     .prepare('INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)')
     .bind(userId, email, passwordHash, nowSec())
     .run()
+
+  // Set initial target language if provided
+  if (langToSet) {
+    await env.DB
+      .prepare('UPDATE users SET target_lang_code = ?, target_lang_name = ?, target_lang_english = ? WHERE id = ?')
+      .bind(langToSet.code, langToSet.name, langToSet.english, userId)
+      .run()
+  }
+
   const token = await createSession(env.DB, userId)
   // Grant 1,000 welcome credits for new users. Use ctx.waitUntil so the D1
   // write completes even after the response is sent — without it, Cloudflare
@@ -335,13 +362,16 @@ async function handleSignup(request: Request, env: Env, ctx: ExecutionContext): 
       console.warn('[iris] welcome credits grant failed for new user:', err),
     ),
   )
-  return new Response(JSON.stringify({ user: { id: userId, email, targetLang: null } }), {
-    status: 201,
-    headers: {
-      'Content-Type': 'application/json',
-      'Set-Cookie': setSessionCookieHeader(token),
+  return new Response(
+    JSON.stringify({ user: { id: userId, email, targetLang: langToSet } }),
+    {
+      status: 201,
+      headers: {
+        'Content-Type': 'application/json',
+        'Set-Cookie': setSessionCookieHeader(token),
+      },
     },
-  })
+  )
 }
 
 async function handleLogin(request: Request, env: Env): Promise<Response> {
@@ -393,6 +423,65 @@ async function handleLogout(request: Request, env: Env): Promise<Response> {
       'Set-Cookie': clearSessionCookieHeader(),
     },
   })
+}
+
+/**
+ * Password reset request — POST /api/auth/reset-request
+ *
+ * Body: { email: string }
+ *
+ * Returns 200 regardless of whether the email is registered
+ * (prevents email enumeration). If MANDRILL_API_KEY is not configured,
+ * returns { error: 'password_reset_unavailable' } so the UI can tell
+ * the user to contact support instead.
+ */
+async function handlePasswordResetRequest(request: Request, env: Env): Promise<Response> {
+  // Check if transactional email is configured before doing anything
+  if (!env.MANDRILL_API_KEY) {
+    return Response.json({ error: 'password_reset_unavailable' }, { status: 503 })
+  }
+
+  let body: { email?: unknown }
+  try {
+    body = await request.json()
+  } catch {
+    return jsonError('Invalid JSON', 400)
+  }
+
+  const email = normalizeEmail(body.email)
+  if (!email) return jsonError('Invalid email', 400)
+
+  const user = await env.DB
+    .prepare('SELECT id FROM users WHERE email = ?')
+    .bind(email)
+    .first<{ id: string }>()
+
+  if (user) {
+    // Generate a secure token and store its hash
+    const rawToken = crypto.randomUUID() + '-' + crypto.randomUUID()
+    const tokenHash = Array.from(
+      new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawToken))),
+    )
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+
+    const now = Math.floor(Date.now() / 1000)
+    const expiresAt = now + 3600 // 1 hour
+
+    await env.DB
+      .prepare(
+        `INSERT INTO password_reset_tokens (id, user_id, token_hash, created_at, expires_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .bind(newId(), user.id, tokenHash, now, expiresAt)
+      .run()
+
+    // TODO: send email via Mandrill when MANDRILL_API_KEY is configured
+    console.log('[iris] password reset token created for user', user.id)
+  }
+
+  // Always return 200 (don't reveal whether email exists)
+  return Response.json({ ok: true })
 }
 
 async function handleMe(request: Request, env: Env): Promise<Response> {

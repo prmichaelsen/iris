@@ -12,6 +12,7 @@ export interface Env {
   ELEVENLABS_VOICE_ID?: string
   STRIPE_SECRET_KEY?: string
   STRIPE_WEBHOOK_SECRET?: string
+  MANDRILL_API_KEY?: string
   ASSETS: { fetch: (req: Request) => Promise<Response> }
   DB: D1Database
 }
