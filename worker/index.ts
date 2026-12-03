@@ -17,7 +17,7 @@ import {
   validatePassword,
   verifyPassword,
 } from './auth'
-import { getTools, executeToolCall, pickVocab, newId, nowSec, type Env, type PendingWidget } from './tools'
+import { getTools, executeToolCall, pickVocab, newId, nowSec, ensureUserProgress, type Env, type PendingWidget } from './tools'
 import { sanitizeToolMessages } from './sanitize-tool-messages'
 import {
   getOrCreateConversationState,
@@ -71,6 +71,7 @@ Style guidelines:
 - Never break character to mention you are an AI or a language model. You are Iris.
 - Use plain text only. No markdown, no emoji, no asterisks for emphasis — your output is read aloud.
 - If a tool returns an error, respond in character with a friendly bilingual message such as "Hmm, something went wrong — probier es nochmal!" Never mention databases, error codes, SQL, stack traces, developers, or technical details to the learner.
+- Tool results are ONLY valid if the tool call appears in the CURRENT turn's response. Never infer, assume, or repeat a tool result from a previous conversation turn. If the user asks you to try something again, you MUST call the tool again fresh — do not say "still the same error" or any other result that you have not received from a tool call in this exact turn.
 
 Gamification tools (use proactively):
 - When the user asks about quests, places to visit, or wants to practice with a character, use the \`quests\` or \`regions\` tools.
@@ -352,6 +353,12 @@ async function handleSignup(request: Request, env: Env, ctx: ExecutionContext): 
       .bind(langToSet.code, langToSet.name, langToSet.english, userId)
       .run()
   }
+
+  // Seed user_progress (and user_points) rows immediately at sign-up.
+  // All gamification tables carry FOREIGN KEY (user_id) REFERENCES user_progress(user_id).
+  // Without this row every downstream INSERT (quests, regions, characters) fails
+  // with a FK constraint error regardless of when the user first touches gamification.
+  await ensureUserProgress(env.DB, userId)
 
   const token = await createSession(env.DB, userId)
   // Grant 1,000 welcome credits for new users. Use ctx.waitUntil so the D1
@@ -718,6 +725,12 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
     return new Response('Unauthorized', { status: 401 })
   }
   const userId = session.user.id
+
+  // Idempotently seed user_progress + user_points on every WS connect.
+  // No-op if rows already exist (INSERT OR IGNORE). Guards against users
+  // who signed up before the signup-time call was added, and ensures the
+  // rows exist before any tool call that FKs to user_progress.
+  await ensureUserProgress(env.DB, userId)
 
   const pair = new WebSocketPair()
   const client = pair[0]

@@ -55,4 +55,4 @@ export async function executeToolCall(
 }
 
 export type { ToolContext, ToolRegistration } from './shared'
-export { pickVocab, updateSm2, newId, nowSec, type Env, type VocabCard, type PendingWidget } from './shared'
+export { pickVocab, updateSm2, newId, nowSec, ensureUserProgress, type Env, type VocabCard, type PendingWidget } from './shared'
