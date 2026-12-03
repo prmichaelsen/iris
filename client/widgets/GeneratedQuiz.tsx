@@ -34,9 +34,9 @@ function IconListChecks() {
 }
 
 /** Hand-drawn organic check mark (tapered, slight slant). */
-function IconCheck() {
+function IconCheck({ size = 20 }: { size?: number }) {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       <path
         d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z"
         fill="#7fa86a" stroke="#7fa86a" strokeWidth="1.3" strokeLinejoin="round"
@@ -495,6 +495,14 @@ export function QuizResultsScreen({
 }: QuizResultsProps) {
   const overlayRef = useRef<HTMLDivElement>(null)
   const scoreRef = useRef<HTMLDivElement>(null)
+  // Fade the "Saved to your progress" line after 3 seconds
+  const [savedFaded, setSavedFaded] = useState(false)
+
+  useEffect(() => {
+    if (saveState !== 'saved') { setSavedFaded(false); return }
+    const id = setTimeout(() => setSavedFaded(true), 3000)
+    return () => clearTimeout(id)
+  }, [saveState])
 
   // Lock body scroll
   useEffect(() => {
@@ -563,6 +571,30 @@ export function QuizResultsScreen({
           <div className="quiz-score-sub">
             correct{almostCount > 0 ? ` · ${almostCount} almost` : ''}
           </div>
+          {/* Inline save status — spinner, saved confirmation, or error+retry */}
+          {saveState && !savedFaded && (
+            <div
+              className={`quiz-save-status${saveState === 'error' ? ' quiz-save-status-error' : ''}`}
+              role="status"
+            >
+              {saveState === 'saving' && (
+                <><InlineSpinner size={16} /><span>Saving your results…</span></>
+              )}
+              {saveState === 'saved' && (
+                <><IconCheck size={16} /><span>Saved to your progress</span></>
+              )}
+              {saveState === 'error' && (
+                <>
+                  <span>Couldn't save, retrying…</span>
+                  {onRetrySave && (
+                    <button className="quiz-save-retry-btn" onClick={onRetrySave}>
+                      Retry now
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Result rows */}
@@ -631,15 +663,6 @@ export function QuizResultsScreen({
           <button className="quiz-action-primary" onClick={onClose}>Exit quiz</button>
         </div>
 
-        {/* Non-blocking save error banner */}
-        {saveState === 'error' && (
-          <div className="quiz-save-error" role="alert">
-            Couldn't save your result.{' '}
-            {onRetrySave && (
-              <button className="quiz-save-retry-btn" onClick={onRetrySave}>Retry</button>
-            )}
-          </div>
-        )}
       </div>
     </div>
   )
@@ -868,6 +891,69 @@ function getCorrectAnswer(r: GeneratedQuizItemResult): string {
   if (r.kind === 'freeform') return r.expected
   if (r.kind === 'gender-pick') return r.correct_article
   return '?'
+}
+
+// ---- Results skeleton (shown when a finished quiz is reopened, results loading) ----
+
+export function QuizResultsSkeleton({
+  widget,
+  onClose,
+}: {
+  widget: GeneratedQuizWidget
+  onClose: () => void
+}) {
+  // Lock body scroll
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [])
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') { e.stopPropagation(); onClose() }
+  }
+
+  const overlay = (
+    <div
+      className="quiz-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Loading results: ${widget.title}`}
+      onKeyDown={handleKeyDown}
+      tabIndex={-1}
+    >
+      <div className="quiz-topbar">
+        <div className="quiz-topbar-inner">
+          <span className="quiz-topbar-title" title={widget.title}>{shortTitle(widget.title)}</span>
+          <span className="quiz-topbar-counter">done</span>
+          <button className="quiz-close-btn" onClick={onClose} aria-label="Close quiz">
+            <IconClose />
+          </button>
+        </div>
+      </div>
+      <div className="quiz-progress-bar">
+        <div className="quiz-progress-bar-inner">
+          <div className="quiz-progress-fill" style={{ width: '100%' }} />
+        </div>
+      </div>
+      <div className="quiz-body quiz-body-results">
+        <div className="quiz-score-wrap quiz-score-skeleton-wrap">
+          <InlineSpinner size={30} />
+          <div className="quiz-score-skeleton-label">Loading your results…</div>
+        </div>
+        <div className="quiz-result-rows">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="quiz-result-row quiz-result-skeleton-row">
+              <div className="quiz-result-skeleton-line" style={{ width: '80%' }} />
+              <div className="quiz-result-skeleton-line" style={{ width: '45%' }} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+
+  return createPortal(overlay, document.body)
 }
 
 // ---- Legacy exports (kept for backward compat; App.tsx now uses new API) ----

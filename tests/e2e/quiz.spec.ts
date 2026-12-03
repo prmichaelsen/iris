@@ -475,6 +475,53 @@ test.describe('Quiz reliability E2E', () => {
     await page.close()
   })
 
+  test('quiz: results open immediately; save status shows; user can exit while saving', async () => {
+    // Verifies the three key guarantees of the instant-results design:
+    // (1) Results screen appears straight from client-side grades — no blocking wait.
+    // (2) The inline save-status line is visible (spinner or saved/error).
+    // (3) The user can close the overlay while the save is still in flight.
+    const page = await newIrisPage(context)
+    await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+    await resetConversation(page)
+
+    await sendText(page, 'Give me a quick 2-question German quiz.')
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+
+    // Intercept widget_result so the save never completes — simulates a hung save.
+    await page.evaluate(() => {
+      const ws = (window as any).__irisWS
+      if (!ws) return
+      const original = ws.onmessage
+      ws.onmessage = function(e: MessageEvent) {
+        if (typeof e.data === 'string') {
+          try { if (JSON.parse(e.data).type === 'widget_result') return } catch {}
+        }
+        if (original) original.call(ws, e)
+      }
+    })
+
+    // Answer all questions and confirm we land on the results screen
+    await completeQuiz(page)
+
+    // 1. Results screen appears immediately (not gated on widget_result)
+    await expect(page.locator('.quiz-body-results')).toBeVisible({ timeout: 1_500 })
+    console.log('[test] results screen visible immediately')
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-save-hang-results.png') })
+
+    // 2. Inline save status is visible (spinner while hung, or saved/error once resolved)
+    await expect(page.locator('.quiz-save-status')).toBeVisible({ timeout: 3_000 })
+    console.log('[test] save status element visible')
+
+    // 3. User can close the overlay even while save is in flight
+    await page.locator('.quiz-close-btn').first().click()
+    await expect(page.locator('.quiz-overlay')).not.toBeVisible({ timeout: 3_000 })
+    console.log('[test] overlay closed while save hung')
+
+    await page.close()
+  })
+
   /**
    * Visual regression guard: quiz card (.quiz-entry is a <button>) must have
    * browser-default styles fully reset. Without the reset, the card renders

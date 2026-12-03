@@ -7,7 +7,7 @@ import { FlashcardFreeformActive, FlashcardFreeformResult } from './widgets/Flas
 import { GenderPickActive, GenderPickResult } from './widgets/GenderPick'
 import { DefinitionActive, DefinitionResult } from './widgets/Definition'
 import { FillBlankActive, FillBlankResult } from './widgets/FillBlank'
-import { QuizChatEntry, QuizFullScreen, QuizResultsScreen, buildClientResults, computeQuizScore, loadProgress } from './widgets/GeneratedQuiz'
+import { QuizChatEntry, QuizFullScreen, QuizResultsScreen, QuizResultsSkeleton, buildClientResults, computeQuizScore, loadProgress } from './widgets/GeneratedQuiz'
 import TimerCountdown from './TimerCountdown'
 import { WordHoverText } from './WordHoverText'
 import { TranslateSwapBlock } from './TranslateSwap'
@@ -216,6 +216,9 @@ export default function App({ user, signOut }: AppProps) {
   const [quizSaveMap, setQuizSaveMap] = useState<Map<string, 'saving' | 'saved' | 'error'>>(new Map())
   // Per-quiz progress (current question index), tracked for the compact entry display
   const [quizProgress, setQuizProgress] = useState<Map<string, number>>(new Map())
+  // IDs of quizzes that have been submitted (answers sent). Used to show the
+  // skeleton loading screen if the user closes and reopens before widget_result arrives.
+  const [quizSubmittedIds, setQuizSubmittedIds] = useState<Set<string>>(new Set())
   const playbackRef = useRef<PlaybackHandle | null>(null)
   // Cache for lazily fetched TTS audio (message_id → Blob). Avoids re-fetching
   // the same replay on the same page load. Not persisted across reloads.
@@ -1714,6 +1717,18 @@ export default function App({ user, signOut }: AppProps) {
               )
             }
 
+            // Quiz was submitted this session but results haven't arrived from
+            // the server yet (user closed and reopened before widget_result).
+            if (quizSubmittedIds.has(qWidget.widget_id)) {
+              return (
+                <QuizResultsSkeleton
+                  key={`skeleton-${qWidget.widget_id}`}
+                  widget={qWidget}
+                  onClose={() => setQuizOpenId(null)}
+                />
+              )
+            }
+
             // Quiz not yet submitted: show questions.
             return (
               <QuizFullScreen
@@ -1727,6 +1742,8 @@ export default function App({ user, signOut }: AppProps) {
                   setQuizClientResults((m) => { const n = new Map(m); n.set(qWidget.widget_id, clientRes); return n })
                   setQuizLastAnswers((m) => { const n = new Map(m); n.set(qWidget.widget_id, answers); return n })
                   setQuizSaveMap((m) => { const n = new Map(m); n.set(qWidget.widget_id, 'saving'); return n })
+                  // Track that this quiz was submitted (for skeleton on reopen)
+                  setQuizSubmittedIds((s) => { const n = new Set(s); n.add(qWidget.widget_id); return n })
                   // Fire background save — no blocking on the response.
                   wsRef.current?.send(JSON.stringify({
                     type: 'widget_response',
