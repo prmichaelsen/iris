@@ -260,6 +260,9 @@ export default {
     if (url.pathname === '/api/billing/webhook' && request.method === 'POST') {
       return handleBillingWebhook(request, env)
     }
+    if (url.pathname === '/api/billing/refund' && request.method === 'POST') {
+      return handleBillingRefund(request, env)
+    }
 
     if (url.pathname === '/api/progress' && request.method === 'GET') {
       return handleProgress(request, env)
@@ -713,6 +716,38 @@ async function handleBillingWebhook(request: Request, env: Env): Promise<Respons
     if (msg.includes('signature')) return new Response('Webhook signature invalid', { status: 400 })
     return new Response('Webhook processing error', { status: 500 })
   }
+}
+
+async function handleBillingRefund(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return new Response('Unauthorized', { status: 401 })
+
+  const key = env.STRIPE_SECRET_KEY
+  if (!key) return jsonError('Stripe not configured', 503)
+
+  let body: { payment_intent_id?: unknown }
+  try { body = await request.json() } catch { return jsonError('Invalid JSON', 400) }
+
+  const piId = typeof body.payment_intent_id === 'string' ? body.payment_intent_id.trim() : ''
+  if (!piId.startsWith('pi_')) return jsonError('payment_intent_id required', 400)
+
+  const resp = await fetch('https://api.stripe.com/v1/refunds', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${key}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({ payment_intent: piId }).toString(),
+  })
+
+  if (!resp.ok) {
+    const err = await resp.text()
+    console.error('[iris] refund error:', err)
+    return jsonError(`Refund failed: ${resp.status}`, 502)
+  }
+
+  const refund = await resp.json() as { id: string; status: string }
+  return Response.json({ refund_id: refund.id, status: refund.status })
 }
 
 async function handleWebSocket(request: Request, env: Env): Promise<Response> {
