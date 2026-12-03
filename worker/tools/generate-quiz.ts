@@ -137,6 +137,11 @@ async function executeGenerateQuiz(
     return 'Quiz generation produced no items. Tell the user we tried but came up empty — try again with a different topic.'
   }
 
+  // Idempotency guard: prevent creating a second quiz while one is in progress.
+  if (ctx.pendingWidget.widgetId !== null) {
+    return 'A quiz is already open and waiting for the user to finish. Tell the user their current quiz is still open — they can tap it to continue.'
+  }
+
   const validated = await validateItems(specs, env, targetLang.code)
   if (validated.length === 0) {
     return 'Quiz items all failed validation (likely bad articles or empty answers). Tell the user we tried but the generator was hallucinating — try again.'
@@ -280,7 +285,12 @@ Rules:
 - target_lemma is the dictionary base form (singular nominative for nouns,
   infinitive for verbs). Include it whenever an item tests a specific word.
 - Mix item kinds naturally — don't make all items the same shape unless the
-  user explicitly asked for one kind.`
+  user explicitly asked for one kind.
+- QUALITY CHECK: Every question must be answerable from the conversation
+  context or from general common knowledge. Never ask questions where the
+  answer requires information not given (e.g. "What does it cost?" when no
+  price was mentioned). The sentence with the answer filled in must be
+  grammatically correct German.`
 
 async function generateItems(
   anthropic: Anthropic,
@@ -569,6 +579,7 @@ function redactItem(spec: QuizItemSpec): GeneratedQuizItem {
       kind: 'fill-blank',
       sentence: spec.sentence,
       hint: spec.hint,
+      expected: spec.expected,  // included for immediate client-side feedback
       target_lemma: spec.target_lemma,
     }
   }
@@ -585,6 +596,7 @@ function redactItem(spec: QuizItemSpec): GeneratedQuizItem {
     item_id: spec.item_id,
     kind: 'freeform',
     prompt: spec.prompt,
+    expected: spec.expected,  // included for immediate client-side feedback
     target_lemma: spec.target_lemma,
   }
 }

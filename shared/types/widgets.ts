@@ -279,6 +279,7 @@ export type GeneratedQuizItem =
       kind: 'fill-blank'
       sentence: string // contains '___' for the blank
       hint?: string
+      expected?: string // included for immediate per-answer feedback
       target_lemma?: string
     }
   | {
@@ -294,6 +295,7 @@ export type GeneratedQuizItem =
       item_id: string
       kind: 'freeform'
       prompt: string
+      expected?: string // included for immediate per-answer feedback
       target_lemma?: string
     }
 
