@@ -49,6 +49,135 @@ if (typeof window !== 'undefined') {
   }, true)
 }
 
+// ---- Shared hover + click + pin trigger hook ----
+
+/**
+ * Shared hover + click + pin trigger logic for word popovers.
+ * Both WordToken (German) and EnglishWordToken (TranslateSwap.tsx English)
+ * MUST use this hook so their open/close trigger behavior is guaranteed
+ * identical and cannot diverge.
+ *
+ * Desktop:
+ *   - Mouse enter → 150 ms delay → open (unpinned)
+ *   - Mouse leave → 200 ms grace → close (unless pinned; grace cancelled if
+ *     pointer enters the popover itself — via popoverProps.onMouseEnter)
+ *   - Click → open+pin if closed; pin if open+unpinned; close if pinned
+ *
+ * Touch:
+ *   - Tap (click event) → open+pin if closed; close if pinned
+ *
+ * Usage:
+ *   const trigger = useWordPopoverTrigger(open, openPopover, closePopover)
+ *   // In closePopover (registered with singleton):
+ *   //   trigger.cancelTimers()
+ *   //   trigger.setPinned(false)
+ *   <span {...trigger.spanProps}>
+ *     {open && <span {...trigger.popoverProps}>…</span>}
+ *   </span>
+ *
+ * Returns:
+ *   pinned         Whether the popover is currently pinned.
+ *   setPinned      Call setPinned(false) from your external-close handler.
+ *   cancelTimers   Call cancelTimers() from your external-close handler.
+ *   spanProps      Spread onto the trigger <span> (onMouseEnter/Leave/Click).
+ *   popoverProps   Spread onto the floating popover so the leave timer is
+ *                  cancelled when the pointer moves into the popover.
+ */
+export function useWordPopoverTrigger(
+  isOpen: boolean,
+  onOpen: (pin: boolean) => void,
+  onClose: () => void,
+) {
+  const [pinned, setPinned] = useState(false)
+  const hoverTimerRef = useRef<number | null>(null)
+  const leaveTimerRef = useRef<number | null>(null)
+
+  // Mirror latest values in a ref so the event handlers below always read
+  // current state without needing to be re-created on every render.
+  // Synchronous assignment in render body is safe: by the time any async
+  // timer callback fires, the commit has completed and the ref is current.
+  const stateRef = useRef({ isOpen, pinned, onOpen, onClose })
+  stateRef.current = { isOpen, pinned, onOpen, onClose }
+
+  // Stable: only touches refs, no captured state.
+  const cancelTimers = useCallback(() => {
+    if (hoverTimerRef.current != null) {
+      window.clearTimeout(hoverTimerRef.current)
+      hoverTimerRef.current = null
+    }
+    if (leaveTimerRef.current != null) {
+      window.clearTimeout(leaveTimerRef.current)
+      leaveTimerRef.current = null
+    }
+  }, [])
+
+  useEffect(() => () => cancelTimers(), [cancelTimers])
+
+  // Event handlers read exclusively from stateRef.current — no stale closures.
+  // Recreated on each render (intentional; cheaper than useCallback chains for DOM events).
+
+  const beginHover = () => {
+    const s = stateRef.current
+    if (leaveTimerRef.current != null) {
+      window.clearTimeout(leaveTimerRef.current)
+      leaveTimerRef.current = null
+    }
+    if (s.isOpen || hoverTimerRef.current != null) return
+    hoverTimerRef.current = window.setTimeout(() => {
+      hoverTimerRef.current = null
+      stateRef.current.onOpen(false)
+    }, 150)
+  }
+
+  const endHover = () => {
+    if (hoverTimerRef.current != null) {
+      window.clearTimeout(hoverTimerRef.current)
+      hoverTimerRef.current = null
+    }
+    if (stateRef.current.pinned) return
+    leaveTimerRef.current = window.setTimeout(() => {
+      leaveTimerRef.current = null
+      stateRef.current.onClose()
+    }, 200)
+  }
+
+  const cancelLeaveTimer = () => {
+    if (leaveTimerRef.current != null) {
+      window.clearTimeout(leaveTimerRef.current)
+      leaveTimerRef.current = null
+    }
+  }
+
+  const handleClick = (e: React.MouseEvent | React.TouchEvent) => {
+    e.preventDefault()
+    const s = stateRef.current
+    if (!s.isOpen) {
+      // Apply pin before calling onOpen so the popover opens already pinned.
+      setPinned(true)
+      s.onOpen(true)
+    } else if (!s.pinned) {
+      setPinned(true)
+    } else {
+      s.onClose()
+    }
+  }
+
+  return {
+    pinned,
+    setPinned,
+    cancelTimers,
+    spanProps: {
+      onMouseEnter: beginHover,
+      onMouseLeave: endHover,
+      onClick: handleClick as (e: React.MouseEvent) => void,
+    },
+    popoverProps: {
+      onMouseEnter: cancelLeaveTimer,
+      onMouseLeave: endHover,
+    },
+  }
+}
+
 interface WordDefinition {
   lemma: string
   article: string | null
@@ -240,42 +369,35 @@ export function usePopoverPosition(
 
 function WordToken({ word, lang }: { word: string; lang: string }) {
   const [open, setOpen] = useState(false)
-  const [pinned, setPinned] = useState(false)
   const [def, setDef] = useState<WordDefinition | null>(null)
   const [loading, setLoading] = useState(false)
   const spanRef = useRef<HTMLSpanElement>(null)
   const popoverRef = useRef<HTMLSpanElement>(null)
-  const hoverTimerRef = useRef<number | null>(null)
-  const leaveTimerRef = useRef<number | null>(null)
-  // Holds the release function returned by claimPopover; called when this popover closes.
   const releaseClaim = useRef<(() => void) | null>(null)
+  // Ref to trigger controls; wired synchronously after useWordPopoverTrigger call.
+  // Allows closePopover (empty-dep useCallback) to call trigger.cancelTimers and
+  // trigger.setPinned without capturing them as reactive deps.
+  const triggerCtlRef = useRef<{ cancelTimers: () => void; setPinned: (v: boolean) => void }>({
+    cancelTimers: () => {},
+    setPinned: () => {},
+  })
 
-  // Stable close function. All timers, state, and claim release live here.
-  // Registered in the global singleton so any OTHER popover opening calls it.
+  // Stable close: registered in global singleton. Reads from refs only → empty deps safe.
   const closePopover = useCallback(() => {
-    if (hoverTimerRef.current) { window.clearTimeout(hoverTimerRef.current); hoverTimerRef.current = null }
-    if (leaveTimerRef.current) { window.clearTimeout(leaveTimerRef.current); leaveTimerRef.current = null }
+    triggerCtlRef.current.cancelTimers()
+    triggerCtlRef.current.setPinned(false)
     setOpen(false)
-    setPinned(false)
     releaseClaim.current?.()
     releaseClaim.current = null
-  }, []) // empty deps: setOpen/setPinned are stable; refs are mutable but stable references
-
-  const pos = usePopoverPosition(open, spanRef, popoverRef, closePopover, [def, loading])
-
-  // Unmount cleanup: release singleton claim if still held.
-  useEffect(() => () => {
-    if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current)
-    if (leaveTimerRef.current) window.clearTimeout(leaveTimerRef.current)
-    releaseClaim.current?.()
   }, [])
 
-  const openPopover = (pin = false) => {
-    // Register with singleton (closes any other open popover).
+  // Open: not stable (closes over def/loading/word/lang). Stored in stateRef inside
+  // useWordPopoverTrigger so it's always current when called from a timer.
+  const openPopover = (_pin: boolean) => {
+    // pin is already set by the hook's handleClick before calling onOpen.
     releaseClaim.current?.()
     releaseClaim.current = claimPopover(closePopover)
     setOpen(true)
-    if (pin) setPinned(true)
     if (!def && !loading) {
       setLoading(true)
       lookupWord(word, lang)
@@ -285,43 +407,17 @@ function WordToken({ word, lang }: { word: string; lang: string }) {
     }
   }
 
-  // Desktop: hover opens after 150ms, closes after 200ms grace period.
-  const beginHover = () => {
-    if (leaveTimerRef.current) {
-      window.clearTimeout(leaveTimerRef.current)
-      leaveTimerRef.current = null
-    }
-    if (open || hoverTimerRef.current) return
-    hoverTimerRef.current = window.setTimeout(() => {
-      hoverTimerRef.current = null
-      openPopover(false) // hover → not pinned
-    }, 150)
-  }
+  const trigger = useWordPopoverTrigger(open, openPopover, closePopover)
+  // Synchronous wire: cancelTimers (empty-dep useCallback) and setPinned (stable useState
+  // setter) are both stable refs — this assignment is safe in the render body.
+  triggerCtlRef.current = { cancelTimers: trigger.cancelTimers, setPinned: trigger.setPinned }
 
-  const endHover = () => {
-    if (hoverTimerRef.current) {
-      window.clearTimeout(hoverTimerRef.current)
-      hoverTimerRef.current = null
-    }
-    if (pinned) return // pinned: stay open on mouse leave
-    leaveTimerRef.current = window.setTimeout(() => {
-      leaveTimerRef.current = null
-      closePopover()
-    }, 200)
-  }
+  const pos = usePopoverPosition(open, spanRef, popoverRef, closePopover, [def, loading])
 
-  // Click/tap: opens+pins if closed, pins if open-but-not-pinned, closes if pinned.
-  // Also handles touch (no hover on mobile → tap toggles directly).
-  const handleClick = (e: React.MouseEvent | React.TouchEvent) => {
-    e.preventDefault()
-    if (!open) {
-      openPopover(true)
-    } else if (!pinned) {
-      setPinned(true)
-    } else {
-      closePopover()
-    }
-  }
+  // Unmount cleanup: release singleton claim if still held.
+  useEffect(() => () => {
+    releaseClaim.current?.()
+  }, [])
 
   // Outside click closes a pinned popover.
   useEffect(() => {
@@ -340,9 +436,7 @@ function WordToken({ word, lang }: { word: string; lang: string }) {
     <span
       ref={spanRef}
       className="word-token"
-      onMouseEnter={beginHover}
-      onMouseLeave={endHover}
-      onClick={handleClick}
+      {...trigger.spanProps}
       role="button"
       tabIndex={0}
     >
@@ -357,11 +451,7 @@ function WordToken({ word, lang }: { word: string; lang: string }) {
             top: pos?.top ?? -9999,
             ['--arrow-left' as any]: `${pos?.arrowLeft ?? 0}px`,
           }}
-          onMouseEnter={() => {
-            // Cancel leave timer when pointer moves into the popover itself.
-            if (leaveTimerRef.current) { window.clearTimeout(leaveTimerRef.current); leaveTimerRef.current = null }
-          }}
-          onMouseLeave={endHover}
+          {...trigger.popoverProps}
         >
           {loading && (
             <span className="word-popover-loading">

@@ -16,7 +16,7 @@
  */
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import { WordHoverText, usePopoverPosition, claimPopover } from './WordHoverText'
+import { WordHoverText, usePopoverPosition, claimPopover, useWordPopoverTrigger } from './WordHoverText'
 import { InlineSpinner } from './InlineSpinner'
 
 // ---- Shared types (mirror of worker/index.ts — not imported from worker) ----
@@ -200,12 +200,6 @@ function TranslateSwapBlockInner({
     fetchTranslation()
   }
 
-  // The label that appears to the right of the spinner during load,
-  // and becomes the error message on failure.
-  // "Switching to English…" when fetching the translation;
-  // "Switching to Deutsch…" reserved for the reverse (not yet wired).
-  const switchingLabel = mode === 'original' ? 'Switching to English…' : 'Switching to Deutsch…'
-
   return (
     <span className="translate-swap-block">
       {mode === 'original'
@@ -226,8 +220,8 @@ function TranslateSwapBlockInner({
           className={`translate-swap-btn${mode === 'english' ? ' active' : ''}`}
           onClick={toggle}
           disabled={loading}
-          title={loading ? switchingLabel : mode === 'english' ? 'Show German' : 'Translate to English'}
-          aria-label={loading ? switchingLabel : mode === 'english' ? 'Switch to German' : 'Translate to English'}
+          title={mode === 'english' ? 'Show German' : 'Translate to English'}
+          aria-label={loading ? 'Translating…' : mode === 'english' ? 'Switch to German' : 'Translate to English'}
           aria-busy={loading}
         >
           {loading
@@ -236,18 +230,13 @@ function TranslateSwapBlockInner({
           }
         </button>
       </span>
-      {/* Unified status label: loading text while fetching, error on failure. */}
-      {(loading || error) && (
-        <span className={`translate-swap-status${error ? ' translate-swap-status-error' : ''}`}>
-          {loading && !error && switchingLabel}
-          {error && (
-            <>
-              <span>{error}</span>
-              <button className="translate-swap-retry" onClick={retry} aria-label="Retry translation">
-                Retry
-              </button>
-            </>
-          )}
+      {/* Error state only — loading is indicated by the spinner in the button alone. */}
+      {error && (
+        <span className="translate-swap-status translate-swap-status-error">
+          <span>{error}</span>
+          <button className="translate-swap-retry" onClick={retry} aria-label="Retry translation">
+            Retry
+          </button>
         </span>
       )}
     </span>
@@ -291,38 +280,47 @@ function EnglishTokens({ text, wordMap }: { text: string; wordMap: WordMapEntry[
 }
 
 // ---- Tappable English word with German-mapping popover ----
+//
+// Uses useWordPopoverTrigger from WordHoverText.tsx — the same hook as WordToken —
+// so hover/click/pin behavior is guaranteed identical for German and English cards.
 
 function EnglishWordToken({ word, entry }: { word: string; entry: WordMapEntry }) {
   const [open, setOpen] = useState(false)
   const spanRef = useRef<HTMLSpanElement>(null)
   const popoverRef = useRef<HTMLSpanElement>(null)
-  // Holds the release function returned by claimPopover.
   const releaseClaim = useRef<(() => void) | null>(null)
+  // Ref to trigger controls; wired synchronously after useWordPopoverTrigger call.
+  const triggerCtlRef = useRef<{ cancelTimers: () => void; setPinned: (v: boolean) => void }>({
+    cancelTimers: () => {},
+    setPinned: () => {},
+  })
 
-  // Stable close: used by both outside-click handler and global singleton.
+  // Stable close: registered in global singleton. Reads from refs only → empty deps safe.
   const closePopover = useCallback(() => {
+    triggerCtlRef.current.cancelTimers()
+    triggerCtlRef.current.setPinned(false)
     setOpen(false)
     releaseClaim.current?.()
     releaseClaim.current = null
   }, [])
+
+  const openPopover = (_pin: boolean) => {
+    // pin is already set by the hook's handleClick before calling onOpen.
+    releaseClaim.current?.()
+    releaseClaim.current = claimPopover(closePopover)
+    setOpen(true)
+  }
+
+  const trigger = useWordPopoverTrigger(open, openPopover, closePopover)
+  // Synchronous wire: both are stable (useCallback + useState setter).
+  triggerCtlRef.current = { cancelTimers: trigger.cancelTimers, setPinned: trigger.setPinned }
 
   const pos = usePopoverPosition(open, spanRef, popoverRef, closePopover)
 
   // Unmount cleanup.
   useEffect(() => () => { releaseClaim.current?.() }, [])
 
-  const toggleTap = (e: React.MouseEvent | React.TouchEvent) => {
-    e.preventDefault()
-    if (open) {
-      closePopover()
-      return
-    }
-    // Claim the global singleton (closes any other open word popover first).
-    releaseClaim.current?.()
-    releaseClaim.current = claimPopover(closePopover)
-    setOpen(true)
-  }
-
+  // Outside click closes a pinned popover.
   useEffect(() => {
     if (!open) return
     const onDocClick = (ev: MouseEvent) => {
@@ -344,7 +342,7 @@ function EnglishWordToken({ word, entry }: { word: string; entry: WordMapEntry }
     <span
       ref={spanRef}
       className="english-word-token"
-      onClick={toggleTap}
+      {...trigger.spanProps}
       role="button"
       tabIndex={0}
       aria-expanded={open}
@@ -360,6 +358,7 @@ function EnglishWordToken({ word, entry }: { word: string; entry: WordMapEntry }
             top: pos?.top ?? -9999,
             ['--arrow-left' as any]: `${pos?.arrowLeft ?? 0}px`,
           }}
+          {...trigger.popoverProps}
         >
           <div className="word-popover-header">
             <span className="word-popover-lemma">

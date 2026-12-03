@@ -44,6 +44,31 @@ direction; remove items (or move to a sprint) when scope shifts.
 
 ---
 
+## Speaking and pronunciation quiz questions
+
+Future quiz question types beyond the current typed/tapped answers.
+
+- **Speaking:** learner answers by voice; response graded from the
+  transcript. Requires voice input, a transcript, and a text grader.
+- **Pronunciation:** learner says a word or phrase; graded on how
+  close the pronunciation is (not just the transcript). Requires
+  an audio-aware grader or phoneme comparison.
+
+**Originator decision:** 2026-12-03 — "I think it's possible that we
+might have speaking questions or pronunciation questions and quizzes
+eventually as well. So not something we'll build right now, but bear
+that in mind."
+
+**Design constraints to honor when building (do not block now):**
+- Question schema needs a `type` field (`fill-blank`, `freeform`,
+  `multiple-choice`, `gender-pick`, `speaking`, `pronunciation`).
+- Answer payloads are per-type (text for current types, audio for
+  speaking/pronunciation).
+- Graders are per-type; no assumption that answers are typed or tapped.
+- Results rows must be able to show audio clips alongside text.
+
+---
+
 ## User-selectable Iris voice
 
 A curated list of voices tested in German and English with samples,
