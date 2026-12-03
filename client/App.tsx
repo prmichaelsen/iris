@@ -198,6 +198,10 @@ export default function App({ user, signOut }: AppProps) {
   const [status, setStatus] = useState<Status>('connecting')
   const [history, setHistory] = useState<Turn[]>([])
   const [partial, setPartial] = useState('')
+  // Version counter incremented on every tool_badge event. Including this in
+  // the displayItems useMemo deps causes the partial item to re-render with
+  // the latest segments snapshot so badges appear between text segments live.
+  const [partialSegmentsVersion, setPartialSegmentsVersion] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [lang, setLang] = useState<string>(user.targetLang?.code ?? 'auto')
   const [activeWidget, setActiveWidget] = useState<Widget | null>(null)
@@ -350,9 +354,11 @@ export default function App({ user, signOut }: AppProps) {
           setLiveCaption('')
           setStatus('thinking')
         } else if (msg.type === 'tool_badge') {
-          // Append badge segment; does not affect TTS or partialRef text display.
+          // Append badge segment; trigger a partial re-render so the badge
+          // appears inline between the two text segments during streaming.
           const segs = partialSegmentsRef.current
           segs.push({ kind: 'badge', label: msg.label as string, status: msg.status as 'success' | 'error', icon: msg.icon as string })
+          setPartialSegmentsVersion((v) => v + 1)
         } else if (msg.type === 'response_text') {
           partialRef.current += msg.delta
           setPartial(partialRef.current)
@@ -408,6 +414,7 @@ export default function App({ user, signOut }: AppProps) {
           const finalText = partialRef.current
           partialRef.current = ''
           setPartial('')
+          setPartialSegmentsVersion(0)
           const finalSegs = partialSegmentsRef.current
           partialSegmentsRef.current = []
           const audio = playerRef.current.takeBlob()
@@ -575,6 +582,7 @@ export default function App({ user, signOut }: AppProps) {
             const flushedSegs = [...partialSegmentsRef.current]
             partialRef.current = ''
             setPartial('')
+            setPartialSegmentsVersion(0)
             partialSegmentsRef.current = []
             const hasBadges = flushedSegs.some((s) => s.kind === 'badge')
             setHistory((h) => [
@@ -618,6 +626,7 @@ export default function App({ user, signOut }: AppProps) {
         // Server will replay history via the 'history' message.
         partialRef.current = ''
         setPartial('')
+        setPartialSegmentsVersion(0)
       }
 
       ws.onmessage = onMessage
@@ -754,7 +763,7 @@ export default function App({ user, signOut }: AppProps) {
   // content — the count is stable, so we manually scroll below.
   type DisplayItem =
     | { type: 'turn'; turn: Turn; key: string }
-    | { type: 'partial'; text: string }
+    | { type: 'partial'; text: string; segments?: TurnSegment[] }
 
   const displayItems = useMemo<DisplayItem[]>(() => {
     const items: DisplayItem[] = history.map((turn, i) => ({
@@ -762,15 +771,30 @@ export default function App({ user, signOut }: AppProps) {
       turn,
       key: `t:${i}`,
     }))
-    if (partial) items.push({ type: 'partial', text: partial })
+    if (partial) {
+      // Pass a snapshot of partialSegmentsRef when it has badges so the
+      // streaming partial item renders badge chips between text runs.
+      const segs = partialSegmentsRef.current
+      const hasSeqBadges = segs.some((s) => s.kind === 'badge')
+      items.push({
+        type: 'partial',
+        text: partial,
+        segments: hasSeqBadges
+          ? segs.map((s) => s.kind === 'text' ? { ...s } : s)
+          : undefined,
+      })
+    }
     return items
-  }, [history, partial])
+  // partialSegmentsVersion ensures the memo recalculates when a badge arrives
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history, partial, partialSegmentsVersion])
 
   const reset = () => {
     setHistory([])
     partialRef.current = ''
     partialSegmentsRef.current = []
     setPartial('')
+    setPartialSegmentsVersion(0)
     setTimerActive(false)
     setStrikes(0)
     wsRef.current?.send(JSON.stringify({ type: 'reset' }))
@@ -788,6 +812,7 @@ export default function App({ user, signOut }: AppProps) {
     setHistory([])
     partialRef.current = ''
     setPartial('')
+    setPartialSegmentsVersion(0)
     if (next === 'auto') {
       wsRef.current?.send(JSON.stringify({ type: 'language', code: 'auto' }))
     } else {
@@ -1029,9 +1054,30 @@ export default function App({ user, signOut }: AppProps) {
                   <div className="turn turn-assistant">
                     <div className="role">{currentSpeakerName}</div>
                     <div className="text">
-                      {lang && lang !== 'auto'
-                        ? <WordHoverText text={item.text} lang={lang} />
-                        : item.text}
+                      {item.segments ? (
+                        // Segments present: render text runs and badge chips inline.
+                        item.segments.map((seg, si) => {
+                          if (seg.kind === 'badge') {
+                            return (
+                              <div key={si} style={{ display: 'block', margin: '4px 0' }}>
+                                <BadgeChip label={seg.label} status={seg.status} icon={seg.icon} />
+                              </div>
+                            )
+                          }
+                          return (
+                            <span key={si}>
+                              {lang && lang !== 'auto'
+                                ? <WordHoverText text={seg.text} lang={lang} />
+                                : seg.text}
+                            </span>
+                          )
+                        })
+                      ) : (
+                        // No badges yet: flat text as before.
+                        lang && lang !== 'auto'
+                          ? <WordHoverText text={item.text} lang={lang} />
+                          : item.text
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1591,6 +1637,12 @@ export default function App({ user, signOut }: AppProps) {
                   // which triggers switch to QuizResultsScreen automatically.
                 }}
                 onClose={(currentIndex) => {
+                  // Tell the server the pending widget was abandoned so a
+                  // retake or new quiz is not blocked by the duplicate guard.
+                  wsRef.current?.send(JSON.stringify({
+                    type: 'widget_cancel',
+                    widget_id: qWidget.widget_id,
+                  }))
                   setQuizProgress((m) => {
                     const n = new Map(m)
                     n.set(qWidget.widget_id, currentIndex)

@@ -2031,8 +2031,33 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
           pendingWidget.resolve = null
           pendingWidget.reject = null
           pendingWidget.timer = null
+        } else if (msg.type === 'widget_cancel') {
+          // Client closed the quiz overlay mid-way. Clear the pending widget
+          // so a retake or new quiz in the same session is not blocked by the
+          // duplicate guard in generate_quiz.
+          if (
+            pendingWidget.widgetId !== null &&
+            (msg.widget_id === pendingWidget.widgetId || !msg.widget_id)
+          ) {
+            if (pendingWidget.timer) clearTimeout(pendingWidget.timer)
+            pendingWidget.reject?.('Widget cancelled by user')
+            pendingWidget.widgetId = null
+            pendingWidget.resolve = null
+            pendingWidget.reject = null
+            pendingWidget.timer = null
+          }
         } else if (msg.type === 'widget_retake') {
-          // Retake: treat as a new voice turn with a retake request
+          // Retake: treat as a new voice turn with a retake request.
+          // Clear any lingering pending widget from the quiz being retaken so
+          // the duplicate guard does not block generate_quiz.
+          if (pendingWidget.widgetId && pendingWidget.reject) {
+            if (pendingWidget.timer) clearTimeout(pendingWidget.timer)
+            pendingWidget.reject('Quiz retaken')
+            pendingWidget.widgetId = null
+            pendingWidget.resolve = null
+            pendingWidget.reject = null
+            pendingWidget.timer = null
+          }
           const retakeText = 'Please start another round of the same type of quiz.'
           history.push({ role: 'user', content: retakeText })
           await persistMessage(env.DB, conversationId, 'user', retakeText, 'user')
