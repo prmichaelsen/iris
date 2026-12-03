@@ -29,9 +29,9 @@ function extractTextFromContentBlocks(content: string): string {
 
 describe('Bug 1 regression: content block text extraction', () => {
   it('extracts plain text from a text-only content block array', () => {
-    const blocks = [{ type: 'text', text: 'Alles klar, auf geht’s!' }]
+    const blocks = [{ type: 'text', text: "Alles klar, auf geht's!" }]
     const json = JSON.stringify(blocks)
-    expect(extractTextFromContentBlocks(json)).toBe('Alles klar, auf geht’s!')
+    expect(extractTextFromContentBlocks(json)).toBe("Alles klar, auf geht's!")
   })
 
   it('extracts only text blocks from a mixed array (text + tool_badge)', () => {
@@ -73,11 +73,79 @@ describe('Bug 1 regression: isJson guard prevents raw JSON display', () => {
   })
 
   it('isJson returns false for plain German text', () => {
-    expect(isJson('Alles klar, auf geht’s zurück zu Karl!')).toBe(false)
+    expect(isJson("Alles klar, auf geht's zurück zu Karl!")).toBe(false)
   })
 
   it('isJson returns false for text starting with [Lachen] (not an array)', () => {
     // Edge case: German stage directions use square brackets
     expect(isJson('[Lachen]')).toBe(false)
+  })
+})
+
+/**
+ * Tool-call badge block layout: each badge segment must be its own entry
+ * in the segments array, separated from adjacent text segments. This
+ * is the data contract that drives the "badge on its own line" rendering —
+ * the renderer wraps each 'badge' segment in a block <div> so it
+ * appears between text segments, not smashed inline with them.
+ */
+type TurnSegment =
+  | { kind: 'text'; text: string }
+  | { kind: 'badge'; label: string; status: 'success' | 'error'; icon: string }
+
+function segmentsFromContentBlocks(blocks: Array<{ type: string; text?: string; label?: string; status?: string; icon?: string }>): TurnSegment[] | undefined {
+  const hasBadge = blocks.some((b) => b.type === 'tool_badge')
+  if (!hasBadge) return undefined
+  const segs: TurnSegment[] = []
+  for (const b of blocks) {
+    if (b.type === 'text' && typeof b.text === 'string') {
+      segs.push({ kind: 'text', text: b.text })
+    } else if (b.type === 'tool_badge') {
+      segs.push({ kind: 'badge', label: b.label ?? '', status: (b.status ?? 'success') as 'success' | 'error', icon: b.icon ?? '' })
+    }
+  }
+  return segs.length > 0 ? segs : undefined
+}
+
+describe('Tool-call badge block layout: segmentsFromContentBlocks', () => {
+  it('returns undefined when there are no tool_badge blocks (plain text needs no segments)', () => {
+    const blocks = [{ type: 'text', text: 'Hallo!' }]
+    expect(segmentsFromContentBlocks(blocks)).toBeUndefined()
+  })
+
+  it('places badge as its own segment between text segments', () => {
+    const blocks = [
+      { type: 'text', text: 'So, du bist wieder bei mir. ' },
+      { type: 'tool_badge', label: 'Quest ended', status: 'success', icon: 'check-circle' },
+      { type: 'text', text: ' Wie war es?' },
+    ]
+    const segs = segmentsFromContentBlocks(blocks)!
+    expect(segs).toHaveLength(3)
+    expect(segs[0]).toEqual({ kind: 'text', text: 'So, du bist wieder bei mir. ' })
+    expect(segs[1]).toEqual({ kind: 'badge', label: 'Quest ended', status: 'success', icon: 'check-circle' })
+    expect(segs[2]).toEqual({ kind: 'text', text: ' Wie war es?' })
+  })
+
+  it('badge segment exists independently — not merged into adjacent text', () => {
+    const blocks = [
+      { type: 'tool_badge', label: 'Quest started', status: 'success', icon: 'play-circle' },
+      { type: 'text', text: 'Ich bin Karl der Bäcker.' },
+    ]
+    const segs = segmentsFromContentBlocks(blocks)!
+    // Badge is index 0, text is index 1 — not concatenated
+    expect(segs[0].kind).toBe('badge')
+    expect(segs[1].kind).toBe('text')
+    if (segs[1].kind === 'text') {
+      expect(segs[1].text).not.toContain('Quest started')
+    }
+  })
+
+  it('badge-only blocks produce a single badge segment', () => {
+    const blocks = [
+      { type: 'tool_badge', label: 'XP earned: 10', status: 'success', icon: 'star' },
+    ]
+    const segs = segmentsFromContentBlocks(blocks)!
+    expect(segs).toHaveLength(1)
+    expect(segs[0].kind).toBe('badge')
   })
 })

@@ -133,7 +133,7 @@ function ToolBadgeSvg({ name }: { name: string }) {
   }
 }
 
-/** Small rounded chip displayed inline inside a chat bubble. TTS never reads this. */
+/** Small rounded chip for a tool call. Rendered as a block on its own line. */
 function BadgeChip({ label, status, icon }: { label: string; status: 'success' | 'error'; icon: string }) {
   return (
     <span
@@ -149,9 +149,7 @@ function BadgeChip({ label, status, icon }: { label: string; status: 'success' |
         lineHeight: '1.4',
         color: status === 'error' ? '#c8784b' : '#a39b8e',
         fontFamily: 'Georgia, serif',
-        verticalAlign: 'middle',
         userSelect: 'none',
-        margin: '0 2px',
         whiteSpace: 'nowrap',
       }}
     >
@@ -1032,7 +1030,10 @@ export default function App({ user, signOut }: AppProps) {
                   <div className="text">
                     {turn.segments.map((seg, si) =>
                       seg.kind === 'badge' ? (
-                        <BadgeChip key={si} label={seg.label} status={seg.status} icon={seg.icon} />
+                        // Each badge gets its own block line with a small gap above and below.
+                        <div key={si} style={{ display: 'block', margin: '4px 0' }}>
+                          <BadgeChip label={seg.label} status={seg.status} icon={seg.icon} />
+                        </div>
                       ) : (
                         <span key={si}>
                           {turn.role === 'assistant' && lang && lang !== 'auto'
