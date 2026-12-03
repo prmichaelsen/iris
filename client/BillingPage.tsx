@@ -19,12 +19,27 @@ interface MonthUsage {
   total_credits: number
 }
 
+interface ActivityCounts {
+  all: number
+  use: number
+  top: number
+}
+
+// Returned by /api/billing (initial load)
 interface BillingData {
   balance: number
   approx_minutes: string
   month_usage: MonthUsage
+  activity_counts: ActivityCounts
   activity: BillingActivity[]
-  page: number
+  next_cursor: number | null
+  has_more: boolean
+}
+
+// Returned by /api/billing/activity (load-more pages)
+interface ActivityPage {
+  rows: BillingActivity[]
+  next_cursor: number | null
   has_more: boolean
 }
 
@@ -301,28 +316,25 @@ type ActivityItem =
       row: BillingActivity
     }
 
-function buildItems(rows: BillingActivity[], filter: Filter): ActivityItem[] {
-  const filtered =
-    filter === 'use' ? rows.filter(isUsage)
-    : filter === 'top' ? rows.filter((r) => !isUsage(r))
-    : rows
-
+// Build items from a single page of rows — O(page_size), not O(total).
+// Server applies the filter, so rows are already filtered.
+function buildPageItems(rows: BillingActivity[]): ActivityItem[] {
   const items: ActivityItem[] = []
-  const dayMap = new Map<string, { idx: number; item: Extract<ActivityItem, { kind: 'day' }> }>()
+  const dayMap = new Map<string, Extract<ActivityItem, { kind: 'day' }>>()
 
-  for (const row of filtered) {
+  for (const row of rows) {
     if (isUsage(row)) {
       const dk = dayKey(row.created_at)
       if (!dayMap.has(dk)) {
         const item: Extract<ActivityItem, { kind: 'day' }> = {
           kind: 'day', dayKey: dk, dayTs: row.created_at, entries: [], total: 0,
         }
-        dayMap.set(dk, { idx: items.length, item })
+        dayMap.set(dk, item)
         items.push(item)
       }
-      const rec = dayMap.get(dk)!
-      rec.item.entries.push(row)
-      rec.item.total += row.credits
+      const item = dayMap.get(dk)!
+      item.entries.push(row)
+      item.total += row.credits
     } else {
       items.push({ kind: 'topup', row })
     }
@@ -331,14 +343,29 @@ function buildItems(rows: BillingActivity[], filter: Filter): ActivityItem[] {
   return items
 }
 
-// ---- Counts for filter chips ----
+// Merge new page items into accumulated list — O(newItems.length).
+// If the last accumulated item and the first new item are both day groups
+// with the same dayKey (cursor fell mid-day), merge their entries.
+function mergeItems(existing: ActivityItem[], newItems: ActivityItem[]): ActivityItem[] {
+  if (newItems.length === 0) return existing
+  if (existing.length === 0) return newItems
 
-function countsByFilter(rows: BillingActivity[]): Record<Filter, number> {
-  return {
-    all: rows.length,
-    use: rows.filter(isUsage).length,
-    top: rows.filter((r) => !isUsage(r)).length,
+  const last = existing[existing.length - 1]
+  const first = newItems[0]
+  if (
+    last.kind === 'day' &&
+    first.kind === 'day' &&
+    last.dayKey === first.dayKey
+  ) {
+    const merged: Extract<ActivityItem, { kind: 'day' }> = {
+      ...last,
+      entries: [...last.entries, ...first.entries],
+      total: last.total + first.total,
+    }
+    return [...existing.slice(0, -1), merged, ...newItems.slice(1)]
   }
+
+  return [...existing, ...newItems]
 }
 
 // ---- Main component ----
@@ -348,7 +375,8 @@ interface BillingPageProps {
 }
 
 export default function BillingPage({ onClose }: BillingPageProps) {
-  const [data, setData] = useState<BillingData | null>(null)
+  // Balance + month_usage header data (fetched once on mount)
+  const [billingHeader, setBillingHeader] = useState<Omit<BillingData, 'activity' | 'has_more' | 'next_cursor'> | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -358,8 +386,14 @@ export default function BillingPage({ onClose }: BillingPageProps) {
   const [buyLoading, setBuyLoading] = useState(false)
   const [buyError, setBuyError] = useState<string | null>(null)
 
-  // Activity filter
+  // Activity filter (applied server-side)
   const [filter, setFilter] = useState<Filter>('all')
+
+  // Activity list — cursor-paginated, append-only
+  const [items, setItems] = useState<ActivityItem[]>([])
+  const [cursor, setCursor] = useState<number | null>(null)
+  const [hasMore, setHasMore] = useState(false)
+  const [loadMoreLoading, setLoadMoreLoading] = useState(false)
 
   // Custom amount estimate
   const customCents = (() => {
@@ -379,21 +413,64 @@ export default function BillingPage({ onClose }: BillingPageProps) {
     }
   }, [])
 
-  const load = useCallback(async () => {
+  // Initial load: fetch balance + month_usage + first page of activity.
+  // Re-runs when filter changes (clears accumulated items, starts fresh).
+  useEffect(() => {
+    let cancelled = false
     setLoading(true)
     setError(null)
-    try {
-      const r = await fetch('/api/billing')
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
-      setData(await r.json())
-    } catch {
-      setError('Could not load billing data.')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+    setItems([])
+    setCursor(null)
+    setHasMore(false)
 
-  useEffect(() => { load() }, [load])
+    const url = filter === 'all'
+      ? '/api/billing'
+      : `/api/billing?filter=${filter}`
+
+    fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        return r.json() as Promise<BillingData>
+      })
+      .then((data) => {
+        if (cancelled) return
+        setBillingHeader({
+          balance: data.balance,
+          approx_minutes: data.approx_minutes,
+          month_usage: data.month_usage,
+          activity_counts: data.activity_counts,
+        })
+        setItems(buildPageItems(data.activity))
+        setCursor(data.next_cursor)
+        setHasMore(data.has_more)
+      })
+      .catch(() => {
+        if (!cancelled) setError('Could not load billing data.')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => { cancelled = true }
+  }, [filter])
+
+  const loadMore = useCallback(async () => {
+    if (loadMoreLoading || !hasMore || cursor === null) return
+    setLoadMoreLoading(true)
+    try {
+      const url = `/api/billing/activity?cursor=${cursor}&filter=${filter}`
+      const r = await fetch(url)
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      const page = await r.json() as ActivityPage
+      setItems((prev) => mergeItems(prev, buildPageItems(page.rows)))
+      setCursor(page.next_cursor)
+      setHasMore(page.has_more)
+    } catch {
+      // silent — the Load more button stays; user can retry
+    } finally {
+      setLoadMoreLoading(false)
+    }
+  }, [loadMoreLoading, hasMore, cursor, filter])
 
   const handleBuy = async () => {
     setBuyError(null)
@@ -440,17 +517,15 @@ export default function BillingPage({ onClose }: BillingPageProps) {
 
   // Usage bar widths
   const usageBar = (() => {
-    if (!data || data.month_usage.total_credits === 0) return null
-    const t = data.month_usage.total_credits
-    const tts = Math.round((data.month_usage.tts_credits / t) * 100)
-    const ai  = Math.round((data.month_usage.claude_credits / t) * 100)
+    if (!billingHeader || billingHeader.month_usage.total_credits === 0) return null
+    const t = billingHeader.month_usage.total_credits
+    const tts = Math.round((billingHeader.month_usage.tts_credits / t) * 100)
+    const ai  = Math.round((billingHeader.month_usage.claude_credits / t) * 100)
     const stt = 100 - tts - ai
     return { tts, ai, stt }
   })()
 
-  const activity = data?.activity ?? []
-  const counts = countsByFilter(activity)
-  const items = buildItems(activity, filter)
+  const counts = billingHeader?.activity_counts ?? { all: 0, use: 0, top: 0 }
 
   return (
     <div
@@ -487,14 +562,14 @@ export default function BillingPage({ onClose }: BillingPageProps) {
       <main className="progress-main">
       <div className="progress-main-inner" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
-        {loading && !data && (
+        {loading && !billingHeader && (
           <p style={{ color: '#a39b8e', textAlign: 'center', marginTop: 32 }}>Loading…</p>
         )}
-        {error && !data && (
+        {error && !billingHeader && (
           <p style={{ color: '#c87070', textAlign: 'center', marginTop: 32 }}>{error}</p>
         )}
 
-        {data && (
+        {billingHeader && (
           <>
             {/* Balance card */}
             <section style={{
@@ -503,10 +578,10 @@ export default function BillingPage({ onClose }: BillingPageProps) {
             }}>
               <span style={{ fontSize: 12, letterSpacing: '.12em', color: '#a39b8e' }}>CREDIT BALANCE</span>
               <span style={{ fontSize: 40, fontWeight: 700, lineHeight: 1.1 }}>
-                {data.balance.toLocaleString()}&nbsp;
+                {billingHeader.balance.toLocaleString()}&nbsp;
                 <span style={{ fontSize: 20, fontWeight: 400, color: '#d7d0c5' }}>credits</span>
               </span>
-              <span style={{ fontSize: 15, color: '#d7d0c5' }}>{data.approx_minutes}</span>
+              <span style={{ fontSize: 15, color: '#d7d0c5' }}>{billingHeader.approx_minutes}</span>
             </section>
 
             {/* Top-up section */}
@@ -610,12 +685,12 @@ export default function BillingPage({ onClose }: BillingPageProps) {
             </section>
 
             {/* Usage this month */}
-            {data.month_usage.total_credits > 0 && (
+            {billingHeader.month_usage.total_credits > 0 && (
               <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                   <span style={{ fontSize: 12, letterSpacing: '.12em', color: '#a39b8e' }}>USAGE THIS MONTH</span>
                   <span style={{ flexGrow: 1 }} />
-                  <span style={{ fontSize: 15 }}>{data.month_usage.total_credits.toLocaleString()} credits</span>
+                  <span style={{ fontSize: 15 }}>{billingHeader.month_usage.total_credits.toLocaleString()} credits</span>
                 </div>
                 {usageBar && (
                   <>
@@ -627,15 +702,15 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 13, color: '#d7d0c5' }}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span style={{ width: 10, height: 10, borderRadius: 2, background: '#b8613f', flexShrink: 0 }} />
-                        Voice {data.month_usage.tts_credits.toLocaleString()}
+                        Voice {billingHeader.month_usage.tts_credits.toLocaleString()}
                       </span>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span style={{ width: 10, height: 10, borderRadius: 2, background: '#d9b26a', flexShrink: 0 }} />
-                        Conversation {data.month_usage.claude_credits.toLocaleString()}
+                        Conversation {billingHeader.month_usage.claude_credits.toLocaleString()}
                       </span>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span style={{ width: 10, height: 10, borderRadius: 2, background: '#7fb08a', flexShrink: 0 }} />
-                        Listening {data.month_usage.stt_credits.toLocaleString()}
+                        Listening {billingHeader.month_usage.stt_credits.toLocaleString()}
                       </span>
                     </div>
                   </>
@@ -651,8 +726,9 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                 </span>
               </div>
 
-              {/* Filter chips */}
-              {activity.length > 0 && (
+              {/* Filter chips — counts come from the total-count query,
+                  so they're accurate even before loading all pages */}
+              {counts.all > 0 && (
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   {(['all', 'use', 'top'] as Filter[]).map((f) => {
                     const labels: Record<Filter, string> = { all: 'All', use: 'Usage', top: 'Top-ups' }
@@ -663,6 +739,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                         className={`billing-filter-chip${on ? ' billing-filter-chip-on' : ''}`}
                         onClick={() => setFilter(f)}
                         aria-pressed={on}
+                        disabled={loading}
                       >
                         {labels[f]}
                         <span className="billing-filter-count">{counts[f]}</span>
@@ -672,11 +749,11 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                 </div>
               )}
 
-              {/* Activity list */}
-              {activity.length === 0 && (
+              {/* Activity list — append-only across Load more pages */}
+              {!loading && counts.all === 0 && (
                 <p style={{ color: '#a39b8e', fontSize: 15, textAlign: 'center' }}>No activity yet.</p>
               )}
-              {activity.length > 0 && items.length === 0 && (
+              {!loading && counts.all > 0 && items.length === 0 && (
                 <p style={{ color: '#a39b8e', fontSize: 15, textAlign: 'center' }}>Nothing here yet.</p>
               )}
               {items.length > 0 && (
@@ -697,17 +774,36 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                 </div>
               )}
 
-              {data.has_more && (
+              {/* Load more / end-of-list */}
+              {hasMore && (
                 <button
-                  onClick={load}
+                  onClick={loadMore}
+                  disabled={loadMoreLoading}
                   style={{
                     background: 'none', border: '1px solid #4a453e', borderRadius: 8,
-                    color: '#a39b8e', fontFamily: "Georgia, 'Iowan Old Style', Palatino, serif",
-                    fontSize: 15, padding: '10px 0', cursor: 'pointer',
+                    color: loadMoreLoading ? '#6a6560' : '#a39b8e',
+                    fontFamily: "Georgia, 'Iowan Old Style', Palatino, serif",
+                    fontSize: 15, padding: '10px 0', cursor: loadMoreLoading ? 'default' : 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                   }}
                 >
-                  Load more
+                  {loadMoreLoading ? (
+                    <>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+                        strokeLinejoin="round" aria-hidden="true"
+                        style={{ animation: 'billing-spin 0.8s linear infinite' }}>
+                        <path d="M21 12a9 9 0 1 1-6.219-8.56" />
+                      </svg>
+                      Loading…
+                    </>
+                  ) : 'Load more'}
                 </button>
+              )}
+              {!loading && !hasMore && items.length > 0 && (
+                <p style={{ color: '#6a6560', fontSize: 13, textAlign: 'center', margin: 0 }}>
+                  All activity loaded
+                </p>
               )}
             </section>
           </>

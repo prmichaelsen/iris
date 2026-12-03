@@ -4641,6 +4641,11 @@ footer {
   }
 }
 
+/* ---- Billing spinner ---- */
+@keyframes billing-spin {
+  to { transform: rotate(360deg); }
+}
+
 /* ---- Billing Recent Activity ---- */
 
 /* Filter chips */

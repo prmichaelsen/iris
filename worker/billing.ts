@@ -640,6 +640,8 @@ async function verifyStripeSignature(
 
 // ---- Billing page data ----
 
+export type BillingActivityFilter = 'all' | 'use' | 'top'
+
 export interface BillingActivity {
   id: string
   type: 'grant' | 'topup' | 'debit' | 'refund'
@@ -656,14 +658,23 @@ export interface MonthUsage {
   total_credits:    number
 }
 
-export interface BillingPageData {
-  balance:        number
-  approx_minutes: string
-  month_usage:    MonthUsage
-  activity:       BillingActivity[]
-  page:           number
-  has_more:       boolean
+export interface ActivityCounts {
+  all: number
+  use: number
+  top: number
 }
+
+export interface BillingPageData {
+  balance:          number
+  approx_minutes:   string
+  month_usage:      MonthUsage
+  activity_counts:  ActivityCounts  // total row counts (for filter chips)
+  activity:         BillingActivity[]
+  next_cursor:      number | null   // created_at of last row; null if no more
+  has_more:         boolean
+}
+
+const ACTIVITY_PAGE_SIZE = 100
 
 /** Trailing average cost per turn over the last 30 days (for time estimate). */
 async function trailingCostPerTurn(db: D1Database, userId: string): Promise<number> {
@@ -678,15 +689,47 @@ async function trailingCostPerTurn(db: D1Database, userId: string): Promise<numb
   return row?.avg_credits ?? 39 // fallback: design estimate
 }
 
+/** Fetch one page of activity rows.  cursor = last seen created_at (exclusive). */
+export async function getActivityPage(
+  db: D1Database,
+  userId: string,
+  cursor?: number,
+  filter?: BillingActivityFilter,
+): Promise<{ rows: BillingActivity[]; next_cursor: number | null; has_more: boolean }> {
+  const f = filter ?? 'all'
+  const typeClause =
+    f === 'use' ? `AND type = 'debit'` :
+    f === 'top' ? `AND type != 'debit'` : ''
+  const cursorClause = cursor ? 'AND created_at < ?' : ''
+
+  const bindings: (string | number)[] = [userId]
+  if (cursor) bindings.push(cursor)
+  bindings.push(ACTIVITY_PAGE_SIZE + 1)
+
+  const rows = await db
+    .prepare(
+      `SELECT id, type, credits, source, conversation_id, created_at
+       FROM credit_ledger
+       WHERE user_id = ? ${typeClause} ${cursorClause}
+       ORDER BY created_at DESC
+       LIMIT ?`,
+    )
+    .bind(...bindings)
+    .all<BillingActivity>()
+
+  const all = rows.results ?? []
+  const hasMore = all.length > ACTIVITY_PAGE_SIZE
+  const page = all.slice(0, ACTIVITY_PAGE_SIZE)
+  const nextCursor = hasMore ? page[page.length - 1].created_at : null
+  return { rows: page, next_cursor: nextCursor, has_more: hasMore }
+}
+
 export async function getBillingPageData(
   db: D1Database,
   userId: string,
-  page = 1,
+  opts: { cursor?: number; filter?: BillingActivityFilter } = {},
 ): Promise<BillingPageData> {
-  const limit  = 20
-  const offset = (page - 1) * limit
-
-  const [balance, avgCreditsPerTurn, usageRow, activityRows] = await Promise.all([
+  const [balance, avgCreditsPerTurn, usageRow, countsRow, activityPage] = await Promise.all([
     getBalance(db, userId),
     trailingCostPerTurn(db, userId),
     // This month usage split from turn_usage
@@ -713,22 +756,20 @@ export async function getBillingPageData(
         stt_credits:    Math.round(r?.stt_credits    ?? 0),
       }
     })(),
-    // Activity feed (paged)
+    // Total counts per filter type (cheap COUNT query for filter chip labels)
     db
       .prepare(
-        `SELECT id, type, credits, source, conversation_id, created_at
-         FROM credit_ledger WHERE user_id = ?
-         ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+        `SELECT
+           COUNT(*) AS total,
+           SUM(CASE WHEN type = 'debit' THEN 1 ELSE 0 END) AS use_count,
+           SUM(CASE WHEN type != 'debit' THEN 1 ELSE 0 END) AS top_count
+         FROM credit_ledger WHERE user_id = ?`,
       )
-      .bind(userId, limit + 1, offset)
-      .all<BillingActivity>(),
+      .bind(userId)
+      .first<{ total: number | null; use_count: number | null; top_count: number | null }>(),
+    getActivityPage(db, userId, opts.cursor, opts.filter),
   ])
 
-  const rows    = activityRows.results ?? []
-  const hasMore = rows.length > limit
-  const activity = rows.slice(0, limit)
-
-  const turnsPerMin = 1 / avgCreditsPerTurn * CREDITS_PER_MINUTE_ESTIMATE
   const approxMinutes = creditsToMinutes(balance)
 
   return {
@@ -738,9 +779,14 @@ export async function getBillingPageData(
       ...usageRow,
       total_credits: usageRow.tts_credits + usageRow.claude_credits + usageRow.stt_credits,
     },
-    activity,
-    page,
-    has_more: hasMore,
+    activity_counts: {
+      all: countsRow?.total    ?? 0,
+      use: countsRow?.use_count ?? 0,
+      top: countsRow?.top_count ?? 0,
+    },
+    activity: activityPage.rows,
+    next_cursor: activityPage.next_cursor,
+    has_more: activityPage.has_more,
   }
 }
 

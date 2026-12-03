@@ -45,11 +45,13 @@ import {
   createCheckoutSession,
   handleStripeWebhook,
   getBillingPageData,
+  getActivityPage,
   runExpiredCreditRefunds,
   CUSTOM_MIN_CENTS,
   CUSTOM_MAX_CENTS,
   PACKS,
   type PackId,
+  type BillingActivityFilter,
 } from './billing'
 import { findLanguage } from '../client/languages'
 
@@ -1216,12 +1218,17 @@ async function handleGetQuiz(
 
 // ---- Billing routes ----
 
+function parseFilter(raw: string | null): BillingActivityFilter {
+  if (raw === 'use' || raw === 'top') return raw
+  return 'all'
+}
+
 async function handleBilling(request: Request, env: Env): Promise<Response> {
   const session = await getCurrentUser(env.DB, request)
   if (!session) return jsonError('unauthorized', 401)
   const url = new URL(request.url)
-  const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10))
-  const data = await getBillingPageData(env.DB, session.user.id, page)
+  const filter = parseFilter(url.searchParams.get('filter'))
+  const data = await getBillingPageData(env.DB, session.user.id, { filter })
   return Response.json(data)
 }
 
@@ -1229,9 +1236,12 @@ async function handleBillingActivity(request: Request, env: Env): Promise<Respon
   const session = await getCurrentUser(env.DB, request)
   if (!session) return jsonError('unauthorized', 401)
   const url = new URL(request.url)
-  const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10))
-  const data = await getBillingPageData(env.DB, session.user.id, page)
-  return Response.json({ activity: data.activity, page: data.page, has_more: data.has_more })
+  const filter = parseFilter(url.searchParams.get('filter'))
+  const cursorRaw = url.searchParams.get('cursor')
+  const cursor = cursorRaw ? parseInt(cursorRaw, 10) : undefined
+  if (cursor !== undefined && isNaN(cursor)) return jsonError('invalid cursor', 400)
+  const result = await getActivityPage(env.DB, session.user.id, cursor, filter)
+  return Response.json(result)
 }
 
 async function handleBillingCheckout(request: Request, env: Env): Promise<Response> {
