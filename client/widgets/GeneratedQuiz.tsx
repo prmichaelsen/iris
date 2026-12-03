@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import type {
   GeneratedQuizWidget,
@@ -226,6 +226,9 @@ export function QuizFullScreen({
   const [picked, setPicked] = useState<GeneratedQuizItemAnswer | null>(null)
   const [draft, setDraft] = useState('')
 
+  const overlayRef = useRef<HTMLDivElement>(null)
+  const questionHeadingRef = useRef<HTMLHeadingElement>(null)
+
   const item = widget.items[index]
   const total = widget.items.length
   const isLast = index === total - 1
@@ -242,9 +245,57 @@ export function QuizFullScreen({
     return () => { document.body.style.overflow = prev }
   }, [])
 
-  const handleClose = () => {
+  // Focus the question heading whenever the question index changes.
+  // Screen readers announce the new question; keyboard users start at the top.
+  useEffect(() => {
+    questionHeadingRef.current?.focus()
+  }, [index])
+
+  // Trap focus within the dialog so Tab cannot escape the overlay.
+  useEffect(() => {
+    const el = overlayRef.current
+    if (!el) return
+    const getFocusable = (): HTMLElement[] =>
+      Array.from(
+        el.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      )
+
+    // Set initial focus on the first interactive element (or the overlay itself).
+    const focusable = getFocusable()
+    ;(focusable[0] ?? el).focus()
+
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      const focusable = getFocusable()
+      if (!focusable.length) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (e.shiftKey) {
+        if (document.activeElement === first) { e.preventDefault(); last.focus() }
+      } else {
+        if (document.activeElement === last) { e.preventDefault(); first.focus() }
+      }
+    }
+    el.addEventListener('keydown', onTab)
+    return () => el.removeEventListener('keydown', onTab)
+  }, [])
+
+  const handleClose = useCallback(() => {
     onClose(index)
-  }
+  }, [onClose, index])
+
+  // Escape closes the quiz; confirm if the user is mid-quiz.
+  const handleOverlayKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Escape') return
+    e.stopPropagation()
+    if (index === 0 && !picked) {
+      handleClose()
+    } else if (window.confirm('Close quiz? Your progress will be saved.')) {
+      handleClose()
+    }
+  }, [index, picked, handleClose])
 
   const recordAndAdvance = (a: GeneratedQuizItemAnswer) => {
     const next = new Map(answers)
@@ -292,7 +343,16 @@ export function QuizFullScreen({
   const progressPct = ((index) / total) * 100
 
   const overlay = (
-    <div className="quiz-overlay" role="dialog" aria-modal="true" aria-label={widget.title}>
+    <div
+      ref={overlayRef}
+      className="quiz-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={widget.title}
+      onKeyDown={handleOverlayKeyDown}
+      // tabIndex -1 allows programmatic focus on the overlay itself as a last resort
+      tabIndex={-1}
+    >
       {/* Top bar: controls constrained to column width */}
       <div className="quiz-topbar">
         <div className="quiz-topbar-inner">
@@ -309,7 +369,7 @@ export function QuizFullScreen({
       </div>
 
       {/* Progress bar: fill constrained to column width */}
-      <div className="quiz-progress-bar" role="progressbar" aria-valuenow={index + 1} aria-valuemax={total}>
+      <div className="quiz-progress-bar" role="progressbar" aria-valuenow={index + 1} aria-valuemax={total} aria-label={`Question ${index + 1} of ${total}`}>
         <div className="quiz-progress-bar-inner">
           <div className="quiz-progress-fill" style={{ width: `${progressPct}%` }} />
         </div>
@@ -317,15 +377,18 @@ export function QuizFullScreen({
 
       {/* Content area */}
       <div className="quiz-body">
-        {renderItem(item, { picked, draft, setDraft, onPick: recordAndAdvance, onKeyDown })}
-        {picked && (
-          <div className="quiz-feedback-row">
-            <p className="quiz-feedback">{getFeedback(item, picked)}</p>
-            <button className="quiz-weiter" onClick={advance}>
-              {isLast ? 'fertig' : 'weiter'}
-            </button>
-          </div>
-        )}
+        {renderItem(item, { picked, draft, setDraft, onPick: recordAndAdvance, onKeyDown, questionHeadingRef })}
+        {/* aria-live region: announces feedback to screen readers as it appears */}
+        <div aria-live="polite" aria-atomic="true" className="quiz-feedback-live">
+          {picked && (
+            <div className="quiz-feedback-row">
+              <p className="quiz-feedback">{getFeedback(item, picked)}</p>
+              <button className="quiz-weiter" onClick={advance}>
+                {isLast ? 'fertig' : 'weiter'}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -352,6 +415,9 @@ export function QuizResultsScreen({
   onRetake,
   onClose,
 }: QuizResultsProps) {
+  const overlayRef = useRef<HTMLDivElement>(null)
+  const scoreRef = useRef<HTMLDivElement>(null)
+
   // Lock body scroll
   useEffect(() => {
     const prev = document.body.style.overflow
@@ -359,8 +425,37 @@ export function QuizResultsScreen({
     return () => { document.body.style.overflow = prev }
   }, [])
 
+  // Focus the score when results appear — announced by screen readers.
+  useEffect(() => {
+    scoreRef.current?.focus()
+  }, [])
+
+  // Trap focus within the results dialog
+  useEffect(() => {
+    const el = overlayRef.current
+    if (!el) return
+    const getFocusable = (): HTMLElement[] =>
+      Array.from(el.querySelectorAll<HTMLElement>('button:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+    ;(getFocusable()[0] ?? el).focus()
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      const focusable = getFocusable()
+      if (!focusable.length) return
+      const first = focusable[0]; const last = focusable[focusable.length - 1]
+      if (e.shiftKey) { if (document.activeElement === first) { e.preventDefault(); last.focus() } }
+      else { if (document.activeElement === last) { e.preventDefault(); first.focus() } }
+    }
+    el.addEventListener('keydown', onTab)
+    return () => el.removeEventListener('keydown', onTab)
+  }, [])
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') { e.stopPropagation(); onClose() }
+  }
+
   const overlay = (
-    <div className="quiz-overlay" role="dialog" aria-modal="true" aria-label={`Results: ${widget.title}`}>
+    <div ref={overlayRef} className="quiz-overlay" role="dialog" aria-modal="true"
+      aria-label={`Results: ${widget.title}`} onKeyDown={handleKeyDown} tabIndex={-1}>
       <div className="quiz-topbar">
         <div className="quiz-topbar-inner">
           <button className="quiz-close-btn" onClick={onClose} aria-label="Close quiz">
@@ -376,7 +471,8 @@ export function QuizResultsScreen({
         </div>
       </div>
       <div className="quiz-body quiz-body-results">
-        <div className="quiz-score-big">{score}&thinsp;/&thinsp;{total}</div>
+        <div ref={scoreRef} className="quiz-score-big" tabIndex={-1}
+          aria-label={`Score: ${score} out of ${total}`}>{score}&thinsp;/&thinsp;{total}</div>
         <div className="quiz-result-rows">
           {items.map((r) => {
             const isAlmost = (r.kind === 'fill-blank' || r.kind === 'freeform') && !!r.almost
@@ -437,6 +533,8 @@ interface ItemArgs {
   setDraft: (s: string) => void
   onPick: (a: GeneratedQuizItemAnswer) => void
   onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void
+  /** Ref forwarded to the question heading so QuizFullScreen can focus it on advance. */
+  questionHeadingRef?: React.RefObject<HTMLHeadingElement | null>
 }
 
 function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
@@ -448,7 +546,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
     const mcPicked = answered ? (args.picked as Extract<GeneratedQuizItemAnswer, { kind: 'multiple-choice' }>) : null
     return (
       <div className="quiz-mc">
-        <p className="quiz-question">{item.prompt}</p>
+        <p ref={args.questionHeadingRef} className="quiz-question" tabIndex={-1}>{item.prompt}</p>
         <div className={`quiz-options ${useGrid ? 'quiz-options-grid' : 'quiz-options-rows'}`}>
           {item.options.map((opt, i) => {
             let state = ''
@@ -477,7 +575,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
     const parts = item.sentence.split('___')
     return (
       <div className="quiz-fill">
-        <div className="quiz-sentence">
+        <div ref={args.questionHeadingRef as React.RefObject<HTMLDivElement>} className="quiz-sentence" tabIndex={-1}>
           {parts[0]}<span className="quiz-blank">___</span>{parts[1]}
         </div>
         {item.hint && <div className="quiz-hint">{item.hint}</div>}
@@ -517,7 +615,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
     const gpPicked = answered ? (args.picked as Extract<GeneratedQuizItemAnswer, { kind: 'gender-pick' }>) : null
     return (
       <div className="quiz-mc">
-        <p className="quiz-question">Welcher Artikel?</p>
+        <p ref={args.questionHeadingRef} className="quiz-question" tabIndex={-1}>Welcher Artikel?</p>
         <p className="quiz-noun-big">{item.noun}</p>
         <div className="quiz-options quiz-options-grid">
           {(['der', 'die', 'das'] as const).map((article) => {
@@ -546,7 +644,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
   // freeform
   return (
     <div className="quiz-fill">
-      <p className="quiz-question">{item.prompt}</p>
+      <p ref={args.questionHeadingRef} className="quiz-question" tabIndex={-1}>{item.prompt}</p>
       <div className="quiz-input-row">
         <input
           type="text"

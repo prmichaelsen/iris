@@ -4107,6 +4107,10 @@ footer {
 .quiz-close-btn:hover {
   background: var(--hairline);
 }
+.quiz-close-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 .quiz-topbar-title {
   flex: 1;
@@ -4222,6 +4226,10 @@ footer {
 .quiz-opt:disabled {
   cursor: default;
 }
+.quiz-opt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 /* Feedback states */
 .quiz-opt-correct {
@@ -4301,6 +4309,16 @@ footer {
   opacity: 0.45;
   cursor: default;
 }
+.quiz-submit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* aria-live region wrapping the feedback row — no visual style but
+   must be in the DOM before feedback appears so the region is registered. */
+.quiz-feedback-live {
+  display: contents;
+}
 
 /* Feedback row (shown after answering) */
 .quiz-feedback-row {
@@ -4336,6 +4354,10 @@ footer {
 }
 .quiz-weiter:hover {
   opacity: 0.9;
+}
+.quiz-weiter:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Results screen */
@@ -4448,6 +4470,10 @@ footer {
 }
 .quiz-action-ghost:hover {
   background: var(--hairline);
+}
+.quiz-action-ghost:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* ---- Grading overlay ---- */
