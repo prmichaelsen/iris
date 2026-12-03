@@ -199,31 +199,31 @@ export default function BillingPage({ onClose }: BillingPageProps) {
         fontFamily: "Georgia, 'Iowan Old Style', Palatino, serif",
       }}
     >
-      {/* Header */}
-      <header style={{
-        height: 56, flexShrink: 0, display: 'flex', alignItems: 'center',
-        gap: 8, padding: '0 8px', borderBottom: '1px solid rgba(240,235,225,.14)',
-      }}>
-        <button
-          aria-label="Back"
-          onClick={onClose}
-          style={{
-            width: 44, height: 44, display: 'flex', alignItems: 'center',
-            justifyContent: 'center', background: 'none', border: 'none',
-            color: '#f0ebe1', cursor: 'pointer', borderRadius: 8,
-          }}
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
-            strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 6l-6 6 6 6" />
-          </svg>
-        </button>
-        <span style={{ fontSize: 22, fontWeight: 700, fontStyle: 'italic' }}>Billing</span>
+      {/* Header: controls constrained to column width */}
+      <header className="progress-header" style={{ height: 56, borderBottom: '1px solid rgba(240,235,225,.14)' }}>
+        <div className="progress-header-inner">
+          <button
+            aria-label="Back"
+            onClick={onClose}
+            style={{
+              width: 44, height: 44, display: 'flex', alignItems: 'center',
+              justifyContent: 'center', background: 'none', border: 'none',
+              color: '#f0ebe1', cursor: 'pointer', borderRadius: 8,
+            }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
+              strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+          </button>
+          <span style={{ fontSize: 22, fontWeight: 700, fontStyle: 'italic' }}>Billing</span>
+        </div>
       </header>
 
-      {/* Scrollable body */}
-      <main style={{ flexGrow: 1, minHeight: 0, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Scrollable body: content constrained to column width */}
+      <main className="progress-main">
+      <div className="progress-main-inner" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
         {loading && !data && (
           <p style={{ color: '#a39b8e', textAlign: 'center', marginTop: 32 }}>Loading…</p>
@@ -416,6 +416,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
             )}
           </>
         )}
+      </div>
       </main>
     </div>
   )

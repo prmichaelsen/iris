@@ -128,55 +128,61 @@ export default function ProgressPage({ lang, langName, onClose }: ProgressPagePr
   return (
     <div className="progress-page">
       <header className="progress-header">
-        <button className="progress-back" aria-label="Back to chat" onClick={onClose}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 6l-6 6 6 6" />
-          </svg>
-        </button>
-        <span className="progress-title">Progress</span>
-        {langName && <span className="progress-lang-pill">{langName}</span>}
+        <div className="progress-header-inner">
+          <button className="progress-back" aria-label="Back to chat" onClick={onClose}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+          </button>
+          <span className="progress-title">Progress</span>
+          {langName && <span className="progress-lang-pill">{langName}</span>}
+        </div>
       </header>
 
       <nav className="progress-tabs" role="tablist">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            role="tab"
-            aria-selected={tab === t}
-            className={`progress-tab${tab === t ? ' progress-tab-active' : ''}`}
-            onClick={() => setTab(t)}
-          >
-            {tabLabels[t]}
-          </button>
-        ))}
+        <div className="progress-tabs-inner">
+          {tabs.map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={tab === t}
+              className={`progress-tab${tab === t ? ' progress-tab-active' : ''}`}
+              onClick={() => setTab(t)}
+            >
+              {tabLabels[t]}
+            </button>
+          ))}
+        </div>
       </nav>
 
       <main className="progress-main">
-        {loading && (
-          <div className="progress-loading">Loading…</div>
-        )}
-        {!loading && error && (
-          <div className="progress-empty">{error}</div>
-        )}
-        {!loading && !error && data && (
-          <>
-            {tab === 'overview' && <OverviewTab data={data} />}
-            {tab === 'words' && (
-              <WordsTab
-                vocab={data.vocab}
-                wordTab={wordTab}
-                onWordTab={setWordTab}
-              />
-            )}
-            {tab === 'lessons' && data.lessons && (
-              <LessonsTab lessons={data.lessons} />
-            )}
-            {tab === 'world' && data.world && (
-              <WorldTab world={data.world} />
-            )}
-          </>
-        )}
+        <div className="progress-main-inner">
+          {loading && (
+            <div className="progress-loading">Loading…</div>
+          )}
+          {!loading && error && (
+            <div className="progress-empty">{error}</div>
+          )}
+          {!loading && !error && data && (
+            <>
+              {tab === 'overview' && <OverviewTab data={data} />}
+              {tab === 'words' && (
+                <WordsTab
+                  vocab={data.vocab}
+                  wordTab={wordTab}
+                  onWordTab={setWordTab}
+                />
+              )}
+              {tab === 'lessons' && data.lessons && (
+                <LessonsTab lessons={data.lessons} />
+              )}
+              {tab === 'world' && data.world && (
+                <WorldTab world={data.world} />
+              )}
+            </>
+          )}
+        </div>
       </main>
     </div>
   )

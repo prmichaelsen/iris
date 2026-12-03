@@ -8,6 +8,7 @@
   --assistant-bg: #f7f3ea;
   --border: #e5e0d4;
   --hairline: rgba(0,0,0,0.10);
+  --col-max: 720px;
   font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
 }
 
@@ -2556,14 +2557,24 @@ footer {
   overflow: hidden;
 }
 
+/* Outer: full-bleed border; inner: controls constrained to column */
 .progress-header {
+  border-bottom: 1px solid var(--border);
+  min-height: 52px;
+  flex-shrink: 0;
+}
+
+.progress-header-inner {
+  max-width: var(--col-max);
+  margin: 0 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 52px;
   display: flex;
   align-items: center;
   gap: 0.5rem;
   padding: 0.65rem 0.75rem;
-  border-bottom: 1px solid var(--border);
-  min-height: 52px;
-  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .progress-back {
@@ -2601,11 +2612,18 @@ footer {
   font-family: system-ui, sans-serif;
 }
 
+/* Outer: full-bleed border; inner: tab buttons constrained to column */
 .progress-tabs {
-  display: flex;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
   overflow-x: auto;
+}
+
+.progress-tabs-inner {
+  max-width: var(--col-max);
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
 }
 
 .progress-tab {
@@ -2631,8 +2649,15 @@ footer {
 .progress-main {
   flex: 1;
   overflow-y: auto;
-  padding: 0.75rem;
   -webkit-overflow-scrolling: touch;
+}
+
+.progress-main-inner {
+  max-width: var(--col-max);
+  margin: 0 auto;
+  width: 100%;
+  padding: 0.75rem;
+  box-sizing: border-box;
 }
 
 .progress-loading,
@@ -3035,6 +3060,10 @@ footer {
   flex: 1;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  max-width: var(--col-max);
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
 }
 
 /* Letter list */
@@ -4043,14 +4072,23 @@ footer {
 }
 
 /* Top bar: close | title | counter */
+/* Outer: full-bleed border-bottom; inner: controls constrained to column */
 .quiz-topbar {
+  height: 56px;
+  border-bottom: 1px solid var(--hairline);
+  flex-shrink: 0;
+}
+
+.quiz-topbar-inner {
+  max-width: var(--col-max);
+  margin: 0 auto;
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  height: 56px;
   padding: 0 0.75rem 0 0.25rem;
-  border-bottom: 1px solid var(--hairline);
-  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .quiz-close-btn {
@@ -4088,11 +4126,22 @@ footer {
   white-space: nowrap;
 }
 
-/* Thin progress bar */
+/* Thin progress bar — full-bleed background, constrained fill */
 .quiz-progress-bar {
   height: 3px;
   background: var(--hairline);
   flex-shrink: 0;
+  position: relative;
+}
+
+/* Constrain the fill track to the same column as the rest of the UI */
+.quiz-progress-bar-inner {
+  max-width: var(--col-max);
+  margin: 0 auto;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
 }
 
 .quiz-progress-fill {
@@ -4109,7 +4158,7 @@ footer {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  max-width: 540px;
+  max-width: var(--col-max);
   width: 100%;
   margin: 0 auto;
 }
@@ -4120,7 +4169,7 @@ footer {
 
 /* Question text */
 .quiz-question {
-  font-size: 1.1rem;
+  font-size: 1.25rem;
   line-height: 1.5;
   margin: 0;
   color: var(--fg);

@@ -120,14 +120,17 @@ async function executeGenerateQuiz(
   const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
 
   let specs: QuizItemSpec[]
+  let generatedTitle: string | undefined
   try {
-    specs = await generateItems(anthropic, {
+    const result = await generateItems(anthropic, {
       count,
       topicHint,
       cefrLevel,
       conversationDigest,
       studyWords: studyList.map((s) => ({ lemma: s.lemma, gloss: s.gloss })),
     })
+    specs = result.items
+    generatedTitle = result.title
   } catch (err) {
     console.error('[iris] generate_quiz: generation failed:', err)
     return `Quiz generation failed: ${err instanceof Error ? err.message : String(err)}`
@@ -153,10 +156,12 @@ async function executeGenerateQuiz(
 
   const widgetId = newId()
   const items: GeneratedQuizItem[] = validated.map(redactItem)
+  // Prefer the model-generated title; fall back to topicHint; last resort: level.
+  const widgetTitle = generatedTitle || (topicHint ? `Quiz: ${topicHint}` : `Quiz (${cefrLevel})`)
   const widget: GeneratedQuizWidget = {
     type: 'generated-quiz',
     widget_id: widgetId,
-    title: topicHint ? `Quiz: ${topicHint}` : `Quiz (${cefrLevel})`,
+    title: widgetTitle,
     items,
     cefr_level: cefrLevel,
   }
@@ -259,9 +264,15 @@ interface GenerateOpts {
 }
 
 const SYSTEM_PROMPT = `You are an expert German tutor authoring a short ad-hoc quiz for a learner.
-Output ONLY valid JSON — an array of quiz items. No prose, no markdown fences.
+Output ONLY valid JSON — an object with a "title" and an "items" array. No prose, no markdown fences.
 
-Each item must have one of these shapes:
+The object shape:
+  {
+    "title": "<2-5 word descriptive name for this quiz, e.g. 'Bakery Vocabulary', 'Past Tense Verbs', 'Café Ordering'>. Never use 'Quiz' as the title or include the CEFR level in it.",
+    "items": [ ... ]
+  }
+
+Each item in the items array must have one of these shapes:
 
   { "kind": "multiple-choice", "prompt": "<question in English or German>",
     "options": ["<opt1>", "<opt2>", "<opt3>", "<opt4>"], "correct_index": <0-3>,
@@ -299,7 +310,7 @@ Rules:
 async function generateItems(
   anthropic: Anthropic,
   opts: GenerateOpts,
-): Promise<QuizItemSpec[]> {
+): Promise<{ title: string | undefined; items: QuizItemSpec[] }> {
   const studyBlock =
     opts.studyWords.length > 0
       ? `\nThe learner has these words on their study list (prefer drawing from these when relevant):\n${opts.studyWords
@@ -318,7 +329,7 @@ Recent conversation between the tutor and learner:
 ${opts.conversationDigest || '(none yet — make a general A2 mixed quiz)'}
 ${studyBlock}
 
-Return JSON array only.`
+Return JSON object only.`
 
   const response = await anthropic.messages.create({
     model: 'claude-haiku-4-5',
@@ -345,16 +356,26 @@ Return JSON array only.`
   } catch {
     throw new Error(`generator returned non-JSON: ${text.slice(0, 120)}`)
   }
-  if (!Array.isArray(parsed)) {
-    throw new Error('generator did not return an array')
+
+  // Accept both new object format { title, items } and legacy array format.
+  let rawItems: unknown[]
+  let generatedTitle: string | undefined
+  if (Array.isArray(parsed)) {
+    rawItems = parsed
+  } else if (parsed && typeof parsed === 'object' && Array.isArray((parsed as Record<string, unknown>).items)) {
+    const obj = parsed as Record<string, unknown>
+    rawItems = obj.items as unknown[]
+    generatedTitle = typeof obj.title === 'string' ? obj.title.trim() : undefined
+  } else {
+    throw new Error('generator did not return an array or {title, items} object')
   }
 
   const specs: QuizItemSpec[] = []
-  for (const raw of parsed) {
+  for (const raw of rawItems) {
     const spec = parseItem(raw)
     if (spec) specs.push(spec)
   }
-  return specs.slice(0, opts.count)
+  return { title: generatedTitle, items: specs.slice(0, opts.count) }
 }
 
 function parseItem(raw: unknown): QuizItemSpec | null {

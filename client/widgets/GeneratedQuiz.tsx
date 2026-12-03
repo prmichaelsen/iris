@@ -230,22 +230,26 @@ export function QuizFullScreen({
 
   const overlay = (
     <div className="quiz-overlay" role="dialog" aria-modal="true" aria-label={widget.title}>
-      {/* Top bar */}
+      {/* Top bar: controls constrained to column width */}
       <div className="quiz-topbar">
-        <button
-          className="quiz-close-btn"
-          onClick={handleClose}
-          aria-label="Close quiz"
-        >
-          <IconClose />
-        </button>
-        <span className="quiz-topbar-title" title={widget.title}>{shortTitle(widget.title)}</span>
-        <span className="quiz-topbar-counter">{index + 1}&thinsp;/&thinsp;{total}</span>
+        <div className="quiz-topbar-inner">
+          <button
+            className="quiz-close-btn"
+            onClick={handleClose}
+            aria-label="Close quiz"
+          >
+            <IconClose />
+          </button>
+          <span className="quiz-topbar-title" title={widget.title}>{shortTitle(widget.title)}</span>
+          <span className="quiz-topbar-counter">{index + 1}&thinsp;/&thinsp;{total}</span>
+        </div>
       </div>
 
-      {/* Progress bar */}
+      {/* Progress bar: fill constrained to column width */}
       <div className="quiz-progress-bar" role="progressbar" aria-valuenow={index + 1} aria-valuemax={total}>
-        <div className="quiz-progress-fill" style={{ width: `${progressPct}%` }} />
+        <div className="quiz-progress-bar-inner">
+          <div className="quiz-progress-fill" style={{ width: `${progressPct}%` }} />
+        </div>
       </div>
 
       {/* Content area */}
@@ -295,14 +299,18 @@ export function QuizResultsScreen({
   const overlay = (
     <div className="quiz-overlay" role="dialog" aria-modal="true" aria-label={`Results: ${widget.title}`}>
       <div className="quiz-topbar">
-        <button className="quiz-close-btn" onClick={onClose} aria-label="Close quiz">
-          <IconClose />
-        </button>
-        <span className="quiz-topbar-title" title={widget.title}>{shortTitle(widget.title)}</span>
-        <span className="quiz-topbar-counter">done</span>
+        <div className="quiz-topbar-inner">
+          <button className="quiz-close-btn" onClick={onClose} aria-label="Close quiz">
+            <IconClose />
+          </button>
+          <span className="quiz-topbar-title" title={widget.title}>{shortTitle(widget.title)}</span>
+          <span className="quiz-topbar-counter">done</span>
+        </div>
       </div>
       <div className="quiz-progress-bar">
-        <div className="quiz-progress-fill" style={{ width: '100%' }} />
+        <div className="quiz-progress-bar-inner">
+          <div className="quiz-progress-fill" style={{ width: '100%' }} />
+        </div>
       </div>
       <div className="quiz-body quiz-body-results">
         <div className="quiz-score-big">{score}&thinsp;/&thinsp;{total}</div>

@@ -130,23 +130,25 @@ export default function LettersPage({ onClose }: LettersPageProps) {
     return (
       <div className="letters-page">
         <header className="progress-header">
-          <button
-            className="progress-back"
-            aria-label="Back to letters"
-            onClick={() => { setSelected(null); setDetail(null) }}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M15 6l-6 6 6 6" />
-            </svg>
-          </button>
-          <span className="progress-title">Letters</span>
-          <button className="letters-close-btn" aria-label="Close letters" onClick={onClose}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-              <path d="M18 6L6 18M6 6l12 12" />
-            </svg>
-          </button>
+          <div className="progress-header-inner">
+            <button
+              className="progress-back"
+              aria-label="Back to letters"
+              onClick={() => { setSelected(null); setDetail(null) }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 6l-6 6 6 6" />
+              </svg>
+            </button>
+            <span className="progress-title">Letters</span>
+            <button className="letters-close-btn" aria-label="Close letters" onClick={onClose}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
         </header>
 
         <main className="letters-detail-main">
@@ -214,13 +216,15 @@ export default function LettersPage({ onClose }: LettersPageProps) {
   return (
     <div className="letters-page">
       <header className="progress-header">
-        <button className="progress-back" aria-label="Back to chat" onClick={onClose}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M15 6l-6 6 6 6" />
-          </svg>
-        </button>
-        <span className="progress-title">Letters</span>
+        <div className="progress-header-inner">
+          <button className="progress-back" aria-label="Back to chat" onClick={onClose}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+          </button>
+          <span className="progress-title">Letters</span>
+        </div>
       </header>
 
       <main className="letters-main">
