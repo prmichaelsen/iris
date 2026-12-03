@@ -5,6 +5,81 @@ import type {
   FlashcardMatchingCardResult,
 } from '../shared/types/widgets'
 
+function IconCheck() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z"
+        fill="#7fa86a"
+        stroke="#7fa86a"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+        transform="skewX(-6) translate(1.5 0)"
+      />
+    </svg>
+  )
+}
+
+function IconX() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M5.2 5.8c4.6 3.4 8.9 7.6 13.4 13.1-.2.6-.7.9-1.3.8C13.1 14.9 9.3 11 4.6 7c-.2-.6.1-1.1.6-1.2z"
+        fill="#d07a55"
+        stroke="#d07a55"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+        transform="skewX(-8) translate(1.5 0)"
+      />
+      <path
+        d="M18.6 4.6c-4.1 4.6-8.4 9.4-12.6 14.6-.6 0-1-.4-1-1 3.9-5.4 8-10.4 12.3-14.8.6-.2 1.2.4 1.3 1.2z"
+        fill="#d07a55"
+        stroke="#d07a55"
+        strokeWidth="1.3"
+        strokeLinejoin="round"
+        transform="skewX(-8) translate(1.5 0)"
+      />
+    </svg>
+  )
+}
+
+function IconArrowRight() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#a39b8e"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  )
+}
+
+function IconRotateCcw() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+    </svg>
+  )
+}
+
 interface ActiveProps {
   widget: FlashcardMatchingWidget
   onSubmit: (answers: FlashcardMatchingAnswer[]) => void
@@ -25,7 +100,6 @@ export function FlashcardActive({ widget, onSubmit }: ActiveProps) {
     setAnswers(next)
 
     if (isLast) {
-      // Auto-submit after brief delay so user sees their pick
       setTimeout(() => {
         onSubmit(
           widget.cards.map((c) => ({
@@ -42,20 +116,33 @@ export function FlashcardActive({ widget, onSubmit }: ActiveProps) {
   if (!card) return null
 
   return (
-    <div className="fc-widget">
-      <div className="fc-progress">{currentIndex + 1} / {widget.cards.length}</div>
+    <div className="fc-widget" role="region" aria-label={`Flashcard ${currentIndex + 1} of ${widget.cards.length}`}>
+      <div className="fc-header">
+        <span className="fc-header-title">Flashcards</span>
+        <span className="fc-header-counter" aria-live="polite">
+          {currentIndex + 1} / {widget.cards.length}
+        </span>
+      </div>
       <div className="fc-word">{card.word}</div>
-      <div className="fc-options">
-        {card.options.map((opt, i) => (
-          <button
-            key={i}
-            className={`fc-option ${selected === i ? 'fc-option-selected' : ''}`}
-            onClick={() => selectOption(i)}
-            disabled={selected !== undefined}
-          >
-            {opt}
-          </button>
-        ))}
+      <div className="fc-options" role="group" aria-label="Answer options">
+        {card.options.map((opt, i) => {
+          let cls = 'fc-option'
+          if (selected !== undefined) {
+            if (i === card.correct_index) cls += ' fc-option-correct'
+            else if (i === selected) cls += ' fc-option-wrong'
+          }
+          return (
+            <button
+              key={i}
+              className={cls}
+              onClick={() => selectOption(i)}
+              disabled={selected !== undefined}
+              aria-pressed={selected === i}
+            >
+              {opt}
+            </button>
+          )
+        })}
       </div>
     </div>
   )
@@ -71,27 +158,52 @@ interface ResultProps {
 
 export function FlashcardResult({ widget, cards, score, total, onRetake }: ResultProps) {
   return (
-    <div className="fc-widget fc-result">
-      <div className="fc-score">
-        {score} / {total}
-        <span className="fc-score-label">correct</span>
+    <div className="fc-widget fc-result" role="region" aria-label="Flashcard results">
+      <div className="fc-score-wrap">
+        <span className="fc-score-big">{score} / {total}</span>
+        <span className="fc-score-sub">correct</span>
       </div>
-      <div className="fc-result-cards">
-        {cards.map((card) => (
-          <div key={card.card_id} className={`fc-result-card ${card.correct ? 'fc-correct' : 'fc-incorrect'}`}>
-            <span className="fc-result-mark">{card.correct ? '✓' : '✗'}</span>
-            <span className="fc-result-word">{card.word}</span>
-            <span className="fc-result-answer">
-              {card.correct
-                ? card.correct_answer
-                : `${widget.cards.find((c) => c.card_id === card.card_id)?.options[card.selected_index] ?? '?'} → ${card.correct_answer}`
-              }
-            </span>
-          </div>
-        ))}
+      <div className="fc-result-rows">
+        {cards.map((card) => {
+          const selectedOption =
+            widget.cards.find((c) => c.card_id === card.card_id)
+              ?.options[card.selected_index] ?? '?'
+          return (
+            <div
+              key={card.card_id}
+              className={`fc-result-row ${card.correct ? 'fc-result-row-ok' : 'fc-result-row-wrong'}`}
+            >
+              <div className="fc-ic-wrap" aria-hidden="true">
+                {card.correct ? <IconCheck /> : <IconX />}
+              </div>
+              <div className="fc-rt">
+                {card.correct ? (
+                  <div className="fc-row-line">
+                    <span className="fc-result-word">{card.word}</span>
+                    <span className="fc-result-meaning">{card.correct_answer}</span>
+                  </div>
+                ) : (
+                  <>
+                    <span className="fc-result-word">{card.word}</span>
+                    <div className="fc-result-answer-row">
+                      <span className="fc-result-yours">{selectedOption}</span>
+                      <IconArrowRight />
+                      <span className="fc-result-correct">{card.correct_answer}</span>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )
+        })}
       </div>
       {onRetake && (
-        <button className="fc-retake" onClick={onRetake}>retake</button>
+        <div className="fc-actions">
+          <button className="fc-btn-retake" onClick={onRetake}>
+            <IconRotateCcw />
+            Take again
+          </button>
+        </div>
       )}
     </div>
   )

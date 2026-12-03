@@ -776,30 +776,46 @@ footer {
   50% { box-shadow: 0 0 0 12px rgba(185, 74, 58, 0); }
 }
 
-/* ---- Flashcard Widget ---- */
+/* ---- Flashcard Widget (v2: full-width bubble) ---- */
 
+/*
+ * When the assistant turn contains a flashcard widget, flatten the
+ * .turn visual so the widget itself becomes the visible bubble.
+ * :has() supported: Chrome 105+, Safari 15.4+, Firefox 121+.
+ */
+.turn.turn-assistant:has(.fc-widget),
+.turn.turn-assistant:has(.fcf-widget) {
+  max-width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+/* The widget IS the bubble — rounded corners (flash cards should be ROUND) */
 .fc-widget {
   background: var(--assistant-bg);
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: 0.875rem;
   padding: 1.25rem;
-  margin-bottom: 0.75rem;
-  max-width: 85%;
+  width: 100%;
+  box-sizing: border-box;
 }
 
-.fc-progress {
-  font-size: 0.75rem;
-  color: var(--muted);
-  text-align: center;
+.fc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 0.5rem;
-  letter-spacing: 0.1em;
+  font-size: 0.8rem;
+  color: var(--muted);
+  letter-spacing: 0.08em;
 }
 
 .fc-word {
-  font-size: 1.5rem;
+  font-size: 1.75rem;
   font-style: italic;
   text-align: center;
-  padding: 1rem 0;
+  padding: 1.25rem 0 0.75rem;
   line-height: 1.3;
 }
 
@@ -820,6 +836,7 @@ footer {
   color: var(--fg);
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
+  min-height: 46px;
 }
 
 .fc-option:hover:not(:disabled) {
@@ -829,103 +846,141 @@ footer {
 
 .fc-option:disabled {
   cursor: default;
-  opacity: 0.7;
 }
 
-.fc-option-selected {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: white;
+.fc-option-correct {
+  border-color: #7fa86a !important;
+  background: rgba(127, 168, 106, 0.15) !important;
+  color: #7fa86a !important;
 }
 
-/* ---- Flashcard Result ---- */
+.fc-option-wrong {
+  border-color: #d07a55 !important;
+  background: rgba(208, 122, 85, 0.1) !important;
+  color: #d07a55 !important;
+  opacity: 0.75;
+}
 
-.fc-result {
+/* ---- Flashcard Result (v2) ---- */
+
+.fc-score-wrap {
   text-align: center;
+  padding: 0.25rem 0 0.75rem;
 }
 
-.fc-score {
+.fc-score-big {
+  display: block;
   font-size: 2rem;
   font-style: italic;
-  margin-bottom: 0.25rem;
 }
 
-.fc-score-label {
+.fc-score-sub {
   display: block;
   font-size: 0.8rem;
   color: var(--muted);
-  font-style: normal;
-  text-transform: lowercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
 }
 
-.fc-result-cards {
+.fc-result-rows {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  margin: 1rem 0;
-  text-align: left;
+  gap: 0.5rem;
 }
 
-.fc-result-card {
+.fc-result-row {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.625rem;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.fc-result-row-ok {
+  background: rgba(127, 168, 106, 0.1);
+  align-items: center;
+}
+
+.fc-result-row-wrong {
+  background: rgba(190, 90, 55, 0.07);
+}
+
+.fc-ic-wrap {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+  display: flex;
+}
+
+.fc-result-row-ok .fc-ic-wrap {
+  margin-top: 0;
+}
+
+.fc-rt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.fc-row-line {
   display: flex;
   align-items: baseline;
-  gap: 0.5rem;
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.35rem;
-  font-size: 0.9rem;
-}
-
-.fc-correct {
-  background: rgba(34, 139, 34, 0.08);
-}
-
-.fc-incorrect {
-  background: rgba(185, 74, 58, 0.08);
-}
-
-.fc-result-mark {
-  font-size: 0.8rem;
-  flex-shrink: 0;
-  width: 1rem;
-}
-
-.fc-correct .fc-result-mark {
-  color: forestgreen;
-}
-
-.fc-incorrect .fc-result-mark {
-  color: var(--accent);
+  gap: 0.625rem;
+  flex-wrap: wrap;
 }
 
 .fc-result-word {
   font-style: italic;
-  flex-shrink: 0;
-  min-width: 0;
+  font-size: 1.125rem;
 }
 
-.fc-result-answer {
+.fc-result-meaning {
   color: var(--muted);
-  font-size: 0.8rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 0.95rem;
 }
 
-.fc-retake {
-  padding: 0.5rem 1.25rem;
-  font-family: inherit;
-  font-size: 0.85rem;
+.fc-result-answer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 1rem;
+}
+
+.fc-result-yours {
+  color: #d07a55;
   font-style: italic;
-  border: 1px solid var(--border);
+}
+
+.fc-result-correct {
+  color: #7fa86a;
+  font-style: italic;
+}
+
+.fc-actions {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.75rem;
+}
+
+.fc-btn-retake {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 44px;
+  padding: 0 1.125rem;
   border-radius: 999px;
+  border: 1px solid var(--border);
   background: transparent;
   color: var(--fg);
+  font-family: inherit;
+  font-size: 1rem;
+  font-style: italic;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 }
 
-.fc-retake:hover {
+.fc-btn-retake:hover {
   border-color: var(--accent);
   background: var(--user-bg);
 }
@@ -1079,11 +1134,6 @@ footer {
 }
 
 .gp-retake:hover {
-  border-color: var(--accent);
-  background: var(--user-bg);
-}
-
-.fc-retake:hover {
   border-color: var(--accent);
   background: var(--user-bg);
 }
@@ -1485,36 +1535,56 @@ footer {
   background: var(--user-bg);
 }
 
-/* ---- Flashcard Freeform Widget ---- */
+/* ---- Flashcard Freeform Widget (v2: full-width bubble) ---- */
+/* .turn `:has(.fcf-widget)` rule lives in the fc-widget section above */
 
 .fcf-widget {
   background: var(--assistant-bg);
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: 0.875rem;
   padding: 1.25rem;
-  margin-bottom: 0.75rem;
-  max-width: 85%;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.fcf-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  letter-spacing: 0.08em;
 }
 
 .fcf-word {
-  font-size: 1.5rem;
+  font-size: 1.75rem;
   font-style: italic;
   text-align: center;
-  padding: 1rem 0;
+  padding: 1.25rem 0 0.5rem;
   line-height: 1.3;
 }
 
-.fcf-input-container {
-  margin: 1rem 0;
+.fcf-hint {
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.95rem;
+  margin-bottom: 1rem;
+}
+
+.fcf-inp {
+  display: flex;
+  gap: 0.5rem;
 }
 
 .fcf-input {
-  width: 100%;
-  padding: 0.75rem 1rem;
-  font-size: 1rem;
+  flex: 1;
+  height: 48px;
+  padding: 0 0.75rem;
+  font-size: 1.0625rem;
   font-family: inherit;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: 0.625rem;
   background: var(--bg);
   color: var(--fg);
   transition: border-color 0.15s;
@@ -1530,149 +1600,156 @@ footer {
   cursor: not-allowed;
 }
 
-.fcf-buttons {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.fcf-pass {
-  flex: 1;
-  padding: 0.75rem 1rem;
-  font-family: inherit;
-  font-size: 0.9rem;
-  font-style: italic;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
-}
-
-.fcf-pass:hover:not(:disabled) {
-  color: var(--fg);
-  border-color: var(--fg);
-}
-
-.fcf-pass:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.fcf-submit {
-  flex: 2;
-  padding: 0.75rem 1rem;
+.fcf-go {
+  height: 48px;
+  padding: 0 1.125rem;
+  border: none;
+  border-radius: 0.625rem;
+  background: var(--accent);
+  color: #fbf6ee;
   font-family: inherit;
   font-size: 1rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--accent);
-  color: white;
   cursor: pointer;
   transition: opacity 0.15s;
+  white-space: nowrap;
 }
 
-.fcf-submit:hover:not(:disabled) {
+.fcf-go:hover:not(:disabled) {
   opacity: 0.9;
 }
 
-.fcf-submit:disabled {
+.fcf-go:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-/* ---- Flashcard Freeform Result ---- */
+/* ---- Flashcard Freeform Result (v2) ---- */
 
-.fcf-result {
+.fcf-score-wrap {
   text-align: center;
+  padding: 0.25rem 0 0.75rem;
 }
 
-.fcf-result-header {
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  margin-bottom: 1rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-}
-
-.fcf-correct {
-  background: rgba(34, 139, 34, 0.08);
-}
-
-.fcf-incorrect {
-  background: rgba(185, 74, 58, 0.08);
-}
-
-.fcf-result-mark {
-  font-size: 1.5rem;
-}
-
-.fcf-correct .fcf-result-mark {
-  color: forestgreen;
-}
-
-.fcf-incorrect .fcf-result-mark {
-  color: var(--accent);
-}
-
-.fcf-result-word {
-  font-size: 1.25rem;
+.fcf-score-big {
+  display: block;
+  font-size: 2rem;
   font-style: italic;
 }
 
-.fcf-result-details {
-  text-align: left;
-  margin: 1rem 0;
+.fcf-score-sub {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+
+.fcf-result-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .fcf-result-row {
   display: flex;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.625rem;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.fcf-result-row-ok {
+  background: rgba(127, 168, 106, 0.1);
+  align-items: center;
+}
+
+.fcf-result-row-wrong {
+  background: rgba(190, 90, 55, 0.07);
+}
+
+.fcf-ic-wrap {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+  display: flex;
+}
+
+.fcf-result-row-ok .fcf-ic-wrap {
+  margin-top: 0;
+}
+
+.fcf-rt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.fcf-row-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+}
+
+.fcf-result-word {
+  font-style: italic;
+  font-size: 1.125rem;
+}
+
+.fcf-result-meaning {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.fcf-result-answer-row {
+  display: flex;
+  align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+  font-size: 1rem;
 }
 
-.fcf-result-row:last-child {
-  border-bottom: none;
+.fcf-result-yours {
+  color: #d07a55;
+  font-style: italic;
 }
 
-.fcf-result-label {
-  font-weight: 600;
-  min-width: 120px;
+.fcf-result-correct {
+  color: #7fa86a;
+  font-style: italic;
 }
 
-.fcf-result-value {
-  color: var(--muted);
-}
-
-.fcf-result-explanation {
-  padding: 0.75rem;
-  margin-top: 0.5rem;
-  background: rgba(199, 93, 58, 0.05);
-  border-left: 3px solid var(--accent);
-  border-radius: 0.25rem;
+.fcf-explanation {
   font-size: 0.9rem;
-  font-style: italic;
   color: var(--muted);
+  font-style: italic;
+  margin-top: 0.1rem;
 }
 
-.fcf-retake {
-  padding: 0.5rem 1.25rem;
-  font-family: inherit;
-  font-size: 0.85rem;
-  font-style: italic;
-  border: 1px solid var(--border);
+.fcf-actions {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.75rem;
+}
+
+.fcf-btn-retake {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 44px;
+  padding: 0 1.125rem;
   border-radius: 999px;
+  border: 1px solid var(--border);
   background: transparent;
   color: var(--fg);
+  font-family: inherit;
+  font-size: 1rem;
+  font-style: italic;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
-  margin-top: 1rem;
 }
 
-.fcf-retake:hover {
+.fcf-btn-retake:hover {
   border-color: var(--accent);
   background: var(--user-bg);
 }
