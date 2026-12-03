@@ -157,7 +157,12 @@ header.app-header {
 
 .more-menu-signout {
   color: var(--muted);
-  border-top: 1px solid var(--border);
+}
+
+.more-menu-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 2px 0;
 }
 
 /* Change language bottom sheet */

@@ -10,6 +10,7 @@ import { FillBlankActive, FillBlankResult } from './widgets/FillBlank'
 import { GeneratedQuizActive, GeneratedQuizResult } from './widgets/GeneratedQuiz'
 import TimerCountdown from './TimerCountdown'
 import { WordHoverText } from './WordHoverText'
+import BillingPage from './BillingPage'
 import type { AuthUser } from './AuthGate'
 import type {
   FlashcardMatchingWidget,
@@ -64,8 +65,9 @@ export default function App({ user, signOut }: AppProps) {
   const [playingTurnIndex, setPlayingTurnIndex] = useState<number | null>(null)
   const playbackRef = useRef<PlaybackHandle | null>(null)
 
-  // Header menu + language sheet
+  // Header menu + language sheet + billing page
   const [menuOpen, setMenuOpen] = useState(false)
+  const [billingOpen, setBillingOpen] = useState(false)
   const [langSheetOpen, setLangSheetOpen] = useState(false)
   const [langSheetQuery, setLangSheetQuery] = useState('')
   const [langSheetSelection, setLangSheetSelection] = useState<string | null>(null)
@@ -267,6 +269,9 @@ export default function App({ user, signOut }: AppProps) {
           setLiveStarting(false)
           setLiveActive(false)
           setLiveCaption('')
+        } else if (msg.type === 'billing_blocked') {
+          setError("You've run out of credits. Visit Billing to top up.")
+          setStatus('idle')
         } else if (msg.type === 'error') {
           setError(msg.message)
           setStatus('idle')
@@ -566,6 +571,18 @@ export default function App({ user, signOut }: AppProps) {
               <span className="more-menu-label">SIGNED IN AS</span>
               <span className="more-menu-user">{user.email}</span>
             </div>
+            <button
+              className="more-menu-item"
+              onClick={() => { setMenuOpen(false); setBillingOpen(true) }}
+              data-testid="billing-btn"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="2" y="5" width="20" height="14" rx="2" />
+                <path d="M2 10h20" />
+              </svg>
+              Billing
+            </button>
+            <div className="more-menu-divider" />
             <button
               className="more-menu-item"
               onClick={openLangSheet}
@@ -995,6 +1012,10 @@ export default function App({ user, signOut }: AppProps) {
             </div>
           </div>
         </div>
+      )}
+
+      {billingOpen && (
+        <BillingPage onClose={() => setBillingOpen(false)} />
       )}
     </main>
   )
