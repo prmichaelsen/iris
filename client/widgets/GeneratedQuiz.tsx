@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import type {
   GeneratedQuizWidget,
   GeneratedQuizItem,
@@ -6,39 +7,172 @@ import type {
   GeneratedQuizItemResult,
 } from '../../shared/types/widgets'
 
-interface ActiveProps {
-  widget: GeneratedQuizWidget
-  onSubmit: (answers: GeneratedQuizItemAnswer[]) => void
+// ---- Icons ----
+
+function IconClose() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M18 6 6 18M6 6l12 12"/>
+    </svg>
+  )
 }
 
-export function GeneratedQuizActive({ widget, onSubmit }: ActiveProps) {
-  const [index, setIndex] = useState(0)
-  const [answers, setAnswers] = useState<Map<string, GeneratedQuizItemAnswer>>(
-    new Map(),
+function IconListChecks() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <line x1="10" y1="6" x2="21" y2="6"/>
+      <line x1="10" y1="12" x2="21" y2="12"/>
+      <line x1="10" y1="18" x2="21" y2="18"/>
+      <polyline points="3 6 4 7 6 5"/>
+      <polyline points="3 12 4 13 6 11"/>
+      <polyline points="3 18 4 19 6 17"/>
+    </svg>
   )
+}
+
+function IconCheck() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7f9a6a"
+      strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 6 9 17l-5-5"/>
+    </svg>
+  )
+}
+
+function IconX() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c75d3a"
+      strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <path d="M18 6 6 18M6 6l12 12"/>
+    </svg>
+  )
+}
+
+// ---- Persistence ----
+
+function saveProgress(widgetId: string, index: number): void {
+  try {
+    const key = `quiz-progress-${widgetId}`
+    localStorage.setItem(key, String(index))
+  } catch { /* ignore */ }
+}
+
+export function loadProgress(widgetId: string): number {
+  try {
+    const key = `quiz-progress-${widgetId}`
+    const val = localStorage.getItem(key)
+    if (val !== null) return Math.max(0, parseInt(val, 10))
+  } catch { /* ignore */ }
+  return 0
+}
+
+function clearProgress(widgetId: string): void {
+  try {
+    localStorage.removeItem(`quiz-progress-${widgetId}`)
+  } catch { /* ignore */ }
+}
+
+// ---- Quiz Chat Entry ----
+
+/** Compact inline entry that lives in the chat flow after Iris's line. */
+export function QuizChatEntry({
+  widget,
+  result,
+  currentIndex,
+  onOpen,
+}: {
+  widget: GeneratedQuizWidget
+  result?: { score: number; total: number } | null
+  currentIndex: number
+  onOpen: () => void
+}) {
+  const total = widget.items.length
+
+  let statusText: string
+  if (result) {
+    statusText = `${result.score} / ${result.total} correct`
+  } else {
+    statusText = `${total} questions · in progress, ${currentIndex + 1} of ${total}`
+  }
+
+  return (
+    <button className="quiz-entry" onClick={onOpen} aria-label={`Open quiz: ${widget.title}`}>
+      <span className="quiz-entry-icon" aria-hidden="true">
+        <IconListChecks />
+      </span>
+      <span className="quiz-entry-body">
+        <span className="quiz-entry-title">{widget.title}</span>
+        <span className="quiz-entry-status">{statusText}</span>
+      </span>
+      <span className="quiz-entry-open">{result ? 'review' : 'open'}</span>
+    </button>
+  )
+}
+
+// ---- Full-Screen Quiz ----
+
+interface QuizFullScreenProps {
+  widget: GeneratedQuizWidget
+  initialIndex: number
+  onComplete: (answers: GeneratedQuizItemAnswer[]) => void
+  onClose: (currentIndex: number) => void
+}
+
+export function QuizFullScreen({
+  widget,
+  initialIndex,
+  onComplete,
+  onClose,
+}: QuizFullScreenProps) {
+  const [index, setIndex] = useState(initialIndex)
+  const [answers, setAnswers] = useState<Map<string, GeneratedQuizItemAnswer>>(new Map())
+  // Per-item picked state (which option the user tapped)
+  const [picked, setPicked] = useState<GeneratedQuizItemAnswer | null>(null)
   const [draft, setDraft] = useState('')
 
   const item = widget.items[index]
-  const isLast = index === widget.items.length - 1
-  const submitted = answers.has(item?.item_id)
+  const total = widget.items.length
+  const isLast = index === total - 1
 
-  const advance = (next: Map<string, GeneratedQuizItemAnswer>) => {
-    if (isLast) {
-      const ordered = widget.items
-        .map((it) => next.get(it.item_id))
-        .filter((a): a is GeneratedQuizItemAnswer => Boolean(a))
-      setTimeout(() => onSubmit(ordered), 250)
-    } else {
-      setDraft('')
-      setTimeout(() => setIndex((i) => i + 1), 250)
-    }
+  // Persist progress when index changes
+  useEffect(() => {
+    saveProgress(widget.widget_id, index)
+  }, [widget.widget_id, index])
+
+  // Lock body scroll while overlay is open
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [])
+
+  const handleClose = () => {
+    onClose(index)
   }
 
-  const recordAnswer = (a: GeneratedQuizItemAnswer) => {
+  const recordAndAdvance = (a: GeneratedQuizItemAnswer) => {
     const next = new Map(answers)
     next.set(a.item_id, a)
     setAnswers(next)
-    advance(next)
+    setPicked(a)
+    // Auto-advance is triggered by the "weiter" button (or for text, the submit button)
+    // so we just set the picked state here and wait for the user to tap weiter.
+  }
+
+  const advance = () => {
+    setPicked(null)
+    setDraft('')
+    if (isLast) {
+      clearProgress(widget.widget_id)
+      const ordered = widget.items
+        .map((it) => answers.get(it.item_id))
+        .filter((a): a is GeneratedQuizItemAnswer => Boolean(a))
+      onComplete(ordered)
+    } else {
+      setIndex((i) => i + 1)
+    }
   }
 
   const submitText = (kind: 'fill-blank' | 'freeform') => {
@@ -49,278 +183,323 @@ export function GeneratedQuizActive({ widget, onSubmit }: ActiveProps) {
       kind === 'fill-blank'
         ? { item_id: item.item_id, kind: 'fill-blank', typed_answer: text }
         : { item_id: item.item_id, kind: 'freeform', typed_answer: text }
-    recordAnswer(a)
+    recordAndAdvance(a)
   }
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter') return
-    if (item.kind === 'fill-blank') {
-      e.preventDefault()
-      submitText('fill-blank')
-    } else if (item.kind === 'freeform') {
-      e.preventDefault()
-      submitText('freeform')
-    }
+    if (picked) return // already answered, let enter do nothing (use weiter button)
+    if (item.kind === 'fill-blank') { e.preventDefault(); submitText('fill-blank') }
+    else if (item.kind === 'freeform') { e.preventDefault(); submitText('freeform') }
   }
 
   if (!item) return null
 
-  return (
-    <div className="gq-widget">
-      <div className="gq-header">
-        <div className="gq-title">{widget.title}</div>
-        <div className="gq-progress">
-          {index + 1} / {widget.items.length}
-        </div>
-      </div>
+  const progressPct = ((index) / total) * 100
 
-      {renderItem(item, {
-        submitted,
-        draft,
-        setDraft,
-        onPick: recordAnswer,
-        onKeyDown,
-        onSubmitText: submitText,
-      })}
-    </div>
-  )
-}
-
-interface ItemRenderArgs {
-  submitted: boolean
-  draft: string
-  setDraft: (s: string) => void
-  onPick: (a: GeneratedQuizItemAnswer) => void
-  onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void
-  onSubmitText: (kind: 'fill-blank' | 'freeform') => void
-}
-
-function renderItem(item: GeneratedQuizItem, args: ItemRenderArgs) {
-  if (item.kind === 'multiple-choice') {
-    return (
-      <>
-        <div className="gq-prompt">{item.prompt}</div>
-        <div className="gq-options">
-          {item.options.map((opt, i) => (
-            <button
-              key={i}
-              className="gq-option"
-              disabled={args.submitted}
-              onClick={() =>
-                args.onPick({
-                  item_id: item.item_id,
-                  kind: 'multiple-choice',
-                  selected_index: i,
-                })
-              }
-            >
-              {opt}
-            </button>
-          ))}
-        </div>
-      </>
-    )
-  }
-  if (item.kind === 'fill-blank') {
-    const parts = item.sentence.split('___')
-    return (
-      <>
-        <div className="gq-sentence">
-          {parts[0]}
-          <span className="gq-blank">___</span>
-          {parts[1]}
-        </div>
-        {item.hint && <div className="gq-hint">{item.hint}</div>}
-        <div className="gq-input-row">
-          <input
-            type="text"
-            className="gq-input"
-            value={args.draft}
-            disabled={args.submitted}
-            onChange={(e) => args.setDraft(e.target.value)}
-            onKeyDown={args.onKeyDown}
-            placeholder="Type the missing word…"
-            autoFocus
-          />
-          <button
-            className="gq-submit"
-            disabled={args.submitted || !args.draft.trim()}
-            onClick={() => args.onSubmitText('fill-blank')}
-          >
-            next
-          </button>
-        </div>
-      </>
-    )
-  }
-  if (item.kind === 'gender-pick') {
-    return (
-      <>
-        <div className="gq-prompt">Welcher Artikel?</div>
-        <div className="gq-noun">{item.noun}</div>
-        <div className="gq-options gq-options-articles">
-          {(['der', 'die', 'das'] as const).map((article) => (
-            <button
-              key={article}
-              className="gq-option"
-              disabled={args.submitted}
-              onClick={() =>
-                args.onPick({
-                  item_id: item.item_id,
-                  kind: 'gender-pick',
-                  selected_article: article,
-                })
-              }
-            >
-              {article}
-            </button>
-          ))}
-        </div>
-      </>
-    )
-  }
-  // freeform
-  return (
-    <>
-      <div className="gq-prompt">{item.prompt}</div>
-      <div className="gq-input-row">
-        <input
-          type="text"
-          className="gq-input"
-          value={args.draft}
-          disabled={args.submitted}
-          onChange={(e) => args.setDraft(e.target.value)}
-          onKeyDown={args.onKeyDown}
-          placeholder="Type your answer…"
-          autoFocus
-        />
+  const overlay = (
+    <div className="quiz-overlay" role="dialog" aria-modal="true" aria-label={widget.title}>
+      {/* Top bar */}
+      <div className="quiz-topbar">
         <button
-          className="gq-submit"
-          disabled={args.submitted || !args.draft.trim()}
-          onClick={() => args.onSubmitText('freeform')}
+          className="quiz-close-btn"
+          onClick={handleClose}
+          aria-label="Close quiz"
         >
-          next
+          <IconClose />
         </button>
+        <span className="quiz-topbar-title">{widget.title}</span>
+        <span className="quiz-topbar-counter">{index + 1}&thinsp;/&thinsp;{total}</span>
       </div>
-    </>
-  )
-}
 
-interface ResultProps {
-  widget: GeneratedQuizWidget
-  items: GeneratedQuizItemResult[]
-  score: number
-  total: number
-  onRetake?: () => void
-}
+      {/* Progress bar */}
+      <div className="quiz-progress-bar" role="progressbar" aria-valuenow={index + 1} aria-valuemax={total}>
+        <div className="quiz-progress-fill" style={{ width: `${progressPct}%` }} />
+      </div>
 
-export function GeneratedQuizResult({
-  widget,
-  items,
-  score,
-  total,
-  onRetake,
-}: ResultProps) {
-  return (
-    <div className="gq-widget gq-result">
-      <div className="gq-header">
-        <div className="gq-title">{widget.title}</div>
-        <div className="gq-score">
-          {score} / {total} <span className="gq-score-label">correct</span>
-        </div>
-      </div>
-      <div className="gq-result-items">
-        {items.map((r) => (
-          <ResultRow key={r.item_id} result={r} />
-        ))}
-      </div>
-      {onRetake && (
-        <button className="gq-retake" onClick={onRetake}>
-          retake
-        </button>
-      )}
-    </div>
-  )
-}
-
-function ResultRow({ result }: { result: GeneratedQuizItemResult }) {
-  const cls = `gq-result-item ${result.correct ? 'gq-correct' : 'gq-incorrect'}`
-  const mark = result.correct ? '✓' : '✗'
-
-  if (result.kind === 'multiple-choice') {
-    const picked = result.selected_index >= 0 ? result.options[result.selected_index] : '(no answer)'
-    const correct = result.options[result.correct_index]
-    return (
-      <div className={cls}>
-        <span className="gq-result-mark">{mark}</span>
-        <div className="gq-result-body">
-          <div className="gq-result-prompt">{result.prompt}</div>
-          {!result.correct && (
-            <div className="gq-result-correction">
-              <span className="gq-result-user">{picked}</span>
-              <span className="gq-result-arrow">→</span>
-              <span className="gq-result-expected">{correct}</span>
-            </div>
-          )}
-          {result.explanation && (
-            <div className="gq-result-explanation">{result.explanation}</div>
-          )}
-        </div>
-      </div>
-    )
-  }
-  if (result.kind === 'fill-blank') {
-    return (
-      <div className={cls}>
-        <span className="gq-result-mark">{mark}</span>
-        <div className="gq-result-body">
-          <div className="gq-result-sentence">
-            {result.sentence.replace('___', `[${result.expected}]`)}
-          </div>
-          {!result.correct && (
-            <div className="gq-result-correction">
-              <span className="gq-result-user">{result.typed_answer || '(empty)'}</span>
-              <span className="gq-result-arrow">→</span>
-              <span className="gq-result-expected">{result.expected}</span>
-            </div>
-          )}
-        </div>
-      </div>
-    )
-  }
-  if (result.kind === 'gender-pick') {
-    return (
-      <div className={cls}>
-        <span className="gq-result-mark">{mark}</span>
-        <div className="gq-result-body">
-          <div className="gq-result-prompt">{result.noun}</div>
-          {result.correct ? (
-            <div className="gq-result-expected-only">{result.correct_article}</div>
-          ) : (
-            <div className="gq-result-correction">
-              <span className="gq-result-user">{result.selected_article}</span>
-              <span className="gq-result-arrow">→</span>
-              <span className="gq-result-expected">{result.correct_article}</span>
-            </div>
-          )}
-        </div>
-      </div>
-    )
-  }
-  // freeform
-  return (
-    <div className={cls}>
-      <span className="gq-result-mark">{mark}</span>
-      <div className="gq-result-body">
-        <div className="gq-result-prompt">{result.prompt}</div>
-        {!result.correct && (
-          <div className="gq-result-correction">
-            <span className="gq-result-user">{result.typed_answer || '(empty)'}</span>
-            <span className="gq-result-arrow">→</span>
-            <span className="gq-result-expected">{result.expected}</span>
+      {/* Content area */}
+      <div className="quiz-body">
+        {renderItem(item, { picked, draft, setDraft, onPick: recordAndAdvance, onKeyDown })}
+        {picked && (
+          <div className="quiz-feedback-row">
+            <p className="quiz-feedback">{getFeedback(item, picked)}</p>
+            <button className="quiz-weiter" onClick={advance}>
+              {isLast ? 'fertig' : 'weiter'}
+            </button>
           </div>
         )}
       </div>
     </div>
   )
+
+  return createPortal(overlay, document.body)
+}
+
+// ---- Results (full-screen) ----
+
+interface QuizResultsProps {
+  widget: GeneratedQuizWidget
+  items: GeneratedQuizItemResult[]
+  score: number
+  total: number
+  onRetake: () => void
+  onClose: () => void
+}
+
+export function QuizResultsScreen({
+  widget,
+  items,
+  score,
+  total,
+  onRetake,
+  onClose,
+}: QuizResultsProps) {
+  // Lock body scroll
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [])
+
+  const overlay = (
+    <div className="quiz-overlay" role="dialog" aria-modal="true" aria-label={`Results: ${widget.title}`}>
+      <div className="quiz-topbar">
+        <button className="quiz-close-btn" onClick={onClose} aria-label="Close quiz">
+          <IconClose />
+        </button>
+        <span className="quiz-topbar-title">{widget.title}</span>
+        <span className="quiz-topbar-counter">done</span>
+      </div>
+      <div className="quiz-progress-bar">
+        <div className="quiz-progress-fill" style={{ width: '100%' }} />
+      </div>
+      <div className="quiz-body quiz-body-results">
+        <div className="quiz-score-big">{score}&thinsp;/&thinsp;{total}</div>
+        <div className="quiz-result-rows">
+          {items.map((r) => (
+            <div key={r.item_id} className={`quiz-result-row ${r.correct ? 'quiz-result-correct' : 'quiz-result-incorrect'}`}>
+              <span className="quiz-result-icon">{r.correct ? <IconCheck /> : <IconX />}</span>
+              <div className="quiz-result-content">
+                <div className="quiz-result-prompt">{getPromptText(r)}</div>
+                {!r.correct && (
+                  <div className="quiz-result-correction">
+                    <span className="quiz-result-wrong">{getUserAnswer(r)}</span>
+                    <span className="quiz-result-arrow">→</span>
+                    <span className="quiz-result-right">{getCorrectAnswer(r)}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="quiz-result-actions">
+          <button className="quiz-action-ghost" onClick={onRetake}>retake</button>
+          <button className="quiz-action-ghost" onClick={onClose}>back to chat</button>
+        </div>
+      </div>
+    </div>
+  )
+
+  return createPortal(overlay, document.body)
+}
+
+// ---- Item renderer ----
+
+interface ItemArgs {
+  picked: GeneratedQuizItemAnswer | null
+  draft: string
+  setDraft: (s: string) => void
+  onPick: (a: GeneratedQuizItemAnswer) => void
+  onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void
+}
+
+function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
+  const answered = args.picked !== null
+
+  if (item.kind === 'multiple-choice') {
+    // 2×2 grid when all options are short (≤22 chars); otherwise full-width rows
+    const useGrid = item.options.every((o) => o.length <= 22)
+    const mcPicked = answered ? (args.picked as Extract<GeneratedQuizItemAnswer, { kind: 'multiple-choice' }>) : null
+    return (
+      <div className="quiz-mc">
+        <p className="quiz-question">{item.prompt}</p>
+        <div className={`quiz-options ${useGrid ? 'quiz-options-grid' : 'quiz-options-rows'}`}>
+          {item.options.map((opt, i) => {
+            let state = ''
+            if (answered && mcPicked) {
+              if (i === item.correct_index) state = 'quiz-opt-correct'
+              else if (i === mcPicked.selected_index) state = 'quiz-opt-wrong'
+              else state = 'quiz-opt-dim'
+            }
+            return (
+              <button
+                key={i}
+                className={`quiz-opt ${state}`}
+                disabled={answered}
+                onClick={() => args.onPick({ item_id: item.item_id, kind: 'multiple-choice', selected_index: i })}
+              >
+                {opt}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
+  if (item.kind === 'fill-blank') {
+    const parts = item.sentence.split('___')
+    return (
+      <div className="quiz-fill">
+        <div className="quiz-sentence">
+          {parts[0]}<span className="quiz-blank">___</span>{parts[1]}
+        </div>
+        {item.hint && <div className="quiz-hint">{item.hint}</div>}
+        <div className="quiz-input-row">
+          <input
+            type="text"
+            className="quiz-input"
+            value={args.draft}
+            disabled={answered}
+            onChange={(e) => args.setDraft(e.target.value)}
+            onKeyDown={args.onKeyDown}
+            placeholder="Type the missing word…"
+            autoFocus
+          />
+          {!answered && (
+            <button
+              className="quiz-submit"
+              disabled={!args.draft.trim()}
+              onClick={() => {
+                const text = args.draft.trim()
+                if (text) args.onPick({ item_id: item.item_id, kind: 'fill-blank', typed_answer: text })
+              }}
+            >
+              check
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  if (item.kind === 'gender-pick') {
+    const gpPicked = answered ? (args.picked as Extract<GeneratedQuizItemAnswer, { kind: 'gender-pick' }>) : null
+    return (
+      <div className="quiz-mc">
+        <p className="quiz-question">Welcher Artikel?</p>
+        <p className="quiz-noun-big">{item.noun}</p>
+        <div className="quiz-options quiz-options-grid">
+          {(['der', 'die', 'das'] as const).map((article) => {
+            let state = ''
+            if (answered && gpPicked) {
+              if (article === item.correct_article) state = 'quiz-opt-correct'
+              else if (article === gpPicked.selected_article) state = 'quiz-opt-wrong'
+              else state = 'quiz-opt-dim'
+            }
+            return (
+              <button
+                key={article}
+                className={`quiz-opt ${state}`}
+                disabled={answered}
+                onClick={() => args.onPick({ item_id: item.item_id, kind: 'gender-pick', selected_article: article })}
+              >
+                {article}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
+  // freeform
+  return (
+    <div className="quiz-fill">
+      <p className="quiz-question">{item.prompt}</p>
+      <div className="quiz-input-row">
+        <input
+          type="text"
+          className="quiz-input"
+          value={args.draft}
+          disabled={answered}
+          onChange={(e) => args.setDraft(e.target.value)}
+          onKeyDown={args.onKeyDown}
+          placeholder="Type your answer…"
+          autoFocus
+        />
+        {!answered && (
+          <button
+            className="quiz-submit"
+            disabled={!args.draft.trim()}
+            onClick={() => {
+              const text = args.draft.trim()
+              if (text) args.onPick({ item_id: item.item_id, kind: 'freeform', typed_answer: text })
+            }}
+          >
+            check
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ---- Helpers ----
+
+function getFeedback(item: GeneratedQuizItem, answer: GeneratedQuizItemAnswer): string {
+  if (item.kind === 'multiple-choice' && answer.kind === 'multiple-choice') {
+    if (answer.selected_index === item.correct_index) return 'Richtig!'
+    return `Nicht ganz. Richtig: ${item.options[item.correct_index]}`
+  }
+  if (item.kind === 'gender-pick' && answer.kind === 'gender-pick') {
+    // correct_article is on the item type now
+    const correctArt = (item as Extract<GeneratedQuizItem, { kind: 'gender-pick' }>).correct_article
+    if (answer.selected_article === correctArt) return 'Richtig!'
+    return `Nicht ganz. Richtig: ${correctArt} ${item.noun}`
+  }
+  // fill-blank and freeform: server grades these; show submitted state
+  return 'Antwort gesendet.'
+}
+
+function getPromptText(r: GeneratedQuizItemResult): string {
+  if (r.kind === 'multiple-choice') return r.prompt
+  if (r.kind === 'fill-blank') return r.sentence.replace('___', `[${r.expected}]`)
+  if (r.kind === 'gender-pick') return r.noun
+  return r.prompt
+}
+
+function getUserAnswer(r: GeneratedQuizItemResult): string {
+  if (r.kind === 'multiple-choice') {
+    return r.selected_index >= 0 ? r.options[r.selected_index] : '(no answer)'
+  }
+  if (r.kind === 'fill-blank' || r.kind === 'freeform') return r.typed_answer || '(empty)'
+  if (r.kind === 'gender-pick') return r.selected_article
+  return '?'
+}
+
+function getCorrectAnswer(r: GeneratedQuizItemResult): string {
+  if (r.kind === 'multiple-choice') return r.options[r.correct_index]
+  if (r.kind === 'fill-blank') return r.expected
+  if (r.kind === 'freeform') return r.expected
+  if (r.kind === 'gender-pick') return r.correct_article
+  return '?'
+}
+
+// ---- Legacy exports (kept for backward compat; App.tsx now uses new API) ----
+
+export function GeneratedQuizActive(props: { widget: GeneratedQuizWidget; onSubmit: (answers: GeneratedQuizItemAnswer[]) => void }) {
+  // Redirect to full-screen via a wrapper — not used in the new flow but kept
+  // so other import sites don't break until cleaned up.
+  return null
+}
+
+export function GeneratedQuizResult(props: {
+  widget: GeneratedQuizWidget
+  items: GeneratedQuizItemResult[]
+  score: number
+  total: number
+  onRetake?: () => void
+}) {
+  return null
 }

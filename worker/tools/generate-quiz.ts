@@ -559,6 +559,7 @@ function redactItem(spec: QuizItemSpec): GeneratedQuizItem {
       kind: 'multiple-choice',
       prompt: spec.prompt,
       options: spec.options,
+      correct_index: spec.correct_index,
       target_lemma: spec.target_lemma,
     }
   }
@@ -576,6 +577,7 @@ function redactItem(spec: QuizItemSpec): GeneratedQuizItem {
       item_id: spec.item_id,
       kind: 'gender-pick',
       noun: spec.noun,
+      correct_article: spec.correct_article,
       target_lemma: spec.target_lemma,
     }
   }

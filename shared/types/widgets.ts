@@ -263,13 +263,15 @@ export interface SentenceOrderWidget extends WidgetBase {
 
 // ---- Generated Quiz (Claude-authored mixed-format quiz) ----
 
-// Client-facing items — no correct answers leaked to the wire.
+// Client-facing items. correct_index / correct_article are included for
+// immediate per-answer feedback in the full-screen quiz UI.
 export type GeneratedQuizItem =
   | {
       item_id: string
       kind: 'multiple-choice'
       prompt: string
       options: string[]
+      correct_index: number  // included for immediate feedback
       target_lemma?: string
     }
   | {
@@ -285,6 +287,7 @@ export type GeneratedQuizItem =
       item_id: string
       kind: 'gender-pick'
       noun: string
+      correct_article: 'der' | 'die' | 'das'  // included for immediate feedback
       target_lemma?: string
     }
   | {

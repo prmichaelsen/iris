@@ -7,7 +7,7 @@ import { FlashcardFreeformActive, FlashcardFreeformResult } from './widgets/Flas
 import { GenderPickActive, GenderPickResult } from './widgets/GenderPick'
 import { DefinitionActive, DefinitionResult } from './widgets/Definition'
 import { FillBlankActive, FillBlankResult } from './widgets/FillBlank'
-import { GeneratedQuizActive, GeneratedQuizResult } from './widgets/GeneratedQuiz'
+import { QuizChatEntry, QuizFullScreen, QuizResultsScreen, loadProgress } from './widgets/GeneratedQuiz'
 import TimerCountdown from './TimerCountdown'
 import { WordHoverText } from './WordHoverText'
 import BillingPage from './BillingPage'
@@ -199,6 +199,10 @@ export default function App({ user, signOut }: AppProps) {
   const [lang, setLang] = useState<string>(user.targetLang?.code ?? 'auto')
   const [activeWidget, setActiveWidget] = useState<Widget | null>(null)
   const [playingTurnIndex, setPlayingTurnIndex] = useState<number | null>(null)
+  // Full-screen quiz: which widget_id is open (null = closed)
+  const [quizOpenId, setQuizOpenId] = useState<string | null>(null)
+  // Per-quiz progress (current question index), tracked for the compact entry display
+  const [quizProgress, setQuizProgress] = useState<Map<string, number>>(new Map())
   const playbackRef = useRef<PlaybackHandle | null>(null)
 
   // Header menu + language sheet + billing/progress/letters overlays
@@ -412,6 +416,12 @@ export default function App({ user, signOut }: AppProps) {
         } else if (msg.type === 'widget') {
           const w = msg.widget as Widget
           setActiveWidget(w)
+          // Auto-open generated-quiz in full-screen mode
+          if (w.type === 'generated-quiz') {
+            const idx = loadProgress(w.widget_id)
+            setQuizProgress((m) => { const n = new Map(m); n.set(w.widget_id, idx); return n })
+            setQuizOpenId(w.widget_id)
+          }
           // Attach to current or create new assistant turn with the widget
           setHistory((h) => {
             const last = h[h.length - 1]
@@ -1153,30 +1163,22 @@ export default function App({ user, signOut }: AppProps) {
                       />
                     ) : null
                   } else if (wt.widget.type === 'generated-quiz') {
-                    return wt.result ? (
-                      <GeneratedQuizResult
-                        key={wt.widget.widget_id}
-                        widget={wt.widget as GeneratedQuizWidget}
-                        items={wt.result.items as GeneratedQuizItemResult[]}
-                        score={wt.result.score}
-                        total={wt.result.total}
-                        onRetake={() => {
-                          wsRef.current?.send(JSON.stringify({ type: 'widget_retake', widget_id: wt.widget.widget_id }))
+                    const qWidget = wt.widget as GeneratedQuizWidget
+                    const qResult = wt.result
+                    const qCurrentIdx = quizProgress.get(qWidget.widget_id) ?? 0
+                    return (
+                      <QuizChatEntry
+                        key={qWidget.widget_id}
+                        widget={qWidget}
+                        result={qResult ? { score: qResult.score, total: qResult.total } : null}
+                        currentIndex={qCurrentIdx}
+                        onOpen={() => {
+                          const idx = loadProgress(qWidget.widget_id)
+                          setQuizProgress((m) => { const n = new Map(m); n.set(qWidget.widget_id, idx); return n })
+                          setQuizOpenId(qWidget.widget_id)
                         }}
                       />
-                    ) : isActive ? (
-                      <GeneratedQuizActive
-                        key={wt.widget.widget_id}
-                        widget={wt.widget as GeneratedQuizWidget}
-                        onSubmit={(answers: GeneratedQuizItemAnswer[]) => {
-                          wsRef.current?.send(JSON.stringify({
-                            type: 'widget_response',
-                            widget_id: wt.widget.widget_id,
-                            answers,
-                          }))
-                        }}
-                      />
-                    ) : null
+                    )
                   }
                   return null
                 })}
@@ -1432,6 +1434,65 @@ export default function App({ user, signOut }: AppProps) {
           onDismiss={() => setScriptDisplayOpen(false)}
         />
       )}
+
+      {/* Full-screen quiz overlay — portal, renders into document.body */}
+      {quizOpenId && (() => {
+        // Find the matching widget turn in history (search from most recent)
+        for (let ti = history.length - 1; ti >= 0; ti--) {
+          const turn = history[ti]
+          if (turn.role !== 'assistant') continue
+          for (const wt of turn.widgets || []) {
+            if (wt.widget.widget_id !== quizOpenId) continue
+            if (wt.widget.type !== 'generated-quiz') continue
+            const qWidget = wt.widget as GeneratedQuizWidget
+            const qResult = wt.result
+            if (qResult) {
+              return (
+                <QuizResultsScreen
+                  key={qWidget.widget_id}
+                  widget={qWidget}
+                  items={qResult.items as GeneratedQuizItemResult[]}
+                  score={qResult.score}
+                  total={qResult.total}
+                  onRetake={() => {
+                    wsRef.current?.send(JSON.stringify({
+                      type: 'widget_retake',
+                      widget_id: qWidget.widget_id,
+                    }))
+                    setQuizOpenId(null)
+                  }}
+                  onClose={() => setQuizOpenId(null)}
+                />
+              )
+            }
+            return (
+              <QuizFullScreen
+                key={qWidget.widget_id}
+                widget={qWidget}
+                initialIndex={quizProgress.get(qWidget.widget_id) ?? 0}
+                onComplete={(answers) => {
+                  wsRef.current?.send(JSON.stringify({
+                    type: 'widget_response',
+                    widget_id: qWidget.widget_id,
+                    answers,
+                  }))
+                  // Keep quizOpenId set; widget_result event will update history,
+                  // which triggers switch to QuizResultsScreen automatically.
+                }}
+                onClose={(currentIndex) => {
+                  setQuizProgress((m) => {
+                    const n = new Map(m)
+                    n.set(qWidget.widget_id, currentIndex)
+                    return n
+                  })
+                  setQuizOpenId(null)
+                }}
+              />
+            )
+          }
+        }
+        return null
+      })()}
     </main>
   )
 }
