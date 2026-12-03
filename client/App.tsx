@@ -618,31 +618,29 @@ export default function App({ user, signOut }: AppProps) {
           atBottomStateChange={(b) => { atBottomRef.current = b; setAtBottom(b) }}
           atBottomThreshold={200}
           followOutput={(isAtBottom) => (isAtBottom ? 'auto' : false)}
-          totalListHeightChanged={() => {
-            if (atBottomRef.current) {
-              virtuosoRef.current?.scrollToIndex({
-                index: 'LAST',
-                align: 'end',
-                behavior: 'auto',
-              })
-            }
+          components={{
+            Header: () => <div style={{ height: '0.75rem' }} />,
+            Footer: () => <div style={{ height: '0.75rem' }} />,
           }}
           computeItemKey={(_index, item) => (item.type === 'turn' ? item.key : '__partial__')}
           itemContent={(_index, item) => {
             if (item.type === 'partial') {
               return (
-                <div className="turn turn-assistant">
-                  <div className="role">Iris</div>
-                  <div className="text">
-                    {lang && lang !== 'auto'
-                      ? <WordHoverText text={item.text} lang={lang} />
-                      : item.text}
+                <div style={{ paddingBottom: '0.75rem' }}>
+                  <div className="turn turn-assistant">
+                    <div className="role">Iris</div>
+                    <div className="text">
+                      {lang && lang !== 'auto'
+                        ? <WordHoverText text={item.text} lang={lang} />
+                        : item.text}
+                    </div>
                   </div>
                 </div>
               )
             }
             const turn = item.turn
             return (
+              <div style={{ paddingBottom: '0.75rem' }}>
               <div className={`turn turn-${turn.role}`}>
                 <div className="role">
                   {turn.role === 'user' ? 'You' : 'Iris'}
@@ -840,6 +838,7 @@ export default function App({ user, signOut }: AppProps) {
                   }
                   return null
                 })}
+              </div>
               </div>
             )
           }}

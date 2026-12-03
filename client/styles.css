@@ -321,7 +321,6 @@ header.app-header {
   flex: 1;
   min-height: 0;
   height: 0;
-  padding: 0.75rem 0;
 }
 
 /* Virtuoso requires a positioned parent with explicit height. The default
@@ -346,8 +345,9 @@ header.app-header {
   border-radius: 0.5rem;
   border: 1px solid var(--border);
   max-width: 85%;
-  /* Virtuoso wraps items individually — no flex gap */
-  margin-bottom: 0.75rem;
+  /* Virtuoso wraps items individually. Spacing comes from the
+   * per-item paddingBottom wrapper in itemContent so Virtuoso
+   * includes it in height measurement. No margin here. */
 }
 
 .turn-user {
