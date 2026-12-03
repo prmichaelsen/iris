@@ -3080,3 +3080,108 @@ footer {
   padding: 0.5rem;
   margin: 0;
 }
+
+/* Romanization display — shown below native script when mode is 'both' */
+.text-romanization {
+  font-size: 0.82em;
+  color: var(--muted);
+  font-style: italic;
+  margin-top: 0.25rem;
+  font-family: system-ui, sans-serif;
+}
+
+/* Script preference modal — bottom sheet, same pattern as lang-sheet */
+.script-pref-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 200;
+  display: flex;
+  align-items: flex-end;
+}
+
+.script-pref-sheet {
+  width: 100%;
+  max-height: 85dvh;
+  background: var(--bg);
+  border-radius: 1rem 1rem 0 0;
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem;
+  gap: 0.75rem;
+  overflow-y: auto;
+}
+
+.script-pref-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-style: italic;
+}
+
+.script-pref-sub {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-family: system-ui, sans-serif;
+}
+
+.script-pref-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.script-pref-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.9rem 1rem;
+  background: var(--assistant-bg);
+  border: 1.5px solid var(--border);
+  border-radius: 0.5rem;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.1s;
+  min-height: 44px;
+}
+
+.script-pref-option:hover {
+  border-color: var(--accent);
+}
+
+.script-pref-option-active {
+  border-color: var(--accent);
+  background: var(--user-bg);
+}
+
+.script-pref-example {
+  font-size: 1.1rem;
+  font-family: Georgia, serif;
+  color: var(--fg);
+}
+
+.script-pref-example-roman {
+  font-size: 0.9rem;
+  font-style: italic;
+  color: var(--muted);
+  font-family: system-ui, sans-serif;
+}
+
+.script-pref-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-family: system-ui, sans-serif;
+}
+
+.script-pref-dismiss {
+  align-self: center;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0.5rem 1rem;
+  font-family: system-ui, sans-serif;
+  min-height: 44px;
+}

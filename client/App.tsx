@@ -50,6 +50,16 @@ type Turn = {
   text: string
   audio?: Blob
   widgets?: WidgetTurn[]
+  /** Romanized (Latin-script) transliteration, present when user has chosen 'romanized' or 'both'. */
+  romanization?: string
+}
+
+interface ScriptPreferencePrompt {
+  lang_code: string
+  lang_name: string
+  romanization_system: string
+  example_native: string
+  example_roman: string
 }
 
 interface AppProps {
@@ -91,11 +101,18 @@ export default function App({ user, signOut }: AppProps) {
   const [strikes, setStrikes] = useState(0)
   const [maxStrikes, setMaxStrikes] = useState(3)
 
+  // Script display preference for non-Latin-script languages
+  const [scriptMode, setScriptMode] = useState<'native' | 'romanized' | 'both' | null>(null)
+  const [scriptPrompt, setScriptPrompt] = useState<ScriptPreferencePrompt | null>(null)
+  const [scriptDisplayOpen, setScriptDisplayOpen] = useState(false)
+
   const wsRef = useRef<WebSocket | null>(null)
   const recorderRef = useRef(new Recorder())
   const liveRecorderRef = useRef(new LiveRecorder())
   const playerRef = useRef(new StreamingPlayer())
   const partialRef = useRef('')
+  // Holds a romanization that arrived before `done` so it can be attached to the turn.
+  const pendingRomanizationRef = useRef<string | null>(null)
 
   // Live mode ("voice call"): mic stays open, server-side VAD endpoints
   // utterances. Independent of `status` — status still tracks the
@@ -186,13 +203,25 @@ export default function App({ user, signOut }: AppProps) {
           partialRef.current += msg.delta
           setPartial(partialRef.current)
           if (status !== 'speaking') setStatus('speaking')
+        } else if (msg.type === 'romanization') {
+          pendingRomanizationRef.current = msg.text as string
+        } else if (msg.type === 'script_preference_prompt') {
+          setScriptMode(null)
+          setScriptPrompt(msg as ScriptPreferencePrompt)
         } else if (msg.type === 'done') {
           const finalText = partialRef.current
           partialRef.current = ''
           setPartial('')
           const audio = playerRef.current.takeBlob()
+          const roman = pendingRomanizationRef.current
+          pendingRomanizationRef.current = null
           if (finalText) {
-            setHistory((h) => [...h, { role: 'assistant', text: finalText, audio: audio ?? undefined }])
+            setHistory((h) => [...h, {
+              role: 'assistant',
+              text: finalText,
+              audio: audio ?? undefined,
+              romanization: roman ?? undefined,
+            }])
           }
           if (audio) {
             // Tell the worker to gate the live mic for the duration of
@@ -654,6 +683,18 @@ export default function App({ user, signOut }: AppProps) {
               </svg>
               Change language
             </button>
+            {currentLangMeta?.romanization && (
+              <button
+                className="more-menu-item"
+                onClick={() => { setMenuOpen(false); setScriptDisplayOpen(true) }}
+                data-testid="text-display-btn"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 7h16M4 12h10M4 17h7" />
+                </svg>
+                Text display
+              </button>
+            )}
             <button
               className="more-menu-item more-menu-signout"
               onClick={signOut}
@@ -772,6 +813,9 @@ export default function App({ user, signOut }: AppProps) {
                       ? <WordHoverText text={turn.text} lang={lang} />
                       : turn.text}
                   </div>
+                )}
+                {turn.romanization && (
+                  <div className="text text-romanization">{turn.romanization}</div>
                 )}
                 {turn.widgets?.map((wt) => {
                   const isActive = activeWidget?.widget_id === wt.widget.widget_id
@@ -1136,6 +1180,106 @@ export default function App({ user, signOut }: AppProps) {
       {lettersOpen && (
         <LettersPage onClose={() => setLettersOpen(false)} />
       )}
+
+      {/* Script preference modal — first-time prompt from server */}
+      {scriptPrompt && (
+        <ScriptPreferenceModal
+          prompt={scriptPrompt}
+          currentMode={scriptMode}
+          onSelect={(mode) => {
+            setScriptMode(mode)
+            setScriptPrompt(null)
+            wsRef.current?.send(JSON.stringify({
+              type: 'script_preference_set',
+              lang: scriptPrompt.lang_code,
+              mode,
+            }))
+          }}
+          onDismiss={() => setScriptPrompt(null)}
+        />
+      )}
+
+      {/* Script display picker — opened from ... menu */}
+      {scriptDisplayOpen && currentLangMeta?.romanization && (
+        <ScriptPreferenceModal
+          prompt={{
+            lang_code: currentLangMeta.code,
+            lang_name: currentLangMeta.name,
+            romanization_system: currentLangMeta.romanization.system,
+            example_native: currentLangMeta.romanization.example_native,
+            example_roman: currentLangMeta.romanization.example_roman,
+          }}
+          currentMode={scriptMode}
+          onSelect={(mode) => {
+            setScriptMode(mode)
+            setScriptDisplayOpen(false)
+            wsRef.current?.send(JSON.stringify({
+              type: 'script_preference_set',
+              lang: currentLangMeta.code,
+              mode,
+            }))
+          }}
+          onDismiss={() => setScriptDisplayOpen(false)}
+        />
+      )}
     </main>
+  )
+}
+
+// ---- ScriptPreferenceModal ----
+
+interface ScriptPreferenceModalProps {
+  prompt: ScriptPreferencePrompt
+  currentMode: 'native' | 'romanized' | 'both' | null
+  onSelect: (mode: 'native' | 'romanized' | 'both') => void
+  onDismiss: () => void
+}
+
+function ScriptPreferenceModal({ prompt, currentMode, onSelect, onDismiss }: ScriptPreferenceModalProps) {
+  return (
+    <div
+      className="script-pref-overlay"
+      onClick={onDismiss}
+      data-testid="script-pref-overlay"
+    >
+      <div
+        className="script-pref-sheet"
+        onClick={(e) => e.stopPropagation()}
+        data-testid="script-pref-sheet"
+      >
+        <h2 className="script-pref-title">How would you like to see {prompt.lang_name} text?</h2>
+        <p className="script-pref-sub">{prompt.romanization_system}</p>
+        <div className="script-pref-options">
+          <button
+            className={`script-pref-option${currentMode === 'native' ? ' script-pref-option-active' : ''}`}
+            onClick={() => onSelect('native')}
+            data-testid="script-pref-native"
+          >
+            <span className="script-pref-example">{prompt.example_native}</span>
+            <span className="script-pref-label">Characters only</span>
+          </button>
+          <button
+            className={`script-pref-option${currentMode === 'romanized' ? ' script-pref-option-active' : ''}`}
+            onClick={() => onSelect('romanized')}
+            data-testid="script-pref-romanized"
+          >
+            <span className="script-pref-example">{prompt.example_roman}</span>
+            <span className="script-pref-label">Romanized only</span>
+          </button>
+          <button
+            className={`script-pref-option${currentMode === 'both' ? ' script-pref-option-active' : ''}`}
+            onClick={() => onSelect('both')}
+            data-testid="script-pref-both"
+          >
+            <span className="script-pref-example">{prompt.example_native}</span>
+            <span className="script-pref-example script-pref-example-roman">{prompt.example_roman}</span>
+            <span className="script-pref-label">Both (recommended for beginners)</span>
+          </button>
+        </div>
+        <button className="script-pref-dismiss" onClick={onDismiss}>
+          Not now
+        </button>
+      </div>
+    </div>
   )
 }

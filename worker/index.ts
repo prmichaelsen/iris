@@ -45,10 +45,13 @@ import {
   PACKS,
   type PackId,
 } from './billing'
+import { findLanguage } from '../client/languages'
 
 const ELEVEN_API = 'https://api.elevenlabs.io/v1'
 const ELEVENLABS_TTS_MODEL = 'eleven_v4_turbo'
 const MODEL = 'claude-opus-4-7'
+// Lightweight model for the post-turn romanization sidecar call.
+const ROMANIZATION_MODEL = 'claude-haiku-4-5'
 const DEFAULT_VOICE_ID = 'XB0fDUnXU5powFXDhCwa'
 const MAX_TOOL_ITERATIONS = 10
 
@@ -275,6 +278,13 @@ export default {
     const letterDetailMatch = url.pathname.match(/^\/api\/letters\/([A-Za-z0-9_-]+)$/)
     if (letterDetailMatch && request.method === 'GET') {
       return handleLetterDetail(request, env, letterDetailMatch[1])
+    }
+
+    if (url.pathname === '/api/script-preference' && request.method === 'GET') {
+      return handleScriptPreferenceGet(request, env)
+    }
+    if (url.pathname === '/api/script-preference' && request.method === 'POST') {
+      return handleScriptPreferenceSet(request, env)
     }
 
     if (url.pathname === '/healthz') {
@@ -740,6 +750,32 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
     }
   }
 
+  // Script display preference: 'native' | 'romanized' | 'both' | null (null = not yet set).
+  // Only relevant for non-Latin-script languages. null triggers the first-use prompt.
+  let scriptMode: 'native' | 'romanized' | 'both' | null = null
+  if (targetLang?.code) {
+    const langMeta = findLanguage(targetLang.code)
+    if (langMeta?.romanization) {
+      const prefRow = await env.DB
+        .prepare('SELECT script_mode FROM user_script_preferences WHERE user_id = ? AND lang_code = ?')
+        .bind(userId, targetLang.code)
+        .first<{ script_mode: string }>()
+      if (prefRow) {
+        scriptMode = prefRow.script_mode as 'native' | 'romanized' | 'both'
+      } else {
+        // No preference yet — prompt the user to pick one before the first turn.
+        send({
+          type: 'script_preference_prompt',
+          lang_code: targetLang.code,
+          lang_name: targetLang.name,
+          romanization_system: langMeta.romanization.system,
+          example_native: langMeta.romanization.example_native,
+          example_roman: langMeta.romanization.example_roman,
+        })
+      }
+    }
+  }
+
   // Shared turn pipeline: takes a finalized user transcript and runs the
   // Claude tool-loop, persists messages, streams TTS, and emits done.
   // Used by both PTT (after Scribe transcribes the held blob) and live mode
@@ -923,6 +959,30 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       await markVocabSeen(env.DB, userId, vocab).catch((err) =>
         console.warn('[iris] markVocabSeen failed:', err),
       )
+    }
+
+    // Post-turn romanization sidecar: generate transliterated text if the
+    // user has chosen 'romanized' or 'both' display mode for this language.
+    if (fullAssistantText.trim() && (scriptMode === 'romanized' || scriptMode === 'both')) {
+      try {
+        const langMeta = targetLang ? findLanguage(targetLang.code) : null
+        const romanSystem = langMeta?.romanization?.system ?? 'romanization'
+        const romanResp = await anthropic.messages.create({
+          model: ROMANIZATION_MODEL,
+          max_tokens: 512,
+          system: `Romanize the following ${targetLang?.english ?? 'text'} text into Latin script using ${romanSystem}. Output only the romanized text. No explanations, no native script, no extra formatting.`,
+          messages: [{ role: 'user', content: fullAssistantText }],
+        })
+        const romanText = romanResp.content
+          .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+          .map((b) => b.text)
+          .join('')
+        if (romanText.trim()) {
+          send({ type: 'romanization', text: romanText.trim() })
+        }
+      } catch (err) {
+        console.warn('[iris] romanization sidecar failed:', err)
+      }
     }
 
     send({ type: 'done' })
@@ -1145,6 +1205,23 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
           }
           send({ type: 'done' })
           return
+        } else if (msg.type === 'script_preference_set') {
+          if (
+            typeof msg.lang === 'string' &&
+            (msg.mode === 'native' || msg.mode === 'romanized' || msg.mode === 'both')
+          ) {
+            scriptMode = msg.mode as 'native' | 'romanized' | 'both'
+            await env.DB
+              .prepare(
+                `INSERT INTO user_script_preferences (user_id, lang_code, script_mode, updated_at)
+                 VALUES (?, ?, ?, datetime('now'))
+                 ON CONFLICT(user_id, lang_code) DO UPDATE SET
+                   script_mode = excluded.script_mode,
+                   updated_at = excluded.updated_at`,
+              )
+              .bind(userId, msg.lang, msg.mode)
+              .run()
+          }
         } else if (msg.type === 'language') {
           // Cancel pending widget on language change
           if (pendingWidget.widgetId && pendingWidget.reject) {
@@ -1197,6 +1274,29 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
           })
           // Update the client's user_chats list (may include a new language)
           await sendUserChats(env.DB, userId, server)
+          // Reload script preference for the new language.
+          scriptMode = null
+          if (targetLang?.code) {
+            const newLangMeta = findLanguage(targetLang.code)
+            if (newLangMeta?.romanization) {
+              const newPrefRow = await env.DB
+                .prepare('SELECT script_mode FROM user_script_preferences WHERE user_id = ? AND lang_code = ?')
+                .bind(userId, targetLang.code)
+                .first<{ script_mode: string }>()
+              if (newPrefRow) {
+                scriptMode = newPrefRow.script_mode as 'native' | 'romanized' | 'both'
+              } else {
+                send({
+                  type: 'script_preference_prompt',
+                  lang_code: targetLang.code,
+                  lang_name: targetLang.name,
+                  romanization_system: newLangMeta.romanization.system,
+                  example_native: newLangMeta.romanization.example_native,
+                  example_roman: newLangMeta.romanization.example_roman,
+                })
+              }
+            }
+          }
           // Switching languages mid-call requires a new STT session — its
           // language_code is fixed at connection time.
           if (liveSTT) {
@@ -2237,4 +2337,39 @@ async function handleLetterReply(
   ])
 
   return Response.json({ ok: true, reply_id: replyId })
+}
+
+// ---- Script-preference routes ----
+
+async function handleScriptPreferenceGet(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const url = new URL(request.url)
+  const lang = url.searchParams.get('lang')
+  if (!lang) return Response.json({ error: 'Missing lang' }, { status: 400 })
+  const row = await env.DB
+    .prepare('SELECT script_mode FROM user_script_preferences WHERE user_id = ? AND lang_code = ?')
+    .bind(session.user.id, lang)
+    .first<{ script_mode: string }>()
+  return Response.json({ mode: row?.script_mode ?? null })
+}
+
+async function handleScriptPreferenceSet(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const body = await request.json() as { lang?: string; mode?: string }
+  if (!body.lang || !['native', 'romanized', 'both'].includes(body.mode ?? '')) {
+    return Response.json({ error: 'Invalid body' }, { status: 400 })
+  }
+  await env.DB
+    .prepare(
+      `INSERT INTO user_script_preferences (user_id, lang_code, script_mode, updated_at)
+       VALUES (?, ?, ?, datetime('now'))
+       ON CONFLICT(user_id, lang_code) DO UPDATE SET
+         script_mode = excluded.script_mode,
+         updated_at = excluded.updated_at`,
+    )
+    .bind(session.user.id, body.lang, body.mode)
+    .run()
+  return Response.json({ ok: true })
 }
