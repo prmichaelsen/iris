@@ -94,7 +94,12 @@ function clearProgress(widgetId: string): void {
 
 // ---- Quiz Chat Entry ----
 
-/** Compact inline entry that lives in the chat flow after Iris's line. */
+/** Compact inline entry that lives in the chat flow after Iris's line.
+ *
+ * Layout: part of the iris bubble (no own border).
+ * Mobile: stacked — icon+title top row, dim meta, full-width CTA.
+ * Desktop (≥480px): body on the left, CTA to the right.
+ */
 export function QuizChatEntry({
   widget,
   result,
@@ -110,15 +115,6 @@ export function QuizChatEntry({
   // Not started: no result and user is at question 0 with no saved progress.
   const notStarted = !result && currentIndex === 0
 
-  let statusText: string
-  if (result) {
-    statusText = `${result.score} / ${result.total} correct`
-  } else if (notStarted) {
-    statusText = `${total} questions`
-  } else {
-    statusText = `in progress, ${currentIndex + 1} of ${total}`
-  }
-
   const actionLabel = notStarted ? 'Start quiz' : result ? 'review' : 'continue'
   const ariaLabel = notStarted
     ? `Start quiz: ${widget.title}`
@@ -126,26 +122,36 @@ export function QuizChatEntry({
     ? `Review quiz: ${widget.title}`
     : `Continue quiz: ${widget.title}`
 
-  // Strip any accidental "Quiz:" prefix from the title (server should not add
-  // it, but guard defensively so "Quiz: Bakery Vocabulary" → "Bakery Vocabulary").
+  // Strip any accidental "Quiz:" prefix from the model title.
   const cleanTitle = widget.title.replace(/^quiz\s*[:—-]\s*/i, '').trim()
-  // Show dim topic_hint as a second line only when it differs from the title.
-  const showTopic = widget.topic_hint && widget.topic_hint !== widget.title && widget.topic_hint !== cleanTitle
+
+  // Build dim meta line: "5 Fragen · A2 · Alltag"
+  const questionWord = total === 1 ? 'Frage' : 'Fragen'
+  const topicPart = widget.topic_hint ? shortTitle(widget.topic_hint, 20) : undefined
+  let metaLine: string
+  if (result) {
+    metaLine = `${result.score}/${result.total} richtig · ${widget.cefr_level}`
+  } else if (notStarted) {
+    metaLine = [`${total} ${questionWord}`, widget.cefr_level, topicPart].filter(Boolean).join(' · ')
+  } else {
+    metaLine = `${currentIndex + 1}/${total} Fragen · ${widget.cefr_level}`
+  }
 
   return (
     <button className="quiz-entry" onClick={onOpen} aria-label={ariaLabel}>
-      <span className="quiz-entry-icon" aria-hidden="true">
-        <IconListChecks />
+      <span className="quiz-entry-top">
+        <span className="quiz-entry-icon" aria-hidden="true">
+          <IconListChecks />
+        </span>
+        <span className="quiz-entry-body">
+          <span className="quiz-entry-title">Quiz: {cleanTitle}</span>
+          <span className="quiz-entry-meta">{metaLine}</span>
+        </span>
       </span>
-      <span className="quiz-entry-body">
-        <span className="quiz-entry-title">Quiz: {shortTitle(cleanTitle, 30)}</span>
-        {showTopic && (
-          <span className="quiz-entry-topic">{shortTitle(widget.topic_hint!, 36)}</span>
-        )}
-        <span className="quiz-entry-status">{statusText}</span>
-      </span>
-      <span className={`quiz-entry-open${notStarted ? ' quiz-entry-start-btn' : ''}`}>
-        {actionLabel}
+      <span className="quiz-entry-action">
+        <span className={notStarted ? 'quiz-entry-start-btn' : 'quiz-entry-link'}>
+          {actionLabel}
+        </span>
       </span>
     </button>
   )
