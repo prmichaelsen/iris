@@ -8,9 +8,6 @@
 export default function TermsPage() {
   return (
     <main className="legal-page">
-      <div className="legal-draft-banner">
-        DRAFT — not yet legally reviewed. Do not rely on these terms.
-      </div>
       <div className="legal-content">
         <header className="legal-header">
           <a href="/" className="legal-back">← Iris</a>
@@ -22,7 +19,7 @@ export default function TermsPage() {
           <h2>1. What iris is</h2>
           <p>
             Iris is a bilingual voice-chat language tutoring service operated
-            by Patrick Michaelsen ("<strong>we</strong>," "<strong>us</strong>,"
+            by patryc LLC ("<strong>we</strong>," "<strong>us</strong>,"
             or "<strong>our</strong>"). You speak with an AI tutor in your
             target language; Iris speaks back and grades your progress over
             time.
@@ -88,9 +85,23 @@ export default function TermsPage() {
           </p>
           <p>
             Payments are processed by <strong>Stripe</strong>. We do not store
-            your payment card details. Credits are non-refundable except as
-            required by applicable law or as we elect in our sole discretion.
-            Credits have no cash value and are not transferable.
+            your payment card details. Credits have no cash value and are not
+            transferable.
+          </p>
+          <p>
+            <strong>Credit spend order:</strong> Promotional and welcome credits
+            are spent first (FIFO). Purchased credits are spent after promotional
+            credits are exhausted.
+          </p>
+          <p>
+            <strong>Credit expiry and refunds:</strong> Credits do not expire.
+            Welcome and promotional credits are non-refundable. Purchased credits
+            that remain unused 12 months after purchase are refunded to the
+            original payment method. If the original payment method can no longer
+            be refunded (e.g., the card is closed), we will work with you to
+            arrange an alternative refund method. To request a refund of eligible
+            unused credits, email{' '}
+            <a href="mailto:hello@askiris.site">hello@askiris.site</a>.
           </p>
           <p>
             Prices are displayed in US dollars and may change with reasonable
@@ -141,7 +152,8 @@ export default function TermsPage() {
               <strong>ElevenLabs</strong> — speech-to-text and
               text-to-speech. Your voice audio is transmitted to ElevenLabs for
               processing. ElevenLabs may use API data to improve their models
-              by default; you may opt out by contacting them.
+              by default; account holders can opt out in ElevenLabs account
+              settings (Terms and Privacy → Data use).
             </li>
             <li>
               <strong>Anthropic</strong> — AI language model (Claude).

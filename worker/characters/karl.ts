@@ -19,12 +19,10 @@ export const karl: Character = {
   specialty: 'Speed & Impatience - Teaches quick thinking and confidence under time pressure',
   language_style: 'fast_berlin_dialect',
 
-  // Real ElevenLabs voice ID used as a stand-in for a Berlin male fast dialect.
-  // Adam (pNInz6obpgDQGcFmaJgB) is a deep, assertive male voice — closest
-  // generic match until the dedicated Berlin voice is selected.
-  // TODO: Replace with actual Berlin male fast dialect voice after ElevenLabs selection
-  voice_id: 'pNInz6obpgDQGcFmaJgB',
-  voice_characteristics: ['male', 'fast', 'direct', 'berlin_dialect'],
+  // Voice Design "Karl - Berlin Baker" (ElevenLabs), selected 2026-12-03.
+  // gruff 58-year-old Berlin baker, fast and impatient, strong Berlinerisch dialect.
+  voice_id: '1WBHU5WUOkvCxWX1Cjgt',
+  voice_characteristics: ['male', 'fast', 'direct', 'gruff', 'berlinerisch_dialect'],
 
   grading_weights: {
     comprehension: 0.20,

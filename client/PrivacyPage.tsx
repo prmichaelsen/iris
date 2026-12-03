@@ -8,9 +8,6 @@
 export default function PrivacyPage() {
   return (
     <main className="legal-page">
-      <div className="legal-draft-banner">
-        DRAFT — not yet legally reviewed. Do not rely on this privacy policy.
-      </div>
       <div className="legal-content">
         <header className="legal-header">
           <a href="/" className="legal-back">← Iris</a>
@@ -21,7 +18,7 @@ export default function PrivacyPage() {
         <section>
           <h2>1. Who we are</h2>
           <p>
-            Iris is operated by Patrick Michaelsen
+            Iris is operated by patryc LLC
             ("<strong>we</strong>," "<strong>us</strong>," or
             "<strong>our</strong>"). This policy explains what personal data we
             collect when you use the Iris language tutoring service at{' '}
@@ -118,7 +115,7 @@ export default function PrivacyPage() {
                 <td>ElevenLabs</td>
                 <td>Voice audio (STT), response text (TTS)</td>
                 <td><a href="https://elevenlabs.io/privacy" target="_blank" rel="noopener">elevenlabs.io/privacy</a></td>
-                <td>May train on API audio by default; opt-out available in ElevenLabs account settings. Voice data retained up to 3 years.</td>
+                <td>Trains on API audio by default (verified against <a href="https://elevenlabs.io/privacy" target="_blank" rel="noopener">elevenlabs.io/privacy</a> and <a href="https://elevenlabs.io/docs/help-center/legal/is-my-data-used-to-improve-eleven-labs-ai-models" target="_blank" rel="noopener">ElevenLabs data-use help page</a>, 2026-12-03). Account holders can opt out in ElevenLabs account settings (profile → Terms and Privacy → Data use → "Improve the models for everyone"). The opt-out is forward-looking only.</td>
               </tr>
               <tr>
                 <td>Anthropic</td>
