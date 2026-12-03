@@ -1051,7 +1051,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
   // Claude tool-loop, persists messages, streams TTS, and emits done.
   // Used by both PTT (after Scribe transcribes the held blob) and live mode
   // (on each committed_transcript from Scribe v2 Realtime).
-  const runTurn = async (transcript: string): Promise<void> => {
+  const runTurn = async (transcript: string, sttModel = 'scribe_v2_realtime'): Promise<void> => {
     // Billing preflight — block the turn if the user has insufficient credits
     const preflight = await preflightCheck(env.DB, userId)
     if (!preflight.ok) {
@@ -1413,7 +1413,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       ttsChars:           fullAssistantText.length,
       ttsModel:           ELEVENLABS_TTS_MODEL,
       sttSeconds:         sttSecondsEst,
-      sttModel:           'scribe_v2_realtime',
+      sttModel:           sttModel,
     }).then(() =>
       // After each debit, check if the user's auto-comp flag should trigger a
       // complimentary top-up. Fire-and-forget — billing failures don't block conversation.
@@ -1493,7 +1493,13 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
     try {
       liveSTT = await openRealtimeSTT({
         env,
-        language: nextLanguage,
+        // Omit language_code for realtime STT — scribe_v2_realtime does not
+        // support secondary_language_codes, and forcing language_code='de'
+        // causes English insertions to be transcribed as German phonetics
+        // (e.g. "loaf" → "Love", "Sesam-Schrippen" → "Sesame-Sirren").
+        // Auto-detect reliably picks German when the user is practicing German,
+        // and correctly transcribes English code-switches.
+        language: undefined,
         onPartial: (text) => {
           if (micSuppressed()) return
           send({ type: 'transcript_partial', text })
@@ -1835,7 +1841,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         send({ type: 'done' })
         return
       }
-      await runTurn(transcript)
+      await runTurn(transcript, 'scribe_v3')
     } catch (err) {
       console.error('[iris] turn failed:', err)
       const msg = err instanceof IrisProviderError
@@ -1862,8 +1868,19 @@ async function transcribe(
   const res = await fetchWithRetry(`${ELEVEN_API}/speech-to-text`, () => {
     const form = new FormData()
     form.append('file', new Blob([audio], { type: 'application/octet-stream' }), 'audio')
-    form.append('model_id', 'scribe_v1')
-    if (language) form.append('language_code', language)
+    // scribe_v3 supports secondary_language_codes for bilingual/code-switching audio.
+    // Iris users are English-native learners — their German speech will frequently
+    // contain English insertions (e.g. "ein loaf", "Sesam-Schrippen" mispronounced
+    // toward English). Declaring English as a secondary language tells the model to
+    // transcribe those insertions phonetically as English rather than forcing German
+    // phonetics onto them.
+    form.append('model_id', 'scribe_v3')
+    if (language) {
+      form.append('language_code', language)
+      // For German learners (native English), add English as secondary so code-switching
+      // works. Extend this list if iris adds other target languages with English speakers.
+      if (language === 'de') form.append('secondary_language_codes', 'en')
+    }
     return {
       method: 'POST',
       headers: { 'xi-api-key': env.ELEVENLABS_API_KEY },
