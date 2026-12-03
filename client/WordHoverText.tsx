@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 
 /**
@@ -92,10 +92,115 @@ export function WordHoverText({ text, lang }: { text: string; lang: string }) {
   )
 }
 
-const VIEWPORT_MARGIN = 8
-const BUBBLE_GAP = 6
-const ARROW_HALF_WIDTH = 6
-const ARROW_EDGE_PADDING = 12
+export const VIEWPORT_MARGIN = 8
+export const BUBBLE_GAP = 6
+export const ARROW_HALF_WIDTH = 6
+export const ARROW_EDGE_PADDING = 12
+
+export type PopoverPos = {
+  left: number
+  top: number
+  arrowLeft: number
+  placement: 'above' | 'below'
+}
+
+/**
+ * Shared hook: computes and tracks the position of a floating popover anchored
+ * to a span. Handles scroll, resize, and viewport clamping. Returns `null` when
+ * the popover is closed or not yet positioned.
+ *
+ * @param open         Whether the popover is currently visible.
+ * @param anchorRef    Ref to the anchor element (the word span).
+ * @param contentRef   Ref to the popover element.
+ * @param onOffScreen  Called when the anchor scrolls fully off-screen.
+ * @param extraDeps    Additional deps that force a position recompute (e.g. loading state).
+ */
+export function usePopoverPosition(
+  open: boolean,
+  anchorRef: RefObject<Element | null>,
+  contentRef: RefObject<Element | null>,
+  onOffScreen: () => void,
+  extraDeps: unknown[] = [],
+): PopoverPos | null {
+  const [pos, setPos] = useState<PopoverPos | null>(null)
+
+  // Store onOffScreen in a ref so changing it doesn't retrigger the layout effect.
+  const onOffScreenRef = useRef(onOffScreen)
+  useEffect(() => { onOffScreenRef.current = onOffScreen })
+
+  useLayoutEffect(() => {
+    if (!open) return
+
+    let rafId: number | null = null
+    const recompute = () => {
+      rafId = null
+      const anchor = anchorRef.current
+      const bubble = contentRef.current
+      if (!anchor || !bubble) return
+
+      const aRect = anchor.getBoundingClientRect()
+      const bRect = bubble.getBoundingClientRect()
+      const vw = document.documentElement.clientWidth
+      const vh = document.documentElement.clientHeight
+
+      if (aRect.bottom < 0 || aRect.top > vh) {
+        onOffScreenRef.current()
+        return
+      }
+
+      const wordCenterX = aRect.left + aRect.width / 2
+      const desiredLeft = wordCenterX - bRect.width / 2
+      const left = Math.max(VIEWPORT_MARGIN, Math.min(desiredLeft, vw - bRect.width - VIEWPORT_MARGIN))
+
+      const spaceAbove = aRect.top
+      const spaceBelow = vh - aRect.bottom
+      const needed = bRect.height + BUBBLE_GAP + VIEWPORT_MARGIN
+      const placement: 'above' | 'below' =
+        spaceAbove >= needed || spaceAbove >= spaceBelow ? 'above' : 'below'
+      const top =
+        placement === 'above'
+          ? aRect.top - bRect.height - BUBBLE_GAP
+          : aRect.bottom + BUBBLE_GAP
+
+      const arrowLeft =
+        Math.max(ARROW_EDGE_PADDING, Math.min(wordCenterX - left, bRect.width - ARROW_EDGE_PADDING)) -
+        ARROW_HALF_WIDTH
+
+      setPos({ left, top, arrowLeft, placement })
+    }
+
+    const schedule = () => {
+      if (rafId != null) return
+      rafId = window.requestAnimationFrame(recompute)
+    }
+
+    recompute()
+
+    window.addEventListener('scroll', schedule, { passive: true, capture: true })
+    window.addEventListener('resize', schedule)
+    const vv = window.visualViewport
+    vv?.addEventListener('scroll', schedule)
+    vv?.addEventListener('resize', schedule)
+
+    let ro: ResizeObserver | null = null
+    if (contentRef.current && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(schedule)
+      ro.observe(contentRef.current)
+    }
+
+    return () => {
+      if (rafId != null) window.cancelAnimationFrame(rafId)
+      window.removeEventListener('scroll', schedule, { capture: true } as any)
+      window.removeEventListener('resize', schedule)
+      vv?.removeEventListener('scroll', schedule)
+      vv?.removeEventListener('resize', schedule)
+      ro?.disconnect()
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, ...extraDeps])
+
+  return pos
+}
 
 function WordToken({ word, lang }: { word: string; lang: string }) {
   const [open, setOpen] = useState(false)
@@ -105,7 +210,7 @@ function WordToken({ word, lang }: { word: string; lang: string }) {
   const popoverRef = useRef<HTMLSpanElement>(null)
   const hoverTimerRef = useRef<number | null>(null)
   const leaveTimerRef = useRef<number | null>(null)
-  const [pos, setPos] = useState<{ left: number; top: number; arrowLeft: number; placement: 'above' | 'below' } | null>(null)
+  const pos = usePopoverPosition(open, spanRef, popoverRef, () => setOpen(false), [def, loading])
 
   const beginHover = () => {
     if (leaveTimerRef.current) {
@@ -165,82 +270,6 @@ function WordToken({ word, lang }: { word: string; lang: string }) {
     document.addEventListener('click', onDocClick)
     return () => document.removeEventListener('click', onDocClick)
   }, [open])
-
-  // Position the popover and keep it tracking on scroll/resize.
-  useLayoutEffect(() => {
-    if (!open) return
-
-    let rafId: number | null = null
-    const recompute = () => {
-      rafId = null
-      const anchor = spanRef.current
-      const bubble = popoverRef.current
-      if (!anchor || !bubble) return
-
-      const aRect = anchor.getBoundingClientRect()
-      const bRect = bubble.getBoundingClientRect()
-      const vw = document.documentElement.clientWidth
-      const vh = document.documentElement.clientHeight
-
-      // Close if anchor is fully off-screen vertically
-      if (aRect.bottom < 0 || aRect.top > vh) {
-        setOpen(false)
-        return
-      }
-
-      const wordCenterX = aRect.left + aRect.width / 2
-      const desiredLeft = wordCenterX - bRect.width / 2
-      const left = Math.max(
-        VIEWPORT_MARGIN,
-        Math.min(desiredLeft, vw - bRect.width - VIEWPORT_MARGIN),
-      )
-
-      const spaceAbove = aRect.top
-      const spaceBelow = vh - aRect.bottom
-      const needed = bRect.height + BUBBLE_GAP + VIEWPORT_MARGIN
-      const placement: 'above' | 'below' =
-        spaceAbove >= needed || spaceAbove >= spaceBelow ? 'above' : 'below'
-      const top =
-        placement === 'above'
-          ? aRect.top - bRect.height - BUBBLE_GAP
-          : aRect.bottom + BUBBLE_GAP
-
-      const arrowLeft = Math.max(
-        ARROW_EDGE_PADDING,
-        Math.min(wordCenterX - left, bRect.width - ARROW_EDGE_PADDING),
-      ) - ARROW_HALF_WIDTH
-
-      setPos({ left, top, arrowLeft, placement })
-    }
-
-    const schedule = () => {
-      if (rafId != null) return
-      rafId = window.requestAnimationFrame(recompute)
-    }
-
-    recompute()
-
-    window.addEventListener('scroll', schedule, { passive: true, capture: true })
-    window.addEventListener('resize', schedule)
-    const vv = window.visualViewport
-    vv?.addEventListener('scroll', schedule)
-    vv?.addEventListener('resize', schedule)
-
-    let ro: ResizeObserver | null = null
-    if (popoverRef.current && typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(schedule)
-      ro.observe(popoverRef.current)
-    }
-
-    return () => {
-      if (rafId != null) window.cancelAnimationFrame(rafId)
-      window.removeEventListener('scroll', schedule, { capture: true } as any)
-      window.removeEventListener('resize', schedule)
-      vv?.removeEventListener('scroll', schedule)
-      vv?.removeEventListener('resize', schedule)
-      ro?.disconnect()
-    }
-  }, [open, def, loading])
 
   return (
     <span

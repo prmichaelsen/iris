@@ -1,0 +1,252 @@
+/**
+ * TranslateSwap — per-bubble EN/DE toggle for iris assistant turns.
+ *
+ * TranslateSwapBlock wraps any German text block. When the user taps "EN"
+ * it fetches /api/translate-swap (D1-cached), swaps the display to English,
+ * and makes each word tappable. Tapping a word opens a popover with the
+ * German equivalent, base form, article, alternates, and grammar hint.
+ *
+ * Uses the shared `usePopoverPosition` hook from WordHoverText for edge-aware
+ * floating-popover geometry.
+ */
+import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { WordHoverText, usePopoverPosition } from './WordHoverText'
+
+// ---- Shared types (mirror of worker/index.ts — not imported from worker) ----
+
+export interface WordMapEntry {
+  english_word: string
+  german_word: string
+  german_form: string
+  german_article: string | null
+  alternates: string[]
+  not_in_sentence: boolean
+  not_in_sentence_reason: string | null
+  hint: string | null
+}
+
+export interface TranslateSwapResult {
+  english: string
+  word_map: WordMapEntry[]
+}
+
+// ---- Session-scoped memory cache ----
+// D1 is the persistent cache; this avoids redundant fetches in one session.
+const swapSessionCache = new Map<string, TranslateSwapResult>()
+
+// ---- Public component ----
+
+interface TranslateSwapBlockProps {
+  text: string
+  lang: string
+  messageId?: string
+  blockIndex: number
+}
+
+/**
+ * Wraps a text block from an assistant turn with an EN/DE toggle.
+ *
+ * Falls back to plain `<WordHoverText>` when:
+ *   - `messageId` is not yet known (partial/streaming turn)
+ *   - `lang` is not 'de' (translate-swap is currently German-only)
+ */
+export function TranslateSwapBlock({ text, lang, messageId, blockIndex }: TranslateSwapBlockProps) {
+  if (!messageId || lang !== 'de') {
+    return <WordHoverText text={text} lang={lang} />
+  }
+  return (
+    <TranslateSwapBlockInner
+      text={text}
+      lang={lang}
+      messageId={messageId}
+      blockIndex={blockIndex}
+    />
+  )
+}
+
+function TranslateSwapBlockInner({
+  text,
+  lang,
+  messageId,
+  blockIndex,
+}: {
+  text: string
+  lang: string
+  messageId: string
+  blockIndex: number
+}) {
+  const cacheKey = `${messageId}:${blockIndex}`
+  const [mode, setMode] = useState<'original' | 'english'>('original')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [swapData, setSwapData] = useState<TranslateSwapResult | null>(
+    () => swapSessionCache.get(cacheKey) ?? null,
+  )
+
+  const toggle = async () => {
+    setError(null)
+    if (mode === 'english') {
+      setMode('original')
+      return
+    }
+    if (swapData) {
+      setMode('english')
+      return
+    }
+    setLoading(true)
+    try {
+      const res = await fetch(
+        `/api/translate-swap?message_id=${encodeURIComponent(messageId)}&block_index=${blockIndex}&lang=${encodeURIComponent(lang)}`,
+        { credentials: 'include' },
+      )
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({})) as { error?: string }
+        throw new Error(j?.error ?? String(res.status))
+      }
+      const data = (await res.json()) as TranslateSwapResult
+      swapSessionCache.set(cacheKey, data)
+      setSwapData(data)
+      setMode('english')
+    } catch {
+      setError('Translation failed')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <span className="translate-swap-block">
+      {mode === 'original'
+        ? <WordHoverText text={text} lang={lang} />
+        : swapData
+          ? <EnglishTokens text={swapData.english} wordMap={swapData.word_map} />
+          : null}
+      <button
+        className={`translate-swap-toggle${mode === 'english' ? ' active' : ''}`}
+        onClick={toggle}
+        disabled={loading}
+        title={mode === 'english' ? 'Show German' : 'Translate to English'}
+        aria-label={mode === 'english' ? 'Switch to German' : 'Translate to English'}
+      >
+        {loading ? '…' : mode === 'english' ? 'DE' : 'EN'}
+      </button>
+      {error && <span className="translate-swap-error">{error}</span>}
+    </span>
+  )
+}
+
+// ---- English text tokenizer ----
+
+type Token =
+  | { kind: 'word'; text: string }
+  | { kind: 'space'; text: string }
+  | { kind: 'punct'; text: string }
+
+function tokenize(text: string): Token[] {
+  const tokens: Token[] = []
+  // Words: runs of letters including apostrophes (don't, I'm) and hyphens.
+  const re = /(\s+)|([A-Za-z']+(?:-[A-Za-z']+)*)|([^A-Za-z'\s]+)/g
+  let match: RegExpExecArray | null
+  while ((match = re.exec(text)) !== null) {
+    if (match[1]) tokens.push({ kind: 'space', text: match[1] })
+    else if (match[2]) tokens.push({ kind: 'word', text: match[2] })
+    else if (match[3]) tokens.push({ kind: 'punct', text: match[3] })
+  }
+  return tokens
+}
+
+function EnglishTokens({ text, wordMap }: { text: string; wordMap: WordMapEntry[] }) {
+  const byKey = new Map(wordMap.map((e) => [e.english_word.toLowerCase(), e]))
+  const tokens = tokenize(text)
+
+  return (
+    <>
+      {tokens.map((t, i) => {
+        if (t.kind !== 'word') return <span key={i}>{t.text}</span>
+        const entry = byKey.get(t.text.toLowerCase())
+        if (!entry || entry.not_in_sentence) return <span key={i}>{t.text}</span>
+        return <EnglishWordToken key={i} word={t.text} entry={entry} />
+      })}
+    </>
+  )
+}
+
+// ---- Tappable English word with German-mapping popover ----
+
+function EnglishWordToken({ word, entry }: { word: string; entry: WordMapEntry }) {
+  const [open, setOpen] = useState(false)
+  const spanRef = useRef<HTMLSpanElement>(null)
+  const popoverRef = useRef<HTMLSpanElement>(null)
+  const pos = usePopoverPosition(open, spanRef, popoverRef, () => setOpen(false))
+
+  const toggleTap = (e: React.MouseEvent | React.TouchEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setOpen((o) => !o)
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const onDocClick = (ev: MouseEvent) => {
+      const target = ev.target as Node
+      if (spanRef.current?.contains(target)) return
+      if (popoverRef.current?.contains(target)) return
+      setOpen(false)
+    }
+    document.addEventListener('click', onDocClick)
+    return () => document.removeEventListener('click', onDocClick)
+  }, [open])
+
+  const headline = entry.german_article
+    ? `${entry.german_article} ${entry.german_form}`
+    : entry.german_form
+  const usedDiffers = entry.german_word !== entry.german_form
+
+  return (
+    <span
+      ref={spanRef}
+      className="english-word-token"
+      onClick={toggleTap}
+      role="button"
+      tabIndex={0}
+      aria-expanded={open}
+    >
+      {word}
+      {open && createPortal(
+        <span
+          ref={popoverRef}
+          className={`word-popover word-popover-${pos?.placement ?? 'above'}`}
+          style={{
+            position: 'fixed',
+            left: pos?.left ?? -9999,
+            top: pos?.top ?? -9999,
+            ['--arrow-left' as any]: `${pos?.arrowLeft ?? 0}px`,
+          }}
+        >
+          <div className="word-popover-header">
+            <span className="word-popover-lemma">
+              <strong>{headline}</strong>
+            </span>
+          </div>
+          {usedDiffers && (
+            <div className="word-popover-gloss">
+              in sentence: <em>{entry.german_word}</em>
+            </div>
+          )}
+          {entry.alternates.length > 0 && (
+            <div className="word-popover-gloss">
+              also: {entry.alternates.join(', ')}
+            </div>
+          )}
+          {entry.hint && (
+            <div className="word-popover-example">
+              <div className="example-en">{entry.hint}</div>
+            </div>
+          )}
+        </span>,
+        document.body,
+      )}
+    </span>
+  )
+}

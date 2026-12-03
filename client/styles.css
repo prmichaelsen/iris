@@ -1903,6 +1903,71 @@ footer {
   }
 }
 
+/* ---- Translate-swap ---- */
+
+/* Wrapper: inline, so the EN/DE button flows after the text. */
+.translate-swap-block {
+  display: inline;
+}
+
+/* EN / DE toggle button: small superscript-ish chip after the text. */
+.translate-swap-toggle {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 5px;
+  padding: 1px 5px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--popover-border);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--popover-muted);
+  cursor: pointer;
+  line-height: 1.4;
+  transition: background-color 0.1s, color 0.1s;
+  user-select: none;
+}
+.translate-swap-toggle:hover {
+  background: var(--token-hover-bg);
+  color: var(--popover-fg);
+}
+.translate-swap-toggle.active {
+  background: var(--token-hover-bg);
+  color: var(--popover-fg);
+  border-color: var(--token-hover-underline);
+}
+.translate-swap-toggle:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Error text shown below the toggle on fetch failure. */
+.translate-swap-error {
+  margin-left: 4px;
+  font-size: 0.75rem;
+  color: var(--popover-muted);
+}
+
+/* English word tokens: underlined, tappable. */
+.english-word-token {
+  position: relative;
+  cursor: help;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--token-hover-underline);
+  transition: background-color 0.1s;
+}
+.english-word-token:hover {
+  background: var(--token-hover-bg);
+}
+
+@media (hover: none) {
+  .english-word-token:active {
+    background: var(--token-hover-bg);
+  }
+}
+
 /* ---- Generated Quiz ---- */
 
 .gq-widget {

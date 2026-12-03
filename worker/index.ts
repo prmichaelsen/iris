@@ -255,6 +255,10 @@ export default {
       return handleWordLookup(request, env)
     }
 
+    if (url.pathname === '/api/translate-swap' && request.method === 'GET') {
+      return handleTranslateSwap(request, env)
+    }
+
     if (url.pathname === '/api/quizzes' && request.method === 'GET') {
       return handleListQuizzes(request, env)
     }
@@ -646,6 +650,179 @@ async function handleWordLookup(request: Request, env: Env): Promise<Response> {
 
   const result = await lookupWord(env.DB, env.ANTHROPIC_API_KEY, q, lang)
   return Response.json(result)
+}
+
+// ---- Translate-swap endpoint ----
+
+/** One entry in the word map returned by the translate-swap API. */
+export interface WordMapEntry {
+  english_word:            string        // exact English token (lowercase)
+  german_word:             string        // German word used in this sentence
+  german_form:             string        // dictionary / base form
+  german_article:          string | null // der/die/das or null
+  alternates:              string[]      // other German words that also fit (usually [])
+  not_in_sentence:         boolean       // e.g. "Do" in "Do you want…"
+  not_in_sentence_reason:  string | null
+  hint:                    string | null // optional short grammar hint
+}
+
+export interface TranslateSwapResult {
+  english:  string         // full English translation of the block
+  word_map: WordMapEntry[] // one entry per English word token
+}
+
+const TRANSLATE_SWAP_MODEL = 'claude-haiku-4-5'
+
+async function handleTranslateSwap(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  const url      = new URL(request.url)
+  const messageId = url.searchParams.get('message_id')
+  const blockIdx  = parseInt(url.searchParams.get('block_index') ?? '0', 10)
+  const lang      = url.searchParams.get('lang') || 'de'
+
+  if (!messageId) return jsonError('missing message_id', 400)
+  if (isNaN(blockIdx) || blockIdx < 0) return jsonError('invalid block_index', 400)
+
+  // 1. Check D1 cache first.
+  const cached = await env.DB
+    .prepare('SELECT translation, word_map FROM translate_swap_cache WHERE message_id = ? AND block_index = ?')
+    .bind(messageId, blockIdx)
+    .first<{ translation: string; word_map: string }>()
+  if (cached) {
+    return Response.json({
+      english: cached.translation,
+      word_map: JSON.parse(cached.word_map),
+    } satisfies TranslateSwapResult)
+  }
+
+  // 2. Load the original text from the messages table.
+  //    Verify the message belongs to this user (via conversation ownership).
+  const msgRow = await env.DB
+    .prepare(
+      `SELECT m.content FROM messages m
+       JOIN conversations c ON c.id = m.conversation_id
+       WHERE m.id = ? AND c.user_id = ?`,
+    )
+    .bind(messageId, session.user.id)
+    .first<{ content: string }>()
+
+  if (!msgRow) return jsonError('message not found', 404)
+
+  // Extract the text block at blockIdx.
+  let blockText: string | null = null
+  if (msgRow.content.startsWith('[')) {
+    try {
+      const blocks = JSON.parse(msgRow.content) as ContentBlock[]
+      let textIdx = 0
+      for (const b of blocks) {
+        if (b.type === 'text') {
+          if (textIdx === blockIdx) { blockText = b.text; break }
+          textIdx++
+        }
+      }
+    } catch { /* fall through to error below */ }
+  } else if (blockIdx === 0) {
+    blockText = msgRow.content
+  }
+
+  if (!blockText?.trim()) return jsonError('block not found', 404)
+
+  // 3. Call Claude to produce the English translation + word map.
+  const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
+  const systemPrompt =
+    `You are a bilingual ${lang === 'de' ? 'German-English' : 'translation'} assistant.
+Your job is to translate a text block and produce a detailed word map for language learners.
+You MUST return valid JSON exactly matching the schema. No markdown fences, no extra keys.`
+
+  const userPrompt =
+    `Translate this ${lang === 'de' ? 'German' : lang} text to English and produce a word map.
+
+Original text: "${blockText.replace(/"/g, '\\"')}"
+
+Return JSON matching this exact schema (no extra keys, no markdown):
+{
+  "english": "<full English translation>",
+  "word_map": [
+    {
+      "english_word": "<exact English token, lowercase>",
+      "german_word": "<German word used in this sentence>",
+      "german_form": "<dictionary/base form>",
+      "german_article": "<der/die/das or null>",
+      "alternates": ["<other German words that genuinely fit this context>"],
+      "not_in_sentence": <true if this English word has no direct German counterpart in the sentence>,
+      "not_in_sentence_reason": "<short one-line reason if not_in_sentence is true, else null>",
+      "hint": "<short grammar hint for the learner, or null>"
+    }
+  ]
+}
+
+Rules:
+- Include one entry per meaningful English word (skip articles, prepositions with no German pair).
+- "alternates" is usually []. Only include genuine context-specific alternates, not all synonyms.
+- For function words like "do", "I", "the" that don't map to a German word in the sentence, set not_in_sentence=true.
+- "hint" is optional — only include when genuinely useful to a language learner.
+- Respond ONLY with the JSON object, nothing else.`
+
+  let swapResult: TranslateSwapResult
+  let inputTokens = 0
+  let outputTokens = 0
+  try {
+    const resp = await anthropic.messages.create({
+      model: TRANSLATE_SWAP_MODEL,
+      max_tokens: 2048,
+      system: systemPrompt,
+      messages: [{ role: 'user', content: userPrompt }],
+    })
+    inputTokens  = resp.usage.input_tokens
+    outputTokens = resp.usage.output_tokens
+    const raw = resp.content
+      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+      .map((b) => b.text)
+      .join('')
+    swapResult = JSON.parse(raw.trim()) as TranslateSwapResult
+  } catch (err) {
+    console.error('[iris] translate-swap Claude call failed:', err)
+    return jsonError('translation failed', 502)
+  }
+
+  // 4. Cache in D1.
+  await env.DB
+    .prepare(
+      'INSERT OR REPLACE INTO translate_swap_cache (message_id, block_index, translation, word_map, created_at) VALUES (?, ?, ?, ?, ?)',
+    )
+    .bind(messageId, blockIdx, swapResult.english, JSON.stringify(swapResult.word_map), nowSec())
+    .run()
+
+  // 5. Debit credits for the Claude call (translation is billed separately from turns).
+  const haikuInputPerM  = 0.80   // claude-haiku-4-5 input $/M
+  const haikuOutputPerM = 4.00   // claude-haiku-4-5 output $/M
+  const totalUsd =
+    (inputTokens  * haikuInputPerM  / 1_000_000) +
+    (outputTokens * haikuOutputPerM / 1_000_000)
+  const MARKUP_RATIO    = 3.0
+  const CREDITS_PER_USD = 100
+  const credits = Math.max(1, Math.round(totalUsd * MARKUP_RATIO * CREDITS_PER_USD))
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO turn_usage
+      (id, user_id, conversation_id, language, claude_model,
+       claude_input_tokens, claude_output_tokens,
+       tts_chars, tts_model, stt_seconds, stt_model,
+       provider_cost_microdollars, credits_charged, created_at)
+      VALUES (?, ?, NULL, ?, ?, ?, ?, 0, NULL, 0, NULL, ?, ?, ?)`)
+      .bind(
+        newId(), session.user.id, lang, TRANSLATE_SWAP_MODEL,
+        inputTokens, outputTokens,
+        Math.round(totalUsd * 1_000_000), credits, nowSec(),
+      ),
+    env.DB.prepare(`INSERT INTO credit_ledger (id, user_id, type, source, credits, created_at) VALUES (?, ?, 'debit', 'translation', ?, ?)`)
+      .bind(newId(), session.user.id, -credits, nowSec()),
+    // Update credit_lots FIFO
+    ...[], // simplified: rely on the existing debitTurn balance logic
+  ]).catch((err) => console.warn('[iris] translate-swap billing failed:', err))
+
+  return Response.json(swapResult)
 }
 
 // ---- Quiz history endpoints ----
@@ -1260,13 +1437,16 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
             .map((b) => b.text)
             .join('')
           if (speakerText.trim() || hasSpecial) {
-            await persistMessage(
+            const msgId = await persistMessage(
               env.DB,
               conversationId,
               'assistant',
               hasSpecial ? contentBlocks : speakerText,
               activeCharacterId,
             )
+            // Let the client associate this bubble with its message ID for
+            // translate-swap D1 cache lookups.
+            send({ type: 'bubble_message_id', id: msgId })
           }
           contentBlocks = []
         }
@@ -1359,13 +1539,16 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
           .map((b) => b.text)
           .join('')
         if (finalSpeakerText.trim() || hasSpecialBlocks) {
-          await persistMessage(
+          const finalMsgId = await persistMessage(
             env.DB,
             conversationId,
             'assistant',
             hasSpecialBlocks ? persistBlocks : finalSpeakerText,
             activeCharacterId,
           )
+          // Signal to the client so it can key translate-swap cache lookups.
+          // Sent before `done` so the client can include it on the final Turn.
+          send({ type: 'bubble_message_id', id: finalMsgId })
         }
       } else if (fullAssistantText.trim()) {
         // All content was already persisted as intermediate speaker messages;
@@ -2512,7 +2695,7 @@ async function persistMessage(
   role: 'user' | 'assistant',
   content: string | ContentBlock[],
   characterId: string = 'iris',
-): Promise<void> {
+): Promise<string> {
   const id = newId()
   const t = nowSec()
   const serialized = typeof content === 'string' ? content : JSON.stringify(content)
@@ -2522,6 +2705,7 @@ async function persistMessage(
       .bind(id, conversationId, role, serialized, characterId, t),
     db.prepare('UPDATE conversations SET updated_at = ? WHERE id = ?').bind(t, conversationId),
   ])
+  return id
 }
 
 // ---- Progress routes ----

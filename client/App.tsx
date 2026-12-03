@@ -10,6 +10,7 @@ import { FillBlankActive, FillBlankResult } from './widgets/FillBlank'
 import { QuizChatEntry, QuizFullScreen, QuizResultsScreen, loadProgress } from './widgets/GeneratedQuiz'
 import TimerCountdown from './TimerCountdown'
 import { WordHoverText } from './WordHoverText'
+import { TranslateSwapBlock } from './TranslateSwap'
 import BillingPage from './BillingPage'
 import ProgressPage from './ProgressPage'
 import LettersPage from './LettersPage'
@@ -62,6 +63,8 @@ type Turn = {
   speakerName?: string
   /** Structured segments for inline badge rendering. Present when the turn contains tool badges. */
   segments?: TurnSegment[]
+  /** D1 message ID, used as the cache key for translate-swap. Set by bubble_message_id events. */
+  messageId?: string
 }
 
 // ---- Inline tool badge ----
@@ -250,6 +253,9 @@ export default function App({ user, signOut }: AppProps) {
   // Holds audio for a previous speaker's bubble that must play before the final `done` audio.
   // Set by bubble_audio_flush; consumed and played by the done handler.
   const pendingBubbleAudioRef = useRef<Blob | null>(null)
+  // Holds the message ID received from the latest bubble_message_id event.
+  // The done handler reads it to attach the ID to the finished Turn.
+  const pendingMessageIdRef = useRef<string | null>(null)
 
   // Live mode ("voice call"): mic stays open, server-side VAD endpoints
   // utterances. Independent of `status` — status still tracks the
@@ -379,6 +385,20 @@ export default function App({ user, signOut }: AppProps) {
               return copy
             })
           }
+        } else if (msg.type === 'bubble_message_id') {
+          // Server emits this after persisting each assistant message to D1.
+          // For character-switch turns: the turn was just flushed by character_state;
+          //   update the most recent un-IDed assistant turn retroactively.
+          // For the final turn: store in ref; the done handler will attach it.
+          const newMsgId = msg.id as string
+          pendingMessageIdRef.current = newMsgId
+          setHistory((h) => {
+            const last = h[h.length - 1]
+            if (last?.role === 'assistant' && !last.messageId) {
+              return [...h.slice(0, -1), { ...last, messageId: newMsgId }]
+            }
+            return h
+          })
         } else if (msg.type === 'done') {
           const finalText = partialRef.current
           partialRef.current = ''
@@ -388,6 +408,8 @@ export default function App({ user, signOut }: AppProps) {
           const audio = playerRef.current.takeBlob()
           const roman = pendingRomanizationRef.current
           pendingRomanizationRef.current = null
+          const pendingMsgId = pendingMessageIdRef.current
+          pendingMessageIdRef.current = null
           // Bug 5 fix: only add to history if there is actual text or badge segments.
           // Empty bubbles (no text, no badges) should never persist in the UI.
           const hasBadges = finalSegs.some((s) => s.kind === 'badge')
@@ -399,6 +421,7 @@ export default function App({ user, signOut }: AppProps) {
               romanization: roman ?? undefined,
               speakerName: currentSpeakerRef.current.name,
               segments: hasBadges ? [...finalSegs] : undefined,
+              messageId: pendingMsgId ?? undefined,
             }])
           }
           // Play any pending bubble audio (previous speaker's last line) then
@@ -1028,25 +1051,30 @@ export default function App({ user, signOut }: AppProps) {
                 </div>
                 {turn.segments ? (
                   <div className="text">
-                    {turn.segments.map((seg, si) =>
-                      seg.kind === 'badge' ? (
-                        // Each badge gets its own block line with a small gap above and below.
-                        <div key={si} style={{ display: 'block', margin: '4px 0' }}>
-                          <BadgeChip label={seg.label} status={seg.status} icon={seg.icon} />
-                        </div>
-                      ) : (
+                    {turn.segments.map((seg, si) => {
+                      if (seg.kind === 'badge') {
+                        return (
+                          // Each badge gets its own block line with a small gap above and below.
+                          <div key={si} style={{ display: 'block', margin: '4px 0' }}>
+                            <BadgeChip label={seg.label} status={seg.status} icon={seg.icon} />
+                          </div>
+                        )
+                      }
+                      // blockIndex = count of text segments before this one (badges excluded).
+                      const blockIndex = turn.segments!.slice(0, si).filter((s) => s.kind === 'text').length
+                      return (
                         <span key={si}>
                           {turn.role === 'assistant' && lang && lang !== 'auto'
-                            ? <WordHoverText text={seg.text} lang={lang} />
+                            ? <TranslateSwapBlock text={seg.text} lang={lang} messageId={turn.messageId} blockIndex={blockIndex} />
                             : seg.text}
                         </span>
                       )
-                    )}
+                    })}
                   </div>
                 ) : (turn.text && !isJson(turn.text) && (
                   <div className="text">
                     {turn.role === 'assistant' && lang && lang !== 'auto'
-                      ? <WordHoverText text={turn.text} lang={lang} />
+                      ? <TranslateSwapBlock text={turn.text} lang={lang} messageId={turn.messageId} blockIndex={0} />
                       : turn.text}
                   </div>
                 ))}
