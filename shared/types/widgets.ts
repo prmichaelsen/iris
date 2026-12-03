@@ -417,7 +417,17 @@ export interface TextContentBlock {
   text: string
 }
 
-export type ContentBlock = TextContentBlock | WidgetContentBlock
+/** Inline tool-call badge: rendered between text segments inside a chat bubble.
+ *  TTS never reads this; it is display-only.
+ *  `icon` is a Lucide icon name (kebab-case, e.g. "play-circle"). */
+export interface ToolBadgeContentBlock {
+  type: 'tool_badge'
+  label: string
+  status: 'success' | 'error'
+  icon: string
+}
+
+export type ContentBlock = TextContentBlock | WidgetContentBlock | ToolBadgeContentBlock
 
 // ---- WS Protocol ----
 

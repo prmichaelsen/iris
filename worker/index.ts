@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import type {
   FlashcardMatchingAnswer,
   WidgetContentBlock,
+  ToolBadgeContentBlock,
   ContentBlock,
 } from '../shared/types/widgets'
 import { isJson } from '../shared/utils'
@@ -869,13 +870,19 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
     server.send(
       JSON.stringify({
         type: 'history',
-        turns: clientHistory.map((m) => ({
-          role: m.role,
-          text: m.content_blocks
-            ? m.content_blocks.filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text').map((b) => b.text).join('')
-            : (isJson(m.content) ? '' : m.content),
-          content_blocks: m.content_blocks,
-        })),
+        turns: clientHistory.map((m) => {
+          const charId = m.character || 'iris'
+          const charDef = charId !== 'iris' ? getCharacter(charId) : null
+          const speakerName = charDef ? charDef.name : (charId === 'iris' ? 'Iris' : charId)
+          return {
+            role: m.role,
+            text: m.content_blocks
+              ? m.content_blocks.filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text').map((b) => b.text).join('')
+              : (isJson(m.content) ? '' : m.content),
+            content_blocks: m.content_blocks,
+            speakerName: m.role === 'assistant' ? speakerName : undefined,
+          }
+        }),
       }),
     )
   }
@@ -948,6 +955,72 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
     let fullAssistantText = ''
     const turnWidgetBlocks: WidgetContentBlock[] = []
 
+    // Content blocks (text + tool_badge interleaved) for per-turn persistence.
+    const contentBlocks: ContentBlock[] = []
+    // Text currently accumulating for the current TextContentBlock segment.
+    let contentBlockText = ''
+    // Per-voice segments for TTS. Flushed when a character switch occurs so
+    // each speaker's text is TTS'd with the correct ElevenLabs voice.
+    let voiceSegmentText = ''
+    const voiceSegments: { text: string; voiceId: string }[] = []
+
+    // Flush accumulated text into a TextContentBlock.
+    const flushTextBlock = () => {
+      if (contentBlockText.trim()) {
+        contentBlocks.push({ type: 'text', text: contentBlockText })
+        contentBlockText = ''
+      }
+    }
+
+    // Return a user-visible badge for a tool call, or null for internal tools.
+    const makeBadge = (
+      toolName: string,
+      toolInput: Record<string, unknown>,
+      resultJson: string,
+    ): ToolBadgeContentBlock | null => {
+      let resultObj: Record<string, unknown> = {}
+      try { resultObj = JSON.parse(resultJson) } catch { /* non-JSON */ }
+      const isError = !!(resultObj.error)
+
+      if (toolName === 'quests') {
+        const action = toolInput.action as string
+        if (action === 'activate') {
+          if (isError) return { type: 'tool_badge', label: 'Could not start quest', status: 'error', icon: 'alert-circle' }
+          const charName = (resultObj.character as { name?: string } | undefined)?.name ?? 'character'
+          return { type: 'tool_badge', label: `Quest started: ${charName}`, status: 'success', icon: 'play-circle' }
+        }
+        if (action === 'complete') {
+          if (isError) return { type: 'tool_badge', label: 'Could not end quest', status: 'error', icon: 'alert-circle' }
+          return { type: 'tool_badge', label: 'Quest ended', status: 'success', icon: 'check-circle' }
+        }
+        return null // list / details — no badge
+      }
+      if (toolName === 'study_list') {
+        const action = toolInput.action as string
+        if (action === 'add') {
+          if (isError) return { type: 'tool_badge', label: 'Could not save to study list', status: 'error', icon: 'alert-circle' }
+          return { type: 'tool_badge', label: 'Saved to study list', status: 'success', icon: 'bookmark' }
+        }
+        if (action === 'remove') {
+          return { type: 'tool_badge', label: 'Removed from study list', status: 'success', icon: 'bookmark-x' }
+        }
+        return null
+      }
+      if (toolName === 'flashcard' || toolName === 'flashcard_freeform') {
+        return { type: 'tool_badge', label: 'Flashcard', status: isError ? 'error' : 'success', icon: 'layers' }
+      }
+      if (toolName === 'generate_quiz') {
+        return { type: 'tool_badge', label: 'Quiz started', status: isError ? 'error' : 'success', icon: 'list-checks' }
+      }
+      if (toolName === 'definition') {
+        return { type: 'tool_badge', label: 'Definition card', status: isError ? 'error' : 'success', icon: 'book-open' }
+      }
+      if (toolName === 'fill_blank') {
+        return { type: 'tool_badge', label: 'Fill-in-the-blank', status: isError ? 'error' : 'success', icon: 'pen-line' }
+      }
+      return null // internal tools: set_context, view_progress, regions, debug_state, pen_pals
+    }
+
     for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration++) {
       let iterationText = ''
       const stream = anthropic.messages.stream({
@@ -964,6 +1037,8 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       stream.on('text', (delta) => {
         iterationText += delta
         fullAssistantText += delta
+        contentBlockText += delta
+        voiceSegmentText += delta
         send({ type: 'response_text', delta })
       })
 
@@ -979,6 +1054,8 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         .join('')
       if (textBlocks && !iterationText) {
         fullAssistantText += textBlocks
+        contentBlockText += textBlocks
+        voiceSegmentText += textBlocks
       }
 
       const toolUseBlocks = finalMessage.content.filter(
@@ -989,15 +1066,45 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         break
       }
 
+      // Flush text accumulated before this tool batch into contentBlocks.
+      flushTextBlock()
+
       history.push({ role: 'assistant', content: finalMessage.content })
+
+      // Wrap send to intercept character_state events emitted by tools.
+      // This lets us update local closure variables immediately without
+      // relying on a D1 re-read which may hit a stale read replica.
+      let interceptedCharSwitch: {
+        characterId: string
+        voiceId: string
+        questId: string | null
+        region: string
+      } | null = null
+      const interceptSend = (payload: Record<string, unknown>) => {
+        if (payload.type === 'character_state') {
+          interceptedCharSwitch = {
+            characterId: (payload.character_id as string) || activeCharacterId,
+            voiceId: (payload.voice_id as string) || activeVoiceId,
+            questId: (payload.quest_id as string | null) ?? null,
+            region: (payload.region as string) || currentRegion,
+          }
+        }
+        send(payload)
+      }
 
       const toolResults: Anthropic.ToolResultBlockParam[] = []
       for (const block of toolUseBlocks) {
         const result = await executeToolCall(
           block.name,
           block.input as Record<string, unknown>,
-          { env, userId, server, send, targetLang, turnWidgetBlocks, pendingWidget, conversationHistory: history },
+          { env, userId, server, send: interceptSend, targetLang, turnWidgetBlocks, pendingWidget, conversationHistory: history },
         )
+        // Emit and persist a user-visible tool badge if applicable.
+        const badge = makeBadge(block.name, block.input as Record<string, unknown>, result)
+        if (badge) {
+          send({ type: 'tool_badge', label: badge.label, status: badge.status, icon: badge.icon })
+          contentBlocks.push(badge)
+        }
         toolResults.push({
           type: 'tool_result',
           tool_use_id: block.id,
@@ -1007,71 +1114,119 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
 
       history.push({ role: 'user', content: toolResults })
 
-      const refreshed = await env.DB
-        .prepare(
-          'SELECT active_character, active_quest, current_region, active_voice_id FROM sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 1',
-        )
-        .bind(userId)
-        .first<{
-          active_character: string | null
-          active_quest: string | null
-          current_region: string | null
-          active_voice_id: string | null
-        }>()
+      // Apply character switch from the intercepted character_state event.
+      // This is the primary state-sync path; it bypasses the D1 re-read which
+      // can return stale data from a read replica and silently revert state.
+      if (interceptedCharSwitch) {
+        const { characterId, voiceId, questId, region } = interceptedCharSwitch
 
-      if (refreshed) {
-        const nextCharacterId = refreshed.active_character || 'iris'
-        const nextQuest = refreshed.active_quest
-        const nextRegion = refreshed.current_region || currentRegion
+        // Close the voice segment for the current speaker before the switch.
+        if (voiceSegmentText.trim()) {
+          voiceSegments.push({ text: voiceSegmentText, voiceId: activeVoiceId })
+        }
+        voiceSegmentText = ''
 
-        if (nextQuest && nextQuest !== activeQuest) {
+        if (questId && questId !== activeQuest) {
           resetStrikes(conversationId)
         }
-        if (!nextQuest && activeQuest) {
+        if (!questId && activeQuest) {
           clearConversationState(conversationId)
-          getOrCreateConversationState(conversationId, nextCharacterId, undefined)
+          getOrCreateConversationState(conversationId, characterId, undefined)
         }
 
-        if (nextCharacterId !== activeCharacterId) {
-          const nextCharacter = getCharacter(nextCharacterId) || getCharacter('iris')!
+        if (characterId !== activeCharacterId) {
+          const nextCharacter = getCharacter(characterId) || getCharacter('iris')!
           activeCharacter = nextCharacter
-          activeCharacterId = nextCharacterId
-          activeVoiceId = refreshed.active_voice_id || nextCharacter.voice_id
-        } else if (refreshed.active_voice_id && refreshed.active_voice_id !== activeVoiceId) {
-          activeVoiceId = refreshed.active_voice_id
+          activeCharacterId = characterId
+          activeVoiceId = voiceId
+        } else if (voiceId !== activeVoiceId) {
+          activeVoiceId = voiceId
         }
-        activeQuest = nextQuest
-        currentRegion = nextRegion
+        activeQuest = questId
+        currentRegion = region
+      } else {
+        // No character_state event: re-read DB for region / quest updates that
+        // tools may have committed without sending a character_state event.
+        const refreshed = await env.DB
+          .prepare(
+            'SELECT active_character, active_quest, current_region, active_voice_id FROM sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 1',
+          )
+          .bind(userId)
+          .first<{
+            active_character: string | null
+            active_quest: string | null
+            current_region: string | null
+            active_voice_id: string | null
+          }>()
+
+        if (refreshed) {
+          const nextCharacterId = refreshed.active_character || 'iris'
+          const nextQuest = refreshed.active_quest
+          const nextRegion = refreshed.current_region || currentRegion
+
+          if (nextQuest && nextQuest !== activeQuest) {
+            resetStrikes(conversationId)
+          }
+          if (!nextQuest && activeQuest) {
+            clearConversationState(conversationId)
+            getOrCreateConversationState(conversationId, nextCharacterId, undefined)
+          }
+
+          if (nextCharacterId !== activeCharacterId) {
+            const nextCharacter = getCharacter(nextCharacterId) || getCharacter('iris')!
+            activeCharacter = nextCharacter
+            activeCharacterId = nextCharacterId
+            activeVoiceId = refreshed.active_voice_id || nextCharacter.voice_id
+          } else if (refreshed.active_voice_id && refreshed.active_voice_id !== activeVoiceId) {
+            activeVoiceId = refreshed.active_voice_id
+          }
+          activeQuest = nextQuest
+          currentRegion = nextRegion
+        }
       }
     }
 
-    if (fullAssistantText.trim() || turnWidgetBlocks.length > 0) {
-      const blocks: ContentBlock[] = []
-      if (fullAssistantText.trim()) {
-        blocks.push({ type: 'text', text: fullAssistantText })
-      }
-      blocks.push(...turnWidgetBlocks)
+    // Flush any text remaining after the final iteration (no-tool case).
+    flushTextBlock()
 
+    // Push the final voice segment (covers no-tool case and the last character's text).
+    if (voiceSegmentText.trim()) {
+      voiceSegments.push({ text: voiceSegmentText, voiceId: activeVoiceId })
+    }
+
+    if (fullAssistantText.trim() || turnWidgetBlocks.length > 0) {
       history.push({ role: 'assistant', content: fullAssistantText || '(widget interaction)' })
+      // Persist as content blocks when badges or widgets are present; otherwise
+      // plain text for backward compatibility with older messages.
+      const persistBlocks: ContentBlock[] = [...contentBlocks, ...turnWidgetBlocks]
+      const hasSpecialBlocks = persistBlocks.some((b) => b.type !== 'text')
       await persistMessage(
         env.DB,
         conversationId,
         'assistant',
-        turnWidgetBlocks.length > 0 ? blocks : fullAssistantText,
+        hasSpecialBlocks ? persistBlocks : fullAssistantText,
         activeCharacterId,
       )
     }
 
-    if (fullAssistantText.trim()) {
-      try {
-        await streamTTS(fullAssistantText, server, env, activeVoiceId)
-      } catch (ttsErr) {
-        // TTS failure: the text reply is already in the client via response_text
-        // events. Send a friendly note so the user knows audio is out without
-        // surfacing a raw status code. Do not rethrow — the turn continues.
-        console.error('[iris] TTS failed in runTurn:', ttsErr)
-        const kind = ttsErr instanceof IrisProviderError ? ttsErr.kind : 'temporary'
-        send({ type: 'error', message: friendlyMessage(kind, 'tts') })
+    // TTS per voice segment so each speaker's audio arrives for its own bubble.
+    // bubble_audio_flush between segments lets the client assign each blob
+    // to the correct character bubble before the next segment's audio starts.
+    if (voiceSegments.length > 0) {
+      for (let i = 0; i < voiceSegments.length; i++) {
+        const seg = voiceSegments[i]
+        if (!seg.text.trim()) continue
+        try {
+          await streamTTS(seg.text, server, env, seg.voiceId)
+        } catch (ttsErr) {
+          console.error('[iris] TTS failed in runTurn (segment):', ttsErr)
+          const kind = ttsErr instanceof IrisProviderError ? ttsErr.kind : 'temporary'
+          send({ type: 'error', message: friendlyMessage(kind, 'tts') })
+        }
+        if (i < voiceSegments.length - 1) {
+          // Flush this bubble's accumulated audio before the next segment.
+          send({ type: 'bubble_audio_flush' })
+        }
       }
     }
 
@@ -2075,13 +2230,17 @@ async function loadHistory(db: D1Database, conversationId: string): Promise<Anth
   })
 }
 
-function loadHistoryForClient(db: D1Database, conversationId: string): Promise<HistoryMessage[]> {
+interface HistoryMessageWithCharacter extends HistoryMessage {
+  character?: string | null
+}
+
+function loadHistoryForClient(db: D1Database, conversationId: string): Promise<HistoryMessageWithCharacter[]> {
   return db
     .prepare(
-      'SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY created_at ASC',
+      'SELECT role, content, character FROM messages WHERE conversation_id = ? ORDER BY created_at ASC',
     )
     .bind(conversationId)
-    .all<{ role: 'user' | 'assistant'; content: string }>()
+    .all<{ role: 'user' | 'assistant'; content: string; character: string | null }>()
     .then((result) =>
       (result.results || []).map((r) => {
         let contentBlocks: ContentBlock[] | null = null
@@ -2090,7 +2249,7 @@ function loadHistoryForClient(db: D1Database, conversationId: string): Promise<H
             contentBlocks = JSON.parse(r.content) as ContentBlock[]
           } catch {}
         }
-        return { role: r.role, content: r.content, content_blocks: contentBlocks }
+        return { role: r.role, content: r.content, content_blocks: contentBlocks, character: r.character }
       }),
     )
 }

@@ -33,6 +33,7 @@ import type {
   GeneratedQuizItemAnswer,
   GeneratedQuizItemResult,
   WidgetContentBlock,
+  ToolBadgeContentBlock,
   ContentBlock,
   Widget,
 } from '../shared/types/widgets'
@@ -45,6 +46,11 @@ interface WidgetTurn {
   result?: any
 }
 
+/** A single segment within a chat bubble: either plain text or a tool-call badge. */
+type TurnSegment =
+  | { kind: 'text'; text: string }
+  | { kind: 'badge'; label: string; status: 'success' | 'error'; icon: string }
+
 type Turn = {
   role: 'user' | 'assistant'
   text: string
@@ -54,6 +60,122 @@ type Turn = {
   romanization?: string
   /** Display name of the speaker (e.g. 'Iris', 'Karl der Bäcker'). Absent means Iris. */
   speakerName?: string
+  /** Structured segments for inline badge rendering. Present when the turn contains tool badges. */
+  segments?: TurnSegment[]
+}
+
+// ---- Inline tool badge ----
+
+/** Hand-rolled SVG icons keyed by Lucide name (kebab-case). */
+function ToolBadgeSvg({ name }: { name: string }) {
+  switch (name) {
+    case 'play-circle':
+      return (
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>
+        </svg>
+      )
+    case 'check-circle':
+      return (
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/>
+        </svg>
+      )
+    case 'alert-circle':
+      return (
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+      )
+    case 'bookmark':
+      return (
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+        </svg>
+      )
+    case 'bookmark-x':
+      return (
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/><line x1="14" y1="8" x2="10" y2="12"/><line x1="10" y1="8" x2="14" y2="12"/>
+        </svg>
+      )
+    case 'layers':
+      return (
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>
+        </svg>
+      )
+    case 'list-checks':
+      return (
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/>
+          <polyline points="3 6 4 7 6 5"/><polyline points="3 12 4 13 6 11"/><polyline points="3 18 4 19 6 17"/>
+        </svg>
+      )
+    case 'book-open':
+      return (
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+        </svg>
+      )
+    case 'pen-line':
+      return (
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+        </svg>
+      )
+    default:
+      return (
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+        </svg>
+      )
+  }
+}
+
+/** Small rounded chip displayed inline inside a chat bubble. TTS never reads this. */
+function BadgeChip({ label, status, icon }: { label: string; status: 'success' | 'error'; icon: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '4px',
+        padding: '2px 8px',
+        borderRadius: '10px',
+        border: '1px solid #4a453e',
+        fontSize: '11px',
+        lineHeight: '1.4',
+        color: status === 'error' ? '#c8784b' : '#a39b8e',
+        fontFamily: 'Georgia, serif',
+        verticalAlign: 'middle',
+        userSelect: 'none',
+        margin: '0 2px',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      <ToolBadgeSvg name={icon} />
+      {label}
+    </span>
+  )
+}
+
+/** Build a TurnSegment[] from persisted ContentBlock[]. */
+function segmentsFromContentBlocks(blocks: ContentBlock[]): TurnSegment[] | undefined {
+  const hasBadge = blocks.some((b) => b.type === 'tool_badge')
+  if (!hasBadge) return undefined
+  const segs: TurnSegment[] = []
+  for (const b of blocks) {
+    if (b.type === 'text') {
+      segs.push({ kind: 'text', text: b.text })
+    } else if (b.type === 'tool_badge') {
+      const tb = b as ToolBadgeContentBlock
+      segs.push({ kind: 'badge', label: tb.label, status: tb.status, icon: tb.icon })
+    }
+    // widget blocks are rendered separately via turn.widgets
+  }
+  return segs.length > 0 ? segs : undefined
 }
 
 interface ScriptPreferencePrompt {
@@ -118,6 +240,9 @@ export default function App({ user, signOut }: AppProps) {
   const liveRecorderRef = useRef(new LiveRecorder())
   const playerRef = useRef(new StreamingPlayer())
   const partialRef = useRef('')
+  // Structured segments for the in-progress assistant turn.
+  // Builds up text + badge segments for inline badge rendering.
+  const partialSegmentsRef = useRef<TurnSegment[]>([])
   // Holds a romanization that arrived before `done` so it can be attached to the turn.
   const pendingRomanizationRef = useRef<string | null>(null)
 
@@ -185,8 +310,8 @@ export default function App({ user, signOut }: AppProps) {
           setUserChatCodes(msg.lang_codes as string[])
         } else if (msg.type === 'history') {
           setHistory(
-            (msg.turns as { role: 'user' | 'assistant'; text: string; content_blocks?: ContentBlock[] | null }[]).map((t) => {
-              const turn: Turn = { role: t.role, text: t.text }
+            (msg.turns as { role: 'user' | 'assistant'; text: string; content_blocks?: ContentBlock[] | null; speakerName?: string }[]).map((t) => {
+              const turn: Turn = { role: t.role, text: t.text, speakerName: t.speakerName }
               if (t.content_blocks) {
                 const widgetBlocks = t.content_blocks.filter(
                   (b): b is WidgetContentBlock => b.type === 'widget',
@@ -197,6 +322,8 @@ export default function App({ user, signOut }: AppProps) {
                     result: wb.result || undefined,
                   }))
                 }
+                const segs = segmentsFromContentBlocks(t.content_blocks)
+                if (segs) turn.segments = segs
               }
               return turn
             }),
@@ -206,29 +333,63 @@ export default function App({ user, signOut }: AppProps) {
           setHistory((h) => [...h, { role: 'user', text: msg.text }])
           setLiveCaption('')
           setStatus('thinking')
+        } else if (msg.type === 'tool_badge') {
+          // Append badge segment; does not affect TTS or partialRef text display.
+          const segs = partialSegmentsRef.current
+          segs.push({ kind: 'badge', label: msg.label as string, status: msg.status as 'success' | 'error', icon: msg.icon as string })
         } else if (msg.type === 'response_text') {
           partialRef.current += msg.delta
           setPartial(partialRef.current)
+          // Accumulate text into the structured segments too.
+          const segs = partialSegmentsRef.current
+          const last = segs.length > 0 ? segs[segs.length - 1] : null
+          if (last && last.kind === 'text') {
+            last.text += msg.delta as string
+          } else {
+            segs.push({ kind: 'text', text: msg.delta as string })
+          }
           if (status !== 'speaking') setStatus('speaking')
         } else if (msg.type === 'romanization') {
           pendingRomanizationRef.current = msg.text as string
         } else if (msg.type === 'script_preference_prompt') {
           setScriptMode(null)
           setScriptPrompt(msg as ScriptPreferencePrompt)
+        } else if (msg.type === 'bubble_audio_flush') {
+          // Server finished TTS for the previous character's segment.
+          // Assign the accumulated audio blob to the most recent assistant
+          // bubble that is still without audio (the one the character_state
+          // flush added to history).
+          const blob = playerRef.current.takeBlob()
+          if (blob) {
+            setHistory((h) => {
+              const copy = [...h]
+              for (let i = copy.length - 1; i >= 0; i--) {
+                if (copy[i].role === 'assistant' && !copy[i].audio) {
+                  copy[i] = { ...copy[i], audio: blob }
+                  return copy
+                }
+              }
+              return copy
+            })
+          }
         } else if (msg.type === 'done') {
           const finalText = partialRef.current
           partialRef.current = ''
           setPartial('')
+          const finalSegs = partialSegmentsRef.current
+          partialSegmentsRef.current = []
           const audio = playerRef.current.takeBlob()
           const roman = pendingRomanizationRef.current
           pendingRomanizationRef.current = null
           if (finalText) {
+            const hasBadges = finalSegs.some((s) => s.kind === 'badge')
             setHistory((h) => [...h, {
               role: 'assistant',
               text: finalText,
               audio: audio ?? undefined,
               romanization: roman ?? undefined,
               speakerName: currentSpeakerRef.current.name,
+              segments: hasBadges ? [...finalSegs] : undefined,
             }])
           }
           if (audio) {
@@ -328,11 +489,19 @@ export default function App({ user, signOut }: AppProps) {
           if (partialRef.current.trim()) {
             const prevName = currentSpeakerRef.current.name
             const flushedText = partialRef.current
+            const flushedSegs = [...partialSegmentsRef.current]
             partialRef.current = ''
             setPartial('')
+            partialSegmentsRef.current = []
+            const hasBadges = flushedSegs.some((s) => s.kind === 'badge')
             setHistory((h) => [
               ...h,
-              { role: 'assistant' as const, text: flushedText, speakerName: prevName },
+              {
+                role: 'assistant' as const,
+                text: flushedText,
+                speakerName: prevName,
+                segments: hasBadges ? flushedSegs : undefined,
+              },
             ])
           }
           currentSpeakerRef.current = { id: charId, name: charName }
@@ -517,6 +686,7 @@ export default function App({ user, signOut }: AppProps) {
   const reset = () => {
     setHistory([])
     partialRef.current = ''
+    partialSegmentsRef.current = []
     setPartial('')
     setTimerActive(false)
     setStrikes(0)
@@ -833,13 +1003,27 @@ export default function App({ user, signOut }: AppProps) {
                     </button>
                   )}
                 </div>
-                {turn.text && !isJson(turn.text) && (
+                {turn.segments ? (
+                  <div className="text">
+                    {turn.segments.map((seg, si) =>
+                      seg.kind === 'badge' ? (
+                        <BadgeChip key={si} label={seg.label} status={seg.status} icon={seg.icon} />
+                      ) : (
+                        <span key={si}>
+                          {turn.role === 'assistant' && lang && lang !== 'auto'
+                            ? <WordHoverText text={seg.text} lang={lang} />
+                            : seg.text}
+                        </span>
+                      )
+                    )}
+                  </div>
+                ) : (turn.text && !isJson(turn.text) && (
                   <div className="text">
                     {turn.role === 'assistant' && lang && lang !== 'auto'
                       ? <WordHoverText text={turn.text} lang={lang} />
                       : turn.text}
                   </div>
-                )}
+                ))}
                 {turn.romanization && (
                   <div className="text text-romanization">{turn.romanization}</div>
                 )}
