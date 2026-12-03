@@ -259,6 +259,10 @@ export default {
       return handleTranslateSwap(request, env)
     }
 
+    if (url.pathname === '/api/tts' && request.method === 'GET') {
+      return handleTTSReplay(request, env)
+    }
+
     if (url.pathname === '/api/quizzes' && request.method === 'GET') {
       return handleListQuizzes(request, env)
     }
@@ -636,6 +640,80 @@ function jsonError(message: string, status: number): Response {
   return new Response(JSON.stringify({ error: message }), {
     status,
     headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+// ---- TTS replay endpoint ----
+// Lazy TTS for history turns that have no cached audio blob.
+// Auth-gated: session must own the conversation that contains the message.
+async function handleTTSReplay(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  const url = new URL(request.url)
+  const messageId = url.searchParams.get('message_id')
+  if (!messageId) return jsonError('message_id required', 400)
+
+  // Look up message — verify ownership via conversation join.
+  const msg = await env.DB
+    .prepare(
+      `SELECT m.content, m.character
+       FROM messages m
+       JOIN conversations c ON c.id = m.conversation_id
+       WHERE m.id = ? AND c.user_id = ?`,
+    )
+    .bind(messageId, session.user.id)
+    .first<{ content: string; character: string | null }>()
+
+  if (!msg) return jsonError('Message not found', 404)
+
+  // Extract plain text from content blocks if stored as JSON.
+  let text = msg.content
+  if (text.startsWith('[')) {
+    try {
+      const blocks = JSON.parse(text) as Array<{ type: string; text?: string }>
+      text = blocks
+        .filter((b) => b.type === 'text' && typeof b.text === 'string')
+        .map((b) => b.text as string)
+        .join('')
+    } catch {}
+  }
+  if (!text.trim()) return jsonError('No speakable text in message', 400)
+
+  // Guard: skip JSON-shaped content (should never reach TTS)
+  if (text.trimStart().startsWith('[') || text.trimStart().startsWith('{')) {
+    return jsonError('Message content is not speakable text', 400)
+  }
+
+  const characterId = msg.character || 'iris'
+  const character = getCharacter(characterId)
+  const voiceId = character?.voice_id ?? DEFAULT_VOICE_ID
+
+  const ttsUrl = `${ELEVEN_API}/text-to-speech/${voiceId}/stream?output_format=mp3_44100_128`
+  const ttsRes = await fetchWithRetry(ttsUrl, () => ({
+    method: 'POST',
+    headers: {
+      'xi-api-key': env.ELEVENLABS_API_KEY,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      text,
+      model_id: ELEVENLABS_TTS_MODEL,
+      voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+    }),
+  }))
+
+  if (!ttsRes.ok || !ttsRes.body) {
+    const body = await ttsRes.text().catch(() => '')
+    console.error('[iris] TTS replay upstream error:', ttsRes.status, body.slice(0, 200))
+    return jsonError('TTS upstream error', 502)
+  }
+
+  return new Response(ttsRes.body, {
+    headers: {
+      'Content-Type': 'audio/mpeg',
+      'Cache-Control': 'private, max-age=300',
+    },
   })
 }
 
@@ -1184,6 +1262,8 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
               : (isJson(m.content) ? '' : m.content),
             content_blocks: m.content_blocks,
             speakerName: m.role === 'assistant' ? speakerName : undefined,
+            messageId: m.id,
+            characterId: m.role === 'assistant' ? charId : undefined,
           }
         }),
       }),
@@ -1296,6 +1376,8 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         }
         if (action === 'complete') {
           if (isError) return { type: 'tool_badge', label: 'Could not end quest', status: 'error', icon: 'alert-circle' }
+          // Silent no-op when no active quest — skipped flag set by completeQuest
+          if (resultObj.skipped) return null
           return { type: 'tool_badge', label: 'Quest ended', status: 'success', icon: 'check-circle' }
         }
         return null // list / details — no badge
@@ -1924,13 +2006,21 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
           const newClientHistory = await loadHistoryForClient(env.DB, conversationId)
           send({
             type: 'history',
-            turns: newClientHistory.map((m) => ({
-              role: m.role,
-              text: m.content_blocks
-                ? m.content_blocks.filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text').map((b) => b.text).join('')
-                : (isJson(m.content) ? '' : m.content),
-              content_blocks: m.content_blocks,
-            })),
+            turns: newClientHistory.map((m) => {
+              const charId2 = m.character || 'iris'
+              const charDef2 = charId2 !== 'iris' ? getCharacter(charId2) : null
+              const speakerName2 = charDef2 ? charDef2.name : (charId2 === 'iris' ? 'Iris' : charId2)
+              return {
+                role: m.role,
+                text: m.content_blocks
+                  ? m.content_blocks.filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text').map((b) => b.text).join('')
+                  : (isJson(m.content) ? '' : m.content),
+                content_blocks: m.content_blocks,
+                speakerName: m.role === 'assistant' ? speakerName2 : undefined,
+                messageId: m.id,
+                characterId: m.role === 'assistant' ? charId2 : undefined,
+              }
+            }),
           })
           // Update the client's user_chats list (may include a new language)
           await sendUserChats(env.DB, userId, server)
@@ -2589,6 +2679,7 @@ async function sendUserChats(db: D1Database, userId: string, ws: WebSocket): Pro
 }
 
 interface HistoryMessage {
+  id?: string
   role: 'user' | 'assistant'
   content: string
   content_blocks?: ContentBlock[] | null
@@ -2672,10 +2763,10 @@ interface HistoryMessageWithCharacter extends HistoryMessage {
 function loadHistoryForClient(db: D1Database, conversationId: string): Promise<HistoryMessageWithCharacter[]> {
   return db
     .prepare(
-      'SELECT role, content, character FROM messages WHERE conversation_id = ? ORDER BY created_at ASC',
+      'SELECT id, role, content, character FROM messages WHERE conversation_id = ? ORDER BY created_at ASC',
     )
     .bind(conversationId)
-    .all<{ role: 'user' | 'assistant'; content: string; character: string | null }>()
+    .all<{ id: string; role: 'user' | 'assistant'; content: string; character: string | null }>()
     .then((result) =>
       (result.results || []).map((r) => {
         let contentBlocks: ContentBlock[] | null = null
@@ -2684,7 +2775,7 @@ function loadHistoryForClient(db: D1Database, conversationId: string): Promise<H
             contentBlocks = JSON.parse(r.content) as ContentBlock[]
           } catch {}
         }
-        return { role: r.role, content: r.content, content_blocks: contentBlocks, character: r.character }
+        return { id: r.id, role: r.role, content: r.content, content_blocks: contentBlocks, character: r.character }
       }),
     )
 }

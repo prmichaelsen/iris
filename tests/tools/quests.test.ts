@@ -173,12 +173,17 @@ describe('quests tool', () => {
       expect(rel.relationship_level).toBe(2)
     })
 
-    it('returns NOT_FOUND when no active conversation exists', async () => {
+    it('succeeds silently when no active conversation exists (no-op, not an error)', async () => {
+      // Changed 2026-12-03: quests:complete with no active quest is a no-op, not an error.
+      // The model may call complete before or after a quest, and callers should not see
+      // a red "Could not end quest" badge in those cases.
       unlockRegion(db, 'test-user', 'region_hamburg')
       const result = JSON.parse(
         await questsTool.execute({ action: 'complete', quest_id: 'char_hamburg' }, ctx),
       )
-      expect(result.error.code).toBe('NOT_FOUND')
+      expect(result.success).toBe(true)
+      expect(result.skipped).toBe(true)
+      expect(result.error).toBeUndefined()
     })
 
     it('returns INVALID_INPUT when quest_id missing', async () => {

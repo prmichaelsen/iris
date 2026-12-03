@@ -63,8 +63,10 @@ type Turn = {
   speakerName?: string
   /** Structured segments for inline badge rendering. Present when the turn contains tool badges. */
   segments?: TurnSegment[]
-  /** D1 message ID, used as the cache key for translate-swap. Set by bubble_message_id events. */
+  /** D1 message ID, used as the cache key for translate-swap and lazy TTS replay. Set by bubble_message_id events. */
   messageId?: string
+  /** Character ID of the speaker, used for TTS replay voice selection after reload. */
+  characterId?: string
 }
 
 // ---- Inline tool badge ----
@@ -205,6 +207,9 @@ export default function App({ user, signOut }: AppProps) {
   // Per-quiz progress (current question index), tracked for the compact entry display
   const [quizProgress, setQuizProgress] = useState<Map<string, number>>(new Map())
   const playbackRef = useRef<PlaybackHandle | null>(null)
+  // Cache for lazily fetched TTS audio (message_id → Blob). Avoids re-fetching
+  // the same replay on the same page load. Not persisted across reloads.
+  const ttsAudioCacheRef = useRef<Map<string, Blob>>(new Map())
 
   // Header menu + language sheet + billing/progress/letters overlays
   const [menuOpen, setMenuOpen] = useState(false)
@@ -321,8 +326,8 @@ export default function App({ user, signOut }: AppProps) {
           setUserChatCodes(msg.lang_codes as string[])
         } else if (msg.type === 'history') {
           setHistory(
-            (msg.turns as { role: 'user' | 'assistant'; text: string; content_blocks?: ContentBlock[] | null; speakerName?: string }[]).map((t) => {
-              const turn: Turn = { role: t.role, text: t.text, speakerName: t.speakerName }
+            (msg.turns as { role: 'user' | 'assistant'; text: string; content_blocks?: ContentBlock[] | null; speakerName?: string; messageId?: string; characterId?: string }[]).map((t) => {
+              const turn: Turn = { role: t.role, text: t.text, speakerName: t.speakerName, messageId: t.messageId, characterId: t.characterId }
               if (t.content_blocks) {
                 const widgetBlocks = t.content_blocks.filter(
                   (b): b is WidgetContentBlock => b.type === 'widget',
@@ -530,9 +535,14 @@ export default function App({ user, signOut }: AppProps) {
           const charId = msg.character_id as string
           const rawName = typeof msg.character_name === 'string' ? msg.character_name : null
           const charName = rawName || (charId === 'iris' ? 'Iris' : charId)
-          // If partial text is in-flight, flush it as a turn for the PREVIOUS speaker
-          // so that Iris's text and Karl's text land in separate bubbles.
-          if (partialRef.current.trim()) {
+          // Flush the PREVIOUS speaker's pending content (text AND/OR badges) so
+          // it lands in its own bubble before the character switch. The old code
+          // only flushed when text was present; badge-only turns (e.g. Iris runs
+          // quests:complete + quests:activate, then Karl speaks) were silently
+          // dropped and their badges leaked into Karl's bubble.
+          const hasPendingContent =
+            partialRef.current.trim() !== '' || partialSegmentsRef.current.length > 0
+          if (hasPendingContent) {
             const prevName = currentSpeakerRef.current.name
             const flushedText = partialRef.current
             const flushedSegs = [...partialSegmentsRef.current]
@@ -1006,7 +1016,11 @@ export default function App({ user, signOut }: AppProps) {
               <div className={`turn turn-${turn.role}`}>
                 <div className="role">
                   {turn.role === 'user' ? 'You' : (turn.speakerName || 'Iris')}
-                  {turn.audio && (
+                  {/* Replay button: shown for assistant turns with speakable text.
+                      After live render, turn.audio holds the blob.
+                      After reload, turn.messageId lets us lazily fetch TTS on demand.
+                      Badge-only turns (no text) are excluded: turn.text is empty. */}
+                  {turn.role === 'assistant' && turn.text.trim() && (turn.audio || turn.messageId) && (
                     <button
                       className="replay"
                       onClick={async () => {
@@ -1021,8 +1035,23 @@ export default function App({ user, signOut }: AppProps) {
                           }
                           return
                         }
+                        // Resolve audio blob: use cached live blob, or lazily fetch via TTS endpoint.
+                        let blob: Blob | undefined = turn.audio
+                        if (!blob && turn.messageId) {
+                          blob = ttsAudioCacheRef.current.get(turn.messageId)
+                          if (!blob) {
+                            try {
+                              const r = await fetch(`/api/tts?message_id=${encodeURIComponent(turn.messageId)}`)
+                              if (r.ok) {
+                                blob = await r.blob()
+                                ttsAudioCacheRef.current.set(turn.messageId, blob)
+                              }
+                            } catch {}
+                          }
+                        }
+                        if (!blob) return
                         try {
-                          const handle = await playBlob(turn.audio!)
+                          const handle = await playBlob(blob)
                           playbackRef.current = handle
                           setPlayingTurnIndex(turnIdx)
                           handle.done.then(() => {

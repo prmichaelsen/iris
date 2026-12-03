@@ -495,12 +495,9 @@ async function completeQuest(ctx: ToolContext, questId: string): Promise<string>
     .first<{ id: string; created_at: number; score: number | null; metadata: string | null }>()
 
   if (!interaction) {
-    return JSON.stringify({
-      error: {
-        code: 'NOT_FOUND',
-        message: `No active conversation with ${character.name}`,
-      },
-    })
+    // No active quest interaction — succeed silently so the model can proceed
+    // to quests:activate without surfacing a "Could not end quest" badge.
+    return JSON.stringify({ success: true, skipped: true, reason: 'No active quest to end' })
   }
 
   // Parse grading weights (default to balanced if malformed)
