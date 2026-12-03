@@ -349,10 +349,23 @@ async function activateQuest(ctx: ToolContext, questId: string): Promise<string>
   const { questRow, character } = await resolveQuestAndCharacter(ctx, questId)
 
   if (!character) {
+    // Bug 4 fix: include available quest IDs so the model retries with the
+    // correct ID on the same tool call rather than generating a double badge.
+    const availableRows = await env.DB
+      .prepare(
+        `SELECT q.id, q.name_en, c.region_id
+         FROM quests q
+         LEFT JOIN characters c ON c.id = q.character_id
+         WHERE q.category = 'narrative'
+         ORDER BY q.id LIMIT 8`,
+      )
+      .all<{ id: string; name_en: string; region_id: string | null }>()
+    const available = (availableRows.results || []).map((r) => ({ id: r.id, name: r.name_en }))
     return JSON.stringify({
       error: {
         code: 'NOT_FOUND',
-        message: `Quest/character ${questId} not found`,
+        message: `Quest/character "${questId}" not found. Use quests:list to see valid quest IDs. Available: ${available.map((q) => q.id).join(', ')}.`,
+        available_quest_ids: available,
       },
     })
   }
