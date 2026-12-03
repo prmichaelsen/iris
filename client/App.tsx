@@ -674,7 +674,16 @@ export default function App({ user, signOut }: AppProps) {
                       title={playingTurnIndex === _index ? 'Pause' : 'Play'}
                       aria-label={playingTurnIndex === _index ? 'Pause audio' : 'Replay audio'}
                     >
-                      {playingTurnIndex === _index ? '⏸' : '▶'}
+                      {playingTurnIndex === _index ? (
+                        <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">
+                          <rect x="1.5" y="1.5" width="2.5" height="7" rx="0.5"/>
+                          <rect x="6" y="1.5" width="2.5" height="7" rx="0.5"/>
+                        </svg>
+                      ) : (
+                        <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">
+                          <path d="M2 1.5 L8.5 5 L2 8.5 Z"/>
+                        </svg>
+                      )}
                     </button>
                   )}
                 </div>
