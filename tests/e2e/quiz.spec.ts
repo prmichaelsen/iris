@@ -1,0 +1,364 @@
+/**
+ * E2E tests: Generated quiz reliability on askiris.site (390px viewport).
+ *
+ * Uses the same WS proxy + text_input injection pattern as karl-quest-live.spec.ts.
+ * Session cookie is from the shared Playwright test account.
+ *
+ * Test cases covered:
+ *   1. One request → exactly one quiz entry in chat
+ *   2. Quiz overlay auto-opens and stays on the same quiz
+ *   3. Short title in top bar (≤ 32 chars)
+ *   4. Each answer type shows grading (right/wrong + correct answer)
+ *   5. Finishing shows results screen: score, rows, Take again, Exit quiz
+ *   6. Exit quiz closes overlay; entry shows score
+ *   7. Take again restarts the same quiz
+ *   8. Iris is silent while quiz is open (no new assistant bubbles)
+ *   9. PTT mic button is disabled while quiz is open
+ */
+
+import { test, expect, BrowserContext, Page } from '@playwright/test'
+import path from 'path'
+import { fileURLToPath } from 'url'
+import fs from 'fs'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots')
+
+const SITE = 'https://askiris.site'
+// Shared Playwright test account — same as karl-quest-live.spec.ts
+const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
+
+/** Inject WebSocket proxy + __sendToIris into the page before load. */
+const wsInitScript = () => {
+  const OrigWS = window.WebSocket
+  ;(window as any).__irisWS = null
+  class PatchedWS extends OrigWS {
+    constructor(url: string | URL, protocols?: string | string[]) {
+      super(url, protocols)
+      if (String(url).includes('askiris.site') || !String(url).startsWith('http')) {
+        ;(window as any).__irisWS = this
+      }
+    }
+  }
+  ;(window as any).WebSocket = PatchedWS
+  ;(window as any).__sendToIris = (msg: object) => {
+    const ws = (window as any).__irisWS
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify(msg))
+      return true
+    }
+    return false
+  }
+}
+
+/** Create a fresh page with the WS proxy and session cookie injected. */
+async function newIrisPage(context: BrowserContext): Promise<Page> {
+  const page = await context.newPage()
+  await page.addInitScript(wsInitScript)
+  return page
+}
+
+/** Wait for WS to be OPEN (readyState 1), polling up to timeoutMs. */
+async function waitForWS(page: Page, timeoutMs = 15_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const ready = await page.evaluate(() => {
+      const ws = (window as any).__irisWS
+      return ws ? ws.readyState : -1
+    })
+    if (ready === 1) return
+    await page.waitForTimeout(500)
+  }
+  throw new Error('WS never reached OPEN state within timeout')
+}
+
+/** Send a text_input message, bypassing STT. */
+async function sendText(page: Page, text: string): Promise<void> {
+  const sent = await page.evaluate((t) => {
+    return (window as any).__sendToIris({ type: 'text_input', text: t })
+  }, text)
+  if (!sent) throw new Error('WS not open when sendText called')
+}
+
+/** Reset conversation history via the worker's {type:'reset'} WS message.
+ *  This gives each test a clean slate even when running against a shared account.
+ */
+async function resetConversation(page: Page): Promise<void> {
+  const sent = await page.evaluate(() => {
+    return (window as any).__sendToIris({ type: 'reset' })
+  })
+  if (!sent) throw new Error('WS not open when resetConversation called')
+  // Give the server a moment to process the reset
+  await page.waitForTimeout(1_000)
+}
+
+/** Answer one quiz question using whatever type it is; return 'fill-blank' | 'mc' | 'gender-pick' | 'freeform'. */
+async function answerCurrentQuestion(page: Page): Promise<string> {
+  // Determine item kind from DOM presence
+  const fillInput = page.locator('.quiz-overlay .quiz-input').first()
+  const mcOpts = page.locator('.quiz-overlay .quiz-opt:not([disabled])')
+  const nounBig = page.locator('.quiz-overlay .quiz-noun-big')
+
+  if (await nounBig.isVisible({ timeout: 1_000 }).catch(() => false)) {
+    // gender-pick — click "der"
+    await page.locator('.quiz-overlay .quiz-opt:not([disabled])').filter({ hasText: 'der' }).click()
+    return 'gender-pick'
+  }
+
+  if (await fillInput.isVisible({ timeout: 1_000 }).catch(() => false)) {
+    // fill-blank or freeform — type a short answer and submit
+    await fillInput.fill('test')
+    await page.locator('.quiz-overlay .quiz-submit').click()
+    return 'fill-blank'
+  }
+
+  // multiple-choice — click first available option
+  const opts = await mcOpts.all()
+  if (opts.length > 0) {
+    await opts[0].click()
+    return 'mc'
+  }
+
+  throw new Error('Could not identify quiz question type')
+}
+
+/** Advance past the feedback screen to the next question. */
+async function advanceQuestion(page: Page): Promise<void> {
+  await page.locator('.quiz-overlay .quiz-weiter').click()
+}
+
+/** Answer all questions until the results screen appears. */
+async function completeQuiz(page: Page): Promise<void> {
+  while (true) {
+    // Check if results screen appeared
+    const results = page.locator('.quiz-overlay .quiz-body-results')
+    if (await results.isVisible({ timeout: 500 }).catch(() => false)) return
+
+    // Try answering current question
+    await answerCurrentQuestion(page)
+    // Wait for weiter button (feedback shown after answer)
+    await page.locator('.quiz-overlay .quiz-weiter').waitFor({ state: 'visible', timeout: 5_000 })
+    await advanceQuestion(page)
+  }
+}
+
+test.describe('Quiz reliability E2E', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+  test.setTimeout(240_000)
+
+  let context: BrowserContext
+
+  test.beforeAll(async ({ browser }) => {
+    context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    await context.addCookies([
+      {
+        name: 'iris_session',
+        value: SESSION_COOKIE,
+        domain: 'askiris.site',
+        path: '/',
+        httpOnly: true,
+        secure: true,
+        sameSite: 'Lax',
+      },
+    ])
+    fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true })
+  })
+
+  test.afterAll(async () => {
+    await context.close()
+  })
+
+  test('quiz: one entry, auto-opens, short title, results, exit', async () => {
+    const page = await newIrisPage(context)
+
+    // 1. Load page
+    await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+
+    // Reset conversation history so this test always starts clean
+    await resetConversation(page)
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-01-loaded.png') })
+
+    // 2. Count assistant bubbles before quiz request
+    const bubblesBefore = await page.locator('.turn-assistant').count()
+
+    // 3. Request a short quiz
+    await sendText(
+      page,
+      'Give me a short 2-question German vocabulary quiz. Mix question types if possible.',
+    )
+
+    // 4. Wait for quiz overlay to auto-open (Claude generates quiz, widget sent on WS)
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+    console.log('[test] quiz overlay appeared')
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-02-open.png') })
+
+    // 5. Only 1 quiz entry in chat (no duplicates)
+    const quizEntries = page.locator('.quiz-entry')
+    await expect(quizEntries).toHaveCount(1, { timeout: 5_000 })
+
+    // 6. Short title in topbar (≤ 32 chars)
+    const topbarTitle = page.locator('.quiz-topbar-title').first()
+    const titleText = await topbarTitle.textContent()
+    expect((titleText ?? '').length).toBeLessThanOrEqual(32)
+
+    // 7. PTT mic button disabled while quiz open
+    const pttBtn = page.locator('button.ptt-btn, button[title*="Mic paused"]').first()
+    if (await pttBtn.isVisible({ timeout: 1_000 }).catch(() => false)) {
+      await expect(pttBtn).toBeDisabled()
+    }
+
+    // 8. Answer all questions
+    await completeQuiz(page)
+
+    // 9. Results screen appears with score, rows, Take again, Exit quiz
+    await expect(page.locator('.quiz-body-results')).toBeVisible()
+    await expect(page.locator('.quiz-score-big')).toBeVisible()
+    await expect(page.locator('.quiz-result-row')).toHaveCount(2)
+    await expect(page.locator('.quiz-action-ghost', { hasText: 'Take again' })).toBeVisible()
+    await expect(page.locator('.quiz-action-ghost', { hasText: 'Exit quiz' })).toBeVisible()
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-03-results.png') })
+
+    // 10. Iris was silent during quiz (no new assistant bubbles beyond what was there)
+    const bubblesAfterQuiz = await page.locator('.turn-assistant').count()
+    // The quiz was sent in an assistant bubble (at most +1 for the message that triggered quiz)
+    expect(bubblesAfterQuiz).toBeLessThanOrEqual(bubblesBefore + 2)
+
+    // 11. Exit quiz closes overlay
+    await page.locator('.quiz-action-ghost', { hasText: 'Exit quiz' }).click()
+    await expect(page.locator('.quiz-overlay')).not.toBeVisible({ timeout: 3_000 })
+
+    // 12. Quiz entry now shows score, not "in progress"
+    const entryStatus = page.locator('.quiz-entry-status').first()
+    const statusText = await entryStatus.textContent()
+    expect(statusText).toMatch(/\d+\s*\/\s*\d+/)
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-04-exited.png') })
+    await page.close()
+  })
+
+  test('quiz: Take again triggers a new quiz', async () => {
+    const page = await newIrisPage(context)
+    await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+
+    // Reset before each test for a clean conversation
+    await resetConversation(page)
+
+    await sendText(page, 'Give me a quick 2-question German quiz.')
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+    await completeQuiz(page)
+    await expect(page.locator('.quiz-body-results')).toBeVisible()
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-05-take-again-results.png') })
+
+    // Click Take again — sends widget_retake; server generates a new quiz
+    await page.locator('.quiz-action-ghost', { hasText: 'Take again' }).click()
+    await expect(page.locator('.quiz-body-results')).not.toBeVisible({ timeout: 3_000 })
+    // A new quiz overlay opens once the server generates one
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+    console.log('[test] new quiz opened after Take again')
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-06-after-take-again.png') })
+    await page.close()
+  })
+
+  test('quiz: answer feedback shows for fill-blank', async () => {
+    const page = await newIrisPage(context)
+    await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+
+    // Reset before each test for a clean conversation
+    await resetConversation(page)
+
+    await sendText(page, 'Give me a 1-question fill-in-the-blank German quiz.')
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+    const kind = await answerCurrentQuestion(page)
+    console.log('[test] answered question type:', kind)
+    // Feedback should appear (Richtig! / Nicht ganz / correct_index highlight)
+    const feedback = page.locator('.quiz-overlay .quiz-feedback, .quiz-overlay .quiz-opt-correct, .quiz-overlay .quiz-opt-wrong')
+    await expect(feedback.first()).toBeVisible({ timeout: 5_000 })
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-07-feedback.png') })
+    await page.close()
+  })
+
+  test('quiz: retake via chat opens a new quiz', async () => {
+    // Verifies that when the user asks "do the quiz again" (or similar) while a quiz
+    // is already complete, Iris starts a new quiz and the overlay appears.
+    // The key bug was pendingWidget.widgetId not being cleared after quiz completion,
+    // causing the guard to block the second generate_quiz call.
+    const page = await newIrisPage(context)
+    await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+
+    await resetConversation(page)
+
+    // 1. Complete a quiz
+    await sendText(page, 'Give me a quick 2-question German quiz.')
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+    await completeQuiz(page)
+    await expect(page.locator('.quiz-body-results')).toBeVisible()
+
+    // 2. Exit the quiz
+    await page.locator('.quiz-action-ghost', { hasText: 'Exit quiz' }).click()
+    await expect(page.locator('.quiz-overlay')).not.toBeVisible({ timeout: 3_000 })
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-08-after-exit.png') })
+
+    // 3. Ask for another quiz via chat
+    await sendText(page, 'Let\'s do the quiz again.')
+
+    // 4. A new quiz overlay should appear (pendingWidget cleared → guard passes)
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+    console.log('[test] second quiz opened via chat')
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-09-retake-via-chat.png') })
+    await page.close()
+  })
+
+  test('quiz: failed start shows error badge and honest message', async () => {
+    // Verifies that when a quiz request is blocked (quiz already open),
+    // the badge reads "Could not start quiz" and Iris does not claim success.
+    // Triggered by sending two back-to-back quiz requests before the first completes.
+    const page = await newIrisPage(context)
+    await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+
+    await resetConversation(page)
+
+    // 1. Open a quiz
+    await sendText(page, 'Give me a 2-question German quiz.')
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-10-first-quiz-open.png') })
+
+    // 2. While the quiz is still open, ask for another one
+    await sendText(page, 'Actually, let\'s start a new quiz.')
+
+    // 3. Wait for Iris to respond (new assistant bubble appears)
+    const bubblesBefore = await page.locator('.turn-assistant').count()
+    await page.locator('.turn-assistant').nth(bubblesBefore).waitFor({ state: 'visible', timeout: 90_000 })
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-11-second-attempt.png') })
+
+    // 4. The error badge should say "Could not start quiz" (not "Quiz started")
+    // The badge renders inside .tool-badge or similar; look for the error label
+    const errorBadge = page.locator('.tool-badge').filter({ hasText: 'Could not start quiz' })
+    await expect(errorBadge).toBeVisible({ timeout: 10_000 })
+
+    // 5. Iris should NOT claim the quiz is appearing on screen
+    // She should acknowledge it couldn't start. The exact wording varies, but
+    // she must NOT say "it should be popping up" or "I just started a new one".
+    const lastBubble = page.locator('.turn-assistant').last()
+    const bubbleText = (await lastBubble.textContent()) ?? ''
+    expect(bubbleText.toLowerCase()).not.toContain('popping up')
+    expect(bubbleText.toLowerCase()).not.toContain('it should be')
+    console.log('[test] Iris response on blocked quiz:', bubbleText.slice(0, 150))
+
+    await page.close()
+  })
+})

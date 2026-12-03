@@ -1397,7 +1397,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         return { type: 'tool_badge', label: 'Flashcard', status: isError ? 'error' : 'success', icon: 'layers' }
       }
       if (toolName === 'generate_quiz') {
-        return { type: 'tool_badge', label: 'Quiz started', status: isError ? 'error' : 'success', icon: 'list-checks' }
+        return { type: 'tool_badge', label: isError ? 'Could not start quiz' : 'Quiz started', status: isError ? 'error' : 'success', icon: 'list-checks' }
       }
       if (toolName === 'definition') {
         return { type: 'tool_badge', label: 'Definition card', status: isError ? 'error' : 'success', icon: 'book-open' }
@@ -1884,6 +1884,9 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
           if (pendingWidget.timer) clearTimeout(pendingWidget.timer)
           // Handle both array answers (matching/gender-pick) and single answer (freeform)
           const payload = msg.answer !== undefined ? msg.answer : (msg.answers ?? [])
+          // Clear widgetId BEFORE resolving so the generate_quiz guard does not
+          // block a subsequent quiz request (retake or new quiz) in the same session.
+          pendingWidget.widgetId = null
           pendingWidget.resolve(payload)
           pendingWidget.resolve = null
           pendingWidget.reject = null

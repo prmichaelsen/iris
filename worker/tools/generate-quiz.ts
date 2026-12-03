@@ -138,8 +138,12 @@ async function executeGenerateQuiz(
   }
 
   // Idempotency guard: prevent creating a second quiz while one is in progress.
+  // Returns JSON so makeBadge can classify it as an error (isError=true → "Could not start quiz").
   if (ctx.pendingWidget.widgetId !== null) {
-    return 'A quiz is already open and waiting for the user to finish. Tell the user their current quiz is still open — they can tap it to continue.'
+    return JSON.stringify({
+      error: 'quiz_already_open',
+      message: 'A quiz is already in progress. Tell the user honestly that the quiz could not be started because one is already open — do NOT say it should be appearing on their screen.',
+    })
   }
 
   const validated = await validateItems(specs, env, targetLang.code)

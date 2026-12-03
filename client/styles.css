@@ -1942,6 +1942,36 @@ footer {
   cursor: default;
 }
 
+/* Circular refresh-cw icon button (replaces EN/DE text chip). */
+.translate-swap-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-left: 4px;
+  vertical-align: middle;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--popover-muted);
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.1s, color 0.1s;
+  flex-shrink: 0;
+}
+.translate-swap-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.translate-swap-btn.active {
+  color: var(--accent);
+  background: rgba(199, 93, 58, 0.14);
+}
+.translate-swap-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Error text shown below the toggle on fetch failure. */
 .translate-swap-error {
   margin-left: 4px;
