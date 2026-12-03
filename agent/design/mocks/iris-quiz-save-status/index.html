@@ -1,0 +1,65 @@
+<!-- @scry.entry
+id: design.iris-quiz-save-status-mock~c6be91c6
+kind: design
+summary: Mock of the end of an Iris quiz with no blocking grading screen. Results open immediately (answers are graded per question); an inline save status under the score shows the existing orange quarter-arc spinner with "Saving your results...", then "Saved", or "Couldn't save, retrying..." with Retry. A skeleton with "Loading your results..." is used only when reopening a finished quiz whose results must come from the server. Also: quiz save status, saving your results, saved indicator, retry save, skeleton loading, reopen quiz results, no grading screen
+status: draft
+weight: 0.5
+tags: ["topic:iris", "iris", "topic:quiz", "quiz", "mock", "loading"]
+rationale: The end-of-quiz "Grading..." screen blocked the user while the attempt was saved and could hang forever; answers are already graded, so results can show at once and the save can run in the background.
+applies: building the quiz end screen, showing save progress, loading saved quiz results
+seeded_questions: ["What shows after the last quiz question in Iris?", "quiz saving your results inline status", "skeleton when reopening quiz results"]
+@scry.entry.end -->
+<title>Iris Quiz Save Status</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#1b1a18;--row:#2a2420;--rowok:#242a20;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#b8613f;--wrong:#d07a55;--ok:#7fa86a;color-scheme:dark;background:#111}
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif}
+.page{max-width:1600px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
+.intro{width:100%;max-width:860px;color:var(--dim);font-size:15px;line-height:1.55;margin:0;font-family:system-ui,sans-serif}
+.col{display:flex;flex-direction:column;gap:8px;width:100%;max-width:340px}
+.cap{font-size:13px;color:var(--dim);font-family:system-ui,sans-serif;line-height:1.45}.cap b{color:var(--fg)}
+.phone{width:100%;max-width:340px;height:640px;background:var(--bg);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+.top{height:54px;display:flex;align-items:center;gap:10px;padding:0 4px 0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
+.tt{flex:1;font-size:16px;font-weight:700}.qn{font-size:14px;color:var(--dim)}
+.x{width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.bar{height:3px;background:var(--accent)}
+.body{padding:16px;display:flex;flex-direction:column;gap:9px}
+.score{text-align:center;padding:4px 0 4px}.score b{display:block;font-size:34px}.score span{color:var(--dim);font-size:14px}
+.st{display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;color:var(--dim);min-height:26px;margin-bottom:4px}
+.st.err{color:var(--wrong)}
+.st button{border:0;background:none;color:var(--accent);font:inherit;text-decoration:underline;padding:4px}
+.row{display:flex;gap:10px;padding:12px 14px;border-radius:10px;background:var(--row)}.row.ok{background:var(--rowok)}
+.ic{flex-shrink:0;margin-top:2px}
+.rt{flex:1;display:flex;flex-direction:column;gap:5px}
+.q{font-size:15px;line-height:1.35}.ans{display:flex;align-items:center;gap:7px;font-size:15px}
+.you{color:var(--wrong);font-style:italic}.cor{color:var(--ok);font-style:italic}
+.sk{height:11px;border-radius:6px;background:linear-gradient(90deg,#2a2723 25%,#34302a 50%,#2a2723 75%);background-size:200% 100%;animation:sh 1.4s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.spin{animation:sp .9s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin,.sk{animation:none}}
+</style>
+<div class="page">
+<p class="intro">Answers are graded as you go, so the last tap opens the results straight away. Saving to your account runs in the background with a quiet status under the score (the existing orange quarter-arc spinner). The skeleton is used only when a finished quiz is reopened and its results really have to load from the server. The X (top right) works in every state.</p>
+<div class="col"><span class="cap"><b>1. Just finished: saving.</b> Results are already there; only the status line is waiting.</span><div class="phone" id="p1"></div></div>
+<div class="col"><span class="cap"><b>2. Saved.</b> A check and "Saved to your progress"; it can fade after a few seconds.</span><div class="phone" id="p2"></div></div>
+<div class="col"><span class="cap"><b>3. Save failed.</b> Retries automatically; Retry for now; results stay usable.</span><div class="phone" id="p3"></div></div>
+<div class="col"><span class="cap"><b>4. Reopened later: loading.</b> The only place the skeleton appears, with "Loading your results...".</span><div class="phone" id="p4"></div></div>
+</div>
+<script>
+const SP=(s=16)=>`<svg class="spin" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#4a453e" stroke-width="2.6"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="#b8613f" stroke-width="2.6" stroke-linecap="round"/></svg>`;
+const ICW='<svg class="ic" width="18" height="18" viewBox="0 0 24 24"><path d="M5.2 5.8c4.6 3.4 8.9 7.6 13.4 13.1-.2.6-.7.9-1.3.8C13.1 14.9 9.3 11 4.6 7c-.2-.6.1-1.1.6-1.2z" fill="#d07a55" stroke="#d07a55" stroke-width="1.3" transform="skewX(-8) translate(1.5 0)"/><path d="M18.6 4.6c-4.1 4.6-8.4 9.4-12.6 14.6-.6 0-1-.4-1-1 3.9-5.4 8-10.4 12.3-14.8.6-.2 1.2.4 1.3 1.2z" fill="#d07a55" stroke="#d07a55" stroke-width="1.3" transform="skewX(-8) translate(1.5 0)"/></svg>';
+const ICOK=(s=18)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z" fill="#7fa86a" stroke="#7fa86a" stroke-width="1.3" transform="skewX(-6) translate(1.5 0)"/></svg>`;
+const AR='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a39b8e" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const X='<span class="x"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f0ebe1" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>';
+const head=`<div class="top"><span class="tt">Quiz: Alltag</span><span class="qn">done</span>${X}</div><div class="bar"></div>`;
+const rows=`<div class="row ok">${ICOK()}<div class="rt"><div class="q">Was heißt „erzählen“?</div><div class="ans"><span class="cor">to tell (a story)</span></div></div></div>
+<div class="row">${ICW}<div class="rt"><div class="q">Welcher Artikel? Tasse</div><div class="ans"><span class="you">das</span>${AR}<span class="cor">die</span></div></div></div>
+<div class="row">${ICW}<div class="rt"><div class="q">Kann ich Sie heute Abend [anrufen]?</div><div class="ans"><span class="you">gehen</span>${AR}<span class="cor">anrufen</span></div></div></div>
+<div class="row ok">${ICOK()}<div class="rt"><div class="q">Welcher Artikel? Topf</div><div class="ans"><span class="cor">der</span></div></div></div>`;
+const score=`<div class="score"><b>2 / 4</b><span>correct</span></div>`;
+document.getElementById('p1').innerHTML=head+`<div class="body">${score}<div class="st" role="status">${SP()}Saving your results…</div>${rows}</div>`;
+document.getElementById('p2').innerHTML=head+`<div class="body">${score}<div class="st" role="status">${ICOK(16)}Saved to your progress</div>${rows}</div>`;
+document.getElementById('p3').innerHTML=head+`<div class="body">${score}<div class="st err" role="status">Couldn't save, retrying… <button>Retry now</button></div>${rows}</div>`;
+document.getElementById('p4').innerHTML=head+`<div class="body"><div class="score">${SP(30)}<span style="display:block;margin-top:6px">Loading your results…</span></div>${[1,2,3,4].map(()=>`<div class="row" style="background:#23211e"><div class="rt"><div class="sk" style="width:80%"></div><div class="sk" style="width:45%"></div></div></div>`).join('')}</div>`;
+</script>
