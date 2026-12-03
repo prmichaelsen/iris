@@ -51,8 +51,14 @@ interface TranslateSwapBlockProps {
  *   - `messageId` is not yet known (partial/streaming turn)
  *   - `lang` is not 'de' (translate-swap is currently German-only)
  */
+// Normalize ISO-639-2 (deu) to ISO-639-1 (de) for translate-swap.
+// The iris languages list uses 3-letter codes; translate-swap only supports German.
+function isGermanLang(lang: string): boolean {
+  return lang === 'de' || lang === 'deu'
+}
+
 export function TranslateSwapBlock({ text, lang, messageId, blockIndex }: TranslateSwapBlockProps) {
-  if (!messageId || lang !== 'de') {
+  if (!messageId || !isGermanLang(lang)) {
     return <WordHoverText text={text} lang={lang} />
   }
   return (
@@ -96,8 +102,9 @@ function TranslateSwapBlockInner({
     }
     setLoading(true)
     try {
+      const normalizedLang = lang === 'deu' ? 'de' : lang
       const res = await fetch(
-        `/api/translate-swap?message_id=${encodeURIComponent(messageId)}&block_index=${blockIndex}&lang=${encodeURIComponent(lang)}`,
+        `/api/translate-swap?message_id=${encodeURIComponent(messageId)}&block_index=${blockIndex}&lang=${encodeURIComponent(normalizedLang)}`,
         { credentials: 'include' },
       )
       if (!res.ok) {

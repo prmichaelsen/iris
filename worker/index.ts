@@ -1771,6 +1771,10 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         },
         onCommitted: (text) => {
           if (micSuppressed()) return
+          // Don't start new turns while a widget is waiting for user input.
+          if (pendingWidget.widgetId !== null) return
+          // Filter non-speech transcription tags (e.g. "[Wassergeräusch]", "[Noise]").
+          if (/^\[.+\]$/.test(text.trim())) return
           liveTurnChain = liveTurnChain
             .then(() => runTurn(text))
             .catch((err) => {
@@ -2107,11 +2111,18 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       }
 
       // PTT path: one complete blob = one turn.
+      // Skip if a widget (e.g. quiz) is waiting for user input — the mic button
+      // is visually disabled on the client but we guard server-side too.
+      if (pendingWidget.widgetId !== null) return
       const audio = new Uint8Array(buf)
       const transcript = await transcribe(audio, nextLanguage, env)
       if (!transcript.trim()) {
         send({ type: 'error', message: 'No speech detected' })
         send({ type: 'done' })
+        return
+      }
+      // Filter non-speech transcription tags (e.g. "[Wassergeräusch]", "[Noise]").
+      if (/^\[.+\]$/.test(transcript.trim())) {
         return
       }
       await runTurn(transcript, 'scribe_v3')
@@ -2149,10 +2160,20 @@ async function transcribe(
     // phonetics onto them.
     form.append('model_id', 'scribe_v3')
     if (language) {
-      form.append('language_code', language)
+      // Normalize ISO-639-2 three-letter codes (deu, fra, spa) to ISO-639-1 two-letter
+      // codes (de, fr, es) — ElevenLabs Scribe uses ISO-639-1.
+      const ISO3_TO_ISO1: Record<string, string> = {
+        deu: 'de', fra: 'fr', spa: 'es', ita: 'it', por: 'pt',
+        nld: 'nl', pol: 'pl', rus: 'ru', jpn: 'ja', zho: 'zh',
+        ara: 'ar', kor: 'ko', hin: 'hi', swe: 'sv', dan: 'da',
+        nor: 'no', fin: 'fi', tur: 'tr', ell: 'el', ces: 'cs',
+        ron: 'ro', hun: 'hu', ukr: 'uk', vie: 'vi', tha: 'th',
+      }
+      const langCode = ISO3_TO_ISO1[language] ?? language
+      form.append('language_code', langCode)
       // For German learners (native English), add English as secondary so code-switching
       // works. Extend this list if iris adds other target languages with English speakers.
-      if (language === 'de') form.append('secondary_language_codes', 'en')
+      if (langCode === 'de') form.append('secondary_language_codes', 'en')
     }
     return {
       method: 'POST',
