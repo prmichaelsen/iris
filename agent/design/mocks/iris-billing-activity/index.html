@@ -1,0 +1,114 @@
+<!-- @scry.entry
+id: design.iris-billing-activity-mock~cd03ba27
+kind: design
+summary: Phone mock of the Iris Billing "Recent activity" list. Usage on the same day collapses into one day row with the day total and an expand chevron; expanding shows each deduction. Filter chips at the top (All, Usage, Top-ups). Every entry shows a relative time with a dotted underline; tapping it opens an edge-aware popover with the exact date and time. Also: billing history, credit ledger, activity feed, grouped by day, expandable day, filter chips, top-up history, relative time popover, exact timestamp, askiris billing
+status: draft
+weight: 0.5
+tags: ["topic:iris", "iris", "topic:billing", "billing", "topic:ui", "ui", "mock", "scope:askiris", "askiris"]
+rationale: The flat activity list is one row per conversation turn, so top-ups and refunds get buried; grouping by day and filtering makes top-ups easy to find (originator request 2026-12-03).
+applies: building the iris billing activity list, grouping credit ledger rows by day, adding relative time with exact-time popover
+seeded_questions: ["How should Iris billing activity be grouped?", "iris billing recent activity mock", "expandable day credit deductions", "relative time tap exact date popover"]
+@scry.entry.end -->
+<title>Iris Billing Activity</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#1b1a18;--surface:#211f1c;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--soft:#d7d0c5;--accent:#b8613f;--ok:#7f9a6a;--gold:#cfae6a;color-scheme:dark;background:#111}
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif}
+.page{max-width:900px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.intro{max-width:620px;color:var(--dim);font-size:15px;line-height:1.5;margin:0}
+.phone{position:relative;width:100%;max-width:390px;min-height:760px;background:var(--bg);border:1px solid var(--line);border-radius:28px;overflow:hidden}
+.top{height:60px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid rgba(240,235,225,.14)}
+.top b{font-size:28px;font-style:italic}
+.ib{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--fg)}
+.body{padding:16px;display:flex;flex-direction:column;gap:14px}
+.h{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;letter-spacing:.14em;color:var(--dim)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--fg);font-family:inherit;font-size:16px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip.on{border-color:var(--accent);background:rgba(184,97,63,.18)}
+.chip span{color:var(--dim);font-size:14px}
+.list{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:10px;padding:14px 0;border-bottom:1px solid var(--line)}
+.row .t{flex:1;min-width:0}
+.row .t b{display:block;font-size:19px;font-weight:400}
+.row .amt{font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.amt.plus{color:var(--ok)}
+.when{background:none;border:0;padding:0;font-family:inherit;font-size:15px;color:var(--dim);text-decoration:underline dotted;text-decoration-color:#6b645a;text-underline-offset:4px;cursor:pointer}
+.day{cursor:pointer;width:100%;background:none;border:0;border-bottom:1px solid var(--line);color:var(--fg);font-family:inherit;text-align:left}
+.chev{width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--dim);transition:transform .15s;flex-shrink:0}
+.open .chev{transform:rotate(180deg)}
+.sub{padding-left:14px;border-left:2px solid var(--line);margin:0 0 4px 2px}
+.sub .row{padding:10px 0}
+.sub .row .t b{font-size:17px}.sub .row .amt{font-size:17px;color:var(--soft)}
+.tag{display:inline-block;font-size:12px;letter-spacing:.08em;color:var(--dim);border:1px solid var(--line2);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+.pop{position:absolute;z-index:5;max-width:calc(100% - 16px);padding:10px 14px;border:1px solid var(--line2);border-radius:10px;background:#2a2420;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:16px;line-height:1.4;white-space:nowrap}
+.pop small{display:block;color:var(--dim);font-size:13px}
+.empty{color:var(--dim);font-size:16px;padding:20px 0;text-align:center}
+</style>
+<div class="page">
+<p class="intro">Usage on the same day collapses into one row with the day's total; tap it (or its chevron) to see each deduction. Top-ups and refunds always stay as their own rows so they stand out. Filter chips switch between everything, usage only, and top-ups only. Every time is relative with a dotted underline; tap it for the exact date and time.</p>
+<div class="phone" id="ph">
+ <div class="top"><button class="ib" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><b>Billing</b></div>
+ <div class="body">
+  <div class="h"><span>RECENT ACTIVITY</span></div>
+  <div class="chips" id="chips"></div>
+  <div class="list" id="list"></div>
+ </div>
+</div>
+</div>
+<script>
+const NOW=new Date('2026-12-03T07:12:00');
+const m=(min)=>new Date(NOW-min*60000);
+// usage: turns; topups: purchases, complimentary, refunds
+const E=[
+ {k:'use',l:'Conversation',a:-20,t:m(3)},{k:'use',l:'Conversation',a:-19,t:m(6)},{k:'use',l:'Conversation',a:-38,t:m(11)},
+ {k:'use',l:'Listening',a:-3,t:m(14)},{k:'use',l:'Conversation',a:-19,t:m(22)},{k:'use',l:'Translation',a:-2,t:m(25)},
+ {k:'use',l:'Conversation',a:-18,t:m(31)},{k:'top',l:'Complimentary top-up',a:2500,t:m(33),tag:'COMP'},
+ {k:'use',l:'Conversation',a:-20,t:m(40)},{k:'use',l:'Conversation',a:-21,t:m(52)},
+ {k:'top',l:'Refund',a:-500,t:m(98),sub:'$5.41 returned to card'},{k:'top',l:'Top-up',a:500,t:m(436),sub:'$5.41 · custom amount'},
+ {k:'use',l:'Conversation',a:-26,t:m(60*25)},{k:'use',l:'Conversation',a:-23,t:m(60*25+8)},{k:'use',l:'Voice',a:-12,t:m(60*26)},
+ {k:'use',l:'Conversation',a:-21,t:m(60*49)},{k:'top',l:'Welcome credits',a:1000,t:m(60*24*6),tag:'FREE'}
+];
+let filter='all',open={},pop=null;
+function rel(d){const s=(NOW-d)/1000;if(s<60)return'just now';const mi=Math.round(s/60);if(mi<60)return mi+' min ago';const h=Math.round(mi/60);if(h<24)return h+(h===1?' hour ago':' hours ago');const dd=Math.round(h/24);return dd===1?'yesterday':dd+' days ago'}
+function exact(d){return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})+' · '+d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'})}
+function dayKey(d){return d.toDateString()}
+function dayLabel(d){const diff=Math.round((new Date(NOW.toDateString())-new Date(d.toDateString()))/864e5);return diff===0?'Today':diff===1?'Yesterday':d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'})}
+const fmt=(a)=>(a>0?'+':'')+a.toLocaleString('en-US');
+const CHEV='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+function whenBtn(d,label){return `<button class="when" data-t="${d.getTime()}" data-l="${label||''}">${rel(d)}</button>`}
+function render(){
+ const counts={all:E.length,use:E.filter(e=>e.k==='use').length,top:E.filter(e=>e.k==='top').length};
+ document.getElementById('chips').innerHTML=[['all','All'],['use','Usage'],['top','Top-ups']].map(([k,l])=>`<button class="chip ${filter===k?'on':''}" data-f="${k}" aria-pressed="${filter===k}">${l} <span>${counts[k]}</span></button>`).join('');
+ const rows=E.filter(e=>filter==='all'||e.k===filter);
+ let html='';const done=new Set();
+ for(const e of rows){
+  if(done.has(e))continue;
+  if(e.k==='top'){html+=`<div class="row"><div class="t"><b>${e.l}${e.tag?`<span class="tag">${e.tag}</span>`:''}</b>${e.sub?`<span style="color:var(--dim);font-size:15px">${e.sub} · </span>`:''}${whenBtn(e.t)}</div><span class="amt ${e.a>0?'plus':''}">${fmt(e.a)}</span></div>`;continue}
+  // one row per day for all usage that day, placed at that day's latest usage
+  const key=dayKey(e.t);const grp=rows.filter(x=>x.k==='use'&&dayKey(x.t)===key);grp.forEach(x=>done.add(x));
+  const id=key+'|'+grp[0].t.getTime();const tot=grp.reduce((s,x)=>s+x.a,0);const o=!!open[id];
+  html+=`<div class="${o?'open':''}"><button class="row day" data-g="${id}" aria-expanded="${o}"><span class="t"><b>${dayLabel(grp[0].t)} · usage</b><span style="color:var(--dim);font-size:15px">${grp.length} ${grp.length===1?'charge':'charges'}</span></span><span class="amt">${fmt(tot)}</span><span class="chev">${CHEV}</span></button>`;
+  if(o)html+=`<div class="sub">${grp.map(x=>`<div class="row"><div class="t"><b>${x.l}</b>${whenBtn(x.t)}</div><span class="amt">${fmt(x.a)}</span></div>`).join('')}</div>`;
+  html+='</div>';
+ }
+ document.getElementById('list').innerHTML=html||'<div class="empty">Nothing here yet.</div>';
+ document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{filter=b.dataset.f;closePop();render()});
+ document.querySelectorAll('.day').forEach(b=>b.onclick=()=>{open[b.dataset.g]=!open[b.dataset.g];closePop();render()});
+ document.querySelectorAll('.when').forEach(b=>b.onclick=(ev)=>{ev.stopPropagation();showPop(b)});
+}
+function closePop(){if(pop){pop.remove();pop=null}}
+function showPop(b){
+ closePop();const ph=document.getElementById('ph');const d=new Date(+b.dataset.t);
+ pop=document.createElement('div');pop.className='pop';pop.innerHTML=`${exact(d)}<small>your local time</small>`;ph.appendChild(pop);
+ // edge-aware: below the date if there is room, else above; clamp 8px inside the screen horizontally
+ const pr=ph.getBoundingClientRect(),br=b.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
+ let left=br.left-pr.left;left=Math.max(8,Math.min(left,pr.width-w-8));
+ let top=br.bottom-pr.top+6;if(top+h>pr.height-8)top=br.top-pr.top-h-6;
+ pop.style.left=left+'px';pop.style.top=top+'px';
+}
+document.addEventListener('click',e=>{if(pop&&!pop.contains(e.target)&&!e.target.classList.contains('when'))closePop()});
+// start with today's usage expanded and one popover open, to show both states
+open[dayKey(NOW)+'|'+E[0].t.getTime()]=true;render();
+setTimeout(()=>{const w=document.querySelectorAll('.sub .when')[2];if(w)showPop(w)},50);
+</script>
