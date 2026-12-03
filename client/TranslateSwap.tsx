@@ -1,10 +1,15 @@
 /**
- * TranslateSwap — per-bubble EN/DE toggle for iris assistant turns.
+ * TranslateSwap — per-paragraph EN/DE toggle for iris assistant turns.
  *
- * TranslateSwapBlock wraps any German text block. When the user taps "EN"
- * it fetches /api/translate-swap (D1-cached), swaps the display to English,
- * and makes each word tappable. Tapping a word opens a popover with the
- * German equivalent, base form, article, alternates, and grammar hint.
+ * TranslateSwapBlock wraps any German text block. When the user taps the
+ * circular refresh-cw icon it fetches /api/translate-swap (D1-cached), swaps
+ * the display to English, and makes each word tappable. Tapping a word opens
+ * a popover with the German equivalent, base form, article, alternates, and
+ * grammar hint.
+ *
+ * Text with multiple paragraphs (separated by \n\n) renders each paragraph
+ * with its own independent toggle so the user can translate one paragraph at
+ * a time.
  *
  * Uses the shared `usePopoverPosition` hook from WordHoverText for edge-aware
  * floating-popover geometry.
@@ -61,12 +66,32 @@ export function TranslateSwapBlock({ text, lang, messageId, blockIndex }: Transl
   if (!messageId || !isGermanLang(lang)) {
     return <WordHoverText text={text} lang={lang} />
   }
+  // Split by paragraph breaks so each paragraph gets its own swap icon.
+  const paras = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
+  if (paras.length > 1) {
+    return (
+      <>
+        {paras.map((para, i) => (
+          <div key={i} className="translate-swap-para">
+            <TranslateSwapBlockInner
+              text={para}
+              lang={lang}
+              messageId={messageId}
+              blockIndex={blockIndex}
+              paraIndex={i}
+            />
+          </div>
+        ))}
+      </>
+    )
+  }
   return (
     <TranslateSwapBlockInner
       text={text}
       lang={lang}
       messageId={messageId}
       blockIndex={blockIndex}
+      paraIndex={0}
     />
   )
 }
@@ -76,13 +101,16 @@ function TranslateSwapBlockInner({
   lang,
   messageId,
   blockIndex,
+  paraIndex,
 }: {
   text: string
   lang: string
   messageId: string
   blockIndex: number
+  paraIndex: number
 }) {
-  const cacheKey = `${messageId}:${blockIndex}`
+  // Cache key: stable per-text, so paragraph splits each get independent cache.
+  const cacheKey = `${messageId}:${blockIndex}:${paraIndex}`
   const [mode, setMode] = useState<'original' | 'english'>('original')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -90,8 +118,44 @@ function TranslateSwapBlockInner({
     () => swapSessionCache.get(cacheKey) ?? null,
   )
 
-  const toggle = async () => {
+  const fetchTranslation = async () => {
+    setLoading(true)
     setError(null)
+    try {
+      const normalizedLang = lang === 'deu' ? 'de' : lang
+      // Pass the text directly — server uses text as content, caches by text
+      // hash. This avoids message_id/block_index lookup issues and works for
+      // paragraph-level splits where there's no unique block_index.
+      const res = await fetch(
+        `/api/translate-swap?text=${encodeURIComponent(text)}&message_id=${encodeURIComponent(messageId)}&block_index=${blockIndex}&lang=${encodeURIComponent(normalizedLang)}`,
+        { credentials: 'include' },
+      )
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({})) as { error?: string }
+        throw new Error(j?.error ?? `HTTP ${res.status}`)
+      }
+      const data = (await res.json()) as TranslateSwapResult
+      swapSessionCache.set(cacheKey, data)
+      setSwapData(data)
+      setMode('english')
+    } catch (e) {
+      const raw = e instanceof Error ? e.message : ''
+      // Map known error codes to user-friendly messages.
+      let msg = 'Translation failed'
+      if (raw.startsWith('translation failed:')) {
+        msg = 'Could not translate — tap to retry'
+      } else if (raw === '404' || raw === 'message not found') {
+        msg = 'Message not found — reload the page and try again'
+      } else if (raw === '401' || raw === 'unauthorized') {
+        msg = 'Please sign in to translate'
+      }
+      setError(msg)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const toggle = () => {
     if (mode === 'english') {
       setMode('original')
       return
@@ -100,26 +164,13 @@ function TranslateSwapBlockInner({
       setMode('english')
       return
     }
-    setLoading(true)
-    try {
-      const normalizedLang = lang === 'deu' ? 'de' : lang
-      const res = await fetch(
-        `/api/translate-swap?message_id=${encodeURIComponent(messageId)}&block_index=${blockIndex}&lang=${encodeURIComponent(normalizedLang)}`,
-        { credentials: 'include' },
-      )
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({})) as { error?: string }
-        throw new Error(j?.error ?? String(res.status))
-      }
-      const data = (await res.json()) as TranslateSwapResult
-      swapSessionCache.set(cacheKey, data)
-      setSwapData(data)
-      setMode('english')
-    } catch {
-      setError('Translation failed')
-    } finally {
-      setLoading(false)
-    }
+    fetchTranslation()
+  }
+
+  const retry = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setSwapData(null)
+    fetchTranslation()
   }
 
   return (
@@ -141,7 +192,16 @@ function TranslateSwapBlockInner({
           : <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
         }
       </button>
-      {error && <span className="translate-swap-error">{error}</span>}
+      {error && (
+        <span className="translate-swap-error">
+          <span className="translate-swap-error-msg">{error}</span>
+          {!loading && (
+            <button className="translate-swap-retry" onClick={retry} aria-label="Retry translation">
+              Retry
+            </button>
+          )}
+        </span>
+      )}
     </span>
   )
 }

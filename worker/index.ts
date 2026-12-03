@@ -755,18 +755,38 @@ async function handleTranslateSwap(request: Request, env: Env): Promise<Response
   const session = await getCurrentUser(env.DB, request)
   if (!session) return jsonError('unauthorized', 401)
 
-  const url      = new URL(request.url)
-  const messageId = url.searchParams.get('message_id')
-  const blockIdx  = parseInt(url.searchParams.get('block_index') ?? '0', 10)
-  const lang      = url.searchParams.get('lang') || 'de'
+  const url        = new URL(request.url)
+  const messageId  = url.searchParams.get('message_id')
+  const blockIdx   = parseInt(url.searchParams.get('block_index') ?? '0', 10)
+  const lang       = url.searchParams.get('lang') || 'de'
+  // `text` param: when provided, skip D1 message lookup and translate this text
+  // directly. Enables paragraph-level translation from the client without
+  // requiring a stable message_id+block_index.
+  const textParam  = url.searchParams.get('text')
 
-  if (!messageId) return jsonError('missing message_id', 400)
+  if (!messageId && !textParam) return jsonError('missing message_id or text', 400)
   if (isNaN(blockIdx) || blockIdx < 0) return jsonError('invalid block_index', 400)
+
+  // Build a stable cache key.
+  // When text is supplied, derive a 32-hex key from SHA-256 of the text so
+  // the same paragraph always hits the same cache row regardless of message_id.
+  let cacheKey = messageId ?? ''
+  let cacheBIdx = blockIdx
+  if (textParam) {
+    const enc = new TextEncoder().encode(textParam.slice(0, 2000))
+    const hashBuf = await crypto.subtle.digest('SHA-256', enc)
+    const hashHex = Array.from(new Uint8Array(hashBuf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+      .slice(0, 32)
+    cacheKey = `t:${hashHex}`
+    cacheBIdx = 0
+  }
 
   // 1. Check D1 cache first.
   const cached = await env.DB
     .prepare('SELECT translation, word_map FROM translate_swap_cache WHERE message_id = ? AND block_index = ?')
-    .bind(messageId, blockIdx)
+    .bind(cacheKey, cacheBIdx)
     .first<{ translation: string; word_map: string }>()
   if (cached) {
     return Response.json({
@@ -775,34 +795,38 @@ async function handleTranslateSwap(request: Request, env: Env): Promise<Response
     } satisfies TranslateSwapResult)
   }
 
-  // 2. Load the original text from the messages table.
-  //    Verify the message belongs to this user (via conversation ownership).
-  const msgRow = await env.DB
-    .prepare(
-      `SELECT m.content FROM messages m
-       JOIN conversations c ON c.id = m.conversation_id
-       WHERE m.id = ? AND c.user_id = ?`,
-    )
-    .bind(messageId, session.user.id)
-    .first<{ content: string }>()
+  // 2. Determine blockText.
+  //    When textParam is supplied, use it directly.
+  //    Otherwise load from the messages table (verify ownership via conversation).
+  let blockText: string | null = textParam ?? null
 
-  if (!msgRow) return jsonError('message not found', 404)
+  if (!blockText) {
+    const msgRow = await env.DB
+      .prepare(
+        `SELECT m.content FROM messages m
+         JOIN conversations c ON c.id = m.conversation_id
+         WHERE m.id = ? AND c.user_id = ?`,
+      )
+      .bind(messageId, session.user.id)
+      .first<{ content: string }>()
 
-  // Extract the text block at blockIdx.
-  let blockText: string | null = null
-  if (msgRow.content.startsWith('[')) {
-    try {
-      const blocks = JSON.parse(msgRow.content) as ContentBlock[]
-      let textIdx = 0
-      for (const b of blocks) {
-        if (b.type === 'text') {
-          if (textIdx === blockIdx) { blockText = b.text; break }
-          textIdx++
+    if (!msgRow) return jsonError('message not found', 404)
+
+    // Extract the text block at blockIdx.
+    if (msgRow.content.startsWith('[')) {
+      try {
+        const blocks = JSON.parse(msgRow.content) as ContentBlock[]
+        let textIdx = 0
+        for (const b of blocks) {
+          if (b.type === 'text') {
+            if (textIdx === blockIdx) { blockText = b.text; break }
+            textIdx++
+          }
         }
-      }
-    } catch { /* fall through to error below */ }
-  } else if (blockIdx === 0) {
-    blockText = msgRow.content
+      } catch { /* fall through to error below */ }
+    } else if (blockIdx === 0) {
+      blockText = msgRow.content
+    }
   }
 
   if (!blockText?.trim()) return jsonError('block not found', 404)
@@ -849,20 +873,32 @@ Rules:
   try {
     const resp = await anthropic.messages.create({
       model: TRANSLATE_SWAP_MODEL,
-      max_tokens: 2048,
+      max_tokens: 4096,
       system: systemPrompt,
       messages: [{ role: 'user', content: userPrompt }],
     })
     inputTokens  = resp.usage.input_tokens
     outputTokens = resp.usage.output_tokens
-    const raw = resp.content
+    let raw = resp.content
       .filter((b): b is Anthropic.TextBlock => b.type === 'text')
       .map((b) => b.text)
       .join('')
-    swapResult = JSON.parse(raw.trim()) as TranslateSwapResult
+      .trim()
+    // Strip markdown code fences that some models add despite instructions.
+    raw = raw.replace(/^```(?:json)?\s*\n?/, '').replace(/\n?```\s*$/, '').trim()
+    // If the response contains leading text before the JSON object, skip to '{'.
+    if (!raw.startsWith('{')) {
+      const idx = raw.indexOf('{')
+      if (idx >= 0) raw = raw.slice(idx)
+    }
+    // Truncate any trailing text after the closing '}'.
+    const lastBrace = raw.lastIndexOf('}')
+    if (lastBrace >= 0 && lastBrace < raw.length - 1) raw = raw.slice(0, lastBrace + 1)
+    swapResult = JSON.parse(raw) as TranslateSwapResult
   } catch (err) {
-    console.error('[iris] translate-swap Claude call failed:', err)
-    return jsonError('translation failed', 502)
+    const detail = err instanceof Error ? err.message : String(err)
+    console.error('[iris] translate-swap failed:', detail)
+    return jsonError(`translation failed: ${detail.slice(0, 120)}`, 502)
   }
 
   // 4. Cache in D1.
@@ -870,8 +906,9 @@ Rules:
     .prepare(
       'INSERT OR REPLACE INTO translate_swap_cache (message_id, block_index, translation, word_map, created_at) VALUES (?, ?, ?, ?, ?)',
     )
-    .bind(messageId, blockIdx, swapResult.english, JSON.stringify(swapResult.word_map), nowSec())
+    .bind(cacheKey, cacheBIdx, swapResult.english, JSON.stringify(swapResult.word_map), nowSec())
     .run()
+    .catch((err) => console.warn('[iris] translate-swap cache write failed:', err))
 
   // 5. Debit credits for the Claude call (translation is billed separately from turns).
   const haikuInputPerM  = 0.80   // claude-haiku-4-5 input $/M
@@ -896,8 +933,6 @@ Rules:
       ),
     env.DB.prepare(`INSERT INTO credit_ledger (id, user_id, type, source, credits, created_at) VALUES (?, ?, 'debit', 'translation', ?, ?)`)
       .bind(newId(), session.user.id, -credits, nowSec()),
-    // Update credit_lots FIFO
-    ...[], // simplified: rely on the existing debitTurn balance logic
   ]).catch((err) => console.warn('[iris] translate-swap billing failed:', err))
 
   return Response.json(swapResult)

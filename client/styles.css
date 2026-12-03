@@ -1972,11 +1972,36 @@ footer {
   cursor: default;
 }
 
-/* Error text shown below the toggle on fetch failure. */
+/* Paragraph container: each paragraph of a multi-paragraph block is its own
+   block-level row so the icon appears neatly at the end of its paragraph. */
+.translate-swap-para {
+  display: block;
+  margin-bottom: 0.4em;
+}
+.translate-swap-para:last-child {
+  margin-bottom: 0;
+}
+
+/* Error + retry shown after the icon when translation fails. */
 .translate-swap-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-left: 4px;
+}
+.translate-swap-error-msg {
   font-size: 0.75rem;
   color: var(--popover-muted);
+}
+.translate-swap-retry {
+  font-size: 0.75rem;
+  color: var(--accent);
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* English word tokens: underlined, tappable. */
