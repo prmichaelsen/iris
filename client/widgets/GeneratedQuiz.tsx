@@ -107,16 +107,27 @@ export function QuizChatEntry({
   onOpen: () => void
 }) {
   const total = widget.items.length
+  // Not started: no result and user is at question 0 with no saved progress.
+  const notStarted = !result && currentIndex === 0
 
   let statusText: string
   if (result) {
     statusText = `${result.score} / ${result.total} correct`
+  } else if (notStarted) {
+    statusText = `${total} questions`
   } else {
-    statusText = `${total} questions · in progress, ${currentIndex + 1} of ${total}`
+    statusText = `in progress, ${currentIndex + 1} of ${total}`
   }
 
+  const actionLabel = notStarted ? 'Start quiz' : result ? 'review' : 'continue'
+  const ariaLabel = notStarted
+    ? `Start quiz: ${widget.title}`
+    : result
+    ? `Review quiz: ${widget.title}`
+    : `Continue quiz: ${widget.title}`
+
   return (
-    <button className="quiz-entry" onClick={onOpen} aria-label={`Open quiz: ${widget.title}`}>
+    <button className="quiz-entry" onClick={onOpen} aria-label={ariaLabel}>
       <span className="quiz-entry-icon" aria-hidden="true">
         <IconListChecks />
       </span>
@@ -124,7 +135,9 @@ export function QuizChatEntry({
         <span className="quiz-entry-title">{widget.title}</span>
         <span className="quiz-entry-status">{statusText}</span>
       </span>
-      <span className="quiz-entry-open">{result ? 'review' : 'open'}</span>
+      <span className={`quiz-entry-open${notStarted ? ' quiz-entry-start-btn' : ''}`}>
+        {actionLabel}
+      </span>
     </button>
   )
 }

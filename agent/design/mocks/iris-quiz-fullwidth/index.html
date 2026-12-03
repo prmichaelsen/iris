@@ -33,6 +33,7 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .entry{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid var(--line2);border-radius:12px;background:transparent;color:var(--fg);font-family:inherit;text-align:left;cursor:pointer}
 .entry .t{flex:1;min-width:0}.entry .t b{display:block;font-size:16px}.entry .t span{font-size:14px;color:var(--dim)}
 .entry .go{font-size:15px;font-style:italic;color:var(--accent);flex-shrink:0}
+.entry .go.start{background:var(--accent);color:#fbf6ee;padding:6px 14px;border-radius:6px;font-style:normal;font-weight:600;font-size:14px}
 .qz{padding:16px;display:flex;flex-direction:column;gap:16px;flex:1}
 .bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
 .q{font-size:21px;line-height:1.45;margin:0}
@@ -51,7 +52,7 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .ghost{height:44px;padding:0 20px;border:1px solid var(--line2);border-radius:999px;background:transparent;color:var(--fg);font-family:inherit;font-size:17px;cursor:pointer}
 </style>
 <div class="page">
-<p class="intro">Iris says her line in the normal chat. The quiz then opens full screen: the top bar shows a close button, the quiz title and the counter in place of Iris / Deutsch. Short answers use a 2x2 grid; long ones get a full-width row each. Closing returns to the chat, where a compact quiz entry stays so you can reopen it. Tap answers to try it.</p>
+<p class="intro">Iris says her line, then a quiz card appears in the chat with a "Start quiz" button — the quiz does NOT open automatically. Tapping the button opens the full-screen overlay. The top bar shows a close button, the quiz title and the counter. Short answers use a 2x2 grid; long ones get a full-width row each. Closing returns to the chat where the card shows progress or the score. Tap answers to try it.</p>
 <div class="col"><span class="cap">1. Chat: Iris's line, then the quiz entry</span><div class="phone" id="p0"></div></div>
 <div class="col"><span class="cap">2. Quiz open: long answers in rows</span><div class="phone" id="p1"></div></div>
 <div class="col"><span class="cap">3. Short answers: 2x2 grid</span><div class="phone" id="p2"></div></div>
@@ -67,7 +68,7 @@ const qtop=(n)=>`<div class="top"><button class="ib" aria-label="Close quiz">${C
 document.getElementById('p0').innerHTML=`<div class="top"><b>Iris</b><span class="pill">Deutsch</span></div><div class="chat">
 <div class="bubble you"><span class="lab">YOU</span>Können wir ein Quiz machen?</div>
 <div class="bubble"><span class="lab">IRIS</span>Klar, machen wir ein Quiz! Fünf Fragen zu unserem letzten Gespräch.</div>
-<button class="entry">${LIST}<span class="t"><b>${TITLE}</b><span>5 questions · in progress, 1 of 5</span></span><span class="go">open</span></button></div>`;
+<button class="entry">${LIST}<span class="t"><b>${TITLE}</b><span>5 questions</span></span><span class="go start">Start quiz</span></button></div>`;
 function quiz(el,n,q,opts,right){
  let pick=null;const long=opts.some(o=>o.length>22);
  const draw=()=>{

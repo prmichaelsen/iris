@@ -34,7 +34,7 @@ export interface WordMapEntry {
 
 export interface TranslateSwapResult {
   english: string
-  word_map: WordMapEntry[]
+  word_map: WordMapEntry[] | null // null = Phase 1 only; Phase 2 word map pending
 }
 
 // ---- Session-scoped memory cache ----
@@ -119,6 +119,28 @@ function TranslateSwapBlockInner({
     () => swapSessionCache.get(cacheKey) ?? null,
   )
 
+  const fetchWordMap = async (normalizedLang: string) => {
+    // Fire immediately after Phase 1 to retrieve the word map generated in background.
+    // Does not set loading state — word map arrival is a silent upgrade.
+    try {
+      const res = await fetch(
+        `/api/translate-swap/word-map?text=${encodeURIComponent(text)}&message_id=${encodeURIComponent(messageId)}&block_index=${blockIndex}&lang=${encodeURIComponent(normalizedLang)}`,
+        { credentials: 'include' },
+      )
+      if (!res.ok) return // silent — word map is optional enhancement
+      const data = (await res.json()) as { word_map: WordMapEntry[] | null }
+      if (!data.word_map) return
+      setSwapData((prev) => {
+        if (!prev) return prev
+        const updated = { ...prev, word_map: data.word_map }
+        swapSessionCache.set(cacheKey, updated)
+        return updated
+      })
+    } catch {
+      // Ignore — word map failure doesn't break the translation
+    }
+  }
+
   const fetchTranslation = async () => {
     setLoading(true)
     setError(null)
@@ -139,6 +161,10 @@ function TranslateSwapBlockInner({
       swapSessionCache.set(cacheKey, data)
       setSwapData(data)
       setMode('english')
+      // If word map is not yet ready (Phase 1 only), fetch it in the background.
+      if (!data.word_map) {
+        fetchWordMap(normalizedLang)
+      }
     } catch (e) {
       const raw = e instanceof Error ? e.message : ''
       // Map known error codes to user-friendly messages.
@@ -185,7 +211,9 @@ function TranslateSwapBlockInner({
       {mode === 'original'
         ? <WordHoverText text={text} lang={lang} />
         : swapData
-          ? <EnglishTokens text={swapData.english} wordMap={swapData.word_map} />
+          ? swapData.word_map
+            ? <EnglishTokens text={swapData.english} wordMap={swapData.word_map} />
+            : <span>{swapData.english}</span>
           : null}
       {/*
         * Zero-height anchor keeps the button center on the x-height

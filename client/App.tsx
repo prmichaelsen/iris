@@ -419,15 +419,37 @@ export default function App({ user, signOut }: AppProps) {
           // Empty bubbles (no text, no badges) should never persist in the UI.
           const hasBadges = finalSegs.some((s) => s.kind === 'badge')
           if (finalText.trim() || hasBadges) {
-            setHistory((h) => [...h, {
-              role: 'assistant',
-              text: finalText,
-              audio: audio ?? undefined,
-              romanization: roman ?? undefined,
-              speakerName: currentSpeakerRef.current.name,
-              segments: hasBadges ? [...finalSegs] : undefined,
-              messageId: pendingMsgId ?? undefined,
-            }])
+            setHistory((h) => {
+              const last = h[h.length - 1]
+              // If the last turn is a widget-only stub (empty text, has widgets, no audio),
+              // merge the text into it so the quiz card and Iris's words share one bubble.
+              // This prevents the quiz card from appearing above Iris's response text.
+              if (
+                last?.role === 'assistant' &&
+                !last.text?.trim() &&
+                !last.audio &&
+                last.widgets?.length
+              ) {
+                return [...h.slice(0, -1), {
+                  ...last,
+                  text: finalText,
+                  audio: audio ?? undefined,
+                  romanization: roman ?? undefined,
+                  speakerName: currentSpeakerRef.current.name,
+                  segments: hasBadges ? [...finalSegs] : undefined,
+                  messageId: pendingMsgId ?? last.messageId,
+                }]
+              }
+              return [...h, {
+                role: 'assistant',
+                text: finalText,
+                audio: audio ?? undefined,
+                romanization: roman ?? undefined,
+                speakerName: currentSpeakerRef.current.name,
+                segments: hasBadges ? [...finalSegs] : undefined,
+                messageId: pendingMsgId ?? undefined,
+              }]
+            })
           }
           // Play any pending bubble audio (previous speaker's last line) then
           // this turn's audio in one gated window so the mic stays muted
@@ -457,23 +479,10 @@ export default function App({ user, signOut }: AppProps) {
         } else if (msg.type === 'widget') {
           const w = msg.widget as Widget
           setActiveWidget(w)
-          // Auto-open generated-quiz in full-screen mode.
-          // Only open if no quiz is currently open — prevents an arriving quiz
-          // from hijacking the user's active quiz mid-session.
+          // Load saved progress for quiz cards (do not auto-open).
           if (w.type === 'generated-quiz') {
             const idx = loadProgress(w.widget_id)
             setQuizProgress((m) => { const n = new Map(m); n.set(w.widget_id, idx); return n })
-            setQuizOpenId((current) => current ?? w.widget_id)
-            // Exit live mode when a quiz opens — mic should be silent during quiz.
-            if (liveActive || liveStarting) {
-              liveRecorderRef.current.stop()
-              wsRef.current?.send(JSON.stringify({ type: 'live_stop' }))
-              liveReadyRef.current = false
-              pendingChunksRef.current = []
-              setLiveActive(false)
-              setLiveStarting(false)
-              setLiveCaption('')
-            }
           }
           // Attach to current or create new assistant turn with the widget
           setHistory((h) => {
@@ -1264,6 +1273,16 @@ export default function App({ user, signOut }: AppProps) {
                           const idx = loadProgress(qWidget.widget_id)
                           setQuizProgress((m) => { const n = new Map(m); n.set(qWidget.widget_id, idx); return n })
                           setQuizOpenId(qWidget.widget_id)
+                          // Exit live mode when user opens the quiz overlay.
+                          if (liveActive || liveStarting) {
+                            liveRecorderRef.current.stop()
+                            wsRef.current?.send(JSON.stringify({ type: 'live_stop' }))
+                            liveReadyRef.current = false
+                            pendingChunksRef.current = []
+                            setLiveActive(false)
+                            setLiveStarting(false)
+                            setLiveCaption('')
+                          }
                         }}
                       />
                     )

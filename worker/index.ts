@@ -255,8 +255,12 @@ export default {
       return handleWordLookup(request, env)
     }
 
+    if (url.pathname === '/api/translate-swap/word-map' && request.method === 'GET') {
+      return handleTranslateSwapWordMap(request, env, ctx)
+    }
+
     if (url.pathname === '/api/translate-swap' && request.method === 'GET') {
-      return handleTranslateSwap(request, env)
+      return handleTranslateSwap(request, env, ctx)
     }
 
     if (url.pathname === '/api/tts' && request.method === 'GET') {
@@ -745,13 +749,128 @@ export interface WordMapEntry {
 }
 
 export interface TranslateSwapResult {
-  english:  string         // full English translation of the block
-  word_map: WordMapEntry[] // one entry per English word token
+  english:  string              // full English translation of the block
+  word_map: WordMapEntry[] | null // null until Phase 2 (word map) completes
 }
 
 const TRANSLATE_SWAP_MODEL = 'claude-haiku-4-5'
 
-async function handleTranslateSwap(request: Request, env: Env): Promise<Response> {
+/** Derive the translate-swap cache key from query params (same logic in both endpoints). */
+async function translateSwapCacheKey(
+  textParam: string | null,
+  messageId: string | null,
+  blockIdx: number,
+): Promise<{ cacheKey: string; cacheBIdx: number }> {
+  let cacheKey = messageId ?? ''
+  let cacheBIdx = blockIdx
+  if (textParam) {
+    const enc = new TextEncoder().encode(textParam.slice(0, 2000))
+    const hashBuf = await crypto.subtle.digest('SHA-256', enc)
+    const hashHex = Array.from(new Uint8Array(hashBuf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+      .slice(0, 32)
+    cacheKey = `t:${hashHex}`
+    cacheBIdx = 0
+  }
+  return { cacheKey, cacheBIdx }
+}
+
+/** Debit credits for a translate-swap model call. */
+async function debitTranslateSwapCredits(
+  env: Env,
+  userId: string,
+  lang: string,
+  inputTokens: number,
+  outputTokens: number,
+  source: 'translation' | 'word-map',
+): Promise<void> {
+  const haikuInputPerM  = 0.80   // claude-haiku-4-5 input $/M
+  const haikuOutputPerM = 4.00   // claude-haiku-4-5 output $/M
+  const totalUsd =
+    (inputTokens  * haikuInputPerM  / 1_000_000) +
+    (outputTokens * haikuOutputPerM / 1_000_000)
+  const MARKUP_RATIO    = 3.0
+  const CREDITS_PER_USD = 100
+  const credits = Math.max(1, Math.round(totalUsd * MARKUP_RATIO * CREDITS_PER_USD))
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO turn_usage
+      (id, user_id, conversation_id, language, claude_model,
+       claude_input_tokens, claude_output_tokens,
+       tts_chars, tts_model, stt_seconds, stt_model,
+       provider_cost_microdollars, credits_charged, created_at)
+      VALUES (?, ?, NULL, ?, ?, ?, ?, 0, NULL, 0, NULL, ?, ?, ?)`)
+      .bind(
+        newId(), userId, lang, TRANSLATE_SWAP_MODEL,
+        inputTokens, outputTokens,
+        Math.round(totalUsd * 1_000_000), credits, nowSec(),
+      ),
+    env.DB.prepare(`INSERT INTO credit_ledger (id, user_id, type, source, credits, created_at) VALUES (?, ?, 'debit', ?, ?, ?)`)
+      .bind(newId(), userId, source, -credits, nowSec()),
+  ]).catch((err) => console.warn('[iris] translate-swap billing failed:', err))
+}
+
+/** Phase 2: generate word map for a block and store it in cache. */
+async function generateAndCacheWordMap(
+  cacheKey: string,
+  cacheBIdx: number,
+  blockText: string,
+  lang: string,
+  userId: string,
+  env: Env,
+): Promise<void> {
+  const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
+  const wordMapPrompt = `You are a ${lang === 'de' ? 'German-English' : 'translation'} word-map assistant for language learners.
+Given an English sentence (already translated from the original) and the original text,
+produce a compact word map. Return ONLY valid JSON — no markdown fences.
+
+Original ${lang === 'de' ? 'German' : lang}: "${blockText.replace(/"/g, '\\"')}"
+
+Return JSON: { "word_map": [ { "english_word": string, "german_word": string, "german_form": string, "german_article": string|null, "alternates": string[], "not_in_sentence": boolean, "not_in_sentence_reason": string|null } ] }
+
+Rules:
+- Include only content words (nouns, verbs, adjectives, adverbs). Skip: articles, prepositions, conjunctions, pronouns without a direct counterpart.
+- "alternates": [] unless a genuinely different German word fits the same slot. Max 2.
+- "not_in_sentence_reason": max 8 words, only when not_in_sentence is true.
+- No "hint" field.
+- Respond ONLY with the JSON object.`
+
+  try {
+    const resp = await anthropic.messages.create({
+      model: TRANSLATE_SWAP_MODEL,
+      max_tokens: 1200,
+      messages: [{ role: 'user', content: wordMapPrompt }],
+    })
+    const inputTokens  = resp.usage.input_tokens
+    const outputTokens = resp.usage.output_tokens
+    let raw = resp.content
+      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+      .map((b) => b.text)
+      .join('')
+      .trim()
+    raw = raw.replace(/^```(?:json)?\s*\n?/, '').replace(/\n?```\s*$/, '').trim()
+    if (!raw.startsWith('{')) {
+      const idx = raw.indexOf('{')
+      if (idx >= 0) raw = raw.slice(idx)
+    }
+    const lastBrace = raw.lastIndexOf('}')
+    if (lastBrace >= 0 && lastBrace < raw.length - 1) raw = raw.slice(0, lastBrace + 1)
+    const parsed = JSON.parse(raw) as { word_map: WordMapEntry[] }
+
+    // Update only word_map; preserve existing translation row.
+    await env.DB
+      .prepare('UPDATE translate_swap_cache SET word_map = ? WHERE message_id = ? AND block_index = ?')
+      .bind(JSON.stringify(parsed.word_map), cacheKey, cacheBIdx)
+      .run()
+      .catch((err) => console.warn('[iris] word-map cache write failed:', err))
+
+    await debitTranslateSwapCredits(env, userId, lang, inputTokens, outputTokens, 'word-map')
+  } catch (err) {
+    console.error('[iris] word-map background generation failed:', err instanceof Error ? err.message : String(err))
+  }
+}
+
+async function handleTranslateSwap(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const session = await getCurrentUser(env.DB, request)
   if (!session) return jsonError('unauthorized', 401)
 
@@ -767,32 +886,28 @@ async function handleTranslateSwap(request: Request, env: Env): Promise<Response
   if (!messageId && !textParam) return jsonError('missing message_id or text', 400)
   if (isNaN(blockIdx) || blockIdx < 0) return jsonError('invalid block_index', 400)
 
-  // Build a stable cache key.
-  // When text is supplied, derive a 32-hex key from SHA-256 of the text so
-  // the same paragraph always hits the same cache row regardless of message_id.
-  let cacheKey = messageId ?? ''
-  let cacheBIdx = blockIdx
-  if (textParam) {
-    const enc = new TextEncoder().encode(textParam.slice(0, 2000))
-    const hashBuf = await crypto.subtle.digest('SHA-256', enc)
-    const hashHex = Array.from(new Uint8Array(hashBuf))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('')
-      .slice(0, 32)
-    cacheKey = `t:${hashHex}`
-    cacheBIdx = 0
-  }
+  const { cacheKey, cacheBIdx } = await translateSwapCacheKey(textParam, messageId, blockIdx)
 
   // 1. Check D1 cache first.
   const cached = await env.DB
     .prepare('SELECT translation, word_map FROM translate_swap_cache WHERE message_id = ? AND block_index = ?')
     .bind(cacheKey, cacheBIdx)
-    .first<{ translation: string; word_map: string }>()
+    .first<{ translation: string; word_map: string | null }>()
   if (cached) {
-    return Response.json({
-      english: cached.translation,
-      word_map: JSON.parse(cached.word_map),
-    } satisfies TranslateSwapResult)
+    if (cached.word_map !== null) {
+      // Full cache hit — both phases done.
+      return Response.json({
+        english: cached.translation,
+        word_map: JSON.parse(cached.word_map),
+      } satisfies TranslateSwapResult)
+    }
+    // Phase 1 cached, Phase 2 pending — kick off background word-map generation
+    // and return Phase 1 result immediately so the client shows English fast.
+    const blockText = textParam ?? cached.translation
+    ctx.waitUntil(
+      generateAndCacheWordMap(cacheKey, cacheBIdx, blockText, lang, session.user.id, env)
+    )
+    return Response.json({ english: cached.translation, word_map: null } satisfies TranslateSwapResult)
   }
 
   // 2. Determine blockText.
@@ -831,111 +946,101 @@ async function handleTranslateSwap(request: Request, env: Env): Promise<Response
 
   if (!blockText?.trim()) return jsonError('block not found', 404)
 
-  // 3. Call Claude to produce the English translation + word map.
+  // 3. Phase 1: translation-only — lean prompt, ~40 output tokens, returns in ~1 s.
   const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
-  const systemPrompt =
-    `You are a bilingual ${lang === 'de' ? 'German-English' : 'translation'} assistant.
-Your job is to translate a text block and produce a detailed word map for language learners.
-You MUST return valid JSON exactly matching the schema. No markdown fences, no extra keys.`
+  const translationSystemPrompt =
+    `You are a ${lang === 'de' ? 'German-English' : 'translation'} translator. Return only the English translation of the input text. No explanations, no JSON, just the translated text.`
+  const translationUserPrompt = `Translate to English:\n\n${blockText}`
 
-  const userPrompt =
-    `Translate this ${lang === 'de' ? 'German' : lang} text to English and produce a word map.
-
-Original text: "${blockText.replace(/"/g, '\\"')}"
-
-Return JSON matching this exact schema (no extra keys, no markdown):
-{
-  "english": "<full English translation>",
-  "word_map": [
-    {
-      "english_word": "<exact English token, lowercase>",
-      "german_word": "<German word used in this sentence>",
-      "german_form": "<dictionary/base form>",
-      "german_article": "<der/die/das or null>",
-      "alternates": ["<other German words that genuinely fit this context>"],
-      "not_in_sentence": <true if this English word has no direct German counterpart in the sentence>,
-      "not_in_sentence_reason": "<short one-line reason if not_in_sentence is true, else null>",
-      "hint": "<short grammar hint for the learner, or null>"
-    }
-  ]
-}
-
-Rules:
-- Include one entry per meaningful English word (skip articles, prepositions with no German pair).
-- "alternates" is usually []. Only include genuine context-specific alternates, not all synonyms.
-- For function words like "do", "I", "the" that don't map to a German word in the sentence, set not_in_sentence=true.
-- "hint" is optional — only include when genuinely useful to a language learner.
-- Respond ONLY with the JSON object, nothing else.`
-
-  let swapResult: TranslateSwapResult
+  let english = ''
   let inputTokens = 0
   let outputTokens = 0
   try {
     const resp = await anthropic.messages.create({
       model: TRANSLATE_SWAP_MODEL,
-      max_tokens: 4096,
-      system: systemPrompt,
-      messages: [{ role: 'user', content: userPrompt }],
+      max_tokens: 512,
+      system: translationSystemPrompt,
+      messages: [{ role: 'user', content: translationUserPrompt }],
     })
     inputTokens  = resp.usage.input_tokens
     outputTokens = resp.usage.output_tokens
-    let raw = resp.content
+    english = resp.content
       .filter((b): b is Anthropic.TextBlock => b.type === 'text')
       .map((b) => b.text)
       .join('')
       .trim()
-    // Strip markdown code fences that some models add despite instructions.
-    raw = raw.replace(/^```(?:json)?\s*\n?/, '').replace(/\n?```\s*$/, '').trim()
-    // If the response contains leading text before the JSON object, skip to '{'.
-    if (!raw.startsWith('{')) {
-      const idx = raw.indexOf('{')
-      if (idx >= 0) raw = raw.slice(idx)
-    }
-    // Truncate any trailing text after the closing '}'.
-    const lastBrace = raw.lastIndexOf('}')
-    if (lastBrace >= 0 && lastBrace < raw.length - 1) raw = raw.slice(0, lastBrace + 1)
-    swapResult = JSON.parse(raw) as TranslateSwapResult
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err)
-    console.error('[iris] translate-swap failed:', detail)
+    console.error('[iris] translate-swap Phase 1 failed:', detail)
     return jsonError(`translation failed: ${detail.slice(0, 120)}`, 502)
   }
 
-  // 4. Cache in D1.
+  if (!english) return jsonError('translation returned empty', 502)
+
+  // 4. Cache Phase 1 (word_map = NULL — Phase 2 will fill it in).
   await env.DB
     .prepare(
-      'INSERT OR REPLACE INTO translate_swap_cache (message_id, block_index, translation, word_map, created_at) VALUES (?, ?, ?, ?, ?)',
+      'INSERT OR REPLACE INTO translate_swap_cache (message_id, block_index, translation, word_map, created_at) VALUES (?, ?, ?, NULL, ?)',
     )
-    .bind(cacheKey, cacheBIdx, swapResult.english, JSON.stringify(swapResult.word_map), nowSec())
+    .bind(cacheKey, cacheBIdx, english, nowSec())
     .run()
-    .catch((err) => console.warn('[iris] translate-swap cache write failed:', err))
+    .catch((err) => console.warn('[iris] translate-swap Phase 1 cache write failed:', err))
 
-  // 5. Debit credits for the Claude call (translation is billed separately from turns).
-  const haikuInputPerM  = 0.80   // claude-haiku-4-5 input $/M
-  const haikuOutputPerM = 4.00   // claude-haiku-4-5 output $/M
-  const totalUsd =
-    (inputTokens  * haikuInputPerM  / 1_000_000) +
-    (outputTokens * haikuOutputPerM / 1_000_000)
-  const MARKUP_RATIO    = 3.0
-  const CREDITS_PER_USD = 100
-  const credits = Math.max(1, Math.round(totalUsd * MARKUP_RATIO * CREDITS_PER_USD))
-  await env.DB.batch([
-    env.DB.prepare(`INSERT INTO turn_usage
-      (id, user_id, conversation_id, language, claude_model,
-       claude_input_tokens, claude_output_tokens,
-       tts_chars, tts_model, stt_seconds, stt_model,
-       provider_cost_microdollars, credits_charged, created_at)
-      VALUES (?, ?, NULL, ?, ?, ?, ?, 0, NULL, 0, NULL, ?, ?, ?)`)
-      .bind(
-        newId(), session.user.id, lang, TRANSLATE_SWAP_MODEL,
-        inputTokens, outputTokens,
-        Math.round(totalUsd * 1_000_000), credits, nowSec(),
-      ),
-    env.DB.prepare(`INSERT INTO credit_ledger (id, user_id, type, source, credits, created_at) VALUES (?, ?, 'debit', 'translation', ?, ?)`)
-      .bind(newId(), session.user.id, -credits, nowSec()),
-  ]).catch((err) => console.warn('[iris] translate-swap billing failed:', err))
+  // 5. Debit credits for Phase 1 call.
+  await debitTranslateSwapCredits(env, session.user.id, lang, inputTokens, outputTokens, 'translation')
 
-  return Response.json(swapResult)
+  // 6. Fire Phase 2 (word map) in background — does not block the response.
+  ctx.waitUntil(
+    generateAndCacheWordMap(cacheKey, cacheBIdx, blockText, lang, session.user.id, env)
+  )
+
+  return Response.json({ english, word_map: null } satisfies TranslateSwapResult)
+}
+
+/** GET /api/translate-swap/word-map — returns the word map for an already-translated block.
+ * If Phase 2 hasn't completed yet, generates it synchronously and caches it.
+ * Client fires this immediately after a Phase 1 response to pick up the word map
+ * when it arrives (usually within 2–4 s via the background waitUntil). */
+async function handleTranslateSwapWordMap(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  const url       = new URL(request.url)
+  const messageId = url.searchParams.get('message_id')
+  const blockIdx  = parseInt(url.searchParams.get('block_index') ?? '0', 10)
+  const lang      = url.searchParams.get('lang') || 'de'
+  const textParam = url.searchParams.get('text')
+
+  if (!messageId && !textParam) return jsonError('missing message_id or text', 400)
+  if (isNaN(blockIdx) || blockIdx < 0) return jsonError('invalid block_index', 400)
+
+  const { cacheKey, cacheBIdx } = await translateSwapCacheKey(textParam, messageId, blockIdx)
+
+  // Check cache — may already have word_map from background generation.
+  const cached = await env.DB
+    .prepare('SELECT translation, word_map FROM translate_swap_cache WHERE message_id = ? AND block_index = ?')
+    .bind(cacheKey, cacheBIdx)
+    .first<{ translation: string; word_map: string | null }>()
+
+  if (cached?.word_map !== null && cached?.word_map !== undefined) {
+    return Response.json({ word_map: JSON.parse(cached.word_map) })
+  }
+
+  // Not ready yet — generate synchronously (Phase 2 may still be running in background).
+  // textParam is always supplied by the client so we always have blockText.
+  const blockText = textParam ?? cached?.translation ?? null
+  if (!blockText?.trim()) return jsonError('block not found — fetch translation first', 404)
+
+  await generateAndCacheWordMap(cacheKey, cacheBIdx, blockText, lang, session.user.id, env)
+
+  // Read back what we just wrote.
+  const fresh = await env.DB
+    .prepare('SELECT word_map FROM translate_swap_cache WHERE message_id = ? AND block_index = ?')
+    .bind(cacheKey, cacheBIdx)
+    .first<{ word_map: string | null }>()
+
+  if (!fresh?.word_map) return jsonError('word map generation failed', 502)
+  return Response.json({ word_map: JSON.parse(fresh.word_map) })
 }
 
 // ---- Quiz history endpoints ----
