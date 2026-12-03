@@ -1608,6 +1608,10 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
           } else {
             micSuppressUntil = Date.now() + ECHO_GRACE_MS
           }
+        } else if (msg.type === 'text_input' && typeof msg.text === 'string' && msg.text.trim()) {
+          // Debug/accessibility path: text message bypasses STT.
+          // Used by E2E tests and keyboard-only users.
+          await runTurn(msg.text.trim())
         }
       } catch {}
       return
