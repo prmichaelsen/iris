@@ -36,6 +36,7 @@ import { updateSessionCharacterState } from './session-state'
 import { buildSystemPrompt as injectorsBuildSystemPrompt } from './prompt-injectors'
 import { lookupWord } from './word-lookup'
 import { openRealtimeSTT, type RealtimeSTTHandle } from './realtime-stt'
+import { openStreamingTTS, type StreamingTTSHandle } from './streaming-tts'
 import {
   preflightCheck,
   debitTurn,
@@ -1576,6 +1577,61 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
     let voiceSegmentText = ''
     const voiceSegments: { text: string; voiceId: string }[] = []
 
+    // ---- Streaming TTS state ----
+    // Attempts ElevenLabs WebSocket input streaming for lower time-to-first-audio.
+    // If the WS upgrade fails (e.g. model not supported) we fall back to the
+    // voiceSegments batch approach (same as before).
+    let streamingTTSHandle: StreamingTTSHandle | null = null
+    // Buffer for text that arrives while the WS is still opening.
+    let streamingTTSBuffer = ''
+    // Promise that resolves to the handle or null (on failure) — prevents
+    // multiple concurrent opens for the same segment.
+    let streamingTTSOpenPromise: Promise<StreamingTTSHandle | null> | null = null
+    // Set to true when the WebSocket upgrade fails; causes fallback to batch.
+    let streamingTTSFailed = false
+    // Timestamp for time-to-first-audio measurement (server side).
+    const ttsStartedAt = Date.now()
+
+    /** Open streaming TTS for the given voice if not already open. */
+    const openSTTS = (voiceId: string): void => {
+      if (streamingTTSFailed || streamingTTSHandle || streamingTTSOpenPromise) return
+      streamingTTSOpenPromise = openStreamingTTS(server, voiceId, env)
+        .then((handle) => {
+          streamingTTSHandle = handle
+          // Flush any text that arrived while the WS was opening.
+          if (streamingTTSBuffer) {
+            handle.sendText(streamingTTSBuffer)
+            streamingTTSBuffer = ''
+          }
+          console.log(`[iris] streaming TTS opened, voice=${voiceId}`)
+          return handle
+        })
+        .catch((err) => {
+          console.warn('[iris] streaming TTS unavailable, falling back to batch:', err?.message ?? err)
+          streamingTTSFailed = true
+          streamingTTSBuffer = ''
+          return null
+        })
+    }
+
+    /**
+     * Finish the current streaming TTS segment and wait for all audio to arrive.
+     * After this resolves, the client has received all audio for this segment.
+     * Resets state so the next segment opens a fresh connection.
+     */
+    const flushSTTS = async (): Promise<void> => {
+      if (streamingTTSOpenPromise) {
+        const h = await streamingTTSOpenPromise
+        streamingTTSOpenPromise = null
+        if (h) await h.finish()
+        streamingTTSHandle = null
+      } else if (streamingTTSHandle) {
+        const h = streamingTTSHandle
+        streamingTTSHandle = null
+        await h.finish()
+      }
+    }
+
     // Flush accumulated text into a TextContentBlock.
     const flushTextBlock = () => {
       if (contentBlockText.trim()) {
@@ -1654,6 +1710,22 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         contentBlockText += delta
         voiceSegmentText += delta
         send({ type: 'response_text', delta })
+
+        // Feed text delta to streaming TTS — skip JSON-shaped content that
+        // must never be spoken (widget blocks, leftover DB artefacts).
+        if (
+          !streamingTTSFailed &&
+          !delta.trimStart().startsWith('[') &&
+          !delta.trimStart().startsWith('{')
+        ) {
+          if (streamingTTSHandle) {
+            streamingTTSHandle.sendText(delta)
+          } else {
+            // Buffer until WS opens; open lazily on first text.
+            streamingTTSBuffer += delta
+            openSTTS(activeVoiceId)
+          }
+        }
       })
 
       const finalMessage = await stream.finalMessage()
@@ -1682,6 +1754,13 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
 
       // Flush text accumulated before this tool batch into contentBlocks.
       flushTextBlock()
+
+      // Flush streaming TTS audio for the pre-tool text so the user hears
+      // the text that led up to the tool call before we execute the tool.
+      await flushSTTS()
+      // Reset streaming state; text after the tool call opens a fresh WS.
+      streamingTTSFailed = false
+      streamingTTSOpenPromise = null
 
       history.push({ role: 'assistant', content: finalMessage.content })
       // Persist the tool_use assistant message to D1 so that on the next
@@ -1787,6 +1866,17 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         }
         voiceSegmentText = ''
 
+        // Flush streaming TTS audio for this speaker before switching voice.
+        // After flushSTTS() all audio for this speaker has arrived at the client.
+        // Then signal the bubble boundary so the client assigns the audio correctly.
+        await flushSTTS()
+        if (!streamingTTSFailed) {
+          send({ type: 'bubble_audio_flush' })
+        }
+        // Reset so the next speaker opens a fresh WS with the new voiceId.
+        streamingTTSFailed = false
+        streamingTTSOpenPromise = null
+
         if (questId && questId !== activeQuest) {
           resetStrikes(conversationId)
         }
@@ -1887,31 +1977,49 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       }
     }
 
-    // TTS per voice segment so each speaker's audio arrives for its own bubble.
-    // bubble_audio_flush between segments lets the client assign each blob
-    // to the correct character bubble before the next segment's audio starts.
-    if (voiceSegments.length > 0) {
-      for (let i = 0; i < voiceSegments.length; i++) {
-        const seg = voiceSegments[i]
-        if (!seg.text.trim()) continue
-        // Bug 1/5 guard: never send JSON-shaped content to TTS — it would be
-        // spoken aloud as raw JSON. This can happen when loadHistory returns
-        // content blocks that the model echoes back verbatim.
-        if (seg.text.trimStart().startsWith('[') || seg.text.trimStart().startsWith('{')) {
-          console.warn('[iris] skipping TTS segment that looks like JSON')
-          continue
-        }
-        try {
-          await streamTTS(seg.text, server, env, seg.voiceId)
-        } catch (ttsErr) {
-          console.error('[iris] TTS failed in runTurn (segment):', ttsErr)
-          const kind = ttsErr instanceof IrisProviderError ? ttsErr.kind : 'temporary'
-          send({ type: 'error', message: friendlyMessage(kind, 'tts') })
-          maybeSendBillingAlert(ttsErr, env)
-        }
-        if (i < voiceSegments.length - 1) {
-          // Flush this bubble's accumulated audio before the next segment.
-          send({ type: 'bubble_audio_flush' })
+    // ---- TTS path ----
+    // Streaming path: flush the last segment's WS stream and wait for all audio.
+    // Batch fallback path: TTS each collected voice segment in order.
+    if (!streamingTTSFailed) {
+      // Streaming TTS: audio has been forwarded live during generation.
+      // flushSTTS() ensures all remaining audio for the final segment arrives.
+      try {
+        await flushSTTS()
+        const elapsed = Date.now() - ttsStartedAt
+        console.log(`[iris] streaming TTS complete, total=${elapsed}ms`)
+      } catch (ttsErr) {
+        console.error('[iris] streaming TTS flush failed:', ttsErr)
+        const kind = ttsErr instanceof IrisProviderError ? ttsErr.kind : 'temporary'
+        send({ type: 'error', message: friendlyMessage(kind, 'tts') })
+        maybeSendBillingAlert(ttsErr, env)
+      }
+    } else {
+      // Batch fallback: TTS per voice segment so each speaker's audio arrives
+      // for its own bubble. bubble_audio_flush between segments lets the client
+      // assign each blob to the correct character bubble.
+      if (voiceSegments.length > 0) {
+        for (let i = 0; i < voiceSegments.length; i++) {
+          const seg = voiceSegments[i]
+          if (!seg.text.trim()) continue
+          // Bug 1/5 guard: never send JSON-shaped content to TTS — it would be
+          // spoken aloud as raw JSON. This can happen when loadHistory returns
+          // content blocks that the model echoes back verbatim.
+          if (seg.text.trimStart().startsWith('[') || seg.text.trimStart().startsWith('{')) {
+            console.warn('[iris] skipping TTS segment that looks like JSON')
+            continue
+          }
+          try {
+            await streamTTS(seg.text, server, env, seg.voiceId)
+          } catch (ttsErr) {
+            console.error('[iris] TTS failed in runTurn (segment):', ttsErr)
+            const kind = ttsErr instanceof IrisProviderError ? ttsErr.kind : 'temporary'
+            send({ type: 'error', message: friendlyMessage(kind, 'tts') })
+            maybeSendBillingAlert(ttsErr, env)
+          }
+          if (i < voiceSegments.length - 1) {
+            // Flush this bubble's accumulated audio before the next segment.
+            send({ type: 'bubble_audio_flush' })
+          }
         }
       }
     }
