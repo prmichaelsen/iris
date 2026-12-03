@@ -52,6 +52,8 @@ type Turn = {
   widgets?: WidgetTurn[]
   /** Romanized (Latin-script) transliteration, present when user has chosen 'romanized' or 'both'. */
   romanization?: string
+  /** Display name of the speaker (e.g. 'Iris', 'Karl der Bäcker'). Absent means Iris. */
+  speakerName?: string
 }
 
 interface ScriptPreferencePrompt {
@@ -105,6 +107,11 @@ export default function App({ user, signOut }: AppProps) {
   const [scriptMode, setScriptMode] = useState<'native' | 'romanized' | 'both' | null>(null)
   const [scriptPrompt, setScriptPrompt] = useState<ScriptPreferencePrompt | null>(null)
   const [scriptDisplayOpen, setScriptDisplayOpen] = useState(false)
+
+  // Current speaker tracking — updated by character_state events from the server.
+  // Ref for closure access in event handlers; state for rendering the partial.
+  const currentSpeakerRef = useRef<{ id: string; name: string }>({ id: 'iris', name: 'Iris' })
+  const [currentSpeakerName, setCurrentSpeakerName] = useState('Iris')
 
   const wsRef = useRef<WebSocket | null>(null)
   const recorderRef = useRef(new Recorder())
@@ -221,6 +228,7 @@ export default function App({ user, signOut }: AppProps) {
               text: finalText,
               audio: audio ?? undefined,
               romanization: roman ?? undefined,
+              speakerName: currentSpeakerRef.current.name,
             }])
           }
           if (audio) {
@@ -311,6 +319,24 @@ export default function App({ user, signOut }: AppProps) {
           setLiveStarting(false)
           setLiveActive(false)
           setLiveCaption('')
+        } else if (msg.type === 'character_state') {
+          const charId = msg.character_id as string
+          const rawName = typeof msg.character_name === 'string' ? msg.character_name : null
+          const charName = rawName || (charId === 'iris' ? 'Iris' : charId)
+          // If partial text is in-flight, flush it as a turn for the PREVIOUS speaker
+          // so that Iris's text and Karl's text land in separate bubbles.
+          if (partialRef.current.trim()) {
+            const prevName = currentSpeakerRef.current.name
+            const flushedText = partialRef.current
+            partialRef.current = ''
+            setPartial('')
+            setHistory((h) => [
+              ...h,
+              { role: 'assistant' as const, text: flushedText, speakerName: prevName },
+            ])
+          }
+          currentSpeakerRef.current = { id: charId, name: charName }
+          setCurrentSpeakerName(charName)
         } else if (msg.type === 'billing_blocked') {
           setError("You've run out of credits. Visit Billing to top up.")
           setStatus('idle')
@@ -748,7 +774,7 @@ export default function App({ user, signOut }: AppProps) {
               return (
                 <div style={{ paddingBottom: pb }}>
                   <div className="turn turn-assistant">
-                    <div className="role">Iris</div>
+                    <div className="role">{currentSpeakerName}</div>
                     <div className="text">
                       {lang && lang !== 'auto'
                         ? <WordHoverText text={item.text} lang={lang} />
@@ -763,7 +789,7 @@ export default function App({ user, signOut }: AppProps) {
               <div style={{ paddingBottom: pb }}>
               <div className={`turn turn-${turn.role}`}>
                 <div className="role">
-                  {turn.role === 'user' ? 'You' : 'Iris'}
+                  {turn.role === 'user' ? 'You' : (turn.speakerName || 'Iris')}
                   {turn.audio && (
                     <button
                       className="replay"

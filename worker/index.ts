@@ -77,7 +77,7 @@ Gamification tools (use proactively):
 - When the user asks about quests, places to visit, or wants to practice with a character, use the \`quests\` or \`regions\` tools.
 - \`regions\` tool with action="list" shows all German regions and which are unlocked.
 - \`quests\` tool with action="list" shows available quests. Pass region_id="berlin" to filter.
-- \`quests\` tool with action="activate" starts a quest (switches you into that character's voice and personality). After activate succeeds, immediately speak AS the character on the next response — do NOT narrate the switch, do NOT say "there was an error", do NOT describe the scene in third person. Just BE the character.
+- \`quests\` tool with action="activate" starts a quest (switches you into that character's voice and personality). CRITICAL: when calling quests:activate, produce ZERO text before the tool call — call the tool immediately as your first action with no preamble. After activate succeeds, immediately speak AS the character — do NOT narrate the switch ("Switching into character now", "Now I'll speak as…"), do NOT say "there was an error", do NOT describe the scene in third person. Just BE the character. Your first token after the tool call is the character's first spoken word.
 - When the user says something like "Hast du eine Quest für mich mit Karl?" or "Can I talk to Karl?", call \`quests\` action=list region_id=berlin to find Karl's quests, then describe them.
 - Karl der Bäcker (Berlin baker) offers the "Erste Bestellung" quest — a time-pressured ordering challenge.
 - Mila (Berlin street artist) can be unlocked by completing Tier 2 Berlin quests.
@@ -781,6 +781,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
     JSON.stringify({
       type: 'character_state',
       character_id: activeCharacterId,
+      character_name: activeCharacter.name,
       voice_id: activeVoiceId,
       quest_id: activeQuest,
       region: currentRegion,

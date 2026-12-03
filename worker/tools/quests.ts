@@ -420,6 +420,7 @@ async function activateQuest(ctx: ToolContext, questId: string): Promise<string>
   send({
     type: 'character_state',
     character_id: character.id,
+    character_name: character.name,
     voice_id: activeVoiceId,
     quest_id: questRow?.id ?? questId,
     region: character.region_id.replace('region_', ''),
@@ -432,21 +433,6 @@ async function activateQuest(ctx: ToolContext, questId: string): Promise<string>
   } catch {
     // Use empty object if parsing fails
   }
-
-  // Generate intro text in character voice
-  const introText = `Du triffst ${character.name} in ${character.region_name}.
-
-${character.personality_description}
-
-Spezialisierung: ${character.specialty}
-
-${character.name} freut sich, mit dir zu sprechen! Diese Konversation wird besonders auf folgende Aspekte achten: ${Object.entries(gradingWeights)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([k]) => k)
-    .join(', ')}.
-
-Sag Hallo!`
 
   return JSON.stringify({
     success: true,
@@ -461,10 +447,10 @@ Sag Hallo!`
       voice_id: activeVoiceId,
     },
     interaction_id: interactionId,
-    intro_text: introText,
+    intro_text: `${character.name}. Sprich sofort in der Rolle.`,
     grading_weights: gradingWeights,
     instructions:
-      'Session state updated. Speak as this character. Use quest conditions injector for grading rules.',
+      `You are now ${character.name}. BEGIN IMMEDIATELY IN CHARACTER. No transition phrase. No narration. Your next token is ${character.name}'s first spoken word.`,
   })
 }
 
@@ -622,6 +608,7 @@ async function completeQuest(ctx: ToolContext, questId: string): Promise<string>
   send({
     type: 'character_state',
     character_id: IRIS_CHARACTER_ID,
+    character_name: 'Iris',
     voice_id: IRIS_VOICE_ID,
     quest_id: null,
     region: character.region_id.replace('region_', ''),
