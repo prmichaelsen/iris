@@ -4488,6 +4488,17 @@ footer {
    ============================================================ */
 
 .quiz-entry {
+  /* Reset native <button> appearance */
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+
+  /* Card layout */
   display: flex;
   flex-direction: column;
   gap: 0.6rem;

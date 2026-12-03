@@ -474,4 +474,78 @@ test.describe('Quiz reliability E2E', () => {
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-17-second-quiz.png') })
     await page.close()
   })
+
+  /**
+   * Visual regression guard: quiz card (.quiz-entry is a <button>) must have
+   * browser-default styles fully reset. Without the reset, the card renders
+   * with a grey background and inset border.
+   * Asserts computed styles at 390px and 1440px.
+   */
+  test('quiz card: button chrome fully reset at 390px and 1440px', async () => {
+    const page = await newIrisPage(context)
+    await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+    await resetConversation(page)
+
+    await sendText(page, 'Give me a quick 2-question German quiz.')
+    // Wait for the entry card to appear — this is the persistent chat entry.
+    await page.locator('.quiz-entry').waitFor({ state: 'visible', timeout: 90_000 })
+
+    // If the overlay auto-opened, close it via Escape so the card is visible.
+    if (await page.locator('.quiz-overlay').isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await page.keyboard.press('Escape')
+      // Best-effort close — carry on even if Escape didn't work.
+      await page.locator('.quiz-overlay').waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {})
+    }
+
+    // Helper: grab the style properties that break when browser button defaults
+    // are not reset.
+    const readStyles = async (vp: string) => {
+      const s = await page.locator('.quiz-entry').first().evaluate((el) => {
+        const cs = window.getComputedStyle(el)
+        return {
+          backgroundColor: cs.backgroundColor,
+          borderTopWidth: cs.borderTopWidth,
+          borderRightWidth: cs.borderRightWidth,
+          borderBottomWidth: cs.borderBottomWidth,
+          borderLeftWidth: cs.borderLeftWidth,
+          paddingRight: cs.paddingRight,
+          paddingBottom: cs.paddingBottom,
+          paddingLeft: cs.paddingLeft,
+        }
+      })
+      return s
+    }
+
+    // ---- 390px (mobile portrait) ----
+    const s390 = await readStyles('390px')
+    // Background must be transparent — not browser-default silver/grey.
+    expect(s390.backgroundColor, 'quiz-entry: background transparent at 390px').toBe('rgba(0, 0, 0, 0)')
+    // Only a top border (the hairline divider) — no inset border on other sides.
+    expect(s390.borderRightWidth, 'quiz-entry: no right border at 390px').toBe('0px')
+    expect(s390.borderBottomWidth, 'quiz-entry: no bottom border at 390px').toBe('0px')
+    expect(s390.borderLeftWidth, 'quiz-entry: no left border at 390px').toBe('0px')
+    // No browser-default horizontal padding (card uses padding-top only).
+    expect(s390.paddingRight, 'quiz-entry: no right padding at 390px').toBe('0px')
+    expect(s390.paddingBottom, 'quiz-entry: no bottom padding at 390px').toBe('0px')
+    expect(s390.paddingLeft, 'quiz-entry: no left padding at 390px').toBe('0px')
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-card-style-390px.png') })
+
+    // ---- 1440px (desktop) ----
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.waitForTimeout(300)
+
+    const s1440 = await readStyles('1440px')
+    expect(s1440.backgroundColor, 'quiz-entry: background transparent at 1440px').toBe('rgba(0, 0, 0, 0)')
+    expect(s1440.borderRightWidth, 'quiz-entry: no right border at 1440px').toBe('0px')
+    expect(s1440.borderBottomWidth, 'quiz-entry: no bottom border at 1440px').toBe('0px')
+    expect(s1440.borderLeftWidth, 'quiz-entry: no left border at 1440px').toBe('0px')
+    expect(s1440.paddingRight, 'quiz-entry: no right padding at 1440px').toBe('0px')
+    expect(s1440.paddingBottom, 'quiz-entry: no bottom padding at 1440px').toBe('0px')
+    expect(s1440.paddingLeft, 'quiz-entry: no left padding at 1440px').toBe('0px')
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-card-style-1440px.png') })
+    await page.close()
+  })
 })
