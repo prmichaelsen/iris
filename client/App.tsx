@@ -11,6 +11,8 @@ import { GeneratedQuizActive, GeneratedQuizResult } from './widgets/GeneratedQui
 import TimerCountdown from './TimerCountdown'
 import { WordHoverText } from './WordHoverText'
 import BillingPage from './BillingPage'
+import ProgressPage from './ProgressPage'
+import LettersPage from './LettersPage'
 import type { AuthUser } from './AuthGate'
 import type {
   FlashcardMatchingWidget,
@@ -65,14 +67,22 @@ export default function App({ user, signOut }: AppProps) {
   const [playingTurnIndex, setPlayingTurnIndex] = useState<number | null>(null)
   const playbackRef = useRef<PlaybackHandle | null>(null)
 
-  // Header menu + language sheet + billing page
+  // Header menu + language sheet + billing/progress/letters overlays
   const [menuOpen, setMenuOpen] = useState(false)
   const [billingOpen, setBillingOpen] = useState(false)
+  const [progressOpen, setProgressOpen] = useState(false)
+  const [lettersOpen, setLettersOpen] = useState(false)
   const [langSheetOpen, setLangSheetOpen] = useState(false)
   const [langSheetQuery, setLangSheetQuery] = useState('')
   const [langSheetSelection, setLangSheetSelection] = useState<string | null>(null)
   const [userChatCodes, setUserChatCodes] = useState<string[]>([])
   const menuRef = useRef<HTMLDivElement>(null)
+
+  // Balance (credits) + letters unread count — fetched on mount for menu display
+  const [balance, setBalance] = useState<number | null>(null)
+  const [lettersUnread, setLettersUnread] = useState(0)
+  // Quest notices visible in chat
+  const [questNotice, setQuestNotice] = useState<{ type: 'failed' | 'completed'; text: string } | null>(null)
 
   // Timer state for Karl's time pressure
   const [timerEnabled, setTimerEnabled] = useState(false)
@@ -244,8 +254,11 @@ export default function App({ user, signOut }: AppProps) {
           setMaxStrikes(msg.max_strikes)
         } else if (msg.type === 'quest_failed') {
           setTimerActive(false)
-          // Quest failed — show message to user
-          console.log('[client] Quest failed:', msg.reason)
+          setQuestNotice({ type: 'failed', text: msg.reason ?? 'Quest failed.' })
+          setTimeout(() => setQuestNotice(null), 6000)
+        } else if (msg.type === 'quest_completion') {
+          setQuestNotice({ type: 'completed', text: msg.quest_name ?? 'Quest complete!' })
+          setTimeout(() => setQuestNotice(null), 6000)
         } else if (msg.type === 'transcript_partial') {
           // Live-mode interim transcript. stopActivePlayback() is a no-op
           // when nothing is playing, so unconditional call doubles as
@@ -479,6 +492,24 @@ export default function App({ user, signOut }: AppProps) {
     }
   }
 
+  // Fetch balance and unread count on mount for menu display
+  useEffect(() => {
+    fetch('/api/billing')
+      .then((r) => r.json())
+      .then((d: unknown) => {
+        const data = d as Record<string, unknown>
+        if (typeof data.balance === 'number') setBalance(data.balance)
+      })
+      .catch(() => {/* silent */})
+    fetch('/api/letters/unread-count')
+      .then((r) => r.json())
+      .then((d: unknown) => {
+        const data = d as Record<string, unknown>
+        if (typeof data.count === 'number') setLettersUnread(data.count)
+      })
+      .catch(() => {/* silent */})
+  }, [])
+
   // Close the "..." menu when clicking outside it
   useEffect(() => {
     if (!menuOpen) return
@@ -573,6 +604,32 @@ export default function App({ user, signOut }: AppProps) {
             </div>
             <button
               className="more-menu-item"
+              onClick={() => { setMenuOpen(false); setProgressOpen(true) }}
+              data-testid="progress-btn"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="12" width="4" height="9" rx="1" />
+                <rect x="10" y="7" width="4" height="14" rx="1" />
+                <rect x="17" y="2" width="4" height="19" rx="1" />
+              </svg>
+              Progress
+            </button>
+            <button
+              className="more-menu-item"
+              onClick={() => { setMenuOpen(false); setLettersOpen(true) }}
+              data-testid="letters-btn"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <path d="M2 7l10 7 10-7" />
+              </svg>
+              Letters
+              {lettersUnread > 0 && (
+                <span className="more-menu-badge">{lettersUnread}</span>
+              )}
+            </button>
+            <button
+              className="more-menu-item"
               onClick={() => { setMenuOpen(false); setBillingOpen(true) }}
               data-testid="billing-btn"
             >
@@ -581,6 +638,9 @@ export default function App({ user, signOut }: AppProps) {
                 <path d="M2 10h20" />
               </svg>
               Billing
+              {balance !== null && (
+                <span className="more-menu-balance">{balance.toLocaleString()} cr</span>
+              )}
             </button>
             <div className="more-menu-divider" />
             <button
@@ -1041,8 +1101,40 @@ export default function App({ user, signOut }: AppProps) {
         </div>
       )}
 
+      {/* Quest notice — appears above input bar when quest fails or completes */}
+      {questNotice && (
+        <div className={`quest-notice quest-notice-${questNotice.type}`} role="alert">
+          {questNotice.type === 'failed' ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 8v4M12 16h.01" />
+            </svg>
+          ) : (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+              <path d="M22 4L12 14.01l-3-3" />
+            </svg>
+          )}
+          <span>
+            {questNotice.type === 'failed' ? 'Quest failed' : 'Quest complete'}{questNotice.text ? ` — ${questNotice.text}` : ''}
+          </span>
+        </div>
+      )}
+
       {billingOpen && (
         <BillingPage onClose={() => setBillingOpen(false)} />
+      )}
+      {progressOpen && (
+        <ProgressPage
+          lang={lang !== 'auto' ? lang : 'deu'}
+          langName={currentLangMeta?.english ?? 'German'}
+          onClose={() => setProgressOpen(false)}
+        />
+      )}
+      {lettersOpen && (
+        <LettersPage onClose={() => setLettersOpen(false)} />
       )}
     </main>
   )

@@ -254,6 +254,29 @@ export default {
       return handleBillingWebhook(request, env)
     }
 
+    if (url.pathname === '/api/progress' && request.method === 'GET') {
+      return handleProgress(request, env)
+    }
+
+    if (url.pathname === '/api/letters' && request.method === 'GET') {
+      return handleLettersList(request, env)
+    }
+    if (url.pathname === '/api/letters/unread-count' && request.method === 'GET') {
+      return handleLettersUnreadCount(request, env)
+    }
+    const letterEnglishMatch = url.pathname.match(/^\/api\/letters\/([A-Za-z0-9_-]+)\/english$/)
+    if (letterEnglishMatch && request.method === 'GET') {
+      return handleLetterEnglish(request, env, letterEnglishMatch[1])
+    }
+    const letterReplyMatch = url.pathname.match(/^\/api\/letters\/([A-Za-z0-9_-]+)\/reply$/)
+    if (letterReplyMatch && request.method === 'POST') {
+      return handleLetterReply(request, env, letterReplyMatch[1])
+    }
+    const letterDetailMatch = url.pathname.match(/^\/api\/letters\/([A-Za-z0-9_-]+)$/)
+    if (letterDetailMatch && request.method === 'GET') {
+      return handleLetterDetail(request, env, letterDetailMatch[1])
+    }
+
     if (url.pathname === '/healthz') {
       return Response.json({ ok: true })
     }
@@ -1850,4 +1873,368 @@ async function persistMessage(
       .bind(id, conversationId, role, serialized, characterId, t),
     db.prepare('UPDATE conversations SET updated_at = ? WHERE id = ?').bind(t, conversationId),
   ])
+}
+
+// ---- Progress routes ----
+
+const BADGE_TIER_NUM: Record<string, number> = {
+  grey: 0, bronze: 1, silver: 2, gold: 3, diamond: 4, platinum: 5,
+}
+
+async function handleProgress(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+  const userId = session.user.id
+
+  const url = new URL(request.url)
+  const language = url.searchParams.get('language') || 'deu'
+  const isGerman = language === 'deu'
+  const now = nowSec()
+
+  // Run overview queries in parallel
+  const [upRow, ptsRow, dueCount, curLessonRow, activeBadges] = await Promise.all([
+    env.DB.prepare('SELECT level, xp_current, xp_to_next_level FROM user_progress WHERE user_id = ?')
+      .bind(userId).first<{ level: number; xp_current: number; xp_to_next_level: number }>(),
+    env.DB.prepare('SELECT current_balance FROM user_points WHERE user_id = ?')
+      .bind(userId).first<{ current_balance: number }>(),
+    env.DB.prepare(
+      'SELECT COUNT(*) as cnt FROM user_vocab_progress WHERE user_id = ? AND due_at IS NOT NULL AND due_at <= ?',
+    ).bind(userId, now).first<{ cnt: number }>(),
+    env.DB.prepare(
+      `SELECT l.cefr_level, l.theme, ulp.accuracy
+       FROM user_lesson_progress ulp
+       JOIN lessons l ON l.id = ulp.lesson_id
+       WHERE ulp.user_id = ? AND l.language = ?
+       ORDER BY ulp.started_at DESC LIMIT 1`,
+    ).bind(userId, language).first<{ cefr_level: string; theme: string | null; accuracy: number | null }>(),
+    env.DB.prepare(
+      `SELECT skill, tier FROM user_badges WHERE user_id = ? GROUP BY skill ORDER BY MAX(unlocked_at) DESC LIMIT 10`,
+    ).bind(userId).all<{ skill: string; tier: string }>(),
+  ])
+
+  // Active quest from most recent session
+  const activeQuestRow = await env.DB.prepare(
+    `SELECT q.name_en, c.name as char_name
+     FROM sessions s
+     JOIN quests q ON q.id = s.active_quest
+     JOIN characters c ON c.id = q.character_id
+     WHERE s.user_id = ? AND s.active_quest IS NOT NULL
+     ORDER BY s.created_at DESC LIMIT 1`,
+  ).bind(userId).first<{ name_en: string; char_name: string }>()
+
+  // Vocab queries in parallel
+  const [weakest, strongest, dueWords, studyWords] = await Promise.all([
+    env.DB.prepare(
+      `SELECT vm.lemma, COALESCE(wd.gloss, '') as gloss,
+              CAST(ROUND(vm.mastery_level * 100) AS INTEGER) as pct
+       FROM vocab_mastery vm
+       LEFT JOIN word_definitions wd ON wd.lemma = vm.lemma AND wd.target_lang_code = ?
+       WHERE vm.user_id = ? AND vm.language = ?
+       ORDER BY vm.mastery_level ASC LIMIT 20`,
+    ).bind(language, userId, language).all<{ lemma: string; gloss: string; pct: number }>(),
+    env.DB.prepare(
+      `SELECT vm.lemma, COALESCE(wd.gloss, '') as gloss,
+              CAST(ROUND(vm.mastery_level * 100) AS INTEGER) as pct
+       FROM vocab_mastery vm
+       LEFT JOIN word_definitions wd ON wd.lemma = vm.lemma AND wd.target_lang_code = ?
+       WHERE vm.user_id = ? AND vm.language = ?
+       ORDER BY vm.mastery_level DESC LIMIT 20`,
+    ).bind(language, userId, language).all<{ lemma: string; gloss: string; pct: number }>(),
+    env.DB.prepare(
+      `SELECT vi.lemma, COALESCE(wd.gloss, '') as gloss,
+              CAST(ROUND(COALESCE(vm.mastery_level, 0) * 100) AS INTEGER) as pct
+       FROM user_vocab_progress uvp
+       JOIN vocab_items vi ON vi.id = uvp.vocab_item_id
+       LEFT JOIN word_definitions wd ON wd.lemma = vi.lemma AND wd.target_lang_code = ?
+       LEFT JOIN vocab_mastery vm ON vm.user_id = ? AND vm.language = ? AND vm.lemma = vi.lemma
+       WHERE uvp.user_id = ? AND vi.language = ? AND uvp.due_at IS NOT NULL AND uvp.due_at <= ?
+       ORDER BY uvp.due_at ASC LIMIT 20`,
+    ).bind(language, userId, language, userId, language, now)
+      .all<{ lemma: string; gloss: string; pct: number }>(),
+    env.DB.prepare(
+      `SELECT usl.lemma, COALESCE(usl.gloss, '') as gloss,
+              CAST(ROUND(COALESCE(vm.mastery_level, 0) * 100) AS INTEGER) as pct
+       FROM user_study_list usl
+       LEFT JOIN vocab_mastery vm ON vm.user_id = ? AND vm.language = ? AND vm.lemma = usl.lemma
+       WHERE usl.user_id = ?
+       ORDER BY usl.last_touched_at DESC LIMIT 20`,
+    ).bind(userId, language, userId).all<{ lemma: string; gloss: string; pct: number }>(),
+  ])
+
+  const result: Record<string, unknown> = {
+    level: upRow?.level ?? 1,
+    xp_current: upRow?.xp_current ?? 0,
+    xp_to_next: upRow?.xp_to_next_level ?? 100,
+    words_due: dueCount?.cnt ?? 0,
+    points_balance: ptsRow?.current_balance ?? 0,
+    current_lesson: curLessonRow
+      ? { cefr_level: curLessonRow.cefr_level, theme: curLessonRow.theme, accuracy: curLessonRow.accuracy }
+      : null,
+    active_quest: activeQuestRow
+      ? { name: activeQuestRow.name_en, char_name: activeQuestRow.char_name }
+      : null,
+    badges: (activeBadges.results ?? []).map((b) => ({
+      skill: b.skill,
+      tier_num: BADGE_TIER_NUM[b.tier] ?? 0,
+    })),
+    vocab: {
+      weakest: weakest.results ?? [],
+      strongest: strongest.results ?? [],
+      due: dueWords.results ?? [],
+      study: studyWords.results ?? [],
+    },
+  }
+
+  if (isGerman) {
+    // Lessons queries in parallel
+    const [cefrRows, recentQuizzes] = await Promise.all([
+      env.DB.prepare(
+        `SELECT l.cefr_level,
+                COUNT(*) as total,
+                SUM(CASE WHEN ulp.status = 'completed' THEN 1 ELSE 0 END) as done,
+                AVG(CASE WHEN ulp.status = 'completed' THEN ulp.accuracy ELSE NULL END) as avg_accuracy
+         FROM lessons l
+         LEFT JOIN user_lesson_progress ulp ON ulp.lesson_id = l.id AND ulp.user_id = ?
+         WHERE l.language = ?
+         GROUP BY l.cefr_level
+         ORDER BY CASE l.cefr_level
+           WHEN 'A1' THEN 1 WHEN 'A2' THEN 2 WHEN 'B1' THEN 3
+           WHEN 'B2' THEN 4 WHEN 'C1' THEN 5 WHEN 'C2' THEN 6 ELSE 7 END`,
+      ).bind(userId, language).all<{ cefr_level: string; total: number; done: number; avg_accuracy: number | null }>(),
+      env.DB.prepare(
+        `SELECT id, topic, score_correct, score_total, completed_at
+         FROM quiz_attempts
+         WHERE user_id = ? AND language = ? AND completed_at IS NOT NULL
+         ORDER BY completed_at DESC LIMIT 5`,
+      ).bind(userId, language).all<{ id: string; topic: string | null; score_correct: number; score_total: number; completed_at: number }>(),
+    ])
+
+    // World queries in parallel
+    const sessionRow = await env.DB.prepare(
+      'SELECT current_region FROM sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 1',
+    ).bind(userId).first<{ current_region: string | null }>()
+    const currentRegionId = sessionRow?.current_region ?? null
+
+    const [regionsRows, activeQuestDetailRow, collectiblesCount, fotosCount] = await Promise.all([
+      env.DB.prepare(
+        `SELECT r.id, r.name_en as name,
+                CASE
+                  WHEN ur.user_id IS NULL THEN 'locked'
+                  WHEN ur.completed = 1 THEN 'completed'
+                  WHEN r.id = ? THEN 'active'
+                  ELSE 'unlocked'
+                END as state
+         FROM regions r
+         LEFT JOIN user_regions ur ON ur.region_id = r.id AND ur.user_id = ?
+         ORDER BY r.order_index`,
+      ).bind(currentRegionId, userId).all<{ id: string; name: string; state: string }>(),
+      env.DB.prepare(
+        `SELECT q.name_en, c.name as char_name, reg.name_en as region_name,
+                COALESCE(ucr.relationship_level, 0) as rel_level,
+                COALESCE(ucr.interactions_count, 0) as conv_count
+         FROM sessions s
+         JOIN quests q ON q.id = s.active_quest
+         JOIN characters c ON c.id = q.character_id
+         JOIN regions reg ON reg.id = c.region_id
+         LEFT JOIN user_character_relationships ucr
+           ON ucr.user_id = s.user_id AND ucr.character_id = c.id
+         WHERE s.user_id = ? AND s.active_quest IS NOT NULL
+         ORDER BY s.created_at DESC LIMIT 1`,
+      ).bind(userId).first<{ name_en: string; char_name: string; region_name: string; rel_level: number; conv_count: number }>(),
+      env.DB.prepare('SELECT COUNT(*) as cnt FROM user_collectibles WHERE user_id = ?')
+        .bind(userId).first<{ cnt: number }>(),
+      env.DB.prepare('SELECT COUNT(*) as cnt FROM user_fotos WHERE user_id = ?')
+        .bind(userId).first<{ cnt: number }>(),
+    ])
+
+    result.lessons = {
+      cefr_progress: cefrRows.results ?? [],
+      recent_quizzes: recentQuizzes.results ?? [],
+    }
+    result.world = {
+      regions: regionsRows.results ?? [],
+      active_quest: activeQuestDetailRow
+        ? {
+            name: activeQuestDetailRow.name_en,
+            char_name: activeQuestDetailRow.char_name,
+            region_name: activeQuestDetailRow.region_name,
+            rel_level: activeQuestDetailRow.rel_level,
+            conv_count: activeQuestDetailRow.conv_count,
+          }
+        : null,
+      collectibles_count: collectiblesCount?.cnt ?? 0,
+      fotos_count: fotosCount?.cnt ?? 0,
+    }
+  }
+
+  return Response.json(result)
+}
+
+// ---- Letters routes ----
+
+async function handleLettersList(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+  const userId = session.user.id
+
+  const rows = await env.DB.prepare(
+    `SELECT l.id,
+            CAST(strftime('%s', l.sent_at) AS INTEGER) as sent_at,
+            SUBSTR(l.content, 1, 100) as preview,
+            CASE WHEN l.read_at IS NULL THEN 1 ELSE 0 END as unread,
+            c.name as sender_name,
+            r.name_en as sender_place,
+            pp.id as pen_pal_id
+     FROM pen_pal_letters l
+     JOIN pen_pals pp ON pp.id = l.pen_pal_id
+     JOIN characters c ON c.id = pp.character_id
+     JOIN regions r ON r.id = pp.region_id
+     WHERE l.user_id = ? AND l.sender = 'pen_pal'
+     ORDER BY l.sent_at DESC
+     LIMIT 50`,
+  ).bind(userId).all<{
+    id: string; sent_at: number; preview: string; unread: number;
+    sender_name: string; sender_place: string; pen_pal_id: string
+  }>()
+
+  const letters = (rows.results ?? []).map((r) => ({
+    id: r.id,
+    sent_at: r.sent_at,
+    preview: r.preview,
+    unread: r.unread === 1,
+    sender: { id: r.pen_pal_id, name: r.sender_name, place: r.sender_place },
+  }))
+
+  return Response.json({ letters })
+}
+
+async function handleLettersUnreadCount(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  const row = await env.DB.prepare(
+    `SELECT COUNT(*) as cnt FROM pen_pal_letters
+     WHERE user_id = ? AND sender = 'pen_pal' AND read_at IS NULL`,
+  ).bind(session.user.id).first<{ cnt: number }>()
+
+  return Response.json({ count: row?.cnt ?? 0 })
+}
+
+async function handleLetterDetail(
+  request: Request, env: Env, letterId: string,
+): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+  const userId = session.user.id
+
+  const row = await env.DB.prepare(
+    `SELECT l.id, l.content, l.content_en,
+            CAST(strftime('%s', l.sent_at) AS INTEGER) as sent_at,
+            c.name as sender_name, r.name_en as sender_place, pp.id as pen_pal_id
+     FROM pen_pal_letters l
+     JOIN pen_pals pp ON pp.id = l.pen_pal_id
+     JOIN characters c ON c.id = pp.character_id
+     JOIN regions r ON r.id = pp.region_id
+     WHERE l.id = ? AND l.user_id = ? AND l.sender = 'pen_pal'`,
+  ).bind(letterId, userId).first<{
+    id: string; content: string; content_en: string | null; sent_at: number;
+    sender_name: string; sender_place: string; pen_pal_id: string
+  }>()
+
+  if (!row) return jsonError('not found', 404)
+
+  // Mark as read if not already
+  await env.DB.prepare(
+    `UPDATE pen_pal_letters SET read_at = datetime('now') WHERE id = ? AND read_at IS NULL`,
+  ).bind(letterId).run()
+
+  return Response.json({
+    id: row.id,
+    content: row.content,
+    content_en: row.content_en,
+    sent_at: row.sent_at,
+    sender: { id: row.pen_pal_id, name: row.sender_name, place: row.sender_place },
+  })
+}
+
+async function handleLetterEnglish(
+  request: Request, env: Env, letterId: string,
+): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+  const userId = session.user.id
+
+  const row = await env.DB.prepare(
+    'SELECT id, content, content_en FROM pen_pal_letters WHERE id = ? AND user_id = ? AND sender = ?',
+  ).bind(letterId, userId, 'pen_pal').first<{
+    id: string; content: string; content_en: string | null
+  }>()
+
+  if (!row) return jsonError('not found', 404)
+  if (row.content_en) return Response.json({ content_en: row.content_en })
+
+  // Translate with Claude
+  const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
+  const msg = await anthropic.messages.create({
+    model: MODEL,
+    max_tokens: 2048,
+    messages: [
+      {
+        role: 'user',
+        content: `Translate the following letter to natural English. Return only the translated text, no preamble.\n\n${row.content}`,
+      },
+    ],
+  })
+  const contentEn = msg.content[0].type === 'text' ? msg.content[0].text.trim() : row.content
+
+  // Cache
+  await env.DB.prepare(
+    'UPDATE pen_pal_letters SET content_en = ? WHERE id = ?',
+  ).bind(contentEn, letterId).run()
+
+  return Response.json({ content_en: contentEn })
+}
+
+async function handleLetterReply(
+  request: Request, env: Env, letterId: string,
+): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+  const userId = session.user.id
+
+  let body: { content?: unknown }
+  try { body = await request.json() } catch { return jsonError('Invalid JSON', 400) }
+  const content = typeof body.content === 'string' ? body.content.trim() : ''
+  if (!content) return jsonError('content required', 400)
+
+  // Look up the original letter for pen_pal_id
+  const original = await env.DB.prepare(
+    'SELECT pen_pal_id FROM pen_pal_letters WHERE id = ? AND user_id = ?',
+  ).bind(letterId, userId).first<{ pen_pal_id: string }>()
+  if (!original) return jsonError('not found', 404)
+
+  const penPalId = original.pen_pal_id
+  const replyId = newId()
+
+  await env.DB.batch([
+    // Insert reply letter
+    env.DB.prepare(
+      `INSERT INTO pen_pal_letters (id, user_id, pen_pal_id, sender, content)
+       VALUES (?, ?, ?, 'user', ?)`,
+    ).bind(replyId, userId, penPalId, content),
+    // Mark original as read (idempotent)
+    env.DB.prepare(
+      `UPDATE pen_pal_letters SET read_at = datetime('now') WHERE id = ? AND read_at IS NULL`,
+    ).bind(letterId),
+    // Increment letters_sent and update last_interaction_at
+    env.DB.prepare(
+      `INSERT INTO user_pen_pals (user_id, pen_pal_id, letters_sent, letters_received, last_interaction_at)
+       VALUES (?, ?, 1, 0, datetime('now'))
+       ON CONFLICT(user_id, pen_pal_id) DO UPDATE SET
+         letters_sent = letters_sent + 1,
+         last_interaction_at = datetime('now')`,
+    ).bind(userId, penPalId),
+  ])
+
+  return Response.json({ ok: true, reply_id: replyId })
 }
