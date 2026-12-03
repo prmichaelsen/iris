@@ -81,3 +81,34 @@ payment split via Stripe Connect Express.
 
 **Status:** deferred past v1 (see
 `design.iris-productionalization~e2ba3260`).
+
+---
+
+## Launch checklist — Stripe key protocol
+
+**DO NOT put the live secret key on the Worker until originator
+explicitly says to launch.**
+
+| Key                                       | Location                                         | Used for          |
+|-------------------------------------------|--------------------------------------------------|-------------------|
+| Full test key (sandbox)                   | `agent/secrets/stripe-iris.secret_key`           | Worker now        |
+| Full live key (DO NOT deploy)             | `agent/secrets/stripe-iris.live_secret_key`      | DO NOT USE        |
+| Restricted live key (create at launch)    | `agent/secrets/stripe-iris.live_restricted_key`  | Worker at launch  |
+
+**At launch:**
+
+1. Create a Stripe restricted key in the dashboard with:
+   - Checkout Sessions: Write
+   - Customers: Write
+   - Prices / Products: Read
+   - PaymentIntents: Read
+   - Charges: Read
+   - Refunds: Write
+2. Save to `agent/secrets/stripe-iris.live_restricted_key`.
+3. Set `STRIPE_SECRET_KEY` wrangler secret to the restricted key
+   (not the full live key).
+4. Verify with one small real purchase + immediate refund.
+
+**Never deploy the full live secret key to the Worker.**
+The restricted key limits blast radius if the Worker is ever
+compromised.
