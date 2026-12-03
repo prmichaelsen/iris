@@ -147,7 +147,7 @@ export async function grantCredits(
 // ---- Welcome grant at signup ----
 
 /**
- * Grants 500 welcome credits to a newly-registered user.
+ * Grants 1,000 welcome credits to a newly-registered user.
  * Uses INSERT OR IGNORE so calling twice is safe.
  */
 export async function grantWelcomeCredits(db: D1Database, userId: string): Promise<void> {
@@ -157,7 +157,7 @@ export async function grantWelcomeCredits(db: D1Database, userId: string): Promi
     .prepare(
       `INSERT OR IGNORE INTO credit_ledger
          (id, user_id, type, credits, source, created_at)
-       VALUES (?, ?, 'grant', 500, 'welcome', ?)`,
+       VALUES (?, ?, 'grant', 1000, 'welcome', ?)`,
     )
     .bind(welcomeId, userId, now)
     .run()
