@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { InlineSpinner } from './InlineSpinner'
 
 /**
  * Wraps a block of text so each word can be hovered/tapped to show
@@ -297,7 +298,12 @@ function WordToken({ word, lang }: { word: string; lang: string }) {
           }}
           onMouseLeave={endHover}
         >
-          {loading && <span className="word-popover-loading">Looking up…</span>}
+          {loading && (
+            <span className="word-popover-loading">
+              <InlineSpinner size={12} />
+              <span>Looking up…</span>
+            </span>
+          )}
           {!loading && def && (
             <>
               <div className="word-popover-header">

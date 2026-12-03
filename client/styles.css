@@ -1894,7 +1894,30 @@ footer {
 .word-popover-loading {
   color: var(--popover-muted);
   font-size: 0.8rem;
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---- Inline quarter-arc spinner (iris-spinner / InlineSpinner.tsx) ---- */
+@keyframes iris-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+.iris-spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.iris-spinner-arc {
+  animation: iris-spin 0.9s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .iris-spinner-arc {
+    animation: none;
+  }
 }
 
 @media (hover: none) {
