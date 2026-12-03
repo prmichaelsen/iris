@@ -332,6 +332,10 @@ export async function createCheckoutSession(
     'line_items[0][price_data][currency]':      'usd',
     'line_items[0][price_data][unit_amount]':   String(unitAmount),
     'line_items[0][price_data][product_data][name]': productName,
+    // Digital goods tax code — required because Stripe Managed Payments
+    // (Stripe Tax) is enabled on this account. txcd_10402000 = general
+    // digital goods / online services (non-subscription).
+    'line_items[0][price_data][product_data][tax_code]': 'txcd_10402000',
     // Session-level metadata (for checkout.session.completed)
     'metadata[user_id]':                        userId,
     'metadata[pack]':                           source,
