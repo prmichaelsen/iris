@@ -344,6 +344,8 @@ export async function createCheckoutSession(
     'payment_intent_data[metadata][user_id]':   userId,
     'payment_intent_data[metadata][pack]':      source,
     'payment_intent_data[metadata][credits]':   String(credits),
+    // Statement descriptor shown on bank statements
+    'payment_intent_data[statement_descriptor]': 'ASKIRIS.SITE',
   })
 
   const resp = await fetch('https://api.stripe.com/v1/checkout/sessions', {
