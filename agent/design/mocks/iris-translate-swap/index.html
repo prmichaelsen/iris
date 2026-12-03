@@ -1,0 +1,109 @@
+<!-- @scry.entry
+id: design.iris-translate-swap-mock~78c05133
+kind: design
+summary: Phone mock of the Iris chat translate-swap control. Each text block in an assistant bubble ends with a small inline swap icon; tapping it replaces that block with its English translation, tapping again restores the original. In English, each word is tappable and shows the German used for it in that sentence, context-aware alternates, and a note when the word has no counterpart in the German sentence. Also shows the tool-call badge splitting text around a tool call. Also: translate toggle, swap icon, English translation, per-paragraph translation, askiris chat, tool badge, refresh-cw icon, inline translate button, word gloss, English to German word lookup, not used in German note
+status: draft
+weight: 0.5
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "translation", "scope:askiris", "askiris"]
+rationale: Gives iris-worker a concrete target for per-block English translation in chat, drawn from the originator's 2026-12-03 screenshot markup.
+applies: building the iris translate toggle, styling assistant chat bubbles, adding inline buttons to chat text
+seeded_questions: ["How does the Iris translate swap button work?", "iris per paragraph English translation mock", "translate swap icon chat bubble"]
+@scry.entry.end -->
+<title>Iris Translate Swap</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#1b1a18;--surface:#211f1c;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#b8613f;color-scheme:dark;background:#1b1a18}
+html,body{min-height:100%}body{margin:0;background:var(--bg);color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif}
+.wrap{max-width:430px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-direction:column;gap:14px}
+.note{color:var(--dim);font-size:15px;line-height:1.5;margin:0}
+h1{margin:0;font-size:24px;font-style:italic}
+.bubble{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:16px 18px;max-width:86%;display:flex;flex-direction:column;gap:12px}
+.lab{display:flex;align-items:center;gap:10px;font-size:13px;letter-spacing:.12em;color:var(--dim)}
+.play{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--accent);display:flex;align-items:center;justify-content:center;color:var(--accent)}
+.seg{font-size:19px;line-height:1.5;margin:0}
+.seg.en{color:#d7d0c5;font-style:italic}
+.sw{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;margin-left:4px;vertical-align:middle;border:0;border-radius:50%;background:transparent;color:var(--dim);cursor:pointer;padding:0}
+.sw:hover{background:rgba(240,235,225,.08)}
+.sw.on{color:var(--accent);background:rgba(184,97,63,.14)}
+.w{cursor:pointer;border-radius:4px;padding:0 1px}
+.w:hover{background:rgba(240,235,225,.08)}
+.w.sel{color:var(--fg);background:rgba(184,97,63,.22);text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:4px}
+.pop{border:1px solid var(--line2);border-radius:12px;background:#2a2420;padding:12px 14px;display:flex;flex-direction:column;gap:6px;font-size:16px;line-height:1.45}
+.pop .en{color:var(--dim);font-size:14px;letter-spacing:.04em}
+.pop .de{font-size:20px;font-weight:700;color:var(--fg)}
+.pop .de span{font-weight:400;color:var(--dim);font-size:15px}
+.pop .alt{font-size:15px;color:var(--soft,#d7d0c5)}
+.pop .miss{display:flex;gap:8px;align-items:flex-start;color:var(--accent);font-size:15px}
+.pop .miss svg{flex-shrink:0;margin-top:3px}
+.badge{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:999px;padding:4px 10px;font-size:13px;color:var(--dim)}
+</style>
+<div class="wrap">
+<h1>Translate swap</h1>
+<p class="note">Tap the small swap icon at the end of a text block. That block switches to English; tap again to switch back. Each block toggles on its own. In English, tap any word to see the German used for it in this sentence. If the word has no direct counterpart in the German sentence, a note says so. The badge marks where Iris ran a tool, which also splits "Quiz!Zwei".</p>
+<div class="bubble">
+  <div class="lab">IRIS <span class="play"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></span></div>
+  <div id="list"></div>
+</div>
+</div>
+<script>
+const ICON='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>';
+const BADGE='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>';
+const INFO='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>';
+// d: German used in THIS sentence (one, because context picks it). base: dictionary form.
+// alt: other words that fit this same context. miss: word has no counterpart in the German sentence.
+const items=[
+ {de:'Klar, machen wir ein Quiz!',en:"Sure, let's do a quiz!",g:{
+  'sure':{d:'Klar'},"let's":{d:'machen wir',note:'German puts the verb first: "machen wir" = "let us make/do".'},
+  'do':{d:'machen',note:'German says "machen" (make/do) here.'},'a':{d:'ein'},'quiz':{d:'Quiz'}}},
+ {badge:'Quiz scored: 2 of 5'},
+ {de:'Zwei von fünf, nicht schlecht für den Anfang! Die Grammatik mit "ablenken" ist wirklich tricky, weil das Verb trennbar ist.',
+  en:'Two out of five, not bad for a start! The grammar with "ablenken" is really tricky, because the verb is separable.',g:{
+  'two':{d:'Zwei'},'out':{d:'von',note:'"out of" is just "von" here.'},'of':{d:'von'},'five':{d:'fünf'},'not':{d:'nicht'},'bad':{d:'schlecht'},
+  'for':{d:'für'},'a':{d:'den',note:'German says "für den Anfang", literally "for the start".'},'start':{d:'Anfang',base:'der Anfang'},
+  'the':{d:'Die',note:'"Grammatik" is feminine, so "die".'},'grammar':{d:'Grammatik',base:'die Grammatik'},'with':{d:'mit'},
+  'ablenken':{d:'ablenken',note:'Already German: "to distract".'},'is':{d:'ist'},'really':{d:'wirklich'},
+  'tricky':{d:'tricky',alt:['knifflig'],note:'Iris used the English loanword; "knifflig" fits here too.'},
+  'because':{d:'weil',note:'"weil" sends the verb to the end: "... trennbar ist".'},'verb':{d:'Verb',base:'das Verb'},'separable':{d:'trennbar'}}},
+ {de:'Willst du, dass ich die falschen Antworten erkläre?',en:'Do you want me to explain the wrong answers?',g:{
+  'do':{miss:true,d:'(none)',note:'German makes the question by putting the verb first: "Willst du ...?" No helper verb.'},
+  'you':{d:'du'},'want':{d:'Willst',base:'wollen'},
+  'me':{miss:true,d:'mich',note:'German says "dass ich ... erkläre" (that I explain), so "mich" is not in this sentence.'},
+  'to':{miss:true,d:'zu',note:'No "zu" here: German uses "dass ich ... erkläre" instead of "to explain".'},
+  'explain':{d:'erkläre',base:'erklären'},'the':{d:'die'},'wrong':{d:'falschen',base:'falsch'},'answers':{d:'Antworten',base:'die Antwort'}}}
+];
+const st=items.map(()=>false);let sel=null;
+function pop(e,word){
+ const p=document.createElement('div');p.className='pop';
+ let h=`<div class="en">${word.toUpperCase()}</div><div class="de">${e.miss?e.d:e.d}${e.base?` <span>(${e.base})</span>`:''}</div>`;
+ if(e.alt)h+=`<div class="alt">Also fits here: ${e.alt.join(', ')}</div>`;
+ if(e.miss)h+=`<div class="miss">${INFO}<span>Not used in the German sentence. ${e.note}</span></div>`;
+ else if(e.note)h+=`<div class="alt">${e.note}</div>`;
+ p.innerHTML=h;return p;
+}
+function render(){
+ const L=document.getElementById('list');L.innerHTML='';L.style.cssText='display:flex;flex-direction:column;gap:12px';
+ items.forEach((it,i)=>{
+  if(it.badge){const b=document.createElement('span');b.className='badge';b.innerHTML=BADGE+it.badge;L.appendChild(b);return}
+  const p=document.createElement('p');p.className='seg'+(st[i]?' en':'');
+  let open=null;
+  if(st[i]){
+   it.en.split(/(\s+)/).forEach((tok,k)=>{
+    const m=tok.match(/^([^A-Za-z']*)([A-Za-z']+)([^A-Za-z']*)$/);
+    if(!m||!it.g[m[2].toLowerCase()]){p.appendChild(document.createTextNode(tok));return}
+    p.appendChild(document.createTextNode(m[1]));
+    const w=document.createElement('span');w.className='w';w.textContent=m[2];
+    const on=sel&&sel.i===i&&sel.k===k;if(on){w.classList.add('sel');open=pop(it.g[m[2].toLowerCase()],m[2])}
+    w.onclick=()=>{sel=on?null:{i,k};render()};
+    p.appendChild(w);p.appendChild(document.createTextNode(m[3]));
+   });
+  } else p.textContent=it.de;
+  const btn=document.createElement('button');btn.className='sw'+(st[i]?' on':'');btn.innerHTML=ICON;
+  btn.setAttribute('aria-label',st[i]?'Show original':'Show English');btn.setAttribute('aria-pressed',st[i]);
+  btn.onclick=()=>{st[i]=!st[i];if(sel&&sel.i===i)sel=null;render()};
+  p.appendChild(btn);L.appendChild(p);if(open)L.appendChild(open);
+ });
+}
+// start with the last block in English and "me" selected, to show the not-used note
+st[3]=true;sel={i:3,k:6};
+render();
+</script>

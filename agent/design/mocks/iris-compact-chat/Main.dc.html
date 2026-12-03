@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Iris chat, compact header</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#f0ebe1}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #1b1a18; color: #f0ebe1; font-family: Georgia, 'Iowan Old Style', Palatino, serif;">
+  <header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 16px; border-bottom: 1px solid #3a3631;">
+    <span style="font-size: 24px; font-weight: 700; font-style: italic; letter-spacing: -0.01em;">Iris</span>
+    <span style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid #3a3631; border-radius: 999px; font-size: 14px; color: #d7d0c5;">
+      Deutsch
+    </span>
+    <span style="flex-grow: 1;"></span>
+    <a href="Menu.dc.html" aria-label="More" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #f0ebe1; border-radius: 10px;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+    </a>
+  </header>
+
+  <main style="flex-grow: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px;">
+    <div style="align-self: flex-start; max-width: 86%; background: #211f1c; border: 1px solid #3a3631; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+      <span style="font-size: 11px; letter-spacing: 0.14em; color: #a39b8e;">IRIS</span>
+      <span style="font-size: 18px; line-height: 1.45;">Hallo! Worüber möchtest du heute sprechen?</span>
+    </div>
+    <div style="align-self: flex-end; max-width: 86%; background: #2a2722; border: 1px solid #3a3631; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+      <span style="font-size: 11px; letter-spacing: 0.14em; color: #a39b8e;">YOU</span>
+      <span style="font-size: 18px; line-height: 1.45;">Ich höre gerade Musik.</span>
+    </div>
+    <div style="align-self: flex-start; max-width: 86%; background: #211f1c; border: 1px solid #3a3631; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+      <span style="font-size: 11px; letter-spacing: 0.14em; color: #a39b8e;">IRIS</span>
+      <span style="font-size: 18px; line-height: 1.45;">Ah, Musik im Hintergrund! Was hörst du gerade? Rock, Jazz, oder etwas anderes?</span>
+    </div>
+    <div style="align-self: flex-end; max-width: 86%; background: #2a2722; border: 1px solid #3a3631; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+      <span style="font-size: 11px; letter-spacing: 0.14em; color: #a39b8e;">YOU</span>
+      <span style="font-size: 18px; line-height: 1.45;">Test, 1, 2, 3.</span>
+    </div>
+    <div style="align-self: flex-start; max-width: 86%; background: #211f1c; border: 1px solid #3a3631; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+      <span style="font-size: 11px; letter-spacing: 0.14em; color: #a39b8e;">IRIS</span>
+      <span style="font-size: 18px; line-height: 1.45; white-space: pre-line;">Ich höre dich laut und deutlich! Alles funktioniert.
+
+Möchtest du weiter Deutsch üben, oder machen wir Schluss für heute?</span>
+    </div>
+  </main>
+
+  <footer style="flex-shrink: 0; display: flex; gap: 10px; padding: 10px 16px 28px; border-top: 1px solid #3a3631;">
+    <button style="flex-grow: 1; height: 56px; border: 0; border-radius: 999px; background: #b8613f; color: #fbf6ee; font-family: inherit; font-size: 22px; font-style: italic;">hold to talk</button>
+    <button style="height: 56px; padding: 0 20px; border: 1px solid #4a453e; border-radius: 999px; background: transparent; color: #f0ebe1; font-family: inherit; font-size: 18px;">go live</button>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

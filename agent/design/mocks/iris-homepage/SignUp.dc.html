@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Iris create account</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#f0ebe1}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #1b1a18; color: #f0ebe1; font-family: Georgia, 'Iowan Old Style', Palatino, serif;">
+  <header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-bottom: 1px solid rgba(240,235,225,.14);">
+    <a href="Main.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></a>
+    <span style="font-size: 22px; font-weight: 700; font-style: italic;">Iris</span>
+  </header>
+  <main style="flex-grow: 1; padding: 24px 20px; display: flex; flex-direction: column; gap: 16px;">
+    <h1 style="margin: 0; font-size: 30px; font-weight: 700;">Create your account</h1>
+    <p style="margin: 0; font-size: 16px; color: #d7d0c5;">1,000 welcome credits to start talking, about 50 minutes of conversation.</p>
+
+    <div style="display: flex; flex-direction: column; gap: 6px;">
+      <span style="font-size: 13px; letter-spacing: .12em; color: #a39b8e;">I WANT TO LEARN</span>
+      <div role="radiogroup" aria-label="Language to learn" style="display: flex; flex-wrap: wrap; gap: 8px;">
+        <sc-for list="{{langs}}" as="l" hint-placeholder-count="4"><button role="radio" aria-checked="{{l.sel}}" onClick="{{l.pick}}" style="{{l.style}}">{{l.name}}</button></sc-for>
+      </div>
+      <sc-if value="{{showMore}}" hint-placeholder-val="{{false}}">
+        <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 4px;">
+          <label for="su-lang" style="position: absolute; width: 1px; height: 1px; overflow: hidden;">Search languages</label>
+          <input id="su-lang" value="ja" placeholder="Search 50+ languages" style="height: 46px; padding: 0 14px; border: 1px solid #b8613f; border-radius: 10px; background: #211f1c; color: #f0ebe1; font-family: inherit; font-size: 17px;">
+          <sc-for list="{{results}}" as="r" hint-placeholder-count="2"><button onClick="{{r.pick}}" style="height: 44px; padding: 0 14px; border: 0; border-bottom: 1px solid #3a3631; background: transparent; color: #f0ebe1; font-family: inherit; font-size: 17px; text-align: left; cursor: pointer;">{{r.name}} <span style="color: #a39b8e; font-size: 14px;">{{r.en}}</span></button></sc-for>
+        </div>
+      </sc-if>
+    </div>
+
+    <label for="su-email" style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; letter-spacing: .12em; color: #a39b8e;">EMAIL
+      <input id="su-email" type="email" autocomplete="email" placeholder="you@example.com" style="height: 50px; padding: 0 14px; border: 1px solid #4a453e; border-radius: 10px; background: #211f1c; color: #f0ebe1; font-family: inherit; font-size: 17px; letter-spacing: 0;">
+    </label>
+    <label for="su-pw" style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; letter-spacing: .12em; color: #a39b8e;">PASSWORD
+      <input id="su-pw" type="password" autocomplete="new-password" placeholder="At least 8 characters" style="height: 50px; padding: 0 14px; border: 1px solid #4a453e; border-radius: 10px; background: #211f1c; color: #f0ebe1; font-family: inherit; font-size: 17px; letter-spacing: 0;">
+    </label>
+
+    <button style="height: 56px; border: 0; border-radius: 999px; background: #b8613f; color: #fbf6ee; font-family: inherit; font-size: 20px; font-style: italic;">Start talking in {{langName}}</button>
+    <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #a39b8e;">By creating an account you agree to the <a href="#" style="color: #d7d0c5;">Terms</a> and <a href="#" style="color: #d7d0c5;">Privacy policy</a>. We'll send a link to confirm your email.</p>
+    <span style="flex-grow: 1;"></span>
+    <p style="margin: 0; font-size: 16px; text-align: center; color: #d7d0c5;">Already have an account? <a href="SignIn.dc.html">Sign in</a></p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { lang: 'Deutsch', more: false }; }
+  renderVals() {
+    const st = this.state;
+    const chip = (on) => 'height: 44px; padding: 0 16px; border-radius: 999px; font-family: inherit; font-size: 16px; cursor: pointer; color: #f0ebe1; border: 1px solid ' + (on ? '#b8613f' : '#4a453e') + '; background: ' + (on ? 'rgba(184,97,63,.18)' : 'transparent') + ';';
+    const quick = ['Deutsch', 'Español', 'Français', 'Italiano'];
+    const extra = quick.includes(st.lang) ? null : st.lang;
+    const names = extra ? quick.concat([extra]) : quick;
+    const langs = names.map(n => ({ name: n, sel: st.lang === n && !st.more ? 'true' : 'false', pick: () => this.setState({ lang: n, more: false }), style: chip(st.lang === n && !st.more) }));
+    langs.push({ name: 'More languages', sel: st.more ? 'true' : 'false', pick: () => this.setState({ more: !st.more }), style: chip(st.more) });
+    return {
+      langName: st.lang, langs, showMore: st.more,
+      results: [['日本語','Japanese'],['Nederlands','Dutch']].map(([n, en]) => ({ name: n, en, pick: () => this.setState({ lang: n, more: false }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

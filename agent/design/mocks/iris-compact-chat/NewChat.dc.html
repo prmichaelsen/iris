@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Iris new chat language picker</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#f0ebe1}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; background: #1b1a18; color: #f0ebe1; font-family: Georgia, 'Iowan Old Style', Palatino, serif; overflow: hidden;">
+  <header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 16px; border-bottom: 1px solid #3a3631; opacity: 0.35;">
+    <span style="font-size: 24px; font-weight: 700; font-style: italic;">Iris</span>
+  </header>
+  <div style="position: absolute; inset: 0; background: rgba(0,0,0,0.45);"></div>
+
+  <section aria-label="Change language" style="position: absolute; left: 0; right: 0; bottom: 0; height: 640px; box-sizing: border-box; background: #211f1c; border-top: 1px solid #4a453e; border-radius: 18px 18px 0 0; display: flex; flex-direction: column; gap: 14px; padding: 10px 16px 28px;">
+    <span style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #4a453e;"></span>
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <h1 style="margin: 0; font-size: 24px; font-style: italic; font-weight: 700;">Change language</h1>
+      <a href="Main.dc.html" aria-label="Cancel" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #d7d0c5;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </a>
+    </div>
+    <p style="margin: 0; font-size: 16px; line-height: 1.45; color: #a39b8e;">Each language has its own ongoing chat with Iris. Pick one to continue it, or start one for a new language.</p>
+
+    <label for="lang-search" style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border: 1px solid #4a453e; border-radius: 10px; background: #1b1a18;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a39b8e" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <input id="lang-search" placeholder="Search 50+ languages" style="flex-grow: 1; min-width: 0; border: 0; background: transparent; color: #f0ebe1; font-family: inherit; font-size: 17px; outline: none;">
+    </label>
+
+    <div style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-height: 0; overflow: hidden;">
+      <span style="font-size: 12px; letter-spacing: 0.14em; color: #a39b8e; padding: 4px 4px 6px;">YOUR CHATS</span>
+      <button style="display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 14px; border: 1px solid #b8613f; border-radius: 10px; background: rgba(184,97,63,0.12); color: #f0ebe1; font-family: inherit; font-size: 18px; text-align: left;">
+        <span>Deutsch <span style="color: #a39b8e; font-size: 15px;">German</span></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e08a66" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>
+      </button>
+      <span style="font-size: 12px; letter-spacing: 0.14em; color: #a39b8e; padding: 14px 4px 6px;">ALL LANGUAGES</span>
+      <button style="display: flex; align-items: center; height: 48px; padding: 0 14px; border: 0; border-bottom: 1px solid #3a3631; background: transparent; color: #f0ebe1; font-family: inherit; font-size: 18px; text-align: left;">Español <span style="margin-left: 8px; color: #a39b8e; font-size: 15px;">Spanish</span></button>
+      <button style="display: flex; align-items: center; height: 48px; padding: 0 14px; border: 0; border-bottom: 1px solid #3a3631; background: transparent; color: #f0ebe1; font-family: inherit; font-size: 18px; text-align: left;">Français <span style="margin-left: 8px; color: #a39b8e; font-size: 15px;">French</span></button>
+      <button style="display: flex; align-items: center; height: 48px; padding: 0 14px; border: 0; border-bottom: 1px solid #3a3631; background: transparent; color: #f0ebe1; font-family: inherit; font-size: 18px; text-align: left;">Italiano <span style="margin-left: 8px; color: #a39b8e; font-size: 15px;">Italian</span></button>
+      <button style="display: flex; align-items: center; height: 48px; padding: 0 14px; border: 0; border-bottom: 1px solid #3a3631; background: transparent; color: #f0ebe1; font-family: inherit; font-size: 18px; text-align: left;">日本語 <span style="margin-left: 8px; color: #a39b8e; font-size: 15px;">Japanese</span></button>
+      <button style="display: flex; align-items: center; height: 48px; padding: 0 14px; border: 0; background: transparent; color: #f0ebe1; font-family: inherit; font-size: 18px; text-align: left;">Português <span style="margin-left: 8px; color: #a39b8e; font-size: 15px;">Portuguese</span></button>
+    </div>
+
+    <a href="Main.dc.html" style="flex-shrink: 0; height: 56px; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: #b8613f; color: #fbf6ee; text-decoration: none; font-size: 20px; font-style: italic;">Continue in Deutsch</a>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

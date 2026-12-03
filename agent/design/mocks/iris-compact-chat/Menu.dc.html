@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Iris more menu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#f0ebe1}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; background: #1b1a18; color: #f0ebe1; font-family: Georgia, 'Iowan Old Style', Palatino, serif;">
+  <header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 16px; border-bottom: 1px solid #3a3631;">
+    <span style="font-size: 24px; font-weight: 700; font-style: italic;">Iris</span>
+    <span style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid #3a3631; border-radius: 999px; font-size: 14px; color: #d7d0c5;">
+      Deutsch
+    </span>
+    <span style="flex-grow: 1;"></span>
+    <a href="Main.dc.html" aria-label="Close menu" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #f0ebe1; background: #2a2722; border-radius: 10px;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+    </a>
+  </header>
+
+  <main style="flex-grow: 1; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; opacity: 0.35;">
+    <div style="align-self: flex-start; max-width: 86%; background: #211f1c; border: 1px solid #3a3631; border-radius: 10px; padding: 12px 14px; font-size: 18px; line-height: 1.45;">Ah, Musik im Hintergrund! Was hörst du gerade?</div>
+    <div style="align-self: flex-end; max-width: 86%; background: #2a2722; border: 1px solid #3a3631; border-radius: 10px; padding: 12px 14px; font-size: 18px; line-height: 1.45;">Test, 1, 2, 3.</div>
+  </main>
+
+  <div role="menu" aria-label="More" style="position: absolute; top: 60px; right: 8px; width: 260px; background: #26231f; border: 1px solid #4a453e; border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.45); display: flex; flex-direction: column; padding: 6px;">
+    <div style="padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid #3a3631; margin-bottom: 4px;">
+      <span style="font-size: 12px; letter-spacing: 0.12em; color: #a39b8e;">SIGNED IN AS</span>
+      <span style="font-size: 15px; font-style: italic; color: #d7d0c5; overflow-wrap: anywhere;">michaelsenpatrick@gmail.com</span>
+    </div>
+    <a href="Progress.dc.html" role="menuitem" style="display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px; border-radius: 8px; text-decoration: none; font-size: 17px;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>
+      Progress
+    </a>
+    <a href="Letters.dc.html" role="menuitem" style="display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px; border-radius: 8px; text-decoration: none; font-size: 17px;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"></path></svg>
+      Letters
+    </a>
+    <a href="Billing.dc.html" role="menuitem" style="display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px; border-radius: 8px; text-decoration: none; font-size: 17px;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18v10H3zM3 11h18M7 15h3"></path></svg>
+      Billing
+      <span style="margin-left: auto; font-size: 14px; color: #a39b8e;">1,420 credits</span>
+    </a>
+    <div style="height: 1px; background: #3a3631; margin: 4px 0;"></div>
+    <a href="NewChat.dc.html" role="menuitem" style="display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px; border-radius: 8px; text-decoration: none; font-size: 17px;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"></path></svg>
+      Change language
+    </a>
+    <button role="menuitem" style="display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: #f0ebe1; font-family: inherit; font-size: 17px; text-align: left;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="M16 17l5-5-5-5"></path><path d="M21 12H9"></path></svg>
+      Sign out
+    </button>
+  </div>
+
+  <footer style="flex-shrink: 0; display: flex; gap: 10px; padding: 10px 16px 28px; border-top: 1px solid #3a3631; opacity: 0.35;">
+    <span style="flex-grow: 1; height: 56px; border-radius: 999px; background: #b8613f;"></span>
+    <span style="width: 96px; height: 56px; border: 1px solid #4a453e; border-radius: 999px;"></span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

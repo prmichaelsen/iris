@@ -1,0 +1,61 @@
+<title>Iris Favicon Concepts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: responsive grid of concept cards, each mark at 96, 32 and 16 px on dark and light tabs. Single dark look matching askiris.site. */
+:root{
+  --bg:#1b1a18; --surface:#211f1c; --elevated:#2a2722; --border:#3a3631;
+  --accent:#b8613f; --cream:#f0ebe1; --dim:#a39b8e; --tablight:#eef0f4;
+  --serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;
+  color-scheme:dark;
+}
+body{background:var(--bg);color:var(--cream);font-family:var(--serif)}
+.wrap{max-width:1100px;margin:0 auto;padding-block:32px 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:24px}
+h1{font-size:30px;font-style:italic;margin:0;text-wrap:balance}
+.lede{margin:0;color:var(--dim);font-size:16px;max-width:65ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.tab{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px}
+.tab.dark{background:var(--elevated)} .tab.light{background:var(--tablight)}
+.key{font-weight:700;font-size:20px;color:var(--accent)}
+h2{font-size:18px;margin:0}
+p{margin:0;color:var(--dim);font-size:15px;line-height:1.5}
+</style>
+
+<div class="wrap">
+  <h1>Iris favicon concepts</h1>
+  <p class="lede">Each mark at 96 px, then at real browser-tab sizes (32 px and 16 px) on a dark tab and a light tab. Colors are the app's own: warm near-black, cream, and the terracotta of the talk button.</p>
+  <div class="grid" id="grid"></div>
+</div>
+
+<script>
+const BG='#1b1a18', T='#b8613f', C='#f0ebe1', T2='#8a4530';
+const tile = (inner, fill) => `<rect width="64" height="64" rx="14" fill="${fill || BG}"/>${inner}`;
+const concepts = [
+ {k:'A', name:'Serif I', note:'An italic serif capital I, echoing the "Iris" wordmark. Cream on terracotta, so it reads as the talk button.',
+  svg: tile(`<path d="M27 15 H45 L44 19 H39 L32 45 H37 L36 49 H18 L19 45 H24 L31 19 H26 Z" fill="${C}"/>`, T)},
+ {k:'S', name:'Iris flower', note:'Three petals of an iris flower, drawn simply. Ties to the name without letters.',
+  svg: tile(`<path d="M32 12 C38 20 38 28 32 36 C26 28 26 20 32 12 Z" fill="${T}"/><path d="M32 36 C22 34 14 38 12 46 C22 48 29 44 32 36 Z" fill="${C}"/><path d="M32 36 C42 34 50 38 52 46 C42 48 35 44 32 36 Z" fill="${C}"/><path d="M32 36 V54" stroke="${T}" stroke-width="3" stroke-linecap="round"/>`)},
+ {k:'D', name:'Eye iris', note:'The iris of an eye: a terracotta ring with a dark pupil and one cream highlight. Bold and simple at 16 px.',
+  svg: tile(`<circle cx="32" cy="32" r="18" fill="${T}"/><circle cx="32" cy="32" r="8" fill="${BG}"/><circle cx="36" cy="28" r="3" fill="${C}"/>`)},
+ {k:'F', name:'Speaking bubble', note:'A speech bubble holding a small sound wave. Says "voice chat" plainly.',
+  svg: tile(`<path d="M14 16 H50 A6 6 0 0 1 56 22 V40 A6 6 0 0 1 50 46 H30 L20 54 V46 H14 A6 6 0 0 1 8 40 V22 A6 6 0 0 1 14 16 Z" fill="${T}"/><path d="M22 31 V31.5 M27 26 V37 M32 22 V41 M37 26 V37 M42 30 V33" stroke="${C}" stroke-width="3.5" stroke-linecap="round"/>`)},
+ {k:'J', name:'Two voices', note:'Two overlapping bubbles, cream and terracotta: two languages in one conversation.',
+  svg: tile(`<path d="M12 14 H38 A5 5 0 0 1 43 19 V33 A5 5 0 0 1 38 38 H22 L15 44 V38 H12 A5 5 0 0 1 7 33 V19 A5 5 0 0 1 12 14 Z" fill="${C}"/><path d="M52 26 H28 A5 5 0 0 0 23 31 V45 A5 5 0 0 0 28 50 H44 L51 56 V50 H52 A5 5 0 0 0 57 45 V31 A5 5 0 0 0 52 26 Z" fill="${T}"/>`)},
+ {k:'K', name:'I with sound', note:'A plain cream I with two sound arcs beside it: Iris speaking.',
+  svg: tile(`<rect x="18" y="16" width="7" height="32" rx="3.5" fill="${C}"/><path d="M34 24 A10 10 0 0 1 34 40" fill="none" stroke="${T}" stroke-width="4" stroke-linecap="round"/><path d="M41 18 A18 18 0 0 1 41 46" fill="none" stroke="${T}" stroke-width="4" stroke-linecap="round"/>`)},
+];
+const mk = (svg,size) => `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">${svg}</svg>`;
+document.getElementById('grid').innerHTML = concepts.map(c=>`
+ <div class="card">
+  <div class="row"><span class="key">${c.k}</span><h2>${c.name}</h2></div>
+  <div class="row">${mk(c.svg,96)}
+   <div style="display:flex;flex-direction:column;gap:8px">
+    <div class="tab dark">${mk(c.svg,32)}${mk(c.svg,16)}</div>
+    <div class="tab light">${mk(c.svg,32)}${mk(c.svg,16)}</div>
+   </div></div>
+  <p>${c.note}</p>
+ </div>`).join('');
+</script>

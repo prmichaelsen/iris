@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Iris letters</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#f0ebe1}a:hover{color:#ffffff}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #1b1a18; color: #f0ebe1; font-family: Georgia, 'Iowan Old Style', Palatino, serif;">
+  <header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-bottom: 1px solid rgba(240,235,225,.14);">
+    <sc-if value="{{inList}}" hint-placeholder-val="{{true}}"><a href="Main.dc.html" aria-label="Back to chat" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></a></sc-if>
+    <sc-if value="{{inLetter}}" hint-placeholder-val="{{false}}"><button onClick="{{back}}" aria-label="Back to letters" style="width: 44px; height: 44px; border: 0; background: transparent; color: #f0ebe1; display: flex; align-items: center; justify-content: center;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button></sc-if>
+    <span style="font-size: 22px; font-weight: 700; font-style: italic;">{{title}}</span>
+    <span style="padding: 2px 10px; border: 1px solid #3a3631; border-radius: 999px; font-size: 14px; color: #d7d0c5;">Deutsch</span>
+  </header>
+
+  <sc-if value="{{inList}}" hint-placeholder-val="{{true}}">
+    <main style="flex-grow: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column;">
+      <sc-for list="{{letters}}" as="l" hint-placeholder-count="4">
+        <button onClick="{{l.open}}" style="display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 0; border-bottom: 1px solid #3a3631; background: transparent; color: #f0ebe1; font-family: inherit; text-align: left; cursor: pointer;">
+          <span style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; background: {{l.avatar}}; display: flex; align-items: center; justify-content: center; font-weight: 700;">{{l.initial}}</span>
+          <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+            <span style="display: flex; align-items: baseline; gap: 8px;"><span style="font-size: 17px; font-weight: {{l.weight}};">{{l.from}}</span><span style="font-size: 13px; color: #a39b8e;">{{l.place}}</span><span style="flex-grow: 1;"></span><span style="font-size: 13px; color: #a39b8e;">{{l.when}}</span></span>
+            <span style="font-size: 15px; color: #d7d0c5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{l.preview}}</span>
+          </span>
+          <sc-if value="{{l.unread}}" hint-placeholder-val="{{false}}"><span aria-label="Unread" style="width: 9px; height: 9px; margin-top: 8px; border-radius: 50%; background: #b8613f;"></span></sc-if>
+        </button>
+      </sc-for>
+      <p style="margin: 0; padding: 16px; font-size: 14px; color: #a39b8e;">Finish quests to meet new pen pals. They write back every few days.</p>
+    </main>
+  </sc-if>
+
+  <sc-if value="{{inLetter}}" hint-placeholder-val="{{false}}">
+    <main style="flex-grow: 1; min-height: 0; overflow-y: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 14px;">
+      <div style="display: flex; align-items: center; gap: 10px;"><span style="width: 40px; height: 40px; border-radius: 50%; background: #5a4630; display: flex; align-items: center; justify-content: center; font-weight: 700;">M</span><div><div style="font-size: 17px; font-weight: 700;">Mila</div><div style="font-size: 13px; color: #a39b8e;">Berlin · today</div></div></div>
+      <article style="background: #211f1c; border: 1px solid #3a3631; border-radius: 10px; padding: 16px; font-size: 18px; line-height: 1.55; white-space: pre-line;">Liebe Freundin, lieber Freund,
+
+[Letter text from Mila in German, written for your level. Tap any word to see what it means.]
+
+Viele Grüße
+Mila</article>
+      <button style="align-self: flex-start; height: 40px; padding: 0 14px; border: 1px solid #4a453e; border-radius: 999px; background: transparent; color: #f0ebe1; font-family: inherit; font-size: 15px;">Show English</button>
+      <label for="reply" style="font-size: 12px; letter-spacing: .12em; color: #a39b8e;">YOUR REPLY</label>
+      <textarea id="reply" rows="4" placeholder="Schreib Mila zurück..." style="resize: none; padding: 12px; border: 1px solid #4a453e; border-radius: 10px; background: #211f1c; color: #f0ebe1; font-family: inherit; font-size: 17px;"></textarea>
+      <button style="height: 52px; border: 0; border-radius: 999px; background: #b8613f; color: #fbf6ee; font-family: inherit; font-size: 19px; font-style: italic;">Send reply</button>
+      <span style="font-size: 13px; color: #a39b8e;">Mila will correct your German in her next letter.</span>
+    </main>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { open: null }; }
+  renderVals() {
+    const st = this.state;
+    const rows = [
+      ['Mila', 'Berlin', 'today', 'Hallo! Gestern war ich auf dem Flohmarkt am Mauerpark...', true, '#5a4630'],
+      ['[Pen pal]', 'Bavaria', '3 days ago', 'Grüß Gott! Bei uns hat es endlich geschneit...', false, '#3a4a5a'],
+      ['Mila', 'Berlin', 'last week', 'Danke für deinen Brief! Du schreibst schon viel besser...', false, '#5a4630']
+    ];
+    return {
+      inList: st.open === null, inLetter: st.open !== null,
+      title: st.open === null ? 'Letters' : 'Letter',
+      back: () => this.setState({ open: null }),
+      letters: rows.map((r, i) => ({ from: r[0], place: r[1], when: r[2], preview: r[3], unread: r[4], avatar: r[5], initial: r[0].charAt(0) === '[' ? 'P' : r[0].charAt(0), weight: r[4] ? '700' : '400', open: () => this.setState({ open: i }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

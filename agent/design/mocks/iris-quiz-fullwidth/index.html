@@ -1,0 +1,87 @@
+<!-- @scry.entry
+id: design.iris-quiz-fullwidth-mock~1740be62
+kind: design
+summary: Phone mock of the Iris quiz as a full-screen mode. Iris's lead-in line stays in the normal chat flow; the quiz opens full screen with its title, counter and close button in the top bar (replacing Iris / Deutsch), adaptive answers (2x2 grid when short, full-width rows when long), answered state, results, and a compact quiz entry left in the chat to reopen it. Also: iris quiz layout, full width quiz card, quiz answer grid, quiz results, askiris quiz mock, quiz title short, full screen quiz mode, quiz top bar, quiz entry in chat
+status: draft
+weight: 0.5
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "quiz", "scope:askiris", "askiris"]
+rationale: Fixes cramped quiz answers wrapping one word per line inside a width-capped Iris bubble, per the originator's 2026-12-03 screenshot.
+applies: building the iris quiz card, laying out quiz answer options, styling quiz results
+seeded_questions: ["What does the full width Iris quiz look like?", "iris quiz layout mock", "quiz answers 2x2 or rows"]
+@scry.entry.end -->
+<title>Iris Quiz Layout</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#1b1a18;--surface:#211f1c;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--soft:#d7d0c5;--accent:#b8613f;--ok:#7f9a6a;color-scheme:dark;background:#111}
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif}
+.page{max-width:1700px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-wrap:wrap;gap:28px;justify-content:center}
+.intro{width:100%;max-width:820px;color:var(--dim);font-size:15px;line-height:1.5;margin:0}
+.col{display:flex;flex-direction:column;gap:8px;align-items:center;width:100%;max-width:390px}
+.cap{font-size:14px;color:var(--dim)}
+.phone{width:100%;max-width:390px;min-height:720px;background:var(--bg);border:1px solid var(--line);border-radius:28px;overflow:hidden;display:flex;flex-direction:column}
+.top{height:56px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 12px 0 16px;border-bottom:1px solid rgba(240,235,225,.14);min-width:0}
+.top b{font-size:24px;font-style:italic}
+.pill{border:1px solid var(--line2);border-radius:999px;padding:3px 12px;font-size:15px;font-style:italic;color:var(--soft)}
+.ib{width:44px;height:44px;flex-shrink:0;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--fg);cursor:pointer;margin-left:-10px}
+.tt{flex:1;min-width:0;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qn{flex-shrink:0;font-size:15px;color:var(--dim);font-variant-numeric:tabular-nums}
+.chat{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.bubble{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px 16px;max-width:86%;font-size:18px;line-height:1.45}
+.bubble.you{align-self:flex-end;background:#2a2722}
+.lab{display:block;font-size:13px;letter-spacing:.12em;color:var(--dim);margin-bottom:4px}
+.entry{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid var(--line2);border-radius:12px;background:transparent;color:var(--fg);font-family:inherit;text-align:left;cursor:pointer}
+.entry .t{flex:1;min-width:0}.entry .t b{display:block;font-size:16px}.entry .t span{font-size:14px;color:var(--dim)}
+.entry .go{font-size:15px;font-style:italic;color:var(--accent);flex-shrink:0}
+.qz{padding:16px;display:flex;flex-direction:column;gap:16px;flex:1}
+.bar{height:3px;background:var(--line);border-radius:2px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.q{font-size:21px;line-height:1.45;margin:0}
+.opts{display:grid;gap:10px}
+.opts.g2{grid-template-columns:1fr 1fr}
+.opt{min-height:54px;padding:12px 14px;border:1px solid var(--line2);border-radius:12px;background:transparent;color:var(--fg);font-family:inherit;font-size:17px;line-height:1.35;text-align:left;cursor:pointer}
+.opt.right{border-color:var(--ok);background:rgba(127,154,106,.14)}
+.opt.wrong{border-color:var(--accent);background:rgba(184,97,63,.14)}
+.fb{font-size:16px;color:var(--soft);line-height:1.45;margin:0}
+.next{align-self:flex-end;height:46px;padding:0 22px;border:0;border-radius:999px;background:var(--accent);color:#fbf6ee;font-family:inherit;font-size:17px;font-style:italic;cursor:pointer}
+.score{font-size:34px;font-weight:700}
+.row{display:flex;gap:10px;padding:12px;border-radius:10px;background:#2a2420;font-size:16px;line-height:1.45}
+.row svg{flex-shrink:0;margin-top:3px}
+.fix{color:var(--accent);font-style:italic}
+.acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.ghost{height:44px;padding:0 20px;border:1px solid var(--line2);border-radius:999px;background:transparent;color:var(--fg);font-family:inherit;font-size:17px;cursor:pointer}
+</style>
+<div class="page">
+<p class="intro">Iris says her line in the normal chat. The quiz then opens full screen: the top bar shows a close button, the quiz title and the counter in place of Iris / Deutsch. Short answers use a 2x2 grid; long ones get a full-width row each. Closing returns to the chat, where a compact quiz entry stays so you can reopen it. Tap answers to try it.</p>
+<div class="col"><span class="cap">1. Chat: Iris's line, then the quiz entry</span><div class="phone" id="p0"></div></div>
+<div class="col"><span class="cap">2. Quiz open: long answers in rows</span><div class="phone" id="p1"></div></div>
+<div class="col"><span class="cap">3. Short answers: 2x2 grid</span><div class="phone" id="p2"></div></div>
+<div class="col"><span class="cap">4. Results</span><div class="phone" id="p3"></div></div>
+</div>
+<script>
+const X='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b8613f" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const C='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7f9a6a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+const CLOSE='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const LIST='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#b8613f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>';
+const TITLE='Quiz: our last conversation';
+const qtop=(n)=>`<div class="top"><button class="ib" aria-label="Close quiz">${CLOSE}</button><span class="tt">${TITLE}</span><span class="qn">${n}</span></div>`;
+document.getElementById('p0').innerHTML=`<div class="top"><b>Iris</b><span class="pill">Deutsch</span></div><div class="chat">
+<div class="bubble you"><span class="lab">YOU</span>Können wir ein Quiz machen?</div>
+<div class="bubble"><span class="lab">IRIS</span>Klar, machen wir ein Quiz! Fünf Fragen zu unserem letzten Gespräch.</div>
+<button class="entry">${LIST}<span class="t"><b>${TITLE}</b><span>5 questions · in progress, 1 of 5</span></span><span class="go">open</span></button></div>`;
+function quiz(el,n,q,opts,right){
+ let pick=null;const long=opts.some(o=>o.length>22);
+ const draw=()=>{
+  const os=opts.map((o,i)=>{let c='opt';if(pick!==null){if(i===right)c+=' right';else if(i===pick)c+=' wrong'}return `<button class="${c}" data-i="${i}">${o}</button>`}).join('');
+  const fb=pick===null?'':`<p class="fb">${pick===right?'Richtig!':'Nicht ganz. Richtig ist: '+opts[right]}</p><button class="next">weiter</button>`;
+  el.innerHTML=qtop(n+' / 5')+`<div class="qz"><div class="bar"><i style="width:${n*20}%"></i></div><p class="q">${q}</p><div class="opts ${long?'':'g2'}">${os}</div>${fb}</div>`;
+  el.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(pick===null){pick=+b.dataset.i;draw()}});
+ };draw();
+}
+quiz(document.getElementById('p1'),1,'Arabella spielt gerne Apportieren. Was macht der Hund?',['Der Hund bringt den Ball zurück.','Der Hund schläft im Bett.','Der Hund isst Futter.','Der Hund läuft weg.'],0);
+quiz(document.getElementById('p2'),2,'Welches Verb ist trennbar?',['ablenken','arbeiten','spielen','fangen'],0);
+document.getElementById('p3').innerHTML=qtop('done')+`<div class="qz"><div class="score">2 / 5</div>
+<div class="row">${C}<div>Arabella spielt gerne Apportieren. Was macht der Hund?<br><span style="color:var(--dim)">Der Hund bringt den Ball zurück.</span></div></div>
+<div class="row">${X}<div>Mein Hund [lenkt] mich ab. Welches ist das Verb?<br><span class="fix">Fangen</span> → lenkt ab</div></div>
+<div class="row">${X}<div>Wenn ich im Home Office arbeite, [lenkt] mich mein Hund manchmal ab.<br><span class="fix">Ankenkgelekt</span> → lenkt</div></div>
+<div class="acts"><button class="ghost">retake</button><button class="ghost">back to chat</button></div></div>`;
+</script>
