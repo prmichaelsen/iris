@@ -13,6 +13,12 @@ export interface Env {
   STRIPE_SECRET_KEY?: string
   STRIPE_WEBHOOK_SECRET?: string
   MANDRILL_API_KEY?: string
+  /** Admin email for provider balance / secret-expiry alert notifications. */
+  ADMIN_ALERT_EMAIL?: string
+  /** JSON object overriding default alert thresholds. See provider-checks.ts. */
+  PROVIDER_ALERT_THRESHOLDS_JSON?: string
+  /** Bearer token protecting GET /api/admin/secret-expiry. */
+  ADMIN_API_TOKEN?: string
   ASSETS: { fetch: (req: Request) => Promise<Response> }
   DB: D1Database
 }

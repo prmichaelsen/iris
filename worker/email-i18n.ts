@@ -65,6 +65,22 @@ const EN: Catalog = {
   'email.reset.ignore': 'If you did not request a password reset, you can ignore this email. Your account is safe.',
   'email.reset.link_fallback': 'Or copy and paste this link into your browser:',
 
+  // --- Provider low-balance alert (admin only, en-only) ---
+  'email.alert.provider.subject': 'Action needed: {provider} for {site}',
+  'email.alert.provider.heading': 'Provider alert: {provider}',
+  'email.alert.provider.body': '{provider} used by {site} needs attention.',
+  'email.alert.provider.detail_label': 'Detail',
+  'email.alert.provider.affected_label': 'Affected',
+  'email.alert.provider.cta': 'Go to {provider} billing',
+  'email.alert.provider.note': 'This alert repeats daily until resolved.',
+
+  // --- Secret expiry alert (admin only, en-only) ---
+  'email.alert.secret.subject': 'Action needed: {secret_name} for {site} — {days_msg}',
+  'email.alert.secret.heading': 'Secret expiry: {secret_name}',
+  'email.alert.secret.body': 'The secret {secret_name} used by {site} {days_msg} ({expires_date}).',
+  'email.alert.secret.action_label': 'Next steps',
+  'email.alert.secret.note': 'This alert repeats daily until the secret is rotated.',
+
   // --- Sign-up confirmation ---
   'email.confirm.subject': 'Confirm your Iris email address',
   'email.confirm.heading': 'Confirm your email',

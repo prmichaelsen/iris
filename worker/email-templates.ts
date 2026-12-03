@@ -161,6 +161,112 @@ export function renderResetPassword(
 }
 
 // ---------------------------------------------------------------------------
+// Provider low-balance alert template (admin-only, en-only)
+// ---------------------------------------------------------------------------
+
+export function renderProviderLowBalance(
+  locale: Locale,
+  vars: {
+    provider: string
+    site: string
+    detail: string
+    affected: string
+    action_link: string
+  },
+): RenderedEmail {
+  const subject = t(locale, 'email.alert.provider.subject', { provider: vars.provider, site: vars.site })
+  const heading = t(locale, 'email.alert.provider.heading', { provider: vars.provider })
+  const body = t(locale, 'email.alert.provider.body', { provider: vars.provider, site: vars.site })
+  const detailLabel = t(locale, 'email.alert.provider.detail_label')
+  const affectedLabel = t(locale, 'email.alert.provider.affected_label')
+  const cta = t(locale, 'email.alert.provider.cta', { provider: vars.provider })
+  const note = t(locale, 'email.alert.provider.note')
+  const ft = footer(locale)
+
+  const bodyHtml = `
+    <h1>${escHtml(heading)}</h1>
+    <p>${escHtml(body)}</p>
+    <p><strong>${escHtml(detailLabel)}:</strong> ${escHtml(vars.detail)}</p>
+    <p><strong>${escHtml(affectedLabel)}:</strong> ${escHtml(vars.affected)}</p>
+    <a class="cta-button" href="${escHtml(vars.action_link)}">${escHtml(cta)}</a>
+    <p>${escHtml(note)}</p>`
+
+  const html = layout(subject, bodyHtml, ft.html)
+
+  const text = [
+    heading,
+    '',
+    body,
+    '',
+    `${detailLabel}: ${vars.detail}`,
+    `${affectedLabel}: ${vars.affected}`,
+    '',
+    `${cta}: ${vars.action_link}`,
+    '',
+    note,
+    '',
+    '---',
+    ft.text,
+  ].join('\n')
+
+  return { subject, html, text }
+}
+
+// ---------------------------------------------------------------------------
+// Secret expiry alert template (admin-only, en-only)
+// ---------------------------------------------------------------------------
+
+export function renderSecretExpiry(
+  locale: Locale,
+  vars: {
+    secret_name: string
+    site: string
+    days_msg: string
+    expires_date: string
+    action: string
+  },
+): RenderedEmail {
+  const subject = t(locale, 'email.alert.secret.subject', {
+    secret_name: vars.secret_name,
+    site: vars.site,
+    days_msg: vars.days_msg,
+  })
+  const heading = t(locale, 'email.alert.secret.heading', { secret_name: vars.secret_name })
+  const body = t(locale, 'email.alert.secret.body', {
+    secret_name: vars.secret_name,
+    site: vars.site,
+    days_msg: vars.days_msg,
+    expires_date: vars.expires_date,
+  })
+  const actionLabel = t(locale, 'email.alert.secret.action_label')
+  const note = t(locale, 'email.alert.secret.note')
+  const ft = footer(locale)
+
+  const bodyHtml = `
+    <h1>${escHtml(heading)}</h1>
+    <p>${escHtml(body)}</p>
+    <p><strong>${escHtml(actionLabel)}:</strong> ${escHtml(vars.action)}</p>
+    <p>${escHtml(note)}</p>`
+
+  const html = layout(subject, bodyHtml, ft.html)
+
+  const text = [
+    heading,
+    '',
+    body,
+    '',
+    `${actionLabel}: ${vars.action}`,
+    '',
+    note,
+    '',
+    '---',
+    ft.text,
+  ].join('\n')
+
+  return { subject, html, text }
+}
+
+// ---------------------------------------------------------------------------
 // Sign-up confirmation template
 // ---------------------------------------------------------------------------
 

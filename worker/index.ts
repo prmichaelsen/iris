@@ -66,6 +66,7 @@ import {
   classifyAnthropicError,
   friendlyMessage,
 } from './provider-errors'
+import { runProviderAlerts, sendReactiveAlert } from './provider-checks'
 
 const BASE_PROMPT = `You are Iris, a warm and patient language tutor. The user's native language is English; you should treat English as their fallback for explanations.
 
@@ -218,11 +219,28 @@ async function pickVocab(
   }))
 }
 
+/** Fire-and-forget reactive billing alert. Never throws. */
+function maybeSendBillingAlert(err: unknown, env: Env): void {
+  if (!(err instanceof IrisProviderError) || err.kind !== 'billing') return
+  const adminEmail = env.ADMIN_ALERT_EMAIL
+  if (!adminEmail) return
+  const emailSvc = emailServiceFromEnv(env)
+  if (!emailSvc) return
+  const provider = err.source === 'ai' ? 'anthropic' : 'elevenlabs'
+  sendReactiveAlert(env.DB, emailSvc, adminEmail, provider, err.message).catch((e) =>
+    console.warn('[iris] reactive alert failed:', e),
+  )
+}
+
 export default {
   async scheduled(_event: ScheduledEvent, env: Env, _ctx: ExecutionContext): Promise<void> {
     // Daily cron: refund purchased credits still unused after 12 months.
     // Configured via wrangler.toml [triggers] crons = ["0 2 * * *"].
     await runExpiredCreditRefunds(env)
+    // Daily provider balance checks and secret expiry reminders.
+    await runProviderAlerts(env).catch((e) =>
+      console.warn('[iris] runProviderAlerts failed:', e),
+    )
   },
 
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -319,6 +337,10 @@ export default {
     }
     if (url.pathname === '/api/script-preference' && request.method === 'POST') {
       return handleScriptPreferenceSet(request, env)
+    }
+
+    if (url.pathname === '/api/admin/secret-expiry' && request.method === 'GET') {
+      return handleAdminSecretExpiry(request, env)
     }
 
     if (url.pathname === '/healthz') {
@@ -645,6 +667,47 @@ function jsonError(message: string, status: number): Response {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
+}
+
+// ---- Admin: secret expiry status ----
+// GET /api/admin/secret-expiry
+// Protected by Bearer token from ADMIN_API_TOKEN Worker secret.
+// Returns all rows from secret_expiries with computed status and days_remaining.
+// The control layer can poll this to surface expiry state without relying on
+// email (useful when the Mandrill key itself has expired and cannot send).
+
+async function handleAdminSecretExpiry(request: Request, env: Env): Promise<Response> {
+  const token = env.ADMIN_API_TOKEN
+  if (!token) return jsonError('Not configured', 503)
+  const authHeader = request.headers.get('Authorization') ?? ''
+  if (!authHeader.startsWith('Bearer ') || authHeader.slice(7) !== token) {
+    return jsonError('Unauthorized', 401)
+  }
+
+  const rows = await env.DB
+    .prepare('SELECT name, expires_at, rotated_at, notes FROM secret_expiries ORDER BY expires_at')
+    .all<{ name: string; expires_at: number; rotated_at: number | null; notes: string | null }>()
+
+  const now = nowSec()
+  const secrets = (rows.results ?? []).map((r) => {
+    const daysRemaining = (r.expires_at - now) / 86400
+    const rotated = r.rotated_at !== null && r.rotated_at > r.expires_at
+    const status =
+      rotated                     ? 'rotated' :
+      daysRemaining < 0           ? 'expired' :
+      daysRemaining < 7           ? 'expiring_soon' :
+                                    'ok'
+    return {
+      name: r.name,
+      expires_at: r.expires_at,
+      rotated_at: r.rotated_at ?? null,
+      notes: r.notes ?? null,
+      days_remaining: Math.round(daysRemaining),
+      status,
+    }
+  })
+
+  return Response.json({ secrets, checked_at: now })
 }
 
 // ---- TTS replay endpoint ----
@@ -1823,6 +1886,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
           console.error('[iris] TTS failed in runTurn (segment):', ttsErr)
           const kind = ttsErr instanceof IrisProviderError ? ttsErr.kind : 'temporary'
           send({ type: 'error', message: friendlyMessage(kind, 'tts') })
+          maybeSendBillingAlert(ttsErr, env)
         }
         if (i < voiceSegments.length - 1) {
           // Flush this bubble's accumulated audio before the next segment.
@@ -1948,6 +2012,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
                 : friendlyMessage(classifyAnthropicError(err), 'ai')
               send({ type: 'error', message: msg })
               send({ type: 'done' })
+              maybeSendBillingAlert(err, env)
             })
         },
         onError: (msg) => send({ type: 'error', message: msg }),

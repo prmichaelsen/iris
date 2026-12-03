@@ -15,7 +15,13 @@
  */
 
 import { type Locale } from './email-i18n'
-import { renderResetPassword, renderSignupConfirmation, type RenderedEmail } from './email-templates'
+import {
+  renderResetPassword,
+  renderSignupConfirmation,
+  renderProviderLowBalance,
+  renderSecretExpiry,
+  type RenderedEmail,
+} from './email-templates'
 
 // ---------------------------------------------------------------------------
 // Transport interface
@@ -130,7 +136,7 @@ export class TestTransport implements EmailTransport {
 // EmailService
 // ---------------------------------------------------------------------------
 
-export type EmailTemplate = 'reset-password' | 'signup-confirmation'
+export type EmailTemplate = 'reset-password' | 'signup-confirmation' | 'provider-low-balance' | 'secret-expiry'
 
 export interface EmailRequest {
   to: string
@@ -175,6 +181,22 @@ export class EmailService {
         return renderSignupConfirmation(req.locale, {
           email: req.data.email ?? req.to,
           confirmLink: req.data.confirmLink ?? '',
+        })
+      case 'provider-low-balance':
+        return renderProviderLowBalance(req.locale, {
+          provider: req.data.provider ?? '',
+          site: req.data.site ?? 'askiris.site',
+          detail: req.data.detail ?? '',
+          affected: req.data.affected ?? '',
+          action_link: req.data.action_link ?? '',
+        })
+      case 'secret-expiry':
+        return renderSecretExpiry(req.locale, {
+          secret_name: req.data.secret_name ?? '',
+          site: req.data.site ?? 'askiris.site',
+          days_msg: req.data.days_msg ?? '',
+          expires_date: req.data.expires_date ?? '',
+          action: req.data.action ?? '',
         })
       default: {
         // TypeScript exhaustiveness check
