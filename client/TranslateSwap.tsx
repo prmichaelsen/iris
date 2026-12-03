@@ -174,6 +174,12 @@ function TranslateSwapBlockInner({
     fetchTranslation()
   }
 
+  // The label that appears to the right of the spinner during load,
+  // and becomes the error message on failure.
+  // "Switching to English…" when fetching the translation;
+  // "Switching to Deutsch…" reserved for the reverse (not yet wired).
+  const switchingLabel = mode === 'original' ? 'Switching to English…' : 'Switching to Deutsch…'
+
   return (
     <span className="translate-swap-block">
       {mode === 'original'
@@ -181,26 +187,38 @@ function TranslateSwapBlockInner({
         : swapData
           ? <EnglishTokens text={swapData.english} wordMap={swapData.word_map} />
           : null}
-      <button
-        className={`translate-swap-btn${mode === 'english' ? ' active' : ''}`}
-        onClick={toggle}
-        disabled={loading}
-        title={loading ? 'Translating' : mode === 'english' ? 'Show German' : 'Translate to English'}
-        aria-label={loading ? 'Translating' : mode === 'english' ? 'Switch to German' : 'Translate to English'}
-        aria-busy={loading}
-      >
-        {loading
-          ? <InlineSpinner size={17} />
-          : <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
-        }
-      </button>
-      {error && (
-        <span className="translate-swap-error">
-          <span className="translate-swap-error-msg">{error}</span>
-          {!loading && (
-            <button className="translate-swap-retry" onClick={retry} aria-label="Retry translation">
-              Retry
-            </button>
+      {/*
+        * Zero-height anchor keeps the button center on the x-height
+        * midpoint without stretching the line box. The button is
+        * pulled up by half its own height (top: -15px in CSS) to
+        * visually center on the anchor point.
+        */}
+      <span className="translate-swap-btn-anchor">
+        <button
+          className={`translate-swap-btn${mode === 'english' ? ' active' : ''}`}
+          onClick={toggle}
+          disabled={loading}
+          title={loading ? switchingLabel : mode === 'english' ? 'Show German' : 'Translate to English'}
+          aria-label={loading ? switchingLabel : mode === 'english' ? 'Switch to German' : 'Translate to English'}
+          aria-busy={loading}
+        >
+          {loading
+            ? <InlineSpinner size={17} />
+            : <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+          }
+        </button>
+      </span>
+      {/* Unified status label: loading text while fetching, error on failure. */}
+      {(loading || error) && (
+        <span className={`translate-swap-status${error ? ' translate-swap-status-error' : ''}`}>
+          {loading && !error && switchingLabel}
+          {error && (
+            <>
+              <span>{error}</span>
+              <button className="translate-swap-retry" onClick={retry} aria-label="Retry translation">
+                Retry
+              </button>
+            </>
           )}
         </span>
       )}

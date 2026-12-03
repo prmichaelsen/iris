@@ -1965,15 +1965,32 @@ footer {
   cursor: default;
 }
 
-/* Circular refresh-cw icon button (replaces EN/DE text chip). */
+/*
+ * Circular refresh-cw icon button (replaces EN/DE text chip).
+ *
+ * Centering approach: a 0-height inline-block anchor
+ * (vertical-align:middle) pins the x-height midpoint; the button is
+ * then positioned relative to that anchor and pulled up by half its
+ * own height so its visual center lands exactly on the x-height line.
+ * This prevents the 30 px button from stretching the line box and
+ * shifts the perceived center relative to the text.
+ */
+.translate-swap-btn-anchor {
+  display: inline-block;
+  vertical-align: middle; /* anchor sits at x-height midpoint */
+  width: 30px;
+  height: 0;              /* zero line-box contribution */
+  overflow: visible;
+  margin-left: 4px;
+}
 .translate-swap-btn {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
   width: 30px;
   height: 30px;
-  margin-left: 4px;
-  vertical-align: middle;
+  position: relative;
+  top: -15px;             /* center on the 0-height anchor = x-height */
   border: 0;
   border-radius: 50%;
   background: transparent;
@@ -2005,19 +2022,27 @@ footer {
   margin-bottom: 0;
 }
 
-/* Error + retry shown after the icon when translation fails. */
-.translate-swap-error {
+/*
+ * Unified status label — shown while loading and on error.
+ * Loading: dim "Switching to English…" text.
+ * Error: same slot becomes the friendly error msg + retry link.
+ */
+.translate-swap-status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: 4px;
-}
-.translate-swap-error-msg {
-  font-size: 0.75rem;
+  margin-left: 2px;
+  vertical-align: middle;
+  font-size: 0.8rem;
   color: var(--popover-muted);
+  font-style: italic;
+}
+.translate-swap-status-error {
+  font-style: normal;
 }
 .translate-swap-retry {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
+  font-style: normal;
   color: var(--accent);
   background: transparent;
   border: none;
