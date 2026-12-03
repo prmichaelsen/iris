@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 // ---- Types (mirror server shapes) ----
 
@@ -8,7 +9,7 @@ interface BillingActivity {
   credits: number
   source: string
   conversation_id: string | null
-  created_at: number
+  created_at: number  // unix seconds
 }
 
 interface MonthUsage {
@@ -36,6 +37,7 @@ const PACKS = [
 ] as const
 
 type PackId = 'pack_1000' | 'pack_2500' | 'pack_5000'
+type Filter = 'all' | 'use' | 'top'
 
 const CREDITS_PER_MIN_ESTIMATE = 7.8  // must match billing.ts
 
@@ -50,38 +52,293 @@ function creditsToTime(credits: number): string {
 }
 
 function centsToTime(amountCents: number): string {
-  return creditsToTime(amountCents)  // 1 cent = 1 credit
+  return creditsToTime(amountCents)
 }
 
-function formatActivity(row: BillingActivity): { what: string; when: string; amount: string; positive: boolean } {
-  const date = new Date(row.created_at * 1000)
+// ---- Time helpers ----
+
+function relativeTime(ts: number): string {
+  const now = Date.now()
+  const s = (now - ts * 1000) / 1000
+  if (s < 60) return 'just now'
+  const mi = Math.round(s / 60)
+  if (mi < 60) return `${mi} min ago`
+  const h = Math.round(mi / 60)
+  if (h < 24) return `${h} ${h === 1 ? 'hour' : 'hours'} ago`
+  const dd = Math.round(h / 24)
+  if (dd === 1) return 'yesterday'
+  if (dd < 7) return `${dd} days ago`
+  return new Date(ts * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
+function exactTime(ts: number): string {
+  const d = new Date(ts * 1000)
+  const datePart = d.toLocaleDateString('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
+  })
+  const timePart = d.toLocaleTimeString('en-US', {
+    hour: 'numeric', minute: '2-digit', second: '2-digit',
+  })
+  return `${datePart} · ${timePart}`
+}
+
+function dayKey(ts: number): string {
+  return new Date(ts * 1000).toDateString()
+}
+
+function dayLabel(ts: number): string {
   const now = new Date()
-  const diffDays = Math.floor((now.getTime() - date.getTime()) / 86400000)
-  let when: string
-  if (diffDays === 0) when = 'today'
-  else if (diffDays === 1) when = 'yesterday'
-  else when = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const d = new Date(ts * 1000)
+  const nowDate = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const dDate = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  const diff = Math.round((nowDate.getTime() - dDate.getTime()) / 86400000)
+  if (diff === 0) return 'Today'
+  if (diff === 1) return 'Yesterday'
+  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+}
 
-  let what: string
-  const positive = row.credits > 0
-  const absCredits = Math.abs(row.credits).toLocaleString()
+// ---- Entry categorization ----
 
+function isUsage(row: BillingActivity): boolean {
+  return row.type === 'debit'
+}
+
+function entryLabel(row: BillingActivity): string {
   if (row.type === 'debit') {
-    what = row.conversation_id ? 'Conversation' : 'Usage charge'
-  } else if (row.source === 'welcome') {
-    what = 'Welcome credit'
-  } else if (row.source === 'promo') {
-    what = 'Promo credit'
-  } else if (row.source === 'comp') {
-    what = 'Complimentary'
-  } else if (row.type === 'refund') {
-    what = 'Refund'
-  } else {
-    what = 'Top up'
+    if (row.source === 'translation') return 'Translation'
+    if (row.source === 'stt' || row.source === 'listening') return 'Listening'
+    if (row.source === 'tts' || row.source === 'voice') return 'Voice'
+    return 'Conversation'
+  }
+  if (row.source === 'welcome') return 'Welcome credits'
+  if (row.source === 'promo') return 'Promo credit'
+  if (row.source === 'comp' || row.source === 'auto_comp') return 'Complimentary top-up'
+  if (row.type === 'refund') return 'Refund'
+  return 'Top-up'
+}
+
+function entryTag(row: BillingActivity): string | null {
+  if (row.source === 'comp' || row.source === 'auto_comp') return 'COMP'
+  if (row.source === 'welcome' || row.source === 'promo') return 'FREE'
+  return null
+}
+
+function entrySub(row: BillingActivity): string | null {
+  if (row.type === 'refund') {
+    const dollars = (Math.abs(row.credits) / 100).toFixed(2)
+    return `$${dollars} returned to card`
+  }
+  if (row.type === 'topup' && row.source === 'stripe') {
+    const dollars = (row.credits / 100).toFixed(2)
+    return `$${dollars} · custom amount`
+  }
+  return null
+}
+
+function fmtCredits(c: number): string {
+  return (c > 0 ? '+' : '') + Math.abs(c).toLocaleString()
+}
+
+// ---- Popover (exact time) ----
+
+interface TimeChipProps {
+  ts: number
+  label?: string
+}
+
+function TimeChip({ ts }: TimeChipProps) {
+  const [open, setOpen] = useState(false)
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+
+  // Compute position after render so popover size is known.
+  useLayoutEffect(() => {
+    if (!open || !btnRef.current || !popRef.current) return
+    const br = btnRef.current.getBoundingClientRect()
+    const pw = popRef.current.offsetWidth
+    const ph = popRef.current.offsetHeight
+    let left = br.left
+    let top = br.bottom + 6
+    // Flip above if no room below
+    if (top + ph > window.innerHeight - 8) top = br.top - ph - 6
+    // Clamp horizontal
+    left = Math.max(8, Math.min(left, window.innerWidth - pw - 8))
+    setPos({ left, top })
+  }, [open])
+
+  // Close on outside click
+  useEffect(() => {
+    if (!open) return
+    const handler = (e: MouseEvent) => {
+      if (btnRef.current?.contains(e.target as Node)) return
+      if (popRef.current?.contains(e.target as Node)) return
+      setOpen(false)
+    }
+    document.addEventListener('click', handler)
+    return () => document.removeEventListener('click', handler)
+  }, [open])
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        className="billing-time-chip"
+        onClick={(e) => { e.stopPropagation(); setOpen((v) => !v) }}
+        aria-expanded={open}
+        aria-label="Show exact time"
+      >
+        {relativeTime(ts)}
+      </button>
+      {open && createPortal(
+        <div
+          ref={popRef}
+          className="billing-time-pop"
+          style={pos
+            ? { position: 'fixed', left: pos.left, top: pos.top }
+            : { position: 'fixed', left: -9999, top: -9999 }}
+        >
+          <span className="billing-time-pop-exact">{exactTime(ts)}</span>
+          <span className="billing-time-pop-sub">your local time</span>
+        </div>,
+        document.body,
+      )}
+    </>
+  )
+}
+
+// ---- Day group (expandable usage row) ----
+
+interface DayGroupProps {
+  dayTs: number          // any timestamp from this day (for label)
+  entries: BillingActivity[]
+  total: number
+}
+
+function DayGroup({ dayTs, entries, total }: DayGroupProps) {
+  const [expanded, setExpanded] = useState(false)
+  const count = entries.length
+  const label = `${dayLabel(dayTs)} · usage`
+  const sub = `${count} ${count === 1 ? 'charge' : 'charges'}`
+
+  return (
+    <div className="billing-day-group">
+      <button
+        className="billing-day-row"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+      >
+        <span className="billing-day-label">
+          <span className="billing-day-title">{label}</span>
+          <span className="billing-day-sub">{sub}</span>
+        </span>
+        <span className="billing-day-total">{fmtCredits(total)}</span>
+        <span className={`billing-day-chev${expanded ? ' billing-day-chev-open' : ''}`}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </span>
+      </button>
+      {expanded && (
+        <div className="billing-day-subs">
+          {entries.map((row) => (
+            <div key={row.id} className="billing-sub-row">
+              <div className="billing-sub-info">
+                <span className="billing-sub-label">{entryLabel(row)}</span>
+                <TimeChip ts={row.created_at} />
+              </div>
+              <span className="billing-sub-amt">{fmtCredits(row.credits)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ---- Top-up / grant / refund row ----
+
+interface TopupRowProps {
+  row: BillingActivity
+}
+
+function TopupRow({ row }: TopupRowProps) {
+  const label = entryLabel(row)
+  const tag = entryTag(row)
+  const sub = entrySub(row)
+  const positive = row.credits > 0
+
+  return (
+    <div className="billing-topup-row">
+      <div className="billing-topup-info">
+        <span className="billing-topup-label">
+          {label}
+          {tag && <span className="billing-topup-tag">{tag}</span>}
+        </span>
+        {sub && <span className="billing-topup-sub">{sub} · <TimeChip ts={row.created_at} /></span>}
+        {!sub && <TimeChip ts={row.created_at} />}
+      </div>
+      <span className={`billing-topup-amt${positive ? ' billing-topup-amt-plus' : ''}`}>
+        {fmtCredits(row.credits)}
+      </span>
+    </div>
+  )
+}
+
+// ---- Activity list with grouping ----
+
+type ActivityItem =
+  | {
+      kind: 'day'
+      dayKey: string
+      dayTs: number
+      entries: BillingActivity[]
+      total: number
+    }
+  | {
+      kind: 'topup'
+      row: BillingActivity
+    }
+
+function buildItems(rows: BillingActivity[], filter: Filter): ActivityItem[] {
+  const filtered =
+    filter === 'use' ? rows.filter(isUsage)
+    : filter === 'top' ? rows.filter((r) => !isUsage(r))
+    : rows
+
+  const items: ActivityItem[] = []
+  const dayMap = new Map<string, { idx: number; item: Extract<ActivityItem, { kind: 'day' }> }>()
+
+  for (const row of filtered) {
+    if (isUsage(row)) {
+      const dk = dayKey(row.created_at)
+      if (!dayMap.has(dk)) {
+        const item: Extract<ActivityItem, { kind: 'day' }> = {
+          kind: 'day', dayKey: dk, dayTs: row.created_at, entries: [], total: 0,
+        }
+        dayMap.set(dk, { idx: items.length, item })
+        items.push(item)
+      }
+      const rec = dayMap.get(dk)!
+      rec.item.entries.push(row)
+      rec.item.total += row.credits
+    } else {
+      items.push({ kind: 'topup', row })
+    }
   }
 
-  const amount = positive ? `+${absCredits}` : `-${absCredits}`
-  return { what, when, amount, positive }
+  return items
+}
+
+// ---- Counts for filter chips ----
+
+function countsByFilter(rows: BillingActivity[]): Record<Filter, number> {
+  return {
+    all: rows.length,
+    use: rows.filter(isUsage).length,
+    top: rows.filter((r) => !isUsage(r)).length,
+  }
 }
 
 // ---- Main component ----
@@ -101,6 +358,9 @@ export default function BillingPage({ onClose }: BillingPageProps) {
   const [buyLoading, setBuyLoading] = useState(false)
   const [buyError, setBuyError] = useState<string | null>(null)
 
+  // Activity filter
+  const [filter, setFilter] = useState<Filter>('all')
+
   // Custom amount estimate
   const customCents = (() => {
     const v = parseFloat(customDollars)
@@ -113,11 +373,9 @@ export default function BillingPage({ onClose }: BillingPageProps) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     if (params.get('success') === '1') {
-      // Clear query param without reload
       const url = new URL(window.location.href)
       url.searchParams.delete('success')
       window.history.replaceState({}, '', url.toString())
-      // Reload billing data to show updated balance
     }
   }, [])
 
@@ -128,7 +386,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
       const r = await fetch('/api/billing')
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
       setData(await r.json())
-    } catch (e) {
+    } catch {
       setError('Could not load billing data.')
     } finally {
       setLoading(false)
@@ -190,6 +448,10 @@ export default function BillingPage({ onClose }: BillingPageProps) {
     return { tts, ai, stt }
   })()
 
+  const activity = data?.activity ?? []
+  const counts = countsByFilter(activity)
+  const items = buildItems(activity, filter)
+
   return (
     <div
       style={{
@@ -199,7 +461,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
         fontFamily: "Georgia, 'Iowan Old Style', Palatino, serif",
       }}
     >
-      {/* Header: controls constrained to column width */}
+      {/* Header */}
       <header className="progress-header" style={{ height: 56, borderBottom: '1px solid rgba(240,235,225,.14)' }}>
         <div className="progress-header-inner">
           <button
@@ -221,7 +483,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
         </div>
       </header>
 
-      {/* Scrollable body: content constrained to column width */}
+      {/* Scrollable body */}
       <main className="progress-main">
       <div className="progress-main-inner" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
@@ -315,7 +577,6 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                       fontSize: 17, outline: 'none',
                     }}
                   />
-                  {/* Live time estimate — right-aligned inside input row */}
                   <span
                     aria-live="polite"
                     style={{ flexShrink: 0, fontSize: 14, color: '#a39b8e' }}
@@ -383,37 +644,72 @@ export default function BillingPage({ onClose }: BillingPageProps) {
             )}
 
             {/* Recent activity */}
-            {data.activity.length > 0 && (
-              <section style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 12, letterSpacing: '.12em', color: '#a39b8e', paddingBottom: 6 }}>
+            <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                <span style={{ fontSize: 12, letterSpacing: '.12em', color: '#a39b8e' }}>
                   RECENT ACTIVITY
                 </span>
-                {data.activity.map((row) => {
-                  const { what, when, amount, positive } = formatActivity(row)
-                  return (
-                    <div
-                      key={row.id}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: 10,
-                        padding: '11px 0', borderBottom: '1px solid #3a3631',
-                      }}
-                    >
-                      <div style={{ flexGrow: 1 }}>
-                        <div style={{ fontSize: 16 }}>{what}</div>
-                        <div style={{ fontSize: 13, color: '#a39b8e' }}>{when}</div>
-                      </div>
-                      <span style={{ fontSize: 16, color: positive ? '#7fb08a' : '#f0ebe1' }}>
-                        {amount}
-                      </span>
-                    </div>
-                  )
-                })}
-              </section>
-            )}
+              </div>
 
-            {data.activity.length === 0 && (
-              <p style={{ color: '#a39b8e', fontSize: 15, textAlign: 'center' }}>No activity yet.</p>
-            )}
+              {/* Filter chips */}
+              {activity.length > 0 && (
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {(['all', 'use', 'top'] as Filter[]).map((f) => {
+                    const labels: Record<Filter, string> = { all: 'All', use: 'Usage', top: 'Top-ups' }
+                    const on = filter === f
+                    return (
+                      <button
+                        key={f}
+                        className={`billing-filter-chip${on ? ' billing-filter-chip-on' : ''}`}
+                        onClick={() => setFilter(f)}
+                        aria-pressed={on}
+                      >
+                        {labels[f]}
+                        <span className="billing-filter-count">{counts[f]}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+
+              {/* Activity list */}
+              {activity.length === 0 && (
+                <p style={{ color: '#a39b8e', fontSize: 15, textAlign: 'center' }}>No activity yet.</p>
+              )}
+              {activity.length > 0 && items.length === 0 && (
+                <p style={{ color: '#a39b8e', fontSize: 15, textAlign: 'center' }}>Nothing here yet.</p>
+              )}
+              {items.length > 0 && (
+                <div className="billing-activity-list">
+                  {items.map((item) => {
+                    if (item.kind === 'day') {
+                      return (
+                        <DayGroup
+                          key={item.dayKey}
+                          dayTs={item.dayTs}
+                          entries={item.entries}
+                          total={item.total}
+                        />
+                      )
+                    }
+                    return <TopupRow key={item.row.id} row={item.row} />
+                  })}
+                </div>
+              )}
+
+              {data.has_more && (
+                <button
+                  onClick={load}
+                  style={{
+                    background: 'none', border: '1px solid #4a453e', borderRadius: 8,
+                    color: '#a39b8e', fontFamily: "Georgia, 'Iowan Old Style', Palatino, serif",
+                    fontSize: 15, padding: '10px 0', cursor: 'pointer',
+                  }}
+                >
+                  Load more
+                </button>
+              )}
+            </section>
           </>
         )}
       </div>

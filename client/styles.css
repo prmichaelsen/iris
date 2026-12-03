@@ -4598,3 +4598,223 @@ footer {
     padding: 0 1.25rem;
   }
 }
+
+/* ---- Billing Recent Activity ---- */
+
+/* Filter chips */
+.billing-filter-chip {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #4a453e;
+  background: transparent;
+  color: #f0ebe1;
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.billing-filter-chip-on {
+  border-color: #b8613f;
+  background: rgba(184, 97, 63, 0.18);
+}
+
+.billing-filter-count {
+  color: #a39b8e;
+  font-size: 14px;
+}
+
+/* Activity list container */
+.billing-activity-list {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Day group */
+.billing-day-group {
+  border-bottom: 1px solid #3a3631;
+}
+
+.billing-day-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  background: none;
+  border: none;
+  color: #f0ebe1;
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.billing-day-label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.billing-day-title {
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.billing-day-sub {
+  font-size: 15px;
+  color: #a39b8e;
+}
+
+.billing-day-total {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.billing-day-chev {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #a39b8e;
+  transition: transform 0.15s;
+  flex-shrink: 0;
+}
+
+.billing-day-chev-open {
+  transform: rotate(180deg);
+}
+
+/* Expanded deductions */
+.billing-day-subs {
+  padding-left: 14px;
+  border-left: 2px solid #3a3631;
+  margin: 0 0 4px 2px;
+}
+
+.billing-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(58, 54, 49, 0.5);
+}
+
+.billing-sub-row:last-child {
+  border-bottom: none;
+}
+
+.billing-sub-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.billing-sub-label {
+  font-size: 17px;
+}
+
+.billing-sub-amt {
+  font-size: 17px;
+  color: #d7d0c5;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Top-up / grant / refund rows */
+.billing-topup-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid #3a3631;
+}
+
+.billing-topup-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.billing-topup-label {
+  font-size: 19px;
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.billing-topup-tag {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #a39b8e;
+  border: 1px solid #4a453e;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.billing-topup-sub {
+  font-size: 15px;
+  color: #a39b8e;
+}
+
+.billing-topup-amt {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.billing-topup-amt-plus {
+  color: #7f9a6a;
+}
+
+/* Relative-time chip with dotted underline */
+.billing-time-chip {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-size: 15px;
+  color: #a39b8e;
+  text-decoration: underline dotted;
+  text-decoration-color: #6b645a;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+/* Exact-time popover */
+.billing-time-pop {
+  z-index: 200;
+  max-width: calc(100vw - 16px);
+  padding: 10px 14px;
+  border: 1px solid #4a453e;
+  border-radius: 10px;
+  background: #2a2420;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-size: 16px;
+  line-height: 1.4;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.billing-time-pop-exact {
+  color: #f0ebe1;
+}
+
+.billing-time-pop-sub {
+  font-size: 13px;
+  color: #a39b8e;
+}
