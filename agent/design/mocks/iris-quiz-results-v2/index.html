@@ -41,13 +41,17 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .acts{display:flex;gap:10px;justify-content:center;padding:8px 0}
 .btn{height:46px;padding:0 20px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--fg);font-family:inherit;font-size:17px;font-style:italic;display:inline-flex;align-items:center;gap:8px}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:#fbf6ee}
+.w{font-style:italic;font-size:19px}.m{color:var(--dim);font-size:16px}
+.row.c{align-items:center;padding:12px 16px}.row.c .ic{margin-top:0}
+.line{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .qq{font-size:21px;line-height:1.45;margin:6px 0 0}
 .opt{min-height:54px;padding:12px 14px;border:1px solid var(--line2);border-radius:12px;background:transparent;color:var(--fg);font-family:inherit;font-size:17px;text-align:left;width:100%}
 </style>
 <div class="page">
-<p class="intro">Results rows keep the older look you liked: filled, tinted rows with no borders, a green tint for right answers, your wrong answer in italic accent and the right one in bold green. From the newer review they keep the information: one line "your answer → right answer", answers on every row (including right ones), a half-filled circle for "almost", and a one-line reason. The close X moves to the top right on every quiz screen.</p>
+<p class="intro">Results rows keep the older look you liked: filled, tinted rows with no borders, a green tint for right answers, your wrong answer in italic accent and the right one in bold green. From the newer review they keep the information: one line "your answer → right answer", answers on every row (including right ones), a half-filled circle for "almost", and a one-line reason. The close X moves to the top right on every quiz screen. Flashcards use the same style: right answers stay compact on one line (word and meaning), wrong ones expand so "your answer → right answer" is never cut off.</p>
 <div class="col"><span class="cap">Results</span><div class="phone" id="res"></div></div>
 <div class="col"><span class="cap">Question screen, X on the right</span><div class="phone" id="qs"></div></div>
+<div class="col"><span class="cap">Flashcards results, same style (compact rows, wrong ones expand)</span><div class="phone" id="fc"></div></div>
 </div>
 <script>
 const X='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
@@ -66,4 +70,8 @@ const rows=[
 const row=r=>`<div class="row ${r.k==='ok'?'ok':r.k==='a'?'alm':''}">${r.k==='ok'?ICOK:r.k==='a'?ICAL:ICW}<div class="rt"><div class="q">${r.q}</div><div class="ans">${r.k==='ok'?`<span class="cor">${r.cor}</span>`:`<span class="you ${r.k==='a'?'alm':''}">${r.you}</span>${AR}<span class="cor">${r.cor}</span>`}</div>${r.fb?`<div class="fb">${r.fb}</div>`:''}</div></div>`;
 document.getElementById('res').innerHTML=topBar('Quiz: Alltag','done')+`<div class="bar"><i style="width:100%"></i></div><div class="body"><div class="score"><b>1 / 5</b><span>correct · 1 almost</span></div>${rows.map(row).join('')}<div class="acts"><button class="btn">${RETAKE}Take again</button><button class="btn pri">Exit quiz</button></div></div>`;
 document.getElementById('qs').innerHTML=topBar('Quiz: Alltag','2 / 5')+`<div class="bar"><i style="width:40%"></i></div><div class="body"><p class="qq">Was heißt „erzählen“?</p><button class="opt">to tell (a story)</button><button class="opt">to count</button><button class="opt">to drive</button><button class="opt">to wait</button></div>`;
+
+const fc=[['w','schimpfen','whisper','to scold'],['ok','die Natur (Sg.)','nature'],['ok','das Team, -s','team'],['ok','die Nähe (Sg.)','vicinity'],['ok','neu','new'],['w','woher','where to','from where'],['ok','stattfinden, findet statt','to take place'],['ok','wandern','to hike'],['w','drucken','write','to print'],['ok','das Kind','child']];
+const fcRow=r=>r[0]==='ok'?`<div class="row ok c">${ICOK}<div class="line"><span class="w">${r[1]}</span><span class="m">${r[2]}</span></div></div>`:`<div class="row">${ICW}<div class="rt"><span class="w">${r[1]}</span><div class="ans"><span class="you">${r[2]}</span>${AR}<span class="cor">${r[3]}</span></div></div></div>`;
+document.getElementById('fc').innerHTML=topBar('Flashcards: Karls Wörter','done')+`<div class="bar"><i style="width:100%"></i></div><div class="body"><div class="score"><b>7 / 10</b><span>correct</span></div>${fc.map(fcRow).join('')}<div class="acts"><button class="btn">${RETAKE}Take again</button><button class="btn pri">Exit</button></div></div>`;
 </script>
