@@ -19,7 +19,7 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .intro{width:100%;max-width:820px;color:var(--dim);font-size:15px;line-height:1.55;margin:0;font-family:system-ui,sans-serif}
 .col{display:flex;flex-direction:column;gap:8px;width:100%;max-width:390px}
 .cap{font-size:13px;color:var(--dim);font-family:system-ui,sans-serif}
-.phone{width:100%;max-width:390px;min-height:760px;background:var(--bg);border:1px solid var(--line);border-radius:28px;overflow:hidden;display:flex;flex-direction:column}
+.phone{width:100%;max-width:390px;min-height:760px;background:var(--bg);border:1px solid var(--line);border-radius:0;overflow:hidden;display:flex;flex-direction:column}
 .top{height:56px;display:flex;align-items:center;gap:10px;padding:0 6px 0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
 .tt{flex:1;min-width:0;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qn{font-size:15px;color:var(--dim)}
@@ -48,7 +48,7 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .opt{min-height:54px;padding:12px 14px;border:1px solid var(--line2);border-radius:12px;background:transparent;color:var(--fg);font-family:inherit;font-size:17px;text-align:left;width:100%}
 </style>
 <div class="page">
-<p class="intro">Results rows keep the older look you liked: filled, tinted rows with no borders, a green tint for right answers, your wrong answer in italic accent and the right one in bold green. From the newer review they keep the information: one line "your answer → right answer", answers on every row (including right ones), a half-filled circle for "almost", and a one-line reason. Your answer and the right answer are both italic (no bold): wrong in accent, right in green. The check and cross are hand-drawn-style SVG shapes with tapered strokes, matching the organic feel of the flashcard ✓/✗ (drawn as SVG, not text characters). The close X moves to the top right on every quiz screen. Flashcards use the same style: right answers stay compact on one line (word and meaning), wrong ones expand so "your answer → right answer" is never cut off.</p>
+<p class="intro">Results rows keep the older look you liked: filled, tinted rows with no borders, a green tint for right answers, your wrong answer in italic accent and the right one in bold green. From the newer review they keep the information: one line "your answer → right answer", answers on every row (including right ones), a half-filled circle for "almost", and a one-line reason. Your answer and the right answer are both italic (no bold): wrong in accent, right in green. The check and cross are hand-drawn-style SVG shapes with tapered strokes, matching the organic feel of the flashcard ✓/✗ (drawn as SVG, not text characters). The close X moves to the top right on every quiz screen. The quiz container has square outer corners (no rounding on its outer edges); only the rows inside are slightly rounded. Flashcards use the same style: right answers stay compact on one line (word and meaning), wrong ones expand so "your answer → right answer" is never cut off.</p>
 <div class="col"><span class="cap">Results</span><div class="phone" id="res"></div></div>
 <div class="col"><span class="cap">Question screen, X on the right</span><div class="phone" id="qs"></div></div>
 <div class="col"><span class="cap">Flashcards results, same style (compact rows, wrong ones expand)</span><div class="phone" id="fc"></div></div>
