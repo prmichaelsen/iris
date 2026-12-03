@@ -35,7 +35,7 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .ans{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:18px}
 .you{color:var(--wrong);font-style:italic}
 .you.alm{color:var(--alm)}
-.cor{color:var(--ok);font-weight:700}
+.cor{color:var(--ok);font-style:italic}
 .arrow{color:var(--dim);display:inline-flex}
 .fb{font-size:15px;line-height:1.45;color:var(--dim);font-style:italic}
 .acts{display:flex;gap:10px;justify-content:center;padding:8px 0}
@@ -48,7 +48,7 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .opt{min-height:54px;padding:12px 14px;border:1px solid var(--line2);border-radius:12px;background:transparent;color:var(--fg);font-family:inherit;font-size:17px;text-align:left;width:100%}
 </style>
 <div class="page">
-<p class="intro">Results rows keep the older look you liked: filled, tinted rows with no borders, a green tint for right answers, your wrong answer in italic accent and the right one in bold green. From the newer review they keep the information: one line "your answer → right answer", answers on every row (including right ones), a half-filled circle for "almost", and a one-line reason. Right answers are bold green, as in the older review. The check and cross are hand-drawn-style SVG shapes with tapered strokes, matching the organic feel of the flashcard ✓/✗ (drawn as SVG, not text characters). The close X moves to the top right on every quiz screen. Flashcards use the same style: right answers stay compact on one line (word and meaning), wrong ones expand so "your answer → right answer" is never cut off.</p>
+<p class="intro">Results rows keep the older look you liked: filled, tinted rows with no borders, a green tint for right answers, your wrong answer in italic accent and the right one in bold green. From the newer review they keep the information: one line "your answer → right answer", answers on every row (including right ones), a half-filled circle for "almost", and a one-line reason. Your answer and the right answer are both italic (no bold): wrong in accent, right in green. The check and cross are hand-drawn-style SVG shapes with tapered strokes, matching the organic feel of the flashcard ✓/✗ (drawn as SVG, not text characters). The close X moves to the top right on every quiz screen. Flashcards use the same style: right answers stay compact on one line (word and meaning), wrong ones expand so "your answer → right answer" is never cut off.</p>
 <div class="col"><span class="cap">Results</span><div class="phone" id="res"></div></div>
 <div class="col"><span class="cap">Question screen, X on the right</span><div class="phone" id="qs"></div></div>
 <div class="col"><span class="cap">Flashcards results, same style (compact rows, wrong ones expand)</span><div class="phone" id="fc"></div></div>
