@@ -6,6 +6,7 @@ import Anthropic from '@anthropic-ai/sdk'
 const PORT = Number(process.env.PORT ?? 3001)
 const VOICE_ID = process.env.ELEVENLABS_VOICE_ID ?? 'XB0fDUnXU5powFXDhCwa'
 const ELEVEN_API = 'https://api.elevenlabs.io/v1'
+const ELEVENLABS_TTS_MODEL = 'eleven_v4_turbo'
 const ELEVEN_KEY = process.env.ELEVENLABS_API_KEY
 const MODEL = 'claude-opus-4-7'
 
@@ -193,7 +194,7 @@ async function streamTTS(text: string, ws: WebSocket): Promise<void> {
     },
     body: JSON.stringify({
       text,
-      model_id: 'eleven_multilingual_v2',
+      model_id: ELEVENLABS_TTS_MODEL,
       voice_settings: { stability: 0.5, similarity_boost: 0.75 },
     }),
   }))

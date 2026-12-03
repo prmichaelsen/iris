@@ -70,7 +70,7 @@ Node server (Express + ws)
 Browser plays mp3 once stream completes
 ```
 
-Single Claude session with a bilingual system prompt. ElevenLabs `eleven_multilingual_v2` handles German + English natively in one synthesis call. STT is push-to-talk (whole utterance), not real-time.
+Single Claude session with a bilingual system prompt. ElevenLabs `eleven_v4_turbo` handles German + English natively in one synthesis call. STT is push-to-talk (whole utterance), not real-time.
 
 ## OpenAPI Usage
 

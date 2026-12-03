@@ -607,7 +607,13 @@ export default function App({ user, signOut }: AppProps) {
 
       {displayItems.length === 0 && status === 'idle' ? (
         <section className="transcript transcript-empty">
-          <p className="hint">Hold the button (or Space) and say something. Try mixing German and English.</p>
+          <p className="hint">{(() => {
+            if (!lang || lang === 'auto') return 'Hold the button (or Space) and say something.'
+            const meta = findLanguage(lang)
+            if (!meta) return 'Hold the button (or Space) and say something.'
+            if (lang === 'eng') return 'Hold the button (or Space) and say something. Try mixing English with your own language.'
+            return `Hold the button (or Space) and say something. Try mixing ${meta.english} and English.`
+          })()}</p>
         </section>
       ) : (
         <Virtuoso

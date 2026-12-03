@@ -47,6 +47,7 @@ import {
 } from './billing'
 
 const ELEVEN_API = 'https://api.elevenlabs.io/v1'
+const ELEVENLABS_TTS_MODEL = 'eleven_v4_turbo'
 const MODEL = 'claude-opus-4-7'
 const DEFAULT_VOICE_ID = 'XB0fDUnXU5powFXDhCwa'
 const MAX_TOOL_ITERATIONS = 10
@@ -882,7 +883,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       claudeInputTokens:  turnInputTokens,
       claudeOutputTokens: turnOutputTokens,
       ttsChars:           fullAssistantText.length,
-      ttsModel:           'eleven_multilingual_v2',
+      ttsModel:           ELEVENLABS_TTS_MODEL,
       sttSeconds:         sttSecondsEst,
       sttModel:           'scribe_v2_realtime',
     }).catch((err) => console.warn('[iris] billing debit failed:', err))
@@ -1294,7 +1295,7 @@ async function streamTTS(text: string, ws: WebSocket, env: Env, voiceId: string 
     },
     body: JSON.stringify({
       text,
-      model_id: 'eleven_multilingual_v2',
+      model_id: ELEVENLABS_TTS_MODEL,
       voice_settings: { stability: 0.5, similarity_boost: 0.75 },
     }),
   }))

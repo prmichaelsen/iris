@@ -25,7 +25,7 @@ import { newId, nowSec } from './auth'
 const PRICE_OPUS_INPUT_PER_M   = 5.00   // USD per 1M input tokens
 const PRICE_OPUS_OUTPUT_PER_M  = 25.00  // USD per 1M output tokens
 const PRICE_STT_PER_HOUR       = 0.40   // USD/hr — scribe_v2_realtime
-const PRICE_TTS_PER_K_CHARS    = 0.30   // USD/1k chars — eleven_multilingual_v2
+const PRICE_TTS_PER_K_CHARS    = 0.04   // USD/1k chars — eleven_v4_turbo
 const MARKUP_RATIO             = 2.5    // 2.5× upstream cost
 const CREDITS_PER_DOLLAR       = 100    // 1 credit = $0.01
 // Minimum balance before a turn is blocked (20 credits ~ half a turn)
@@ -37,16 +37,17 @@ export const CUSTOM_MAX_CENTS  = 50_000
 // ---- Pack definitions ----
 
 export const PACKS = {
-  pack_1000: { credits: 1_000, amount_cents: 1_000, label: '1,000', time: '~50 min' },
-  pack_2500: { credits: 2_500, amount_cents: 2_500, label: '2,500', time: '~2 hr'  },
-  pack_5000: { credits: 5_000, amount_cents: 5_000, label: '5,000', time: '~4 hr'  },
+  pack_1000: { credits: 1_000, amount_cents: 1_000, label: '1,000', time: '~3 hr'  },
+  pack_2500: { credits: 2_500, amount_cents: 2_500, label: '2,500', time: '~7 hr'  },
+  pack_5000: { credits: 5_000, amount_cents: 5_000, label: '5,000', time: '~14 hr' },
 } as const
 export type PackId = keyof typeof PACKS
 
 // Approximate minutes per credit at current pricing (used for time estimates).
-// Cost per turn ≈ $0.156 → 2.5× → $0.39 → 39 credits/turn → 5 turns/min → ~7.8 cred/min
-// Inverse: 1 credit ≈ 0.128 minutes
-const CREDITS_PER_MINUTE_ESTIMATE = 7.8  // credits consumed per minute of conversation
+// Cost per turn ≈ $0.048 → 2.5× → $0.12 → 12 credits/turn ÷ 2 min/turn → ~6.0 cred/min
+// (eleven_v4_turbo TTS $0.04/1k chars; Claude Opus ~4k in / 400 out; STT ~15s)
+// Inverse: 1 credit ≈ 0.167 minutes; 1,000 credits ≈ 167 min ≈ 3 hr
+const CREDITS_PER_MINUTE_ESTIMATE = 6.0  // credits consumed per minute of conversation
 
 export function creditsToMinutes(credits: number): string {
   if (credits <= 0) return '0 min'
