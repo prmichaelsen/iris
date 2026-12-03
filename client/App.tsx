@@ -616,17 +616,24 @@ export default function App({ user, signOut }: AppProps) {
           data={displayItems}
           initialTopMostItemIndex={Math.max(displayItems.length - 1, 0)}
           atBottomStateChange={(b) => { atBottomRef.current = b; setAtBottom(b) }}
-          atBottomThreshold={200}
+          atBottomThreshold={100}
           followOutput={(isAtBottom) => (isAtBottom ? 'auto' : false)}
           components={{
             Header: () => <div style={{ height: '0.75rem' }} />,
-            Footer: () => <div style={{ height: '0.75rem' }} />,
+            // No Footer — its space lives inside the last item's paddingBottom so
+            // scrollToIndex('LAST', 'end') lands at the absolute scroll end and
+            // cannot snap the user back up.
           }}
           computeItemKey={(_index, item) => (item.type === 'turn' ? item.key : '__partial__')}
           itemContent={(_index, item) => {
+            // Extra paddingBottom on the last item replaces the removed Footer and
+            // ensures there is breathing room below the last turn without creating
+            // a gap between the scrollToIndex target and the absolute scroll end.
+            const isLast = _index === displayItems.length - 1
+            const pb = isLast ? '1.5rem' : '0.75rem'
             if (item.type === 'partial') {
               return (
-                <div style={{ paddingBottom: '0.75rem' }}>
+                <div style={{ paddingBottom: pb }}>
                   <div className="turn turn-assistant">
                     <div className="role">Iris</div>
                     <div className="text">
@@ -640,7 +647,7 @@ export default function App({ user, signOut }: AppProps) {
             }
             const turn = item.turn
             return (
-              <div style={{ paddingBottom: '0.75rem' }}>
+              <div style={{ paddingBottom: pb }}>
               <div className={`turn turn-${turn.role}`}>
                 <div className="role">
                   {turn.role === 'user' ? 'You' : 'Iris'}
