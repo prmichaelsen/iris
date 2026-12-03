@@ -1120,6 +1120,14 @@ footer {
   margin: 0.5rem 0;
 }
 
+.def-speak-hint {
+  font-size: 0.85rem;
+  color: var(--muted);
+  text-align: center;
+  margin-bottom: 0.5rem;
+  font-style: italic;
+}
+
 .def-input-area {
   display: flex;
   gap: 0.5rem;

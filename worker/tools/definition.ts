@@ -9,6 +9,45 @@ import { pickVocab, updateSm2, ensureGlossesAndDistractors, newId, type ToolCont
 
 const WIDGET_TIMEOUT_MS = 300_000
 
+// TTS for speak-mode definition drills.
+// Uses the same ElevenLabs model as the conversation; returns a data URL
+// so the client can play audio without a separate HTTP round-trip.
+const ELEVEN_API_BASE = 'https://api.elevenlabs.io/v1'
+const ELEVEN_TTS_MODEL_DEF = 'eleven_v4_turbo'
+const SPEAK_FALLBACK_VOICE = 'XB0fDUnXU5powFXDhCwa' // Iris tutor voice
+
+async function generateWordAudioDataUrl(env: Env, word: string): Promise<string | null> {
+  try {
+    const voiceId = env.ELEVENLABS_VOICE_ID || SPEAK_FALLBACK_VOICE
+    const url = `${ELEVEN_API_BASE}/text-to-speech/${voiceId}?output_format=mp3_44100_128`
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'xi-api-key': env.ELEVENLABS_API_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        text: word,
+        model_id: ELEVEN_TTS_MODEL_DEF,
+        voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+      }),
+    })
+    if (!res.ok) {
+      console.warn(`[iris] definition TTS ${res.status} for "${word}"`)
+      return null
+    }
+    const buffer = await res.arrayBuffer()
+    const bytes = new Uint8Array(buffer)
+    // Build base64 without spread operator (safe for large buffers in Workers)
+    let binary = ''
+    for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i])
+    return `data:audio/mpeg;base64,${btoa(binary)}`
+  } catch (err) {
+    console.warn(`[iris] definition TTS error for "${word}":`, err)
+    return null
+  }
+}
+
 export const definitionTool: ToolRegistration = {
   tool: {
     name: 'definition',
@@ -58,52 +97,48 @@ async function executeDefinition(
   await ensureGlossesAndDistractors(env, vocabCards, targetLang.code)
 
   const widgetId = newId()
-  const cards: DefinitionCard[] = []
-  const serverState: Array<{
-    card_id: string
-    vocab_id: number
-    word: string
-    lemma: string
-    expected_meaning: string
-  }> = []
+
+  // Build all card data first (D1 queries serialized)
+  type PreCard = {
+    card: DefinitionCard
+    state: { card_id: string; vocab_id: number; word: string; lemma: string; expected_meaning: string }
+  }
+  const preCards: PreCard[] = []
 
   for (const vc of vocabCards) {
     const cardId = newId()
-    let vocabRow = await env.DB
+    const vocabRow = await env.DB
       .prepare("SELECT id, gloss_en FROM vocab_items WHERE lemma = ? AND language = ? AND source = 'goethe' LIMIT 1")
       .bind(vc.lemma, targetLang.code)
       .first<{ id: number; gloss_en: string | null }>()
 
     if (!vocabRow?.gloss_en) continue
-    const expectedMeaning = vocabRow.gloss_en
     const word = vc.article ? `${vc.article} ${vc.lemma}` : vc.lemma
 
-    const card: DefinitionCard = {
-      card_id: cardId,
-      word,
-    }
-
-    // TTS integration (Phase 2 — optional speak param)
-    if (speak) {
-      try {
-        // TODO: Implement TTS via elevenlabs.text_to_speech()
-        // For now, just skip audio_url if speak=true
-        // card.audio_url = await generateTTS(env, word)
-        console.log(`[iris] TTS requested for "${word}" but not yet implemented`)
-      } catch (err) {
-        console.warn(`[iris] TTS failed for "${word}":`, err)
-      }
-    }
-
-    cards.push(card)
-    serverState.push({
-      card_id: cardId,
-      vocab_id: vocabRow?.id ?? -1,
-      word,
-      lemma: vc.lemma,
-      expected_meaning: expectedMeaning,
+    preCards.push({
+      card: { card_id: cardId, word },
+      state: {
+        card_id: cardId,
+        vocab_id: vocabRow.id ?? -1,
+        word,
+        lemma: vc.lemma,
+        expected_meaning: vocabRow.gloss_en,
+      },
     })
   }
+
+  // Generate TTS in parallel when speak=true; fall back gracefully on error
+  if (speak && preCards.length > 0) {
+    const audioUrls = await Promise.all(
+      preCards.map((pc) => generateWordAudioDataUrl(env, pc.card.word))
+    )
+    for (let i = 0; i < preCards.length; i++) {
+      if (audioUrls[i]) preCards[i].card.audio_url = audioUrls[i]!
+    }
+  }
+
+  const cards = preCards.map((pc) => pc.card)
+  const serverState = preCards.map((pc) => pc.state)
 
   const widget: DefinitionWidget = {
     type: 'definition',

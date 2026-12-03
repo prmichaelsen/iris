@@ -45,12 +45,19 @@ export function DefinitionActive({ widget, onSubmit }: ActiveProps) {
 
   if (!card) return null
 
+  // In speak mode the word is hidden so the user identifies it by ear.
+  // If TTS failed for a card (no audio_url), fall back to showing the word.
+  const speakMode = widget.speak && !!card.audio_url
+
   return (
     <div className="def-widget">
       <div className="def-progress">{currentIndex + 1} / {widget.cards.length}</div>
-      <div className="def-word">{card.word}</div>
+      {!speakMode && <div className="def-word">{card.word}</div>}
       {card.audio_url && (
         <audio src={card.audio_url} autoPlay controls className="def-audio" />
+      )}
+      {speakMode && (
+        <div className="def-speak-hint">Listen and type the English meaning</div>
       )}
       <div className="def-input-area">
         <input
