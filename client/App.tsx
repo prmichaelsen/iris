@@ -460,28 +460,49 @@ export default function App({ user, signOut }: AppProps) {
               }]
             })
           }
-          // Play any pending bubble audio (previous speaker's last line) then
-          // this turn's audio in one gated window so the mic stays muted
-          // across the full multi-speaker sequence.
+          // Playback gate: either the incremental streaming path or the
+          // legacy blob-play fallback (iOS Safari < 17 or any browser that
+          // couldn't decode individual mp3 chunks in pushAsync).
+          const hasStreamed = playerRef.current.hasStreamedAudio
+          // Signal no more chunks so waitForAllDone can resolve once sources
+          // finish — must happen before the await below.
+          playerRef.current.markEOS()
           const pendingBubbleAudio = pendingBubbleAudioRef.current
           pendingBubbleAudioRef.current = null
-          if (pendingBubbleAudio || audio) {
+          if (hasStreamed) {
+            // Audio is already playing incrementally (playback_state:true was
+            // sent when the first chunk arrived).  Just wait for all queued
+            // sources to finish, then close the gate.
             const ws = wsRef.current
             try {
-              ws?.send(JSON.stringify({ type: 'playback_state', playing: true }))
-              setStatus('speaking')
-              if (pendingBubbleAudio) {
-                const handle = await playBlob(pendingBubbleAudio)
-                await handle.done
-              }
-              if (audio) {
-                const handle = await playBlob(audio)
-                await handle.done
-              }
+              await playerRef.current.waitForAllDone()
             } catch {
-              // iOS may reject autoplay; ▶ button still works
+              // Stopped by barge-in — that's fine
             } finally {
               ws?.send(JSON.stringify({ type: 'playback_state', playing: false }))
+            }
+            playerRef.current.resetForNextTurn()
+          } else {
+            // Fallback: play blobs sequentially in one gated window so the
+            // mic stays muted across the full multi-speaker sequence.
+            if (pendingBubbleAudio || audio) {
+              const ws = wsRef.current
+              try {
+                ws?.send(JSON.stringify({ type: 'playback_state', playing: true }))
+                setStatus('speaking')
+                if (pendingBubbleAudio) {
+                  const handle = await playBlob(pendingBubbleAudio)
+                  await handle.done
+                }
+                if (audio) {
+                  const handle = await playBlob(audio)
+                  await handle.done
+                }
+              } catch {
+                // iOS may reject autoplay; ▶ button still works
+              } finally {
+                ws?.send(JSON.stringify({ type: 'playback_state', playing: false }))
+              }
             }
           }
           setStatus('idle')
@@ -608,7 +629,15 @@ export default function App({ user, signOut }: AppProps) {
           setStatus('idle')
         }
       } else {
-        playerRef.current.push(e.data as ArrayBuffer)
+        // Audio chunk from ElevenLabs streaming TTS.
+        // pushAsync decodes and schedules the chunk for immediate playback.
+        // Returns true only on the very first successfully-decoded chunk,
+        // which is when we open the mic-gate and update status.
+        const isFirst = await playerRef.current.pushAsync(e.data as ArrayBuffer)
+        if (isFirst) {
+          wsRef.current?.send(JSON.stringify({ type: 'playback_state', playing: true }))
+          setStatus('speaking') // in case there was no response_text (widget-only turns)
+        }
       }
     }
 

@@ -169,19 +169,163 @@ function pickMimeType(): string | null {
 }
 
 // ---- Response audio playback (mp3 chunks → AudioContext) ----
+//
+// StreamingPlayer plays audio incrementally: each arriving chunk is decoded
+// and scheduled on the AudioContext timeline so playback begins with the
+// first chunk rather than waiting for the entire turn to arrive.
+//
+// Fallback: if decodeAudioData fails on individual chunks (iOS Safari < 17
+// or any browser that cannot decode a bare mp3 fragment), push() silently
+// accumulates the bytes and the done handler plays the whole blob via
+// playBlob() as before.
+//
+// Barge-in: the streaming session registers a PlaybackHandle as
+// activePlayback so stopActivePlayback() stops all queued sources.
+//
+// Multi-speaker: nextStart persists across bubble_audio_flush events —
+// each new speaker's chunks are scheduled immediately after the previous
+// speaker's last source ends (gapless).  markEOS() must be called by the
+// done handler before waitForAllDone() can resolve.
 
 export class StreamingPlayer {
-  private chunks: Uint8Array[] = []
+  // Raw bytes for history/replay blob — cleared by takeBlob()
+  private rawChunks: Uint8Array[] = []
 
-  push(chunk: ArrayBuffer): void {
-    this.chunks.push(new Uint8Array(chunk))
+  // Incremental playback state
+  private nextStart = 0
+  private started = false
+  private activeSources: AudioBufferSourceNode[] = []
+  private pendingDecodes = 0
+  private flushWaiters: Array<() => void> = []
+  private resolveAllDone?: () => void
+  private allDonePromise?: Promise<void>
+  private eosReceived = false
+
+  // Decode chunk and schedule it on the AudioContext timeline.
+  // Returns true only on the very first successfully-scheduled chunk of a
+  // streaming session (the signal to send playback_state:true).
+  async pushAsync(chunk: ArrayBuffer): Promise<boolean> {
+    this.rawChunks.push(new Uint8Array(chunk))
+    this.pendingDecodes++
+    let isFirst = false
+    try {
+      const c = ctx()
+      if (c.state !== 'running') return false
+      const buf = await c.decodeAudioData(chunk.slice(0))
+      isFirst = this._scheduleBuffer(c, buf)
+    } catch {
+      // Chunk not independently decodable — blob fallback path
+    } finally {
+      this.pendingDecodes--
+      if (this.pendingDecodes === 0) {
+        const waiters = this.flushWaiters
+        this.flushWaiters = []
+        waiters.forEach((r) => r())
+        this._checkAllDone()
+      }
+    }
+    return isFirst
   }
 
+  private _scheduleBuffer(c: AudioContext, buf: AudioBuffer): boolean {
+    const isFirst = !this.started
+    if (!this.started) {
+      this.nextStart = c.currentTime + 0.05 // 50 ms head-start
+      this.started = true
+      this.eosReceived = false
+
+      let resolveAllDone!: () => void
+      this.allDonePromise = new Promise<void>((r) => { resolveAllDone = r })
+      this.resolveAllDone = resolveAllDone
+
+      // Register a PlaybackHandle so barge-in (stopActivePlayback) stops us
+      const player = this
+      const streamHandle: PlaybackHandle = {
+        stop() {
+          player.activeSources.forEach((s) => { try { s.stop() } catch {} })
+          player.activeSources = []
+          player.eosReceived = true
+          resolveAllDone()
+          if (activePlayback === streamHandle) activePlayback = null
+        },
+        pause() {},
+        resume() {},
+        get playing() { return activePlayback === streamHandle },
+        done: this.allDonePromise,
+      }
+      stopActivePlayback()
+      activePlayback = streamHandle
+    }
+
+    const src = c.createBufferSource()
+    src.buffer = buf
+    src.connect(c.destination)
+    src.start(this.nextStart)
+    this.nextStart += buf.duration
+    this.activeSources.push(src)
+    src.onended = () => {
+      const idx = this.activeSources.indexOf(src)
+      if (idx >= 0) this.activeSources.splice(idx, 1)
+      this._checkAllDone()
+    }
+    return isFirst
+  }
+
+  private _checkAllDone(): void {
+    if (
+      this.activeSources.length === 0 &&
+      this.pendingDecodes === 0 &&
+      this.eosReceived
+    ) {
+      this.resolveAllDone?.()
+    }
+  }
+
+  // Call when the server 'done' event arrives — no more chunks expected.
+  // Needed to prevent early resolution in multi-speaker turns where the
+  // previous speaker's sources may finish before the done event.
+  markEOS(): void {
+    this.eosReceived = true
+    this._checkAllDone()
+  }
+
+  get hasStreamedAudio(): boolean { return this.started }
+
+  // Waits for all in-flight decodes AND all scheduled sources to finish.
+  async waitForAllDone(): Promise<void> {
+    if (this.pendingDecodes > 0) {
+      await new Promise<void>((r) => this.flushWaiters.push(r))
+    }
+    if (this.allDonePromise) {
+      await this.allDonePromise
+    }
+  }
+
+  // Capture blob of received chunks (for history/replay), clears rawChunks.
+  // Does NOT reset playback state — sources may still be playing.
   takeBlob(): Blob | null {
-    if (this.chunks.length === 0) return null
-    const blob = new Blob(this.chunks as BlobPart[], { type: 'audio/mpeg' })
-    this.chunks = []
+    if (this.rawChunks.length === 0) return null
+    const blob = new Blob(this.rawChunks as BlobPart[], { type: 'audio/mpeg' })
+    this.rawChunks = []
     return blob
+  }
+
+  // Reset scheduling state for the next turn without stopping still-playing
+  // sources.  Call only after waitForAllDone() has resolved (guarantees all
+  // sources have already finished and been removed from activeSources).
+  resetForNextTurn(): void {
+    this.started = false
+    this.nextStart = 0
+    this.eosReceived = false
+    this.allDonePromise = undefined
+    this.resolveAllDone = undefined
+    // activeSources is empty at this point (waitForAllDone resolved)
+  }
+
+  // Legacy synchronous push — only accumulates bytes; no playback.
+  // Retained for call-sites that have not yet migrated to pushAsync().
+  push(chunk: ArrayBuffer): void {
+    this.rawChunks.push(new Uint8Array(chunk))
   }
 }
 

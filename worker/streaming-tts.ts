@@ -18,9 +18,12 @@
 import type { Env } from './tools'
 
 const TTS_INPUT_URL = 'https://api.elevenlabs.io/v1/text-to-speech'
-// First chunk fires after 120 chars; subsequent chunks at 160, 250, 290.
-// Keeps first-audio latency low while maintaining natural prosody on longer turns.
-const DEFAULT_CHUNK_SCHEDULE = [120, 160, 250, 290]
+// First chunk fires after 50 chars (roughly one short sentence); subsequent
+// chunks grow to let ElevenLabs generate more natural prosody on longer runs.
+// Incremental client playback means the first 50-char chunk starts playing
+// immediately while subsequent chunks are queued — so short replies are
+// audible much sooner than the old 120-char threshold.
+const DEFAULT_CHUNK_SCHEDULE = [50, 80, 120, 160]
 
 export interface StreamingTTSHandle {
   /** Send a text chunk. Fire-and-forget; safe after EOS. */
