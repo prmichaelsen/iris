@@ -1,0 +1,579 @@
+/// <reference types="@cloudflare/workers-types" />
+/**
+ * Iris billing module.
+ *
+ * Credit unit: 1 credit = $0.01 of retail price (1 dollar = 100 credits).
+ * Markup: 2.5× over upstream cost.
+ *
+ * Pack pricing:
+ *   pack_1000 — 1,000 credits  · $10
+ *   pack_2500 — 2,500 credits  · $25
+ *   pack_5000 — 5,000 credits  · $50
+ *   custom    — $5–$500 → credits = dollar_amount × 100
+ *
+ * Debit order: welcome/promo grants first (non-refundable), then
+ * purchased lots FIFO (oldest first). Purchased lots track
+ * remaining_credits for 12-month refund accounting.
+ *
+ * Balance source of truth: SUM(credits) FROM credit_ledger WHERE user_id = ?
+ */
+
+import { newId, nowSec } from './auth'
+
+// ---- Pricing constants ----
+
+const PRICE_OPUS_INPUT_PER_M   = 5.00   // USD per 1M input tokens
+const PRICE_OPUS_OUTPUT_PER_M  = 25.00  // USD per 1M output tokens
+const PRICE_STT_PER_HOUR       = 0.40   // USD/hr — scribe_v2_realtime
+const PRICE_TTS_PER_K_CHARS    = 0.30   // USD/1k chars — eleven_multilingual_v2
+const MARKUP_RATIO             = 2.5    // 2.5× upstream cost
+const CREDITS_PER_DOLLAR       = 100    // 1 credit = $0.01
+// Minimum balance before a turn is blocked (20 credits ~ half a turn)
+const PREFLIGHT_MIN_CREDITS    = 20
+// Minimum and maximum custom purchase in CENTS ($5–$500)
+export const CUSTOM_MIN_CENTS  = 500
+export const CUSTOM_MAX_CENTS  = 50_000
+
+// ---- Pack definitions ----
+
+export const PACKS = {
+  pack_1000: { credits: 1_000, amount_cents: 1_000, label: '1,000', time: '~50 min' },
+  pack_2500: { credits: 2_500, amount_cents: 2_500, label: '2,500', time: '~2 hr'  },
+  pack_5000: { credits: 5_000, amount_cents: 5_000, label: '5,000', time: '~4 hr'  },
+} as const
+export type PackId = keyof typeof PACKS
+
+// Approximate minutes per credit at current pricing (used for time estimates).
+// Cost per turn ≈ $0.156 → 2.5× → $0.39 → 39 credits/turn → 5 turns/min → ~7.8 cred/min
+// Inverse: 1 credit ≈ 0.128 minutes
+const CREDITS_PER_MINUTE_ESTIMATE = 7.8  // credits consumed per minute of conversation
+
+export function creditsToMinutes(credits: number): string {
+  if (credits <= 0) return '0 min'
+  const totalMinutes = credits / CREDITS_PER_MINUTE_ESTIMATE
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = Math.round(totalMinutes % 60)
+  if (hours === 0) return `${minutes} min`
+  if (minutes === 0) return `${hours} hr`
+  return `${hours} hr ${minutes} min`
+}
+
+/** Returns approx time string for a dollar amount in cents (e.g. $40 = 4000 credits). */
+export function centsToTimeEstimate(amountCents: number): string {
+  const credits = amountCents * (CREDITS_PER_DOLLAR / 100)
+  return creditsToMinutes(credits)
+}
+
+// ---- Turn usage type ----
+
+export interface TurnUsage {
+  claudeModel: string
+  claudeInputTokens: number
+  claudeOutputTokens: number
+  ttsChars: number
+  ttsModel?: string
+  sttSeconds: number
+  sttModel?: string
+}
+
+// ---- Env type (extends shared Env) ----
+
+export interface BillingEnv {
+  DB: D1Database
+  STRIPE_SECRET_KEY?: string       // wrangler secret put STRIPE_SECRET_KEY
+  STRIPE_WEBHOOK_SECRET?: string   // wrangler secret put STRIPE_WEBHOOK_SECRET
+}
+
+// ---- Balance ----
+
+export async function getBalance(db: D1Database, userId: string): Promise<number> {
+  const row = await db
+    .prepare('SELECT SUM(credits) AS total FROM credit_ledger WHERE user_id = ?')
+    .bind(userId)
+    .first<{ total: number | null }>()
+  return row?.total ?? 0
+}
+
+// ---- Preflight check ----
+
+export async function preflightCheck(
+  db: D1Database,
+  userId: string,
+): Promise<{ ok: boolean; balance: number }> {
+  const balance = await getBalance(db, userId)
+  return { ok: balance >= PREFLIGHT_MIN_CREDITS, balance }
+}
+
+// ---- Grant credits (idempotent) ----
+
+/**
+ * Grants credits to a user. For top-up purchases, pass stripe_payment_intent_id
+ * to enforce idempotency — a second call with the same payment_intent_id is a
+ * no-op and returns false. Returns true on first grant, false if already applied.
+ */
+export async function grantCredits(
+  db: D1Database,
+  userId: string,
+  source: string,
+  credits: number,
+  stripePaymentIntentId?: string,
+  lotId?: string,
+): Promise<boolean> {
+  if (stripePaymentIntentId) {
+    const existing = await db
+      .prepare('SELECT id FROM credit_ledger WHERE stripe_payment_intent_id = ?')
+      .bind(stripePaymentIntentId)
+      .first<{ id: string }>()
+    if (existing) return false
+  }
+
+  const isTopup = !['welcome', 'promo'].includes(source)
+  const type = isTopup ? 'topup' : 'grant'
+  const id = newId()
+  const now = nowSec()
+
+  await db
+    .prepare(
+      `INSERT INTO credit_ledger
+         (id, user_id, type, credits, source, lot_id, stripe_payment_intent_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(id, userId, type, credits, source, lotId ?? null, stripePaymentIntentId ?? null, now)
+    .run()
+
+  return true
+}
+
+// ---- Welcome grant at signup ----
+
+/**
+ * Grants 500 welcome credits to a newly-registered user.
+ * Uses INSERT OR IGNORE so calling twice is safe.
+ */
+export async function grantWelcomeCredits(db: D1Database, userId: string): Promise<void> {
+  const welcomeId = `welcome_${userId}`
+  const now = nowSec()
+  await db
+    .prepare(
+      `INSERT OR IGNORE INTO credit_ledger
+         (id, user_id, type, credits, source, created_at)
+       VALUES (?, ?, 'grant', 500, 'welcome', ?)`,
+    )
+    .bind(welcomeId, userId, now)
+    .run()
+}
+
+// ---- Debit a turn ----
+
+/**
+ * Records usage for one conversation turn, debits credits from the ledger,
+ * and best-effort reduces purchased lot remaining_credits (FIFO).
+ * Returns the number of credits charged (always >= 1).
+ */
+export async function debitTurn(
+  db: D1Database,
+  userId: string,
+  conversationId: string | undefined,
+  language: string | undefined,
+  usage: TurnUsage,
+): Promise<number> {
+  // Compute provider cost in USD
+  const claudeCost =
+    (usage.claudeInputTokens  * PRICE_OPUS_INPUT_PER_M  / 1_000_000) +
+    (usage.claudeOutputTokens * PRICE_OPUS_OUTPUT_PER_M / 1_000_000)
+  const sttCost   = (usage.sttSeconds / 3600) * PRICE_STT_PER_HOUR
+  const ttsCost   = (usage.ttsChars   / 1000) * PRICE_TTS_PER_K_CHARS
+  const totalUsd  = claudeCost + sttCost + ttsCost
+
+  // Apply markup; convert to integer credits (floor to 1)
+  const credits = Math.max(1, Math.round(totalUsd * MARKUP_RATIO * CREDITS_PER_DOLLAR))
+  const microdollars = Math.round(totalUsd * 1_000_000)
+  const now = nowSec()
+
+  const usageId  = newId()
+  const ledgerId = newId()
+
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO turn_usage
+           (id, user_id, conversation_id, language, claude_model,
+            claude_input_tokens, claude_output_tokens,
+            tts_chars, tts_model, stt_seconds, stt_model,
+            provider_cost_microdollars, credits_charged, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        usageId, userId, conversationId ?? null, language ?? null,
+        usage.claudeModel, usage.claudeInputTokens, usage.claudeOutputTokens,
+        usage.ttsChars, usage.ttsModel ?? null, usage.sttSeconds, usage.sttModel ?? null,
+        microdollars, credits, now,
+      ),
+    db
+      .prepare(
+        `INSERT INTO credit_ledger
+           (id, user_id, type, credits, source, conversation_id, created_at)
+         VALUES (?, ?, 'debit', ?, 'turn', ?, ?)`,
+      )
+      .bind(ledgerId, userId, -credits, conversationId ?? null, now),
+  ])
+
+  // Best-effort: reduce lot remaining_credits (FIFO — purchased lots only).
+  // This is for 12-month refund accounting; balance truth is the ledger SUM.
+  reduceLotBalance(db, userId, credits).catch((err) =>
+    console.warn('[iris billing] lot FIFO update failed:', err),
+  )
+
+  return credits
+}
+
+/** Reduce remaining_credits across purchased lots FIFO (oldest first). */
+async function reduceLotBalance(
+  db: D1Database,
+  userId: string,
+  creditsToDebit: number,
+): Promise<void> {
+  // First consume non-refundable balance (welcome + promo grants)
+  const nonRefundRow = await db
+    .prepare(
+      `SELECT SUM(CASE WHEN source IN ('welcome','promo') THEN credits ELSE 0 END) AS nr_total
+       FROM credit_ledger WHERE user_id = ?`,
+    )
+    .bind(userId)
+    .first<{ nr_total: number | null }>()
+  const nonRefundableTotal = nonRefundRow?.nr_total ?? 0
+
+  const lotRow = await db
+    .prepare('SELECT SUM(remaining_credits) AS lot_total FROM credit_lots WHERE user_id = ? AND refunded_at IS NULL')
+    .bind(userId)
+    .first<{ lot_total: number | null }>()
+  const lotTotal = lotRow?.lot_total ?? 0
+
+  // Approximate how much to draw from lots
+  const totalBalance = nonRefundableTotal + lotTotal
+  if (totalBalance <= 0) return
+
+  const lotFraction = lotTotal / totalBalance
+  let lotDebit = Math.round(creditsToDebit * lotFraction)
+  if (lotDebit <= 0) return
+
+  // Reduce across lots FIFO
+  const lots = await db
+    .prepare(
+      `SELECT id, remaining_credits FROM credit_lots
+       WHERE user_id = ? AND refunded_at IS NULL AND remaining_credits > 0
+       ORDER BY purchased_at ASC`,
+    )
+    .bind(userId)
+    .all<{ id: string; remaining_credits: number }>()
+
+  for (const lot of lots.results ?? []) {
+    if (lotDebit <= 0) break
+    const take = Math.min(lotDebit, lot.remaining_credits)
+    await db
+      .prepare('UPDATE credit_lots SET remaining_credits = remaining_credits - ? WHERE id = ?')
+      .bind(take, lot.id)
+      .run()
+    lotDebit -= take
+  }
+}
+
+// ---- Stripe Checkout ----
+
+/**
+ * Creates a Stripe Checkout session for a pack or custom amount.
+ *
+ * For packs: price comes from PACKS constant.
+ * For custom: amount_cents must be in [CUSTOM_MIN_CENTS, CUSTOM_MAX_CENTS].
+ *
+ * Returns the session URL to redirect the client to.
+ */
+export async function createCheckoutSession(
+  env: BillingEnv,
+  pack: PackId | 'custom',
+  userId: string,
+  amountCents: number | undefined, // required for custom
+  successUrl: string,
+  cancelUrl: string,
+): Promise<{ url: string; sessionId: string }> {
+  const key = env.STRIPE_SECRET_KEY
+  if (!key) throw new Error('STRIPE_SECRET_KEY not configured')
+
+  let unitAmount: number
+  let productName: string
+  let credits: number
+  let source: string
+
+  if (pack === 'custom') {
+    if (!amountCents || amountCents < CUSTOM_MIN_CENTS || amountCents > CUSTOM_MAX_CENTS) {
+      throw new Error(`Custom amount must be between $${CUSTOM_MIN_CENTS / 100} and $${CUSTOM_MAX_CENTS / 100}`)
+    }
+    unitAmount  = amountCents
+    credits     = amountCents * (CREDITS_PER_DOLLAR / 100)
+    productName = `${credits.toLocaleString()} iris credits`
+    source      = 'custom'
+  } else {
+    const p    = PACKS[pack]
+    unitAmount  = p.amount_cents
+    credits     = p.credits
+    productName = `${p.label} iris credits`
+    source      = pack
+  }
+
+  // Build form-encoded body for Stripe REST API
+  const body = new URLSearchParams({
+    mode:                                       'payment',
+    success_url:                                successUrl,
+    cancel_url:                                 cancelUrl,
+    'line_items[0][quantity]':                  '1',
+    'line_items[0][price_data][currency]':      'usd',
+    'line_items[0][price_data][unit_amount]':   String(unitAmount),
+    'line_items[0][price_data][product_data][name]': productName,
+    'payment_intent_data[metadata][user_id]':   userId,
+    'payment_intent_data[metadata][pack]':      source,
+    'payment_intent_data[metadata][credits]':   String(credits),
+  })
+
+  const resp = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+    method:  'POST',
+    headers: {
+      Authorization:  `Bearer ${key}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: body.toString(),
+  })
+
+  if (!resp.ok) {
+    const err = await resp.text()
+    throw new Error(`Stripe checkout session failed (${resp.status}): ${err}`)
+  }
+
+  const session = await resp.json() as { id: string; url: string }
+  return { url: session.url, sessionId: session.id }
+}
+
+// ---- Stripe Webhook ----
+
+/**
+ * Verifies a Stripe webhook signature and processes the event.
+ * Returns true if the event was handled, false if it was ignored.
+ * Throws on signature verification failure or Stripe API error.
+ */
+export async function handleStripeWebhook(
+  env: BillingEnv,
+  rawBody: string,
+  sigHeader: string,
+): Promise<boolean> {
+  const secret = env.STRIPE_WEBHOOK_SECRET
+  if (!secret) throw new Error('STRIPE_WEBHOOK_SECRET not configured')
+
+  // Verify signature (Stripe uses HMAC-SHA256 with the raw body)
+  const verified = await verifyStripeSignature(rawBody, sigHeader, secret)
+  if (!verified) throw new Error('Invalid Stripe webhook signature')
+
+  const event = JSON.parse(rawBody) as { type: string; data: { object: Record<string, unknown> } }
+
+  if (event.type !== 'payment_intent.succeeded') return false
+
+  const pi = event.data.object as {
+    id: string
+    metadata: { user_id?: string; credits?: string; pack?: string }
+    amount: number
+  }
+
+  const userId  = pi.metadata.user_id
+  const credits = parseInt(pi.metadata.credits ?? '0', 10)
+  const source  = pi.metadata.pack ?? 'custom'
+
+  if (!userId || !credits) {
+    console.warn('[iris billing] webhook: missing user_id or credits in metadata', pi.id)
+    return false
+  }
+
+  // Insert purchased lot (UNIQUE on stripe_payment_intent_id — idempotent)
+  const lotId = newId()
+  const now   = nowSec()
+  try {
+    await env.DB
+      .prepare(
+        `INSERT OR IGNORE INTO credit_lots
+           (id, user_id, source, stripe_payment_intent_id, amount_credits, remaining_credits,
+            purchased_at, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(lotId, userId, source, pi.id, credits, credits, now, now)
+      .run()
+  } catch {
+    // If lot already exists (duplicate webhook), it's a no-op via OR IGNORE
+  }
+
+  // Retrieve the actual lot id (may already exist on duplicate webhook)
+  const existingLot = await env.DB
+    .prepare('SELECT id FROM credit_lots WHERE stripe_payment_intent_id = ?')
+    .bind(pi.id)
+    .first<{ id: string }>()
+
+  const resolvedLotId = existingLot?.id ?? lotId
+
+  // Grant credits (idempotent via unique index on stripe_payment_intent_id)
+  await grantCredits(env.DB, userId, source, credits, pi.id, resolvedLotId)
+
+  return true
+}
+
+// ---- Stripe signature verification ----
+
+async function verifyStripeSignature(
+  payload: string,
+  header: string,
+  secret: string,
+): Promise<boolean> {
+  try {
+    // Parse t= and v1= from the Stripe-Signature header
+    const parts = Object.fromEntries(
+      header.split(',').map((p) => {
+        const [k, ...v] = p.split('=')
+        return [k.trim(), v.join('=')]
+      }),
+    )
+    const timestamp  = parts['t']
+    const v1Received = parts['v1']
+    if (!timestamp || !v1Received) return false
+
+    const signed = `${timestamp}.${payload}`
+    const key    = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign'],
+    )
+    const sigBuf  = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(signed))
+    const sigHex  = Array.from(new Uint8Array(sigBuf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+    return sigHex === v1Received
+  } catch {
+    return false
+  }
+}
+
+// ---- Billing page data ----
+
+export interface BillingActivity {
+  id: string
+  type: 'grant' | 'topup' | 'debit' | 'refund'
+  credits: number
+  source: string
+  conversation_id: string | null
+  created_at: number
+}
+
+export interface MonthUsage {
+  tts_credits:      number
+  claude_credits:   number
+  stt_credits:      number
+  total_credits:    number
+}
+
+export interface BillingPageData {
+  balance:        number
+  approx_minutes: string
+  month_usage:    MonthUsage
+  activity:       BillingActivity[]
+  page:           number
+  has_more:       boolean
+}
+
+/** Trailing average cost per turn over the last 30 days (for time estimate). */
+async function trailingCostPerTurn(db: D1Database, userId: string): Promise<number> {
+  const cutoff = nowSec() - 30 * 86400
+  const row = await db
+    .prepare(
+      `SELECT AVG(credits_charged) AS avg_credits
+       FROM turn_usage WHERE user_id = ? AND created_at >= ?`,
+    )
+    .bind(userId, cutoff)
+    .first<{ avg_credits: number | null }>()
+  return row?.avg_credits ?? 39 // fallback: design estimate
+}
+
+export async function getBillingPageData(
+  db: D1Database,
+  userId: string,
+  page = 1,
+): Promise<BillingPageData> {
+  const limit  = 20
+  const offset = (page - 1) * limit
+
+  const [balance, avgCreditsPerTurn, usageRow, activityRows] = await Promise.all([
+    getBalance(db, userId),
+    trailingCostPerTurn(db, userId),
+    // This month usage split from turn_usage
+    (async () => {
+      const start = getMonthStart()
+      const r = await db
+        .prepare(
+          `SELECT
+             SUM(tts_chars   * ? / 1000.0 * ? * ?) AS tts_credits,
+             SUM((claude_input_tokens  * ? + claude_output_tokens * ?) / 1000000.0 * ? * ?) AS claude_credits,
+             SUM(stt_seconds / 3600.0  * ? * ? * ?)  AS stt_credits
+           FROM turn_usage WHERE user_id = ? AND created_at >= ?`,
+        )
+        .bind(
+          PRICE_TTS_PER_K_CHARS, MARKUP_RATIO, CREDITS_PER_DOLLAR,
+          PRICE_OPUS_INPUT_PER_M, PRICE_OPUS_OUTPUT_PER_M, MARKUP_RATIO, CREDITS_PER_DOLLAR,
+          PRICE_STT_PER_HOUR, MARKUP_RATIO, CREDITS_PER_DOLLAR,
+          userId, start,
+        )
+        .first<{ tts_credits: number | null; claude_credits: number | null; stt_credits: number | null }>()
+      return {
+        tts_credits:    Math.round(r?.tts_credits    ?? 0),
+        claude_credits: Math.round(r?.claude_credits ?? 0),
+        stt_credits:    Math.round(r?.stt_credits    ?? 0),
+      }
+    })(),
+    // Activity feed (paged)
+    db
+      .prepare(
+        `SELECT id, type, credits, source, conversation_id, created_at
+         FROM credit_ledger WHERE user_id = ?
+         ORDER BY created_at DESC LIMIT ? OFFSET ?`,
+      )
+      .bind(userId, limit + 1, offset)
+      .all<BillingActivity>(),
+  ])
+
+  const rows    = activityRows.results ?? []
+  const hasMore = rows.length > limit
+  const activity = rows.slice(0, limit)
+
+  const turnsPerMin = 1 / avgCreditsPerTurn * CREDITS_PER_MINUTE_ESTIMATE
+  const approxMinutes = creditsToMinutes(balance)
+
+  return {
+    balance,
+    approx_minutes: `About ${approxMinutes} of conversation`,
+    month_usage: {
+      ...usageRow,
+      total_credits: usageRow.tts_credits + usageRow.claude_credits + usageRow.stt_credits,
+    },
+    activity,
+    page,
+    has_more: hasMore,
+  }
+}
+
+function getMonthStart(): number {
+  const d = new Date()
+  d.setUTCDate(1)
+  d.setUTCHours(0, 0, 0, 0)
+  return Math.floor(d.getTime() / 1000)
+}
+
+// ---- Out-of-credits friendly messages ----
+
+export const OUT_OF_CREDITS_MSG = {
+  en: "You've run out of credits. Visit Billing to top up.",
+  de: 'Dir sind die Credits ausgegangen. Gehe zu Abrechnung, um aufzuladen.',
+}

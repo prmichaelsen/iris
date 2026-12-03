@@ -10,6 +10,8 @@ export interface Env {
   ANTHROPIC_API_KEY: string
   ELEVENLABS_API_KEY: string
   ELEVENLABS_VOICE_ID?: string
+  STRIPE_SECRET_KEY?: string
+  STRIPE_WEBHOOK_SECRET?: string
   ASSETS: { fetch: (req: Request) => Promise<Response> }
   DB: D1Database
 }

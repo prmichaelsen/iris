@@ -33,6 +33,18 @@ import { updateSessionCharacterState } from './session-state'
 import { buildSystemPrompt as injectorsBuildSystemPrompt } from './prompt-injectors'
 import { lookupWord } from './word-lookup'
 import { openRealtimeSTT, type RealtimeSTTHandle } from './realtime-stt'
+import {
+  preflightCheck,
+  debitTurn,
+  grantWelcomeCredits,
+  createCheckoutSession,
+  handleStripeWebhook,
+  getBillingPageData,
+  CUSTOM_MIN_CENTS,
+  CUSTOM_MAX_CENTS,
+  PACKS,
+  type PackId,
+} from './billing'
 
 const ELEVEN_API = 'https://api.elevenlabs.io/v1'
 const MODEL = 'claude-opus-4-7'
@@ -227,6 +239,19 @@ export default {
       return handleGetQuiz(request, env, quizDetailMatch[1])
     }
 
+    if (url.pathname === '/api/billing' && request.method === 'GET') {
+      return handleBilling(request, env)
+    }
+    if (url.pathname === '/api/billing/activity' && request.method === 'GET') {
+      return handleBillingActivity(request, env)
+    }
+    if (url.pathname === '/api/billing/checkout' && request.method === 'POST') {
+      return handleBillingCheckout(request, env)
+    }
+    if (url.pathname === '/api/billing/webhook' && request.method === 'POST') {
+      return handleBillingWebhook(request, env)
+    }
+
     if (url.pathname === '/healthz') {
       return Response.json({ ok: true })
     }
@@ -267,6 +292,10 @@ async function handleSignup(request: Request, env: Env): Promise<Response> {
     .bind(userId, email, passwordHash, nowSec())
     .run()
   const token = await createSession(env.DB, userId)
+  // Grant 500 welcome credits for new users (non-blocking — failure is non-fatal)
+  grantWelcomeCredits(env.DB, userId).catch((err) =>
+    console.warn('[iris] welcome credits grant failed for new user:', err),
+  )
   return new Response(JSON.stringify({ user: { id: userId, email, targetLang: null } }), {
     status: 201,
     headers: {
@@ -472,6 +501,85 @@ async function handleGetQuiz(
   return Response.json({ attempt, answers: answers.results ?? [] })
 }
 
+// ---- Billing routes ----
+
+async function handleBilling(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+  const url = new URL(request.url)
+  const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10))
+  const data = await getBillingPageData(env.DB, session.user.id, page)
+  return Response.json(data)
+}
+
+async function handleBillingActivity(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+  const url = new URL(request.url)
+  const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10))
+  const data = await getBillingPageData(env.DB, session.user.id, page)
+  return Response.json({ activity: data.activity, page: data.page, has_more: data.has_more })
+}
+
+async function handleBillingCheckout(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  if (!env.STRIPE_SECRET_KEY) return jsonError('Billing not configured', 503)
+
+  let body: { pack?: unknown; amount?: unknown }
+  try { body = await request.json() } catch { return jsonError('Invalid JSON', 400) }
+
+  const origin = new URL(request.url).origin
+  const successUrl = `${origin}/billing?success=1`
+  const cancelUrl  = `${origin}/billing?cancel=1`
+
+  let pack: PackId | 'custom'
+  let amountCents: number | undefined
+
+  if (body.pack === 'custom') {
+    pack = 'custom'
+    const dollars = typeof body.amount === 'number' ? body.amount : parseFloat(String(body.amount ?? ''))
+    if (isNaN(dollars)) return jsonError('amount must be a number', 400)
+    amountCents = Math.round(dollars * 100)
+    if (amountCents < CUSTOM_MIN_CENTS || amountCents > CUSTOM_MAX_CENTS) {
+      return jsonError(`amount must be between $${CUSTOM_MIN_CENTS / 100} and $${CUSTOM_MAX_CENTS / 100}`, 400)
+    }
+  } else if (typeof body.pack === 'string' && body.pack in PACKS) {
+    pack = body.pack as PackId
+  } else {
+    return jsonError('pack must be one of: pack_1000, pack_2500, pack_5000, custom', 400)
+  }
+
+  try {
+    const { url: checkoutUrl } = await createCheckoutSession(
+      env, pack, session.user.id, amountCents, successUrl, cancelUrl,
+    )
+    return Response.json({ url: checkoutUrl })
+  } catch (err) {
+    console.error('[iris] billing checkout error:', err)
+    return jsonError('Failed to create checkout session', 502)
+  }
+}
+
+async function handleBillingWebhook(request: Request, env: Env): Promise<Response> {
+  if (!env.STRIPE_WEBHOOK_SECRET) return jsonError('Webhook not configured', 503)
+
+  const sig = request.headers.get('stripe-signature')
+  if (!sig) return jsonError('Missing stripe-signature', 400)
+
+  const rawBody = await request.text()
+  try {
+    await handleStripeWebhook(env, rawBody, sig)
+    return Response.json({ received: true })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    console.error('[iris] webhook error:', msg)
+    if (msg.includes('signature')) return new Response('Webhook signature invalid', { status: 400 })
+    return new Response('Webhook processing error', { status: 500 })
+  }
+}
+
 async function handleWebSocket(request: Request, env: Env): Promise<Response> {
   if (request.headers.get('Upgrade') !== 'websocket') {
     return new Response('Expected WebSocket', { status: 426 })
@@ -608,11 +716,22 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
   // Used by both PTT (after Scribe transcribes the held blob) and live mode
   // (on each committed_transcript from Scribe v2 Realtime).
   const runTurn = async (transcript: string): Promise<void> => {
+    // Billing preflight — block the turn if the user has insufficient credits
+    const preflight = await preflightCheck(env.DB, userId)
+    if (!preflight.ok) {
+      send({ type: 'billing_blocked', balance: preflight.balance })
+      send({ type: 'done' })
+      return
+    }
+
     send({ type: 'transcript', text: transcript })
     history.push({ role: 'user', content: transcript })
     await persistMessage(env.DB, conversationId, 'user', transcript, 'user')
 
     recordUserResponse(conversationId)
+    // Track token usage across all Claude iterations for end-of-turn billing
+    let turnInputTokens  = 0
+    let turnOutputTokens = 0
 
     if (characterUsesTimer(activeCharacterId)) {
       send({ type: 'timer_stop' })
@@ -646,6 +765,10 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       })
 
       const finalMessage = await stream.finalMessage()
+
+      // Accumulate token usage for end-of-turn debit
+      turnInputTokens  += finalMessage.usage?.input_tokens  ?? 0
+      turnOutputTokens += finalMessage.usage?.output_tokens ?? 0
 
       const textBlocks = finalMessage.content
         .filter((b): b is Anthropic.TextBlock => b.type === 'text')
@@ -748,6 +871,20 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         send({ type: 'error', message: friendlyMessage(kind, 'tts') })
       }
     }
+
+    // Debit credits for this turn (non-blocking — billing failure doesn't
+    // interrupt the conversation; a warning is logged server-side).
+    // STT seconds estimated from transcript word count at ~150 wpm.
+    const sttSecondsEst = (transcript.trim().split(/\s+/).length / 150) * 60
+    debitTurn(env.DB, userId, conversationId, targetLang?.code, {
+      claudeModel:        MODEL,
+      claudeInputTokens:  turnInputTokens,
+      claudeOutputTokens: turnOutputTokens,
+      ttsChars:           fullAssistantText.length,
+      ttsModel:           'eleven_multilingual_v2',
+      sttSeconds:         sttSecondsEst,
+      sttModel:           'scribe_v2_realtime',
+    }).catch((err) => console.warn('[iris] billing debit failed:', err))
 
     if (characterUsesTimer(activeCharacterId)) {
       send({ type: 'timer_start' })
