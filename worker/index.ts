@@ -209,7 +209,7 @@ async function pickVocab(
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
 
     if (url.pathname === '/api/voice') {
@@ -217,7 +217,7 @@ export default {
     }
 
     if (url.pathname === '/api/auth/signup' && request.method === 'POST') {
-      return handleSignup(request, env)
+      return handleSignup(request, env, ctx)
     }
     if (url.pathname === '/api/auth/login' && request.method === 'POST') {
       return handleLogin(request, env)
@@ -269,7 +269,7 @@ interface AuthBody {
   password?: unknown
 }
 
-async function handleSignup(request: Request, env: Env): Promise<Response> {
+async function handleSignup(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   let body: AuthBody
   try {
     body = await request.json()
@@ -294,9 +294,13 @@ async function handleSignup(request: Request, env: Env): Promise<Response> {
     .bind(userId, email, passwordHash, nowSec())
     .run()
   const token = await createSession(env.DB, userId)
-  // Grant 500 welcome credits for new users (non-blocking — failure is non-fatal)
-  grantWelcomeCredits(env.DB, userId).catch((err) =>
-    console.warn('[iris] welcome credits grant failed for new user:', err),
+  // Grant 1,000 welcome credits for new users. Use ctx.waitUntil so the D1
+  // write completes even after the response is sent — without it, Cloudflare
+  // Workers may terminate the isolate before the async I/O finishes.
+  ctx.waitUntil(
+    grantWelcomeCredits(env.DB, userId).catch((err) =>
+      console.warn('[iris] welcome credits grant failed for new user:', err),
+    ),
   )
   return new Response(JSON.stringify({ user: { id: userId, email, targetLang: null } }), {
     status: 201,
