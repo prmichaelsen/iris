@@ -4837,6 +4837,8 @@ footer {
   text-decoration-color: #6b645a;
   text-underline-offset: 4px;
   cursor: pointer;
+  align-self: flex-start;  /* prevent button from stretching in flex-column containers */
+  text-align: left;
 }
 
 /* Exact-time popover */

@@ -143,15 +143,22 @@ function entrySub(row: BillingActivity): string | null {
     const dollars = (Math.abs(row.credits) / 100).toFixed(2)
     return `$${dollars} returned to card`
   }
-  if (row.type === 'topup' && row.source === 'stripe') {
-    const dollars = (row.credits / 100).toFixed(2)
-    return `$${dollars} · custom amount`
+  // Paid top-ups: show dollar amount + pack label (exclude comp/auto_comp)
+  if (row.type === 'topup' && !['comp', 'auto_comp'].includes(row.source)) {
+    const dollars = (Math.abs(row.credits) / 100).toFixed(2)
+    if (row.source === 'pack_1000') return `$${dollars} · 1,000-credit pack`
+    if (row.source === 'pack_2500') return `$${dollars} · 2,500-credit pack`
+    if (row.source === 'pack_5000') return `$${dollars} · 5,000-credit pack`
+    return `$${dollars} · custom amount`  // source === 'custom' or legacy 'stripe'
   }
   return null
 }
 
 function fmtCredits(c: number): string {
-  return (c > 0 ? '+' : '') + Math.abs(c).toLocaleString()
+  const abs = Math.round(Math.abs(c)).toLocaleString()
+  if (c > 0) return '+' + abs
+  if (c < 0) return '−' + abs  // true minus −
+  return '0'
 }
 
 // ---- Popover (exact time) ----
@@ -291,8 +298,11 @@ function TopupRow({ row }: TopupRowProps) {
           {label}
           {tag && <span className="billing-topup-tag">{tag}</span>}
         </span>
-        {sub && <span className="billing-topup-sub">{sub} · <TimeChip ts={row.created_at} /></span>}
-        {!sub && <TimeChip ts={row.created_at} />}
+        <span className="billing-topup-sub">
+          {sub
+            ? <>{sub} · <TimeChip ts={row.created_at} /></>
+            : <TimeChip ts={row.created_at} />}
+        </span>
       </div>
       <span className={`billing-topup-amt${positive ? ' billing-topup-amt-plus' : ''}`}>
         {fmtCredits(row.credits)}
