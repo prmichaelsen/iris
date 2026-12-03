@@ -234,4 +234,34 @@ ${wordList}`,
   console.log(`[iris] cached glosses + distractors for ${needsGloss.length} words`)
 }
 
+/**
+ * Idempotently ensures that user_progress and user_points rows exist for
+ * the given user. Must be called before any INSERT into a table whose
+ * FOREIGN KEY points at user_progress (user_quests, user_badges,
+ * user_points, user_regions, user_character_relationships,
+ * character_interactions, user_pen_pals, pen_pal_letters,
+ * user_collectibles, user_fotos, user_fairy_tales, vocab_mastery,
+ * point_transactions).
+ *
+ * Safe to call multiple times — INSERT OR IGNORE is a no-op when the row
+ * already exists.
+ */
+export async function ensureUserProgress(db: D1Database, userId: string): Promise<void> {
+  await db
+    .prepare(
+      `INSERT OR IGNORE INTO user_progress (user_id, level, xp_current, xp_to_next_level)
+       VALUES (?, 1, 0, 100)`,
+    )
+    .bind(userId)
+    .run()
+
+  await db
+    .prepare(
+      `INSERT OR IGNORE INTO user_points (user_id, total_earned, current_balance)
+       VALUES (?, 0, 0)`,
+    )
+    .bind(userId)
+    .run()
+}
+
 export { newId, nowSec }

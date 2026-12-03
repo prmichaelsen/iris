@@ -1,6 +1,7 @@
 /// MCP tool for consolidated region management
 import Anthropic from '@anthropic-ai/sdk'
 import type { ToolContext, ToolRegistration } from './shared'
+import { ensureUserProgress } from './shared'
 import { updateSessionCharacterState } from '../session-state'
 
 // Valid region IDs from seed data
@@ -103,11 +104,11 @@ export const regionsTool: ToolRegistration = {
           })
       }
     } catch (error) {
+      console.error('[regions] tool error:', error instanceof Error ? error.message : error)
       return JSON.stringify({
         error: {
           code: 'INTERNAL_ERROR',
-          message: 'Failed to execute regions tool',
-          details: { error: error instanceof Error ? error.message : String(error) },
+          message: 'Region action failed. Please try again.',
         },
       })
     }

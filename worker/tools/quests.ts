@@ -1,7 +1,7 @@
 /// MCP tool for consolidated quest management
 import Anthropic from '@anthropic-ai/sdk'
 import type { ToolContext, ToolRegistration } from './shared'
-import { newId, nowSec } from './shared'
+import { newId, nowSec, ensureUserProgress } from './shared'
 import { calculateRelationshipDelta } from '../relationship'
 import { gradeConversation, type GradingWeights } from '../grading'
 import { getCharacter } from '../characters'
@@ -125,11 +125,12 @@ export const questsTool: ToolRegistration = {
           })
       }
     } catch (error) {
+      // Log full error server-side; never expose raw DB / stack to the model.
+      console.error('[quests] tool error:', error instanceof Error ? error.message : error)
       return JSON.stringify({
         error: {
           code: 'INTERNAL_ERROR',
-          message: 'Failed to execute quests tool',
-          details: { error: error instanceof Error ? error.message : String(error) },
+          message: 'Quest action failed. Please try again.',
         },
       })
     }
@@ -340,6 +341,11 @@ async function listQuests(ctx: ToolContext, regionId?: RegionId): Promise<string
 async function activateQuest(ctx: ToolContext, questId: string): Promise<string> {
   const { env, userId, send } = ctx
 
+  // Ensure user_progress (and user_points) rows exist before any gamification
+  // writes. All gamification tables carry FOREIGN KEY (user_id) REFERENCES
+  // user_progress(user_id) — without this row every INSERT fails.
+  await ensureUserProgress(env.DB, userId)
+
   const { questRow, character } = await resolveQuestAndCharacter(ctx, questId)
 
   if (!character) {
@@ -464,6 +470,8 @@ Sag Hallo!`
 
 async function completeQuest(ctx: ToolContext, questId: string): Promise<string> {
   const { env, userId, send, conversationHistory } = ctx
+
+  await ensureUserProgress(env.DB, userId)
 
   const { questRow, character } = await resolveQuestAndCharacter(ctx, questId)
 
