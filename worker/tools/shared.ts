@@ -43,6 +43,24 @@ export interface ToolContext {
   turnWidgetBlocks: WidgetContentBlock[]
   pendingWidget: PendingWidget
   conversationHistory?: Anthropic.MessageParam[]
+  /**
+   * Mutable bag shared across all tool calls in a turn. Tracks the D1
+   * message ID of the in-flight widget stub written by persistEarlyWidget
+   * so the same row can be updated (not duplicated) on quiz completion.
+   */
+  earlyWidgetMessage: { id: string | null }
+  /**
+   * Write a preliminary widget block to D1 immediately (before awaiting
+   * the user's quiz response), so the quiz card survives page reload.
+   * Sets earlyWidgetMessage.id on success.
+   */
+  persistEarlyWidget: (block: WidgetContentBlock) => Promise<void>
+  /**
+   * Replace the stub row's content with the completed block.
+   * No-op if earlyWidgetMessage.id is null (early persist failed).
+   * Clears earlyWidgetMessage.id on success.
+   */
+  updateEarlyWidget: (block: WidgetContentBlock) => Promise<void>
 }
 
 export interface ToolRegistration {

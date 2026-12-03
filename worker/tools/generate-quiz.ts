@@ -18,6 +18,7 @@ import type {
   GeneratedQuizItemResult,
   GeneratedQuizResponse,
   GeneratedQuizResult,
+  WidgetContentBlock,
 } from '../../shared/types/widgets'
 import { lookupWord } from '../word-lookup'
 import { updateSm2, newId, nowSec, type ToolContext, type ToolRegistration } from './shared'
@@ -177,6 +178,20 @@ async function executeGenerateQuiz(
   const startedAt = nowSec()
   send({ type: 'widget', widget })
 
+  // Early-persist the widget as a stub row in D1 so the quiz card survives
+  // page reload while the quiz is still in progress. The row is updated
+  // (not duplicated) when the quiz completes or is cancelled.
+  const stubBlock: WidgetContentBlock = {
+    type: 'widget',
+    widget_type: 'generated-quiz',
+    widget_id: widgetId,
+    payload: widget,
+    response: null,
+    result: null,
+    status: 'active',
+  }
+  await ctx.persistEarlyWidget(stubBlock)
+
   let answers: GeneratedQuizItemAnswer[]
   try {
     answers = await new Promise<GeneratedQuizItemAnswer[]>((resolve, reject) => {
@@ -192,6 +207,18 @@ async function executeGenerateQuiz(
     })
   } catch (reason) {
     ctx.pendingWidget.widgetId = null
+    // Update the stub to 'cancelled' so a future reload shows the card
+    // in a terminal state rather than "Start quiz".
+    const cancelledBlock: WidgetContentBlock = {
+      type: 'widget',
+      widget_type: 'generated-quiz',
+      widget_id: widgetId,
+      payload: widget,
+      response: null,
+      result: null,
+      status: 'cancelled',
+    }
+    await ctx.updateEarlyWidget(cancelledBlock).catch(() => {})
     return typeof reason === 'string' ? reason : 'Widget cancelled'
   }
 
@@ -239,7 +266,7 @@ async function executeGenerateQuiz(
     widget_id: widgetId,
     answers,
   }
-  ctx.turnWidgetBlocks.push({
+  const completedBlock: WidgetContentBlock = {
     type: 'widget',
     widget_type: 'generated-quiz',
     widget_id: widgetId,
@@ -247,7 +274,15 @@ async function executeGenerateQuiz(
     response,
     result,
     status: 'completed',
-  })
+  }
+  // Update the early-persisted stub with the final completed block.
+  // If early persist failed (earlyWidgetMessage.id is null), fall back
+  // to the standard turnWidgetBlocks path so the widget is not lost.
+  if (ctx.earlyWidgetMessage.id) {
+    await ctx.updateEarlyWidget(completedBlock)
+  } else {
+    ctx.turnWidgetBlocks.push(completedBlock)
+  }
 
   ctx.pendingWidget.widgetId = null
 

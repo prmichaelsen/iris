@@ -1378,6 +1378,30 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
     correctMap: Map<string, { correct_index: number; correct_answer: string; word: string }>
   } = { widgetId: null, resolve: null, reject: null, timer: null, correctMap: new Map() }
 
+  // Early-persist widget tracking — allows generate_quiz to save a stub row
+  // immediately when the widget is sent, so the chat entry survives page reload
+  // while the quiz is still in progress.
+  const earlyWidgetMessage = { id: null as string | null }
+
+  const persistEarlyWidget = async (block: WidgetContentBlock): Promise<void> => {
+    try {
+      earlyWidgetMessage.id = await persistMessage(env.DB, conversationId, 'assistant', [block], activeCharacterId)
+    } catch (err) {
+      console.warn('[iris] early widget persist failed:', err)
+      earlyWidgetMessage.id = null
+    }
+  }
+
+  const updateEarlyWidget = async (block: WidgetContentBlock): Promise<void> => {
+    if (!earlyWidgetMessage.id) return
+    try {
+      await updateMessage(env.DB, earlyWidgetMessage.id, [block])
+      earlyWidgetMessage.id = null
+    } catch (err) {
+      console.warn('[iris] early widget update failed:', err)
+    }
+  }
+
   // Load history from D1 (cap at most recent 100 turns to keep context manageable)
   const HISTORY_CAP = 100
   const fullHistory: Anthropic.MessageParam[] = await loadHistory(env.DB, conversationId)
@@ -1624,7 +1648,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         const result = await executeToolCall(
           block.name,
           block.input as Record<string, unknown>,
-          { env, userId, server, send: interceptSend, targetLang, turnWidgetBlocks, pendingWidget, conversationHistory: history },
+          { env, userId, server, send: interceptSend, targetLang, turnWidgetBlocks, pendingWidget, earlyWidgetMessage, persistEarlyWidget, updateEarlyWidget, conversationHistory: history },
         )
         // Emit and persist a user-visible tool badge if applicable.
         const badge = makeBadge(block.name, block.input as Record<string, unknown>, result)
@@ -2094,7 +2118,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
               const result = await executeToolCall(
                 block.name,
                 block.input as Record<string, unknown>,
-                { env, userId, server, send, targetLang, turnWidgetBlocks, pendingWidget, conversationHistory: history },
+                { env, userId, server, send, targetLang, turnWidgetBlocks, pendingWidget, earlyWidgetMessage, persistEarlyWidget, updateEarlyWidget, conversationHistory: history },
               )
               toolResults.push({ type: 'tool_result', tool_use_id: block.id, content: result })
             }
@@ -2999,6 +3023,15 @@ async function persistMessage(
     db.prepare('UPDATE conversations SET updated_at = ? WHERE id = ?').bind(t, conversationId),
   ])
   return id
+}
+
+async function updateMessage(
+  db: D1Database,
+  messageId: string,
+  content: string | ContentBlock[],
+): Promise<void> {
+  const serialized = typeof content === 'string' ? content : JSON.stringify(content)
+  await db.prepare('UPDATE messages SET content = ? WHERE id = ?').bind(serialized, messageId).run()
 }
 
 // ---- Progress routes ----
