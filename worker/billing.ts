@@ -322,6 +322,8 @@ export async function createCheckoutSession(
   }
 
   // Build form-encoded body for Stripe REST API
+  // metadata goes on both the session AND the payment_intent so both
+  // checkout.session.completed and payment_intent.succeeded carry it.
   const body = new URLSearchParams({
     mode:                                       'payment',
     success_url:                                successUrl,
@@ -330,6 +332,11 @@ export async function createCheckoutSession(
     'line_items[0][price_data][currency]':      'usd',
     'line_items[0][price_data][unit_amount]':   String(unitAmount),
     'line_items[0][price_data][product_data][name]': productName,
+    // Session-level metadata (for checkout.session.completed)
+    'metadata[user_id]':                        userId,
+    'metadata[pack]':                           source,
+    'metadata[credits]':                        String(credits),
+    // PI-level metadata (for payment_intent.succeeded)
     'payment_intent_data[metadata][user_id]':   userId,
     'payment_intent_data[metadata][pack]':      source,
     'payment_intent_data[metadata][credits]':   String(credits),
@@ -374,55 +381,144 @@ export async function handleStripeWebhook(
 
   const event = JSON.parse(rawBody) as { type: string; data: { object: Record<string, unknown> } }
 
-  if (event.type !== 'payment_intent.succeeded') return false
+  if (event.type === 'checkout.session.completed') {
+    // Primary handler: fires when user completes Stripe Checkout.
+    // payment_status must be 'paid' — async methods (bank transfers) may
+    // fire 'unpaid' first; credit grant happens when payment_intent.succeeded
+    // fires for those cases.
+    const session = event.data.object as {
+      id: string
+      payment_intent: string | null
+      payment_status: string
+      metadata: { user_id?: string; credits?: string; pack?: string }
+    }
+    if (session.payment_status !== 'paid') return false
 
-  const pi = event.data.object as {
-    id: string
-    metadata: { user_id?: string; credits?: string; pack?: string }
-    amount: number
+    const userId  = session.metadata.user_id
+    const credits = parseInt(session.metadata.credits ?? '0', 10)
+    const source  = session.metadata.pack ?? 'custom'
+    const piId    = session.payment_intent
+
+    if (!userId || !credits || !piId) {
+      console.warn('[iris billing] checkout.session.completed: missing fields', session.id)
+      return false
+    }
+    return grantPurchase(env.DB, piId, userId, source, credits)
   }
 
-  const userId  = pi.metadata.user_id
-  const credits = parseInt(pi.metadata.credits ?? '0', 10)
-  const source  = pi.metadata.pack ?? 'custom'
+  if (event.type === 'payment_intent.succeeded') {
+    // Fallback / async-payment handler. For card payments this fires
+    // milliseconds after checkout.session.completed — grantPurchase is
+    // idempotent so a double-fire is a safe no-op.
+    const pi = event.data.object as {
+      id: string
+      metadata: { user_id?: string; credits?: string; pack?: string }
+    }
+    const userId  = pi.metadata.user_id
+    const credits = parseInt(pi.metadata.credits ?? '0', 10)
+    const source  = pi.metadata.pack ?? 'custom'
 
-  if (!userId || !credits) {
-    console.warn('[iris billing] webhook: missing user_id or credits in metadata', pi.id)
-    return false
+    if (!userId || !credits) {
+      console.warn('[iris billing] payment_intent.succeeded: missing metadata', pi.id)
+      return false
+    }
+    return grantPurchase(env.DB, pi.id, userId, source, credits)
   }
 
-  // Insert purchased lot (UNIQUE on stripe_payment_intent_id — idempotent)
+  if (event.type === 'charge.refunded') {
+    // Refund handler: mark lots as refunded so the 12-month refund
+    // accounting reflects the return. Debit any remaining unspent lot
+    // credits from the ledger.
+    const charge = event.data.object as {
+      id: string
+      payment_intent: string | null
+      amount_refunded: number
+      refunded: boolean
+    }
+    if (!charge.payment_intent) return false
+    await processRefund(env.DB, charge.payment_intent, charge.amount_refunded)
+    return true
+  }
+
+  return false
+}
+
+/** Idempotently grant purchased credits + insert lot. Returns true on first grant. */
+async function grantPurchase(
+  db: D1Database,
+  piId: string,
+  userId: string,
+  source: string,
+  credits: number,
+): Promise<boolean> {
   const lotId = newId()
   const now   = nowSec()
-  try {
-    await env.DB
-      .prepare(
-        `INSERT OR IGNORE INTO credit_lots
-           (id, user_id, source, stripe_payment_intent_id, amount_credits, remaining_credits,
-            purchased_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(lotId, userId, source, pi.id, credits, credits, now, now)
-      .run()
-  } catch {
-    // If lot already exists (duplicate webhook), it's a no-op via OR IGNORE
-  }
 
-  // Retrieve the actual lot id (may already exist on duplicate webhook)
-  const existingLot = await env.DB
+  // Insert lot (idempotent via UNIQUE stripe_payment_intent_id)
+  await db
+    .prepare(
+      `INSERT OR IGNORE INTO credit_lots
+         (id, user_id, source, stripe_payment_intent_id, amount_credits, remaining_credits,
+          purchased_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(lotId, userId, source, piId, credits, credits, now, now)
+    .run()
+
+  // Resolve actual lot id (may already exist on duplicate webhook)
+  const existing = await db
     .prepare('SELECT id FROM credit_lots WHERE stripe_payment_intent_id = ?')
-    .bind(pi.id)
+    .bind(piId)
     .first<{ id: string }>()
-
-  const resolvedLotId = existingLot?.id ?? lotId
+  const resolvedLotId = existing?.id ?? lotId
 
   // Grant credits (idempotent via unique index on stripe_payment_intent_id)
-  await grantCredits(env.DB, userId, source, credits, pi.id, resolvedLotId)
+  return grantCredits(db, userId, source, credits, piId, resolvedLotId)
+}
 
-  return true
+/** Mark a lot as refunded and debit any remaining credits from the ledger. */
+async function processRefund(
+  db: D1Database,
+  piId: string,
+  amountRefundedCents: number,
+): Promise<void> {
+  const lot = await db
+    .prepare(
+      `SELECT id, user_id, remaining_credits FROM credit_lots
+       WHERE stripe_payment_intent_id = ? AND refunded_at IS NULL`,
+    )
+    .bind(piId)
+    .first<{ id: string; user_id: string; remaining_credits: number }>()
+  if (!lot) return // already refunded or unknown PI
+
+  const now = nowSec()
+  // Mark lot refunded
+  await db
+    .prepare('UPDATE credit_lots SET refunded_at = ?, remaining_credits = 0 WHERE id = ?')
+    .bind(now, lot.id)
+    .run()
+
+  // Debit any remaining unspent credits from ledger
+  if (lot.remaining_credits > 0) {
+    const ledgerId = newId()
+    await db
+      .prepare(
+        `INSERT INTO credit_ledger
+           (id, user_id, type, credits, source, created_at)
+         VALUES (?, ?, 'refund', ?, 'refund', ?)`,
+      )
+      .bind(ledgerId, lot.user_id, -lot.remaining_credits, now)
+      .run()
+    console.info(
+      `[iris billing] refund processed: lot ${lot.id} user ${lot.user_id} ` +
+      `-${lot.remaining_credits} credits ($${amountRefundedCents / 100} refunded)`,
+    )
+  }
 }
 
 // ---- Stripe signature verification ----
+
+const STRIPE_SIGNATURE_TOLERANCE_S = 300 // 5 minutes
 
 async function verifyStripeSignature(
   payload: string,
@@ -440,6 +536,13 @@ async function verifyStripeSignature(
     const timestamp  = parts['t']
     const v1Received = parts['v1']
     if (!timestamp || !v1Received) return false
+
+    // Reject events older than 5 minutes (replay attack prevention)
+    const eventAge = Math.abs(Date.now() / 1000 - parseInt(timestamp, 10))
+    if (eventAge > STRIPE_SIGNATURE_TOLERANCE_S) {
+      console.warn(`[iris billing] stale webhook timestamp (age ${eventAge}s)`)
+      return false
+    }
 
     const signed = `${timestamp}.${payload}`
     const key    = await crypto.subtle.importKey(

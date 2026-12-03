@@ -149,15 +149,15 @@ describe('grantCredits', () => {
 })
 
 describe('grantWelcomeCredits', () => {
-  it('grants 500 credits on first call', async () => {
+  it('grants 1,000 credits on first call', async () => {
     await grantWelcomeCredits(db, 'user-1')
-    expect(await getBalance(db, 'user-1')).toBe(500)
+    expect(await getBalance(db, 'user-1')).toBe(1000)
   })
 
   it('is idempotent: second call does not double-grant', async () => {
     await grantWelcomeCredits(db, 'user-1')
     await grantWelcomeCredits(db, 'user-1')
-    expect(await getBalance(db, 'user-1')).toBe(500)
+    expect(await getBalance(db, 'user-1')).toBe(1000)
   })
 })
 
@@ -183,16 +183,16 @@ describe('preflightCheck', () => {
   })
 
   it('passes with ample balance', async () => {
-    await grantWelcomeCredits(db, 'user-1')   // 500 credits
+    await grantWelcomeCredits(db, 'user-1')   // 1,000 credits
     const result = await preflightCheck(db, 'user-1')
     expect(result.ok).toBe(true)
-    expect(result.balance).toBe(500)
+    expect(result.balance).toBe(1000)
   })
 })
 
 describe('debitTurn', () => {
   it('deducts credits and returns positive charged amount', async () => {
-    await grantWelcomeCredits(db, 'user-1')   // 500 credits
+    await grantWelcomeCredits(db, 'user-1')   // 1,000 credits
 
     const charged = await debitTurn(db, 'user-1', 'conv-1', 'de', {
       claudeModel: 'claude-opus-4-7',
@@ -204,7 +204,7 @@ describe('debitTurn', () => {
 
     expect(charged).toBeGreaterThan(0)
     const balance = await getBalance(db, 'user-1')
-    expect(balance).toBe(500 - charged)
+    expect(balance).toBe(1000 - charged)
   })
 
   it('charges at least 1 credit even for a nearly free turn', async () => {
