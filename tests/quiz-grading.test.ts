@@ -154,6 +154,38 @@ describe('gradeItemsAsync — freeform: Haiku grades', () => {
   })
 })
 
+describe('gradeItemsAsync — fill-blank: accepted_answers list', () => {
+  it('accepts a word in accepted_answers without calling Haiku', async () => {
+    const anthropic = mockAnthropic('wrong') // must NOT be called
+    const spec: QuizItemSpec = {
+      item_id: 'q1',
+      kind: 'fill-blank',
+      sentence: 'Ich kaufe ___ beim Bäcker.',
+      expected: 'Brötchen',
+      accepted_answers: ['Breze', 'Brezel', 'Semmel'],
+    }
+    const answers = [fillAnswer('q1', 'Semmel')]
+    const results = await gradeItemsAsync([spec], answers, anthropic, 'de')
+    expect(anthropic.messages.create).not.toHaveBeenCalled()
+    expect(results[0].correct).toBe(true)
+  })
+
+  it('still calls Haiku for a word not in accepted_answers', async () => {
+    const anthropic = mockAnthropic('wrong', 'Kuchen means cake.')
+    const spec: QuizItemSpec = {
+      item_id: 'q1',
+      kind: 'fill-blank',
+      sentence: 'Ich kaufe ___ beim Bäcker.',
+      expected: 'Brötchen',
+      accepted_answers: ['Breze', 'Brezel', 'Semmel'],
+    }
+    const answers = [fillAnswer('q1', 'Kuchen')]
+    const results = await gradeItemsAsync([spec], answers, anthropic, 'de')
+    expect(anthropic.messages.create).toHaveBeenCalledOnce()
+    expect(results[0].correct).toBe(false)
+  })
+})
+
 describe('gradeItemsAsync — fill-blank: near-miss via Haiku', () => {
   it('accepts a spelling variant for fill-blank (Haiku: correct)', async () => {
     const anthropic = mockAnthropic('correct', 'Breze is an accepted variant of Brötchen in Bavarian.')

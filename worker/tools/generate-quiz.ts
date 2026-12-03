@@ -45,6 +45,7 @@ type QuizItemSpec =
       kind: 'fill-blank'
       sentence: string
       expected: string
+      accepted_answers?: string[]  // regional/spelling variants, e.g. ['Breze', 'Brezel', 'Brezen']
       hint?: string
       target_lemma?: string
     }
@@ -322,7 +323,13 @@ Each item in the items array must have one of these shapes:
 
   { "kind": "fill-blank", "sentence": "<full German sentence with ___ for the blank>",
     "expected": "<the exact missing word, including capitalization>",
+    "accepted_answers": ["<regional or spelling variant 1>", "<variant 2>"],
     "hint": "<optional one-phrase hint>", "target_lemma": "<base form, optional>" }
+
+  For accepted_answers: include common spelling and regional variants of the
+  expected word. For example, Brötchen → ["Brötchen", "Breze", "Brezel", "Semmel"]
+  if any of these would be acceptable in context. Leave the array empty or omit
+  it if there are no meaningful variants.
 
   { "kind": "gender-pick", "noun": "<bare noun, no article, capitalized>",
     "correct_article": "der" | "die" | "das",
@@ -441,7 +448,18 @@ function parseItem(raw: unknown): QuizItemSpec | null {
     const expected = typeof r.expected === 'string' ? r.expected.trim() : ''
     if (!sentence || !sentence.includes('___') || !expected) return null
     const hint = typeof r.hint === 'string' ? r.hint : undefined
-    return { item_id, kind: 'fill-blank', sentence, expected, hint, target_lemma }
+    const accepted_answers = Array.isArray(r.accepted_answers)
+      ? r.accepted_answers.filter((a): a is string => typeof a === 'string' && a.length > 0)
+      : undefined
+    return {
+      item_id,
+      kind: 'fill-blank',
+      sentence,
+      expected,
+      accepted_answers: accepted_answers?.length ? accepted_answers : undefined,
+      hint,
+      target_lemma,
+    }
   }
   if (kind === 'gender-pick') {
     const noun = typeof r.noun === 'string' ? r.noun.trim() : ''
@@ -658,6 +676,14 @@ async function gradeItemAsync(
     const normalExpected = normalizeGerman(spec.expected)
     if (normalTyped === normalExpected) {
       return { item_id: spec.item_id, kind: 'fill-blank', sentence: spec.sentence, expected: spec.expected, typed_answer: typed, correct: true }
+    }
+    // Check accepted_answers list (regional/spelling variants) before calling Haiku
+    if (spec.accepted_answers?.length) {
+      for (const alt of spec.accepted_answers) {
+        if (normalizeGerman(alt) === normalTyped) {
+          return { item_id: spec.item_id, kind: 'fill-blank', sentence: spec.sentence, expected: spec.expected, typed_answer: typed, correct: true }
+        }
+      }
     }
     // Near-miss: ask Haiku
     const verdict = await callHaikuGrader(anthropic, {
