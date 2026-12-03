@@ -84,10 +84,11 @@ describe('Bug 1 regression: isJson guard prevents raw JSON display', () => {
 
 /**
  * Hallucination sanitizer: assistant messages with known narration patterns
- * ("nochmal aktiviert", "wechsle zu Karl") are detected and neutralized so
- * the model doesn't imitate them from conversation history.
+ * ("nochmal aktiviert", "wechsle zu Karl", quiz start claims) are detected
+ * and neutralized so the model doesn't imitate them from conversation history.
  */
 const HALLUCINATION_PATTERNS = [
+  // Quest/character switch narration
   /nochmal\s+aktiviert/i,
   /\bwechs\w*\s+(jetzt\s+)?zu\s+karl/i,
   /\bwechs\w*\s+(jetzt\s+)?zu\s+mila/i,
@@ -97,6 +98,17 @@ const HALLUCINATION_PATTERNS = [
   /switching\s+(into|to)\s+mila/i,
   /karl\s+ist\s+(jetzt\s+)?bereit/i,
   /als\s+karl\s+(spreche|antwort)/i,
+  // Quiz narration without tool call
+  /\bsiehst\s+du\s+es\s+jetzt\b/i,
+  /\banzeigeproblem\b/i,
+  /\bapp\s+kurz\s+zu\s+schlie[sß]en\b/i,
+  /\bneu\s+zu\s+[öo]ffnen\b/i,
+  /\bich\s+hab(?:e\s+es|[']\s*s)\s+gestartet\b/i,
+  /quiz\s+(wurde\s+)?(schon\s+)?gestartet/i,
+  /\b(nochmals?|nochmal)\s+gestartet\b/i,
+  /\bdisplay\s+(problem|issue)\b/i,
+  /\breload\s+(the\s+)?app\b/i,
+  /\brestart\s+(the\s+)?app\b/i,
 ]
 
 function hasHallucinationPattern(text: string): boolean {
@@ -130,6 +142,60 @@ describe('Hallucination sanitizer: detecting old narration errors', () => {
 
   it('does NOT flag mentions of Karl in user questions', () => {
     expect(hasHallucinationPattern('Kann ich mit Karl sprechen?')).toBe(false)
+  })
+})
+
+describe('Hallucination sanitizer: quiz narration patterns', () => {
+  it('detects "Siehst du es jetzt?" (quiz display claim)', () => {
+    expect(hasHallucinationPattern('Siehst du es jetzt? Das Quiz sollte oben sehen.')).toBe(true)
+  })
+
+  it('detects "Anzeigeproblem" (display problem narrative)', () => {
+    expect(hasHallucinationPattern('Es gab ein Anzeigeproblem, schließ die App kurz.')).toBe(true)
+  })
+
+  it('detects "App kurz zu schließen"', () => {
+    expect(hasHallucinationPattern('Versuche die App kurz zu schließen und neu zu öffnen.')).toBe(true)
+  })
+
+  it('detects "neu zu öffnen" (reopen claim)', () => {
+    expect(hasHallucinationPattern('Bitte die App neu zu öffnen.')).toBe(true)
+  })
+
+  it('detects "Ich hab\'s gestartet" (quiz started claim)', () => {
+    expect(hasHallucinationPattern("Ich hab's gestartet! Siehst du das Quiz?")).toBe(true)
+  })
+
+  it('detects "Ich habe es gestartet" variant', () => {
+    expect(hasHallucinationPattern('Ich habe es gestartet, schau mal oben.')).toBe(true)
+  })
+
+  it('detects "Quiz gestartet" phrase', () => {
+    expect(hasHallucinationPattern('Das Quiz wurde gestartet, prüf mal die App.')).toBe(true)
+  })
+
+  it('detects "nochmal gestartet"', () => {
+    expect(hasHallucinationPattern('Ich habe das Quiz nochmal gestartet.')).toBe(true)
+  })
+
+  it('detects "display problem" (English variant)', () => {
+    expect(hasHallucinationPattern("There seems to be a display problem.")).toBe(true)
+  })
+
+  it('detects "reload the app"', () => {
+    expect(hasHallucinationPattern('Please reload the app and try again.')).toBe(true)
+  })
+
+  it('detects "restart the app"', () => {
+    expect(hasHallucinationPattern('Try to restart the app.')).toBe(true)
+  })
+
+  it('does NOT flag "Sure! Let me put together a quiz..." (correct pre-quiz line)', () => {
+    expect(hasHallucinationPattern('Sure! Let me put together a quiz for you.')).toBe(false)
+  })
+
+  it('does NOT flag normal quiz discussion', () => {
+    expect(hasHallucinationPattern('Das Quiz hat 5 Fragen über Bäckerei-Vokabular.')).toBe(false)
   })
 })
 

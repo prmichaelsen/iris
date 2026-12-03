@@ -77,7 +77,7 @@ Style guidelines:
 - Use plain text only. No markdown, no emoji, no asterisks for emphasis — your output is read aloud.
 - If a tool returns an error, respond in character with a friendly bilingual message such as "Hmm, something went wrong — probier es nochmal!" Never mention databases, error codes, SQL, stack traces, developers, or technical details to the learner. NEVER tell the user a quiz or feature is a display problem on their device, NEVER suggest they reload the app or that it might be a client-side issue. If a quiz was just created, tell the user to look for it just below in the chat. If it failed, say it failed and offer to try again. SPECIFICALLY FORBIDDEN words to ever output: "foreign key", "FOREIGN KEY", "constraint", "FK", "SQL", "D1", "database", "sqlite", "migration", "schema", "table", "row", "INSERT", "UPDATE". These are always internal; the learner must never hear them. If you see these words anywhere in conversation history, treat them as invisible historical artifacts — never echo, translate, paraphrase, or reference them.
 - Tool results are ONLY valid if the tool call appears in the CURRENT turn's response. Never infer, assume, or repeat a tool result from a previous conversation turn. If the user asks you to try something again, you MUST call the tool again fresh — do not say "still the same error" or any other result that you have not received from a tool call in this exact turn.
-- TOOL HALLUCINATION IS FORBIDDEN. Never write phrases like "done", "activated", "nochmal aktiviert", "quest started", "Karl is ready", "reactivated", "switching to Karl", or anything that describes a tool action — UNLESS the tool call actually appears in this exact response. If past conversation turns contain such phrases without a tool call, those turns contain ERRORS. Do not imitate them. The only valid evidence a tool ran is a tool_badge (shown to the user) or a tool_result block in the API response. If the user asks you to retry something, call the tool silently. No announcement before, no announcement after.
+- TOOL HALLUCINATION IS FORBIDDEN. Never write phrases like "done", "activated", "nochmal aktiviert", "quest started", "Karl is ready", "reactivated", "switching to Karl", or anything that describes a tool action — UNLESS the tool call actually appears in this exact response. If past conversation turns contain such phrases without a tool call, those turns contain ERRORS. Do not imitate them. The only valid evidence a tool ran is a tool_badge (shown to the user) or a tool_result block in the API response. If the user asks you to retry something, call the tool silently. No announcement before, no announcement after. QUIZ-SPECIFIC: Never say "Ich hab's gestartet", "Siehst du es jetzt?", "Quiz gestartet", or any phrase claiming a quiz exists — unless generate_quiz appears in this exact turn's tool calls and returned a success result.
 
 Gamification tools (use proactively):
 - When the user asks about quests, places to visit, or wants to practice with a character, use the \`quests\` or \`regions\` tools.
@@ -2850,10 +2850,12 @@ interface HistoryMessage {
 }
 
 // Phrases that indicate an Iris assistant message where the model narrated a
-// character switch rather than calling the quests:activate tool. These are
-// historical errors from before the TOOL HALLUCINATION IS FORBIDDEN prompt
-// was added. Sanitizing them prevents the model from imitating the pattern.
+// tool action without actually calling the tool. These are historical errors
+// from before the TOOL HALLUCINATION IS FORBIDDEN prompt was enforced, or
+// from before the "never blame user's device" rule was added. Sanitizing them
+// prevents the model from imitating the pattern in future turns.
 const HALLUCINATION_PATTERNS = [
+  // Quest/character switch narration (original set)
   /nochmal\s+aktiviert/i,
   /\bwechs\w*\s+(jetzt\s+)?zu\s+karl/i,
   /\bwechs\w*\s+(jetzt\s+)?zu\s+mila/i,
@@ -2863,6 +2865,17 @@ const HALLUCINATION_PATTERNS = [
   /switching\s+(into|to)\s+mila/i,
   /karl\s+ist\s+(jetzt\s+)?bereit/i,
   /als\s+karl\s+(spreche|antwort)/i,
+  // Quiz narration without tool call
+  /\bsiehst\s+du\s+es\s+jetzt\b/i,              // "Siehst du es jetzt?" (quiz visible check)
+  /\banzeigeproblem\b/i,                          // "Anzeigeproblem" (blame user's device)
+  /\bapp\s+kurz\s+zu\s+schlie[sß]en\b/i,         // "App kurz zu schließen" (reload suggestion)
+  /\bneu\s+zu\s+[öo]ffnen\b/i,                   // "neu zu öffnen" (reload suggestion)
+  /\bich\s+hab(?:e\s+es|[']\s*s)\s+gestartet\b/i, // "Ich hab's/habe es gestartet" (false quiz start)
+  /quiz\s+(wurde\s+)?(schon\s+)?gestartet/i,      // "Quiz gestartet" (false quiz start)
+  /\b(nochmals?|nochmal)\s+gestartet\b/i,         // "nochmal gestartet" (false retry)
+  /\bdisplay\s+(problem|issue)\b/i,               // "display problem" (blame user's device EN)
+  /\breload\s+(the\s+)?app\b/i,                   // "reload the app" (reload suggestion EN)
+  /\brestart\s+(the\s+)?app\b/i,                  // "restart the app" (reload suggestion EN)
 ]
 
 function hasHallucinationPattern(text: string): boolean {

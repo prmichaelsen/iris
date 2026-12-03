@@ -156,12 +156,19 @@ async function executeGenerateQuiz(
 
   const widgetId = newId()
   const items: GeneratedQuizItem[] = validated.map(redactItem)
-  // Prefer the model-generated title; fall back to topicHint; last resort: level.
-  const widgetTitle = generatedTitle || (topicHint ? `Quiz: ${topicHint}` : `Quiz (${cefrLevel})`)
+  // Sanitize model-generated title: strip accidental "Quiz:" prefix, truncate.
+  let sanitizedTitle = generatedTitle
+    ? generatedTitle.replace(/^quiz\s*[:—-]\s*/i, '').trim().slice(0, 40)
+    : undefined
+  if (sanitizedTitle === '') sanitizedTitle = undefined
+  // Prefer model title; fall back to truncated topicHint; last resort: level.
+  const topicShort = topicHint ? topicHint.trim().slice(0, 28) + (topicHint.length > 28 ? '…' : '') : undefined
+  const widgetTitle = sanitizedTitle || topicShort || cefrLevel
   const widget: GeneratedQuizWidget = {
     type: 'generated-quiz',
     widget_id: widgetId,
     title: widgetTitle,
+    topic_hint: topicHint,
     items,
     cefr_level: cefrLevel,
   }

@@ -126,13 +126,22 @@ export function QuizChatEntry({
     ? `Review quiz: ${widget.title}`
     : `Continue quiz: ${widget.title}`
 
+  // Strip any accidental "Quiz:" prefix from the title (server should not add
+  // it, but guard defensively so "Quiz: Bakery Vocabulary" → "Bakery Vocabulary").
+  const cleanTitle = widget.title.replace(/^quiz\s*[:—-]\s*/i, '').trim()
+  // Show dim topic_hint as a second line only when it differs from the title.
+  const showTopic = widget.topic_hint && widget.topic_hint !== widget.title && widget.topic_hint !== cleanTitle
+
   return (
     <button className="quiz-entry" onClick={onOpen} aria-label={ariaLabel}>
       <span className="quiz-entry-icon" aria-hidden="true">
         <IconListChecks />
       </span>
       <span className="quiz-entry-body">
-        <span className="quiz-entry-title">{widget.title}</span>
+        <span className="quiz-entry-title">Quiz: {shortTitle(cleanTitle, 30)}</span>
+        {showTopic && (
+          <span className="quiz-entry-topic">{shortTitle(widget.topic_hint!, 36)}</span>
+        )}
         <span className="quiz-entry-status">{statusText}</span>
       </span>
       <span className={`quiz-entry-open${notStarted ? ' quiz-entry-start-btn' : ''}`}>

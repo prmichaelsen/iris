@@ -484,10 +484,13 @@ export default function App({ user, signOut }: AppProps) {
             const idx = loadProgress(w.widget_id)
             setQuizProgress((m) => { const n = new Map(m); n.set(w.widget_id, idx); return n })
           }
-          // Attach to current or create new assistant turn with the widget
+          // Only merge into an existing assistant stub that has no text yet.
+          // If the last turn has text, create a fresh stub so the done handler
+          // can merge Iris's words above the card in the same bubble — keeping
+          // text first and the quiz card below it in one turn.
           setHistory((h) => {
             const last = h[h.length - 1]
-            if (last?.role === 'assistant') {
+            if (last?.role === 'assistant' && !last.text?.trim() && !last.audio) {
               return [...h.slice(0, -1), { ...last, widgets: [...(last.widgets || []), { widget: w }] }]
             }
             return [...h, { role: 'assistant', text: '', widgets: [{ widget: w }] }]

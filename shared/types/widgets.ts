@@ -301,7 +301,8 @@ export type GeneratedQuizItem =
 
 export interface GeneratedQuizWidget extends WidgetBase {
   type: 'generated-quiz'
-  title: string         // short label like "Berlin café — 5 questions"
+  title: string         // short 2–5 word label, e.g. "Bakery Vocabulary"
+  topic_hint?: string   // raw topic from caller; shown as dim second line
   items: GeneratedQuizItem[]
   cefr_level: string
 }
