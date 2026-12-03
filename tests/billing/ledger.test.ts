@@ -22,6 +22,7 @@ import {
   grantWelcomeCredits,
   preflightCheck,
   debitTurn,
+  maybeGrantCompTopUp,
 } from '../../worker/billing'
 
 // ---- Test DB setup ----
@@ -36,6 +37,7 @@ function createBillingDb(): D1Database {
   const migrations = [
     '0001_initial.sql',       // users table
     '0017_billing.sql',       // billing tables
+    '0033_auto_comp_topup.sql', // auto_comp_topup column on users
   ]
   for (const file of migrations) {
     const sql = readFileSync(join(MIGRATIONS_DIR, file), 'utf-8')
@@ -243,5 +245,69 @@ describe('debitTurn', () => {
     expect(row).not.toBeNull()
     expect(row!.credits_charged).toBeGreaterThan(0)
     expect(row!.claude_input_tokens).toBe(500)
+  })
+})
+
+describe('maybeGrantCompTopUp', () => {
+  function setFlag(db: D1Database, userId: string, flag: 0 | 1) {
+    return (db as any)._raw.prepare('UPDATE users SET auto_comp_topup = ? WHERE id = ?').run(flag, userId)
+  }
+
+  it('does nothing when flag is 0', async () => {
+    // balance = 100, flag = 0
+    await db.prepare(`INSERT INTO credit_ledger (id,user_id,type,credits,source,created_at) VALUES ('l1','user-1','grant',100,'welcome',0)`).run()
+    const granted = await maybeGrantCompTopUp(db, 'user-1')
+    expect(granted).toBe(false)
+    expect(await getBalance(db, 'user-1')).toBe(100)
+  })
+
+  it('does nothing when balance is >= 500', async () => {
+    // balance = 1000, flag = 1
+    await db.prepare(`INSERT INTO credit_ledger (id,user_id,type,credits,source,created_at) VALUES ('l1','user-1','grant',1000,'welcome',0)`).run()
+    setFlag(db, 'user-1', 1)
+    const granted = await maybeGrantCompTopUp(db, 'user-1')
+    expect(granted).toBe(false)
+    expect(await getBalance(db, 'user-1')).toBe(1000)
+  })
+
+  it('grants 2500 comp credits when balance < 500 and flag is set', async () => {
+    // balance = 100, flag = 1
+    await db.prepare(`INSERT INTO credit_ledger (id,user_id,type,credits,source,created_at) VALUES ('l1','user-1','grant',100,'welcome',0)`).run()
+    setFlag(db, 'user-1', 1)
+    const granted = await maybeGrantCompTopUp(db, 'user-1')
+    expect(granted).toBe(true)
+    expect(await getBalance(db, 'user-1')).toBe(2600)  // 100 + 2500
+  })
+
+  it('the grant has source="comp" in the ledger', async () => {
+    await db.prepare(`INSERT INTO credit_ledger (id,user_id,type,credits,source,created_at) VALUES ('l1','user-1','grant',100,'welcome',0)`).run()
+    setFlag(db, 'user-1', 1)
+    await maybeGrantCompTopUp(db, 'user-1')
+    const row = await db.prepare(`SELECT source, type, credits FROM credit_ledger WHERE source='comp' AND user_id=?`).bind('user-1').first<{source:string;type:string;credits:number}>()
+    expect(row?.source).toBe('comp')
+    expect(row?.type).toBe('topup')
+    expect(row?.credits).toBe(2500)
+  })
+
+  it('does not double-grant within 60 s (idempotency guard)', async () => {
+    await db.prepare(`INSERT INTO credit_ledger (id,user_id,type,credits,source,created_at) VALUES ('l1','user-1','grant',100,'welcome',0)`).run()
+    setFlag(db, 'user-1', 1)
+    const first  = await maybeGrantCompTopUp(db, 'user-1')
+    // Balance is now 2600 — above threshold, so the second call would bail
+    // on the balance check. We instead verify the same-second guard by
+    // manually draining back to below 500 and re-calling.
+    await db.prepare(`INSERT INTO credit_ledger (id,user_id,type,credits,source,created_at) VALUES ('l2','user-1','debit',-2200,'turn',1)`).run()
+    // balance = 400, but comp grant was just 1 second ago
+    const second = await maybeGrantCompTopUp(db, 'user-1')
+    expect(first).toBe(true)
+    expect(second).toBe(false)   // blocked by 60-s guard
+  })
+
+  it('comp grant is excluded from 12-month refund job (no credit_lots row)', async () => {
+    await db.prepare(`INSERT INTO credit_ledger (id,user_id,type,credits,source,created_at) VALUES ('l1','user-1','grant',100,'welcome',0)`).run()
+    setFlag(db, 'user-1', 1)
+    await maybeGrantCompTopUp(db, 'user-1')
+    const lots = await db.prepare(`SELECT COUNT(*) as n FROM credit_lots WHERE user_id='user-1'`).first<{n:number}>()
+    expect(lots?.n ?? 0).toBe(0)   // no credit_lots row created for comp
   })
 })

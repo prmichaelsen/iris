@@ -83,6 +83,57 @@ describe('Bug 1 regression: isJson guard prevents raw JSON display', () => {
 })
 
 /**
+ * Hallucination sanitizer: assistant messages with known narration patterns
+ * ("nochmal aktiviert", "wechsle zu Karl") are detected and neutralized so
+ * the model doesn't imitate them from conversation history.
+ */
+const HALLUCINATION_PATTERNS = [
+  /nochmal\s+aktiviert/i,
+  /\bwechs\w*\s+(jetzt\s+)?zu\s+karl/i,
+  /\bwechs\w*\s+(jetzt\s+)?zu\s+mila/i,
+  /jetzt\s+(spreche?\s+ich\s+als|bin\s+ich)\s+karl/i,
+  /jetzt\s+(spreche?\s+ich\s+als|bin\s+ich)\s+mila/i,
+  /switching\s+(into|to)\s+karl/i,
+  /switching\s+(into|to)\s+mila/i,
+  /karl\s+ist\s+(jetzt\s+)?bereit/i,
+  /als\s+karl\s+(spreche|antwort)/i,
+]
+
+function hasHallucinationPattern(text: string): boolean {
+  return HALLUCINATION_PATTERNS.some((re) => re.test(text))
+}
+
+describe('Hallucination sanitizer: detecting old narration errors', () => {
+  it('detects "nochmal aktiviert"', () => {
+    expect(hasHallucinationPattern('Alles klar, nochmal aktiviert!')).toBe(true)
+  })
+
+  it('detects "wechsle zu Karl"', () => {
+    expect(hasHallucinationPattern('Ich wechsle jetzt zu Karl!')).toBe(true)
+  })
+
+  it('detects "switching to Karl"', () => {
+    expect(hasHallucinationPattern('OK, switching to Karl now.')).toBe(true)
+  })
+
+  it('detects "Karl ist bereit"', () => {
+    expect(hasHallucinationPattern('Karl ist jetzt bereit.')).toBe(true)
+  })
+
+  it('does NOT flag normal German text', () => {
+    expect(hasHallucinationPattern('Das ist sehr gut! Wie geht es dir?')).toBe(false)
+  })
+
+  it('does NOT flag Karl speaking in character (no narration phrase)', () => {
+    expect(hasHallucinationPattern('Willkommen in meiner Bäckerei! Was möchtest du?')).toBe(false)
+  })
+
+  it('does NOT flag mentions of Karl in user questions', () => {
+    expect(hasHallucinationPattern('Kann ich mit Karl sprechen?')).toBe(false)
+  })
+})
+
+/**
  * Tool-call badge block layout: each badge segment must be its own entry
  * in the segments array, separated from adjacent text segments. This
  * is the data contract that drives the "badge on its own line" rendering —

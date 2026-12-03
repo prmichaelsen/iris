@@ -39,6 +39,7 @@ import { openRealtimeSTT, type RealtimeSTTHandle } from './realtime-stt'
 import {
   preflightCheck,
   debitTurn,
+  maybeGrantCompTopUp,
   grantWelcomeCredits,
   createCheckoutSession,
   handleStripeWebhook,
@@ -1413,7 +1414,13 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       ttsModel:           ELEVENLABS_TTS_MODEL,
       sttSeconds:         sttSecondsEst,
       sttModel:           'scribe_v2_realtime',
-    }).catch((err) => console.warn('[iris] billing debit failed:', err))
+    }).then(() =>
+      // After each debit, check if the user's auto-comp flag should trigger a
+      // complimentary top-up. Fire-and-forget — billing failures don't block conversation.
+      maybeGrantCompTopUp(env.DB, userId).catch((err) =>
+        console.warn('[iris] comp top-up failed:', err),
+      ),
+    ).catch((err) => console.warn('[iris] billing debit failed:', err))
 
     if (characterUsesTimer(activeCharacterId)) {
       send({ type: 'timer_start' })
@@ -2387,13 +2394,33 @@ interface HistoryMessage {
   content_blocks?: ContentBlock[] | null
 }
 
+// Phrases that indicate an Iris assistant message where the model narrated a
+// character switch rather than calling the quests:activate tool. These are
+// historical errors from before the TOOL HALLUCINATION IS FORBIDDEN prompt
+// was added. Sanitizing them prevents the model from imitating the pattern.
+const HALLUCINATION_PATTERNS = [
+  /nochmal\s+aktiviert/i,
+  /\bwechs\w*\s+(jetzt\s+)?zu\s+karl/i,
+  /\bwechs\w*\s+(jetzt\s+)?zu\s+mila/i,
+  /jetzt\s+(spreche?\s+ich\s+als|bin\s+ich)\s+karl/i,
+  /jetzt\s+(spreche?\s+ich\s+als|bin\s+ich)\s+mila/i,
+  /switching\s+(into|to)\s+karl/i,
+  /switching\s+(into|to)\s+mila/i,
+  /karl\s+ist\s+(jetzt\s+)?bereit/i,
+  /als\s+karl\s+(spreche|antwort)/i,
+]
+
+function hasHallucinationPattern(text: string): boolean {
+  return HALLUCINATION_PATTERNS.some((re) => re.test(text))
+}
+
 async function loadHistory(db: D1Database, conversationId: string): Promise<Anthropic.MessageParam[]> {
   const result = await db
     .prepare(
-      'SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY created_at ASC',
+      'SELECT role, content, character FROM messages WHERE conversation_id = ? ORDER BY created_at ASC',
     )
     .bind(conversationId)
-    .all<{ role: 'user' | 'assistant'; content: string }>()
+    .all<{ role: 'user' | 'assistant'; content: string; character: string | null }>()
   return (result.results || []).map((r) => {
     // Bug 1 fix: extract plain text from content blocks before feeding to
     // Claude. Previously this returned raw JSON (e.g. '[{"type":"text",...}]')
@@ -2412,6 +2439,28 @@ async function loadHistory(db: D1Database, conversationId: string): Promise<Anth
         // Not valid JSON — leave content as-is; isJson guard on client handles display
       }
     }
+
+    if (r.role === 'assistant') {
+      // Character annotation: for non-iris messages, prefix with the character
+      // name so the model can distinguish Karl's past speech from Iris's current
+      // identity. Prevents the model from treating historical Karl turns as
+      // evidence it should currently be speaking as Karl.
+      const charId = r.character
+      if (charId && charId !== 'iris') {
+        const displayName = getCharacter(charId)?.name ?? charId
+        content = `[${displayName}:] ${content}`
+      }
+
+      // Hallucination sanitizer: replace iris-character messages that contain
+      // known narration patterns (e.g. "nochmal aktiviert", "wechsle zu Karl")
+      // from before TOOL HALLUCINATION IS FORBIDDEN was enforced. The model
+      // imitates these patterns when it sees them in conversation history.
+      // Replace them so they can't be used as a template.
+      if ((!charId || charId === 'iris') && hasHallucinationPattern(content)) {
+        content = '(prior assistant turn sanitized — contained a narration error)'
+      }
+    }
+
     return { role: r.role, content }
   })
 }

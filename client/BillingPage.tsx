@@ -72,6 +72,8 @@ function formatActivity(row: BillingActivity): { what: string; when: string; amo
     what = 'Welcome credit'
   } else if (row.source === 'promo') {
     what = 'Promo credit'
+  } else if (row.source === 'comp') {
+    what = 'Complimentary'
   } else if (row.type === 'refund') {
     what = 'Refund'
   } else {

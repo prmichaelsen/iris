@@ -164,6 +164,75 @@ export async function grantWelcomeCredits(db: D1Database, userId: string): Promi
     .run()
 }
 
+// ---- Auto-comp top-up ----
+
+/**
+ * Threshold (in credits) below which an auto-comp grant fires.
+ * Keeps 500 as a minimum floor so conversations aren't interrupted.
+ */
+const COMP_TOPUP_THRESHOLD = 500
+const COMP_TOPUP_AMOUNT    = 2_500
+
+/**
+ * If the user's auto_comp_topup flag is set and their balance is below
+ * COMP_TOPUP_THRESHOLD, grants COMP_TOPUP_AMOUNT complimentary credits.
+ *
+ * Guards against double-grants from concurrent requests: skips if a comp
+ * grant was already written in the last 60 seconds.
+ *
+ * Comp grants are written directly to credit_ledger with source='comp'
+ * and type='topup'; no credit_lots row is created, so they are
+ * automatically excluded from the 12-month unused-credit refund job
+ * (which only inspects credit_lots).
+ *
+ * Returns true if a grant was issued, false otherwise.
+ */
+export async function maybeGrantCompTopUp(
+  db: D1Database,
+  userId: string,
+): Promise<boolean> {
+  // Check flag + balance in a single round-trip
+  const [user, balance] = await Promise.all([
+    db
+      .prepare('SELECT auto_comp_topup FROM users WHERE id = ?')
+      .bind(userId)
+      .first<{ auto_comp_topup: number | null }>(),
+    getBalance(db, userId),
+  ])
+
+  if (!user?.auto_comp_topup || balance >= COMP_TOPUP_THRESHOLD) return false
+
+  // Guard: skip if a comp grant was written in the last 60 s — this prevents
+  // double-grants from two concurrent debit calls both seeing sub-500 balance.
+  const recent = await db
+    .prepare(
+      `SELECT id FROM credit_ledger
+       WHERE user_id = ? AND source = 'comp' AND created_at > ?
+       LIMIT 1`,
+    )
+    .bind(userId, nowSec() - 60)
+    .first<{ id: string }>()
+
+  if (recent) return false
+
+  // Grant 2,500 comp credits (no Stripe PI, no lot)
+  const id  = newId()
+  const now = nowSec()
+  await db
+    .prepare(
+      `INSERT INTO credit_ledger
+         (id, user_id, type, credits, source, created_at)
+       VALUES (?, ?, 'topup', ?, 'comp', ?)`,
+    )
+    .bind(id, userId, COMP_TOPUP_AMOUNT, now)
+    .run()
+
+  console.info(
+    `[iris billing] comp top-up: granted ${COMP_TOPUP_AMOUNT} credits to user ${userId} (balance was ${balance})`,
+  )
+  return true
+}
+
 // ---- Debit a turn ----
 
 /**
