@@ -44,6 +44,20 @@ describe('quests tool', () => {
   })
 
   describe('action: activate', () => {
+    // Bug 3 regression: activating a quest must send character_state with the
+    // quest character's ID so the client flushes the current-speaker bubble
+    // and switches to the quest character.
+    it('sends character_state event with quest character after activate', async () => {
+      const events: Array<Record<string, unknown>> = []
+      const spyCtx = { ...ctx, send: (payload: Record<string, unknown>) => events.push(payload) }
+      await questsTool.execute({ action: 'activate', quest_id: 'char_berlin' }, spyCtx)
+      const charStateEvent = events.find((e) => e.type === 'character_state')
+      expect(charStateEvent).toBeDefined()
+      expect(charStateEvent?.character_id).toBe('char_berlin')
+      expect(typeof charStateEvent?.voice_id).toBe('string')
+      expect(charStateEvent?.quest_id).toBeTruthy()
+    })
+
     it('activates quest for unlocked region, returns intro text and character info', async () => {
       const result = JSON.parse(
         await questsTool.execute({ action: 'activate', quest_id: 'char_berlin' }, ctx),
@@ -106,6 +120,30 @@ describe('quests tool', () => {
     beforeEach(async () => {
       // Activate first so there is an interaction to complete
       await questsTool.execute({ action: 'activate', quest_id: 'char_berlin' }, ctx)
+    })
+
+    // Bug 2 regression: speaker label stuck on Karl after quest ends.
+    // After completeQuest the client must receive character_state{iris} and
+    // D1 sessions must reflect active_character='iris' so that a WS reconnect
+    // sends the correct initial character_state to the client.
+    it('sends character_state{iris} event after completing quest', async () => {
+      const events: Array<Record<string, unknown>> = []
+      const spyCtx = { ...ctx, send: (payload: Record<string, unknown>) => events.push(payload) }
+      await questsTool.execute({ action: 'complete', quest_id: 'char_berlin' }, spyCtx)
+      const charStateEvent = events.find((e) => e.type === 'character_state')
+      expect(charStateEvent).toBeDefined()
+      expect(charStateEvent?.character_id).toBe('iris')
+      expect(charStateEvent?.quest_id).toBeNull()
+    })
+
+    it('restores D1 session to Iris and clears active_quest after completing quest', async () => {
+      await questsTool.execute({ action: 'complete', quest_id: 'char_berlin' }, ctx)
+      const raw = getRawDb(db)
+      const session = raw
+        .prepare(`SELECT active_character, active_quest FROM sessions WHERE user_id = 'test-user'`)
+        .get() as any
+      expect(session.active_character).toBe('iris')
+      expect(session.active_quest).toBeNull()
     })
 
     it('returns debrief text and relationship_delta', async () => {

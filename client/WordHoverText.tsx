@@ -61,6 +61,27 @@ function tokenize(text: string): Token[] {
 
 export function WordHoverText({ text, lang }: { text: string; lang: string }) {
   const tokens = tokenize(text)
+
+  // Bug 7 fix: prefetch all word definitions in the background so the first
+  // tap on any word shows the definition instantly rather than showing
+  // "Looking up..." for a noticeable moment. Fires 150ms after render to
+  // avoid blocking the initial paint.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const unique = new Set<string>()
+      for (const t of tokens) {
+        if (t.kind === 'word') unique.add(t.text.toLowerCase())
+      }
+      for (const word of unique) {
+        const key = `${word}::${lang}`
+        if (!cache.has(key)) {
+          lookupWord(word, lang).catch(() => {/* prefetch; ignore errors */})
+        }
+      }
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [text, lang]) // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <>
       {tokens.map((t, i) => {

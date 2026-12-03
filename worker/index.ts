@@ -808,6 +808,17 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
   // Load the character definition
   let activeCharacter = getCharacter(activeCharacterId) || getCharacter('iris')!
 
+  // Bug 2 fix: Heal inconsistent session state before notifying the client.
+  // Karl (or any non-Iris character) is only valid while a quest is active.
+  // If D1 shows no active quest but a non-Iris character, the session row is
+  // stale — a D1 read-replica lag after quests:complete ran but before the
+  // replica caught up. Default to Iris, which is always correct here.
+  if (!activeQuest && activeCharacterId !== 'iris') {
+    activeCharacterId = 'iris'
+    activeCharacter = getCharacter('iris')!
+    activeVoiceId = DEFAULT_VOICE_ID
+  }
+
   // Sync voice ID with character (in case they got out of sync)
   if (activeCharacter.voice_id !== activeVoiceId) {
     activeVoiceId = activeCharacter.voice_id
@@ -957,7 +968,9 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
     const turnWidgetBlocks: WidgetContentBlock[] = []
 
     // Content blocks (text + tool_badge interleaved) for per-turn persistence.
-    const contentBlocks: ContentBlock[] = []
+    // Declared `let` so it can be reset when a character switch requires a
+    // separate D1 message for each speaker segment.
+    let contentBlocks: ContentBlock[] = []
     // Text currently accumulating for the current TextContentBlock segment.
     let contentBlockText = ''
     // Per-voice segments for TTS. Flushed when a character switch occurs so
@@ -1121,6 +1134,29 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       if (interceptedCharSwitch) {
         const { characterId, voiceId, questId, region } = interceptedCharSwitch
 
+        // --- Bug 3 fix: persist current speaker's content blocks as a separate
+        // D1 message BEFORE the character switch. This ensures that multi-speaker
+        // turns (Iris text → Karl text → Iris debrief) are stored as individual
+        // per-speaker messages rather than one merged message, which prevents
+        // history replay from mislabeling past bubbles. ---
+        if (contentBlocks.length > 0) {
+          const hasSpecial = contentBlocks.some((b) => b.type !== 'text')
+          const speakerText = contentBlocks
+            .filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text')
+            .map((b) => b.text)
+            .join('')
+          if (speakerText.trim() || hasSpecial) {
+            await persistMessage(
+              env.DB,
+              conversationId,
+              'assistant',
+              hasSpecial ? contentBlocks : speakerText,
+              activeCharacterId,
+            )
+          }
+          contentBlocks = []
+        }
+
         // Close the voice segment for the current speaker before the switch.
         if (voiceSegmentText.trim()) {
           voiceSegments.push({ text: voiceSegmentText, voiceId: activeVoiceId })
@@ -1197,17 +1233,31 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
 
     if (fullAssistantText.trim() || turnWidgetBlocks.length > 0) {
       history.push({ role: 'assistant', content: fullAssistantText || '(widget interaction)' })
-      // Persist as content blocks when badges or widgets are present; otherwise
-      // plain text for backward compatibility with older messages.
+      // Persist the final (or only) speaker's content. When a character switch
+      // occurred mid-turn, earlier speakers were already persisted in the
+      // interceptedCharSwitch block above, so contentBlocks here holds only the
+      // last speaker's accumulated blocks.
       const persistBlocks: ContentBlock[] = [...contentBlocks, ...turnWidgetBlocks]
-      const hasSpecialBlocks = persistBlocks.some((b) => b.type !== 'text')
-      await persistMessage(
-        env.DB,
-        conversationId,
-        'assistant',
-        hasSpecialBlocks ? persistBlocks : fullAssistantText,
-        activeCharacterId,
-      )
+      if (persistBlocks.length > 0) {
+        const hasSpecialBlocks = persistBlocks.some((b) => b.type !== 'text')
+        const finalSpeakerText = persistBlocks
+          .filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text')
+          .map((b) => b.text)
+          .join('')
+        if (finalSpeakerText.trim() || hasSpecialBlocks) {
+          await persistMessage(
+            env.DB,
+            conversationId,
+            'assistant',
+            hasSpecialBlocks ? persistBlocks : finalSpeakerText,
+            activeCharacterId,
+          )
+        }
+      } else if (fullAssistantText.trim()) {
+        // All content was already persisted as intermediate speaker messages;
+        // nothing left to store. (Edge case: single-speaker text-only turns
+        // reach here with contentBlocks populated, not this branch.)
+      }
     }
 
     // TTS per voice segment so each speaker's audio arrives for its own bubble.
@@ -1217,6 +1267,13 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       for (let i = 0; i < voiceSegments.length; i++) {
         const seg = voiceSegments[i]
         if (!seg.text.trim()) continue
+        // Bug 1/5 guard: never send JSON-shaped content to TTS — it would be
+        // spoken aloud as raw JSON. This can happen when loadHistory returns
+        // content blocks that the model echoes back verbatim.
+        if (seg.text.trimStart().startsWith('[') || seg.text.trimStart().startsWith('{')) {
+          console.warn('[iris] skipping TTS segment that looks like JSON')
+          continue
+        }
         try {
           await streamTTS(seg.text, server, env, seg.voiceId)
         } catch (ttsErr) {
@@ -2225,13 +2282,24 @@ async function loadHistory(db: D1Database, conversationId: string): Promise<Anth
     .bind(conversationId)
     .all<{ role: 'user' | 'assistant'; content: string }>()
   return (result.results || []).map((r) => {
-    // Content might be JSON (content blocks) or plain text
+    // Bug 1 fix: extract plain text from content blocks before feeding to
+    // Claude. Previously this returned raw JSON (e.g. '[{"type":"text",...}]')
+    // which the model could echo back verbatim, surfacing JSON in chat bubbles
+    // and in TTS voice segments.
+    let content = r.content
     if (r.content.startsWith('[')) {
       try {
-        JSON.parse(r.content)
-      } catch {}
+        const blocks = JSON.parse(r.content) as Array<{ type: string; text?: string }>
+        const text = blocks
+          .filter((b) => b.type === 'text' && typeof b.text === 'string')
+          .map((b) => b.text as string)
+          .join('')
+        content = text.trim() || '(tool interaction)'
+      } catch {
+        // Not valid JSON — leave content as-is; isJson guard on client handles display
+      }
     }
-    return { role: r.role, content: r.content }
+    return { role: r.role, content }
   })
 }
 

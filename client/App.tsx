@@ -390,8 +390,10 @@ export default function App({ user, signOut }: AppProps) {
           const audio = playerRef.current.takeBlob()
           const roman = pendingRomanizationRef.current
           pendingRomanizationRef.current = null
-          if (finalText) {
-            const hasBadges = finalSegs.some((s) => s.kind === 'badge')
+          // Bug 5 fix: only add to history if there is actual text or badge segments.
+          // Empty bubbles (no text, no badges) should never persist in the UI.
+          const hasBadges = finalSegs.some((s) => s.kind === 'badge')
+          if (finalText.trim() || hasBadges) {
             setHistory((h) => [...h, {
               role: 'assistant',
               text: finalText,
