@@ -60,6 +60,51 @@ function IconRotateCcw() {
   )
 }
 
+/** Amber tilde icon for "almost correct" results. */
+function IconAlmost() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b87a2a"
+      strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {/* Tilde-like wavy line */}
+      <path d="M4 12 C6 9 8 9 10 12 C12 15 14 15 16 12 C18 9 20 9 22 12"/>
+    </svg>
+  )
+}
+
+/** Spinner shown while grading is in progress. */
+function IconSpinner() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" aria-hidden="true"
+      style={{ animation: 'quiz-spin 0.9s linear infinite' }}>
+      <circle cx="12" cy="12" r="9" strokeOpacity="0.25"/>
+      <path d="M12 3a9 9 0 0 1 9 9"/>
+    </svg>
+  )
+}
+
+// ---- Grading overlay ----
+
+/** Full-screen overlay shown while the server is grading answers (Haiku calls). */
+export function QuizGradingOverlay({ widget }: { widget: GeneratedQuizWidget }) {
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [])
+
+  const overlay = (
+    <div className="quiz-overlay quiz-grading-overlay" role="status" aria-label="Grading quiz">
+      <div className="quiz-grading-inner">
+        <IconSpinner />
+        <span className="quiz-grading-label">Grading…</span>
+        <span className="quiz-grading-sub">{shortTitle(widget.title)}</span>
+      </div>
+    </div>
+  )
+  return createPortal(overlay, document.body)
+}
+
 // ---- Short title ----
 
 /** Truncate quiz title to max 32 chars for compact display in the top bar. */
@@ -330,21 +375,38 @@ export function QuizResultsScreen({
       <div className="quiz-body quiz-body-results">
         <div className="quiz-score-big">{score}&thinsp;/&thinsp;{total}</div>
         <div className="quiz-result-rows">
-          {items.map((r) => (
-            <div key={r.item_id} className={`quiz-result-row ${r.correct ? 'quiz-result-correct' : 'quiz-result-incorrect'}`}>
-              <span className="quiz-result-icon">{r.correct ? <IconCheck /> : <IconX />}</span>
-              <div className="quiz-result-content">
-                <div className="quiz-result-prompt">{getPromptText(r)}</div>
-                {!r.correct && (
-                  <div className="quiz-result-correction">
-                    <span className="quiz-result-wrong">{getUserAnswer(r)}</span>
-                    <span className="quiz-result-arrow">→</span>
-                    <span className="quiz-result-right">{getCorrectAnswer(r)}</span>
-                  </div>
-                )}
+          {items.map((r) => {
+            const isAlmost = (r.kind === 'fill-blank' || r.kind === 'freeform') && r.almost
+            const feedback = (r.kind === 'fill-blank' || r.kind === 'freeform') ? r.feedback : undefined
+            const rowClass = isAlmost
+              ? 'quiz-result-row quiz-result-almost'
+              : r.correct
+              ? 'quiz-result-row quiz-result-correct'
+              : 'quiz-result-row quiz-result-incorrect'
+            const icon = isAlmost ? <IconAlmost /> : r.correct ? <IconCheck /> : <IconX />
+            return (
+              <div key={r.item_id} className={rowClass}>
+                <span className="quiz-result-icon">{icon}</span>
+                <div className="quiz-result-content">
+                  <div className="quiz-result-prompt">{getPromptText(r)}</div>
+                  {(!r.correct || isAlmost) && (
+                    <div className="quiz-result-correction">
+                      {!r.correct && !isAlmost && (
+                        <>
+                          <span className="quiz-result-wrong">{getUserAnswer(r)}</span>
+                          <span className="quiz-result-arrow">→</span>
+                          <span className="quiz-result-right">{getCorrectAnswer(r)}</span>
+                        </>
+                      )}
+                      {feedback && (
+                        <div className="quiz-result-feedback">{feedback}</div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
         <div className="quiz-result-actions">
           <button className="quiz-action-ghost" onClick={onRetake}>

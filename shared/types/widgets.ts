@@ -337,6 +337,8 @@ export type GeneratedQuizItemResult =
       expected: string
       typed_answer: string
       correct: boolean
+      almost?: boolean    // true = Haiku said "almost" (counts as correct if ALMOST_COUNTS_AS_CORRECT)
+      feedback?: string   // short feedback line from Haiku grader, shown in results screen
     }
   | {
       item_id: string
@@ -353,6 +355,8 @@ export type GeneratedQuizItemResult =
       expected: string
       typed_answer: string
       correct: boolean
+      almost?: boolean    // true = Haiku said "almost" (counts as correct if ALMOST_COUNTS_AS_CORRECT)
+      feedback?: string   // short feedback line from Haiku grader, shown in results screen
     }
 
 export interface GeneratedQuizResult {

@@ -195,7 +195,7 @@ async function executeGenerateQuiz(
     return typeof reason === 'string' ? reason : 'Widget cancelled'
   }
 
-  const itemResults = gradeItems(validated, answers)
+  const itemResults = await gradeItemsAsync(validated, answers, anthropic, targetLang.code)
   const correctCount = itemResults.filter((r) => r.correct).length
 
   const result: GeneratedQuizResult = {
@@ -542,6 +542,143 @@ function gradeItem(
     typed_answer,
     correct: matchesFreeform(typed_answer, spec.expected, spec.accept_close ?? true),
   }
+}
+
+// ---------------------------------------------------------------------------
+// Async grading: Haiku for freeform + near-miss fill-blank
+// ---------------------------------------------------------------------------
+
+/** "Almost" answers count toward the score but show a feedback note. */
+const ALMOST_COUNTS_AS_CORRECT = true
+
+interface HaikuGraderVerdict {
+  verdict: 'correct' | 'almost' | 'wrong'
+  feedback: string
+}
+
+async function callHaikuGrader(
+  anthropic: Anthropic,
+  input: {
+    kind: 'fill-blank' | 'freeform'
+    context: string   // sentence (fill-blank) or prompt (freeform)
+    expected: string
+    typed: string
+  },
+): Promise<HaikuGraderVerdict> {
+  const prompt = `You are grading a German language quiz answer.
+
+${input.context}
+Expected answer: "${input.expected}"
+Learner's answer: "${input.typed}"
+
+Is the learner's answer correct, almost correct, or wrong?
+- "correct": semantically equivalent or an equally valid phrasing (different word order, accepted synonym, minor spelling difference)
+- "almost": shows clear understanding but has a specific fixable error (wrong gender, wrong case ending, umlaut spelling, etc.)
+- "wrong": incorrect or completely different meaning
+
+Return JSON only: {"verdict":"correct"|"almost"|"wrong","feedback":"<one short English sentence naming the specific issue for almost/wrong, or naming the accepted alternate for correct>"}
+No prose, no markdown fences.`
+
+  try {
+    const response = await anthropic.messages.create({
+      model: 'claude-haiku-4-5',
+      max_tokens: 150,
+      messages: [{ role: 'user', content: prompt }],
+    })
+
+    const text = response.content
+      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+      .map((b) => b.text)
+      .join('')
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/```\s*$/i, '')
+      .trim()
+
+    const parsed = JSON.parse(text) as { verdict: string; feedback: string }
+    const verdict =
+      parsed.verdict === 'correct' || parsed.verdict === 'almost' || parsed.verdict === 'wrong'
+        ? (parsed.verdict as 'correct' | 'almost' | 'wrong')
+        : 'wrong'
+    return { verdict, feedback: typeof parsed.feedback === 'string' ? parsed.feedback : '' }
+  } catch (err) {
+    console.warn('[iris] grader Haiku failed, falling back to sync:', err)
+    // Fallback: use the existing substring heuristic
+    const syncCorrect = matchesFreeform(input.typed, input.expected, true)
+    return { verdict: syncCorrect ? 'correct' : 'wrong', feedback: '' }
+  }
+}
+
+async function gradeItemAsync(
+  spec: QuizItemSpec,
+  answer: GeneratedQuizItemAnswer | undefined,
+  anthropic: Anthropic,
+): Promise<GeneratedQuizItemResult> {
+  if (spec.kind === 'fill-blank') {
+    const typed = answer && answer.kind === 'fill-blank' ? answer.typed_answer : ''
+    if (!typed.trim()) {
+      return { item_id: spec.item_id, kind: 'fill-blank', sentence: spec.sentence, expected: spec.expected, typed_answer: typed, correct: false }
+    }
+    const normalTyped = normalizeGerman(typed)
+    const normalExpected = normalizeGerman(spec.expected)
+    if (normalTyped === normalExpected) {
+      return { item_id: spec.item_id, kind: 'fill-blank', sentence: spec.sentence, expected: spec.expected, typed_answer: typed, correct: true }
+    }
+    // Near-miss: ask Haiku
+    const verdict = await callHaikuGrader(anthropic, {
+      kind: 'fill-blank',
+      context: `Sentence (with blank): "${spec.sentence}"`,
+      expected: spec.expected,
+      typed,
+    })
+    return {
+      item_id: spec.item_id,
+      kind: 'fill-blank',
+      sentence: spec.sentence,
+      expected: spec.expected,
+      typed_answer: typed,
+      correct: verdict.verdict === 'correct' || (ALMOST_COUNTS_AS_CORRECT && verdict.verdict === 'almost'),
+      almost: verdict.verdict === 'almost' || undefined,
+      feedback: verdict.feedback || undefined,
+    }
+  }
+
+  if (spec.kind === 'freeform') {
+    const typed = answer && answer.kind === 'freeform' ? answer.typed_answer : ''
+    if (!typed.trim()) {
+      return { item_id: spec.item_id, kind: 'freeform', prompt: spec.prompt, expected: spec.expected, typed_answer: typed, correct: false }
+    }
+    const verdict = await callHaikuGrader(anthropic, {
+      kind: 'freeform',
+      context: `Question: "${spec.prompt}"`,
+      expected: spec.expected,
+      typed,
+    })
+    return {
+      item_id: spec.item_id,
+      kind: 'freeform',
+      prompt: spec.prompt,
+      expected: spec.expected,
+      typed_answer: typed,
+      correct: verdict.verdict === 'correct' || (ALMOST_COUNTS_AS_CORRECT && verdict.verdict === 'almost'),
+      almost: verdict.verdict === 'almost' || undefined,
+      feedback: verdict.feedback || undefined,
+    }
+  }
+
+  // multiple-choice and gender-pick: sync grading is perfect, skip Haiku
+  return gradeItem(spec, answer)
+}
+
+export async function gradeItemsAsync(
+  specs: QuizItemSpec[],
+  answers: GeneratedQuizItemAnswer[],
+  anthropic: Anthropic,
+  _targetLangCode: string,
+): Promise<GeneratedQuizItemResult[]> {
+  const answerMap = new Map<string, GeneratedQuizItemAnswer>()
+  for (const a of answers) answerMap.set(a.item_id, a)
+  return Promise.all(specs.map((spec) => gradeItemAsync(spec, answerMap.get(spec.item_id), anthropic)))
 }
 
 function normalizeGerman(s: string): string {

@@ -7,7 +7,7 @@ import { FlashcardFreeformActive, FlashcardFreeformResult } from './widgets/Flas
 import { GenderPickActive, GenderPickResult } from './widgets/GenderPick'
 import { DefinitionActive, DefinitionResult } from './widgets/Definition'
 import { FillBlankActive, FillBlankResult } from './widgets/FillBlank'
-import { QuizChatEntry, QuizFullScreen, QuizResultsScreen, loadProgress } from './widgets/GeneratedQuiz'
+import { QuizChatEntry, QuizFullScreen, QuizResultsScreen, QuizGradingOverlay, loadProgress } from './widgets/GeneratedQuiz'
 import TimerCountdown from './TimerCountdown'
 import { WordHoverText } from './WordHoverText'
 import { TranslateSwapBlock } from './TranslateSwap'
@@ -208,6 +208,8 @@ export default function App({ user, signOut }: AppProps) {
   const [playingTurnIndex, setPlayingTurnIndex] = useState<number | null>(null)
   // Full-screen quiz: which widget_id is open (null = closed)
   const [quizOpenId, setQuizOpenId] = useState<string | null>(null)
+  // True while the server is grading submitted answers (async Haiku calls).
+  const [quizGrading, setQuizGrading] = useState(false)
   // Per-quiz progress (current question index), tracked for the compact entry display
   const [quizProgress, setQuizProgress] = useState<Map<string, number>>(new Map())
   const playbackRef = useRef<PlaybackHandle | null>(null)
@@ -505,6 +507,7 @@ export default function App({ user, signOut }: AppProps) {
         } else if (msg.type === 'widget_result') {
           const result = msg as any
           setActiveWidget(null)
+          setQuizGrading(false)
           // Attach widget result to the turn that holds the matching widget.
           // Search all assistant turns in reverse — the quiz turn may not be
           // the last one if Iris has spoken since the quiz was created.
@@ -1622,12 +1625,16 @@ export default function App({ user, signOut }: AppProps) {
                 />
               )
             }
+            if (quizGrading) {
+              return <QuizGradingOverlay key={`grading-${qWidget.widget_id}`} widget={qWidget} />
+            }
             return (
               <QuizFullScreen
                 key={qWidget.widget_id}
                 widget={qWidget}
                 initialIndex={quizProgress.get(qWidget.widget_id) ?? 0}
                 onComplete={(answers) => {
+                  setQuizGrading(true)
                   wsRef.current?.send(JSON.stringify({
                     type: 'widget_response',
                     widget_id: qWidget.widget_id,
