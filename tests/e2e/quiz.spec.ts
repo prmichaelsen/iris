@@ -361,4 +361,117 @@ test.describe('Quiz reliability E2E', () => {
 
     await page.close()
   })
+
+  test('quiz: entry persists in chat after page reload', async () => {
+    // Verifies that a quiz entry (the card in chat) survives a full page reload.
+    // The entry must be visible and clicking it must reopen the quiz overlay.
+    // Covers quiz-entry-missing item 5 and iris-narrates item 5 (persistence path).
+    const page = await newIrisPage(context)
+    await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+    await resetConversation(page)
+
+    // 1. Start a quiz
+    await sendText(page, 'Give me a quick 2-question German quiz.')
+    await page.locator('.quiz-entry').waitFor({ state: 'visible', timeout: 90_000 })
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 15_000 })
+    console.log('[test] initial quiz entry and overlay visible')
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-12-pre-reload.png') })
+
+    // 2. Reload the page — simulates closing/switching the app
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+    console.log('[test] page reloaded')
+
+    // 3. Quiz entry must still appear in the conversation history
+    await page.locator('.quiz-entry').waitFor({ state: 'visible', timeout: 15_000 })
+    await expect(page.locator('.quiz-entry')).toHaveCount(1)
+    console.log('[test] quiz entry visible after reload')
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-13-after-reload.png') })
+
+    // 4. Clicking the entry must reopen the quiz overlay
+    await page.locator('.quiz-entry').first().click()
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 10_000 })
+    console.log('[test] quiz overlay reopened from entry after reload')
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-14-reopened.png') })
+    await page.close()
+  })
+
+  test('quiz: entry visible after simulated app switch (visibilitychange)', async () => {
+    // Verifies that a quiz entry survives a page-hidden/page-visible cycle
+    // (mobile app switching). The overlay may auto-close but the entry card
+    // must remain and be clickable to reopen.
+    const page = await newIrisPage(context)
+    await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+    await resetConversation(page)
+
+    await sendText(page, 'Give me a quick 2-question German quiz.')
+    await page.locator('.quiz-entry').waitFor({ state: 'visible', timeout: 90_000 })
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 15_000 })
+
+    // Simulate app switch: page becomes hidden then visible
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await page.waitForTimeout(500)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await page.waitForTimeout(500)
+
+    // Quiz entry card must still be in the chat (may have auto-closed overlay)
+    await expect(page.locator('.quiz-entry')).toBeVisible()
+
+    // Clicking entry must reopen the overlay
+    await page.locator('.quiz-entry').first().click()
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 10_000 })
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-15-after-switch.png') })
+    await page.close()
+  })
+
+  test('quiz: hallucination guard — quiz requested on contaminated conversation creates real entry', async () => {
+    // Verifies that the hallucination sanitizer ensures a quiz IS created when
+    // requested, even when conversation history contains prior narration turns
+    // that the sanitizer should strip. Tests iris-narrates item 5.
+    // Approach: start a quiz, complete it, then ask again via text that could
+    // trigger narration imitation — verify a real entry appears each time.
+    const page = await newIrisPage(context)
+    await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+    await resetConversation(page)
+
+    // First quiz — establishes some conversation history
+    await sendText(page, 'Give me a quick 2-question German quiz.')
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+    await completeQuiz(page)
+    await expect(page.locator('.quiz-body-results')).toBeVisible()
+    await page.locator('.quiz-action-ghost', { hasText: 'Exit quiz' }).click()
+    await expect(page.locator('.quiz-overlay')).not.toBeVisible({ timeout: 5_000 })
+
+    const entriesBefore = await page.locator('.quiz-entry').count()
+    expect(entriesBefore).toBe(1)
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-16-first-done.png') })
+
+    // Second quiz — after a completed quiz history. The model might be tempted
+    // to narrate ("Ich hab's gestartet") instead of calling the tool; hallucination
+    // patterns in history should not block a real tool call.
+    await sendText(page, 'Let\'s do another quiz, please try again.')
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+
+    // A second quiz entry must appear in chat (not just the overlay from the
+    // first quiz's "Take again" action)
+    await expect(page.locator('.quiz-entry')).toHaveCount(2, { timeout: 10_000 })
+    console.log('[test] second quiz entry created after contaminated history')
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-17-second-quiz.png') })
+    await page.close()
+  })
 })

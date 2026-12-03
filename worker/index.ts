@@ -1684,6 +1684,17 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       flushTextBlock()
 
       history.push({ role: 'assistant', content: finalMessage.content })
+      // Persist the tool_use assistant message to D1 so that on the next
+      // page load loadHistory returns the actual tool call evidence.
+      // Character '__tool_use__' is the sentinel; loadHistoryForClient
+      // filters these out so they never render as visible chat bubbles.
+      await persistMessage(
+        env.DB,
+        conversationId,
+        'assistant',
+        JSON.stringify(finalMessage.content) as unknown as ContentBlock[],
+        '__tool_use__',
+      )
 
       // Wrap send to intercept character_state events emitted by tools.
       // This lets us update local closure variables immediately without
@@ -1727,6 +1738,16 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       }
 
       history.push({ role: 'user', content: toolResults })
+      // Persist the tool_result user message to D1 to match the tool_use row.
+      // This pair is passed through intact by loadHistory and then cleaned by
+      // sanitizeToolMessages before each API call.
+      await persistMessage(
+        env.DB,
+        conversationId,
+        'user',
+        JSON.stringify(toolResults) as unknown as ContentBlock[],
+        '__tool_result__',
+      )
 
       // Apply character switch from the intercepted character_state event.
       // This is the primary state-sync path; it bypasses the D1 re-read which
@@ -2178,6 +2199,11 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
             )
             if (finalMessage.stop_reason !== 'tool_use' || toolUseBlocks.length === 0) break
             history.push({ role: 'assistant', content: finalMessage.content })
+            await persistMessage(
+              env.DB, conversationId, 'assistant',
+              JSON.stringify(finalMessage.content) as unknown as ContentBlock[],
+              '__tool_use__',
+            )
             const toolResults: Anthropic.ToolResultBlockParam[] = []
             for (const block of toolUseBlocks) {
               const result = await executeToolCall(
@@ -2188,6 +2214,11 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
               toolResults.push({ type: 'tool_result', tool_use_id: block.id, content: result })
             }
             history.push({ role: 'user', content: toolResults })
+            await persistMessage(
+              env.DB, conversationId, 'user',
+              JSON.stringify(toolResults) as unknown as ContentBlock[],
+              '__tool_result__',
+            )
           }
 
           if (fullAssistantText.trim() || turnWidgetBlocks.length > 0) {
@@ -3003,7 +3034,27 @@ async function loadHistory(db: D1Database, conversationId: string): Promise<Anth
     )
     .bind(conversationId)
     .all<{ role: 'user' | 'assistant'; content: string; character: string | null }>()
-  return (result.results || []).map((r) => {
+
+  const rows = result.results || []
+  const params: Anthropic.MessageParam[] = []
+
+  for (const r of rows) {
+    // Tool message: persisted with sentinel character IDs '__tool_use__' or
+    // '__tool_result__'. Pass the raw blocks through so the model sees actual
+    // tool call evidence in history. The sanitizeToolMessages call before every
+    // API request handles any orphaned pairs from truncation.
+    if (r.character === '__tool_use__' || r.character === '__tool_result__') {
+      if (r.content.startsWith('[')) {
+        try {
+          const blocks = JSON.parse(r.content)
+          params.push({ role: r.role, content: blocks as any })
+        } catch {
+          // Malformed JSON — skip the message rather than surface broken content
+        }
+      }
+      continue
+    }
+
     // Bug 1 fix: extract plain text from content blocks before feeding to
     // Claude. Previously this returned raw JSON (e.g. '[{"type":"text",...}]')
     // which the model could echo back verbatim, surfacing JSON in chat bubbles
@@ -3043,8 +3094,10 @@ async function loadHistory(db: D1Database, conversationId: string): Promise<Anth
       }
     }
 
-    return { role: r.role, content }
-  })
+    params.push({ role: r.role, content })
+  }
+
+  return params
 }
 
 interface HistoryMessageWithCharacter extends HistoryMessage {
@@ -3059,15 +3112,19 @@ function loadHistoryForClient(db: D1Database, conversationId: string): Promise<H
     .bind(conversationId)
     .all<{ id: string; role: 'user' | 'assistant'; content: string; character: string | null }>()
     .then((result) =>
-      (result.results || []).map((r) => {
-        let contentBlocks: ContentBlock[] | null = null
-        if (r.content.startsWith('[')) {
-          try {
-            contentBlocks = JSON.parse(r.content) as ContentBlock[]
-          } catch {}
-        }
-        return { id: r.id, role: r.role, content: r.content, content_blocks: contentBlocks, character: r.character }
-      }),
+      (result.results || [])
+        // Filter out internal tool messages — they carry API plumbing, not
+        // user-visible content. The client only renders visible chat turns.
+        .filter((r) => r.character !== '__tool_use__' && r.character !== '__tool_result__')
+        .map((r) => {
+          let contentBlocks: ContentBlock[] | null = null
+          if (r.content.startsWith('[')) {
+            try {
+              contentBlocks = JSON.parse(r.content) as ContentBlock[]
+            } catch {}
+          }
+          return { id: r.id, role: r.role, content: r.content, content_blocks: contentBlocks, character: r.character }
+        }),
     )
 }
 
