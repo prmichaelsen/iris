@@ -457,11 +457,23 @@ export default function App({ user, signOut }: AppProps) {
         } else if (msg.type === 'widget') {
           const w = msg.widget as Widget
           setActiveWidget(w)
-          // Auto-open generated-quiz in full-screen mode
+          // Auto-open generated-quiz in full-screen mode.
+          // Only open if no quiz is currently open — prevents an arriving quiz
+          // from hijacking the user's active quiz mid-session.
           if (w.type === 'generated-quiz') {
             const idx = loadProgress(w.widget_id)
             setQuizProgress((m) => { const n = new Map(m); n.set(w.widget_id, idx); return n })
-            setQuizOpenId(w.widget_id)
+            setQuizOpenId((current) => current ?? w.widget_id)
+            // Exit live mode when a quiz opens — mic should be silent during quiz.
+            if (liveActive || liveStarting) {
+              liveRecorderRef.current.stop()
+              wsRef.current?.send(JSON.stringify({ type: 'live_stop' }))
+              liveReadyRef.current = false
+              pendingChunksRef.current = []
+              setLiveActive(false)
+              setLiveStarting(false)
+              setLiveCaption('')
+            }
           }
           // Attach to current or create new assistant turn with the widget
           setHistory((h) => {
@@ -474,18 +486,21 @@ export default function App({ user, signOut }: AppProps) {
         } else if (msg.type === 'widget_result') {
           const result = msg as any
           setActiveWidget(null)
-          // Attach widget result to the most recent assistant turn
+          // Attach widget result to the turn that holds the matching widget.
+          // Search all assistant turns in reverse — the quiz turn may not be
+          // the last one if Iris has spoken since the quiz was created.
           setHistory((h) => {
-            const last = h[h.length - 1]
-            if (last?.role === 'assistant') {
-              const widgets = last.widgets || []
-              // Find the widget turn matching this result
-              const updated = widgets.map((w) =>
-                w.widget.widget_id === result.widget_id
-                  ? { ...w, result }
-                  : w,
-              )
-              return [...h.slice(0, -1), { ...last, widgets: updated }]
+            for (let i = h.length - 1; i >= 0; i--) {
+              const turn = h[i]
+              if (turn.role !== 'assistant') continue
+              const widgets = turn.widgets || []
+              const widgetIdx = widgets.findIndex((w) => w.widget.widget_id === result.widget_id)
+              if (widgetIdx === -1) continue
+              const updatedWidgets = [...widgets]
+              updatedWidgets[widgetIdx] = { ...updatedWidgets[widgetIdx], result }
+              const newHistory = [...h]
+              newHistory[i] = { ...turn, widgets: updatedWidgets }
+              return newHistory
             }
             return h
           })
@@ -1304,7 +1319,8 @@ export default function App({ user, signOut }: AppProps) {
             onMouseLeave={() => status === 'listening' && stopTalk()}
             onTouchStart={startTalk}
             onTouchEnd={stopTalk}
-            disabled={status !== 'idle' && status !== 'listening' && status !== 'speaking'}
+            disabled={(status !== 'idle' && status !== 'listening' && status !== 'speaking') || !!quizOpenId}
+            title={quizOpenId ? 'Mic paused while quiz is open' : undefined}
           >
             {status === 'connecting' && 'connecting…'}
             {status === 'reconnecting' && 'reconnecting…'}

@@ -50,6 +50,24 @@ function IconX() {
   )
 }
 
+function IconRotateCcw() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+      <path d="M3 3v5h5"/>
+    </svg>
+  )
+}
+
+// ---- Short title ----
+
+/** Truncate quiz title to max 32 chars for compact display in the top bar. */
+function shortTitle(title: string, max = 32): string {
+  if (title.length <= max) return title
+  return title.slice(0, max - 1).trimEnd() + '…' // …
+}
+
 // ---- Persistence ----
 
 function saveProgress(widgetId: string, index: number): void {
@@ -208,7 +226,7 @@ export function QuizFullScreen({
         >
           <IconClose />
         </button>
-        <span className="quiz-topbar-title">{widget.title}</span>
+        <span className="quiz-topbar-title" title={widget.title}>{shortTitle(widget.title)}</span>
         <span className="quiz-topbar-counter">{index + 1}&thinsp;/&thinsp;{total}</span>
       </div>
 
@@ -267,7 +285,7 @@ export function QuizResultsScreen({
         <button className="quiz-close-btn" onClick={onClose} aria-label="Close quiz">
           <IconClose />
         </button>
-        <span className="quiz-topbar-title">{widget.title}</span>
+        <span className="quiz-topbar-title" title={widget.title}>{shortTitle(widget.title)}</span>
         <span className="quiz-topbar-counter">done</span>
       </div>
       <div className="quiz-progress-bar">
@@ -293,8 +311,10 @@ export function QuizResultsScreen({
           ))}
         </div>
         <div className="quiz-result-actions">
-          <button className="quiz-action-ghost" onClick={onRetake}>retake</button>
-          <button className="quiz-action-ghost" onClick={onClose}>back to chat</button>
+          <button className="quiz-action-ghost" onClick={onRetake}>
+            <IconRotateCcw /> Take again
+          </button>
+          <button className="quiz-action-ghost" onClick={onClose}>Exit quiz</button>
         </div>
       </div>
     </div>
@@ -359,6 +379,10 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
           <input
             type="text"
             className="quiz-input"
+            lang="de"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
             value={args.draft}
             disabled={answered}
             onChange={(e) => args.setDraft(e.target.value)}
@@ -421,6 +445,10 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
         <input
           type="text"
           className="quiz-input"
+          lang="de"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
           value={args.draft}
           disabled={answered}
           onChange={(e) => args.setDraft(e.target.value)}
@@ -447,18 +475,48 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
 
 // ---- Helpers ----
 
+function normalizeGermanClient(s: string): string {
+  return s
+    .toLowerCase()
+    .trim()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/[.,!?;:]/g, '')
+}
+
 function getFeedback(item: GeneratedQuizItem, answer: GeneratedQuizItemAnswer): string {
   if (item.kind === 'multiple-choice' && answer.kind === 'multiple-choice') {
     if (answer.selected_index === item.correct_index) return 'Richtig!'
     return `Nicht ganz. Richtig: ${item.options[item.correct_index]}`
   }
   if (item.kind === 'gender-pick' && answer.kind === 'gender-pick') {
-    // correct_article is on the item type now
     const correctArt = (item as Extract<GeneratedQuizItem, { kind: 'gender-pick' }>).correct_article
     if (answer.selected_article === correctArt) return 'Richtig!'
     return `Nicht ganz. Richtig: ${correctArt} ${item.noun}`
   }
-  // fill-blank and freeform: server grades these; show submitted state
+  if (item.kind === 'fill-blank' && answer.kind === 'fill-blank') {
+    const fillItem = item as Extract<GeneratedQuizItem, { kind: 'fill-blank' }>
+    if (fillItem.expected) {
+      const isCorrect = normalizeGermanClient(answer.typed_answer) === normalizeGermanClient(fillItem.expected)
+      if (isCorrect) return 'Richtig!'
+      return `Nicht ganz. Richtig: ${fillItem.expected}`
+    }
+    // No expected answer available — show generic confirmation
+    return 'Antwort gesendet.'
+  }
+  if (item.kind === 'freeform' && answer.kind === 'freeform') {
+    const freeItem = item as Extract<GeneratedQuizItem, { kind: 'freeform' }>
+    if (freeItem.expected) {
+      const a = normalizeGermanClient(answer.typed_answer)
+      const b = normalizeGermanClient(freeItem.expected)
+      const isCorrect = a === b || (a.length >= 2 && b.length >= 2 && (a.includes(b) || b.includes(a)))
+      if (isCorrect) return 'Richtig!'
+      return `Nicht ganz. Richtig: ${freeItem.expected}`
+    }
+    return 'Antwort gesendet.'
+  }
   return 'Antwort gesendet.'
 }
 
