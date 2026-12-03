@@ -624,12 +624,21 @@ ${input.context}
 Expected answer: "${input.expected}"
 Learner's answer: "${input.typed}"
 
-Is the learner's answer correct, almost correct, or wrong?
-- "correct": semantically equivalent or an equally valid phrasing (different word order, accepted synonym, minor spelling difference)
-- "almost": shows clear understanding but has a specific fixable error (wrong gender, wrong case ending, umlaut spelling, etc.)
-- "wrong": incorrect or completely different meaning
+Decide:
+- "correct": same meaning, correct grammar (accepted synonym, minor spelling typo, word-order variant that is grammatically valid)
+- "almost": clearly knows the right concept but ONE specific fixable surface error (wrong gender article, wrong case ending, missing umlaut, minor conjugation flip) — the core vocabulary and grammatical structure are right
+- "wrong": wrong word choice, wrong grammatical structure, or the answer would be ungrammatical or change the meaning in context
 
-Return JSON only: {"verdict":"correct"|"almost"|"wrong","feedback":"<one short English sentence naming the specific issue for almost/wrong, or naming the accepted alternate for correct>"}
+IMPORTANT: "almost" requires that the word or structure used is otherwise correct for the same slot. If the learner used a word that cannot fill the same grammatical slot as the expected answer (e.g. an intransitive verb where a transitive one is required, or vice versa), that is "wrong", not "almost".
+
+Feedback rules (apply all):
+- Write in English.
+- One sentence maximum.
+- For "wrong": state the grammatical or semantic reason precisely (e.g. "'gehen' is intransitive and cannot take 'das Haus' as a direct object; use 'verlassen'"). Do NOT say "less precise" if the reason is a grammatical constraint.
+- For "almost": name the EXACT surface error (e.g. "Umlaut missing: should be 'Brötchen', not 'Brotchen'").
+- For "correct" with an alternate phrasing: briefly confirm acceptance (e.g. "'erzählen' means to tell/narrate — correct").
+
+Return JSON only: {"verdict":"correct"|"almost"|"wrong","feedback":"..."}
 No prose, no markdown fences.`
 
   try {

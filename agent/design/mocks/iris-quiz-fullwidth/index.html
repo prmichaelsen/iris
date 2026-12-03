@@ -105,7 +105,15 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .score{font-size:34px;font-weight:700}
 .row{display:flex;gap:10px;padding:12px;border-radius:10px;background:#2a2420;font-size:15px;line-height:1.45}
 .row svg{flex-shrink:0;margin-top:3px}
-.fix{color:var(--accent);font-style:italic}
+/* One-line correction: struck-through wrong → green correct */
+.corr{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:14px}
+.wrong{color:var(--accent);text-decoration:line-through}
+.arr{color:var(--dim)}
+.right{color:var(--ok)}
+/* Correct answer given (shown on correct rows) */
+.ans-given{display:block;margin-top:3px;font-size:14px;color:var(--ok)}
+/* Feedback below correction */
+.fb2{display:block;margin-top:3px;font-size:13px;color:var(--dim);font-style:italic;line-height:1.35}
 .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .ghost{height:44px;padding:0 20px;border:1px solid var(--line2);border-radius:999px;background:transparent;color:var(--fg);font-family:inherit;font-size:17px;cursor:pointer}
 </style>
@@ -164,6 +172,8 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 <script>
 const X = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b8613f" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>'
 const C = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7f9a6a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+/* Half-filled circle: left half filled, right half outline only */
+const A = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#b87a2a" stroke-width="2"/><path d="M12 3 A9 9 0 0 0 12 21 Z" fill="#b87a2a"/></svg>'
 const CLOSE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>'
 const LIST = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><polyline points="3 6 4 7 6 5"/><polyline points="3 12 4 13 6 11"/><polyline points="3 18 4 19 6 17"/></svg>'
 
@@ -262,14 +272,17 @@ quiz(document.getElementById('p2'), 2,
   ['0,45 €', '1,20 €', '0,80 €', '2,50 €'],
   0)
 
-// 7. Results
+// 7. Results — 4/5 score, one incorrect row, one almost row, three correct
+// Correct rows: show the answer given (green, below prompt).
+// Incorrect row: struck-through wrong answer → correct answer on ONE line.
+// Almost row: same one-line correction + dim feedback below.
 document.getElementById('p3').innerHTML = qtop('done') + `<div class="qz">
 <div class="score">4 / 5</div>
-<div class="row">${C}<div>Was sagt man, wenn man ein Brot kaufen möchte?<br><span style="color:var(--dim)">Ich hätte gerne ein Brot, bitte.</span></div></div>
-<div class="row">${C}<div>Wie viel kostet das Brötchen?<br><span style="color:var(--dim)">0,45 €</span></div></div>
-<div class="row">${X}<div>Welches Wort bedeutet "loaf"?<br><span class="fix">das Brot</span> → richtig wäre: der Laib</div></div>
-<div class="row">${C}<div>Was ist die Mehrzahl von "das Brötchen"?<br><span style="color:var(--dim)">die Brötchen</span></div></div>
-<div class="row">${C}<div>Wie heißt "bakery" auf Deutsch?<br><span style="color:var(--dim)">die Bäckerei</span></div></div>
+<div class="row">${C}<div>Was sagt man, wenn man ein Brot kaufen möchte?<span class="ans-given">Ich hätte gerne ein Brot, bitte.</span></div></div>
+<div class="row">${C}<div>Wie viel kostet das Brötchen?<span class="ans-given">0,45 €</span></div></div>
+<div class="row">${X}<div>Welches Wort bedeutet "loaf"?<div class="corr"><span class="wrong">das Brot</span><span class="arr">→</span><span class="right">der Laib</span></div></div></div>
+<div class="row">${A}<div>Ich ___ das Haus um 8 Uhr. (verlassen)<div class="corr"><span class="wrong">gehe</span><span class="arr">→</span><span class="right">verlasse</span></div><span class="fb2">"gehen" is intransitive and cannot take "das Haus" as a direct object; use "verlassen".</span></div></div>
+<div class="row">${C}<div>Wie heißt "bakery" auf Deutsch?<span class="ans-given">die Bäckerei</span></div></div>
 <div class="acts">
   <button class="ghost" onclick="location.reload()">Take again</button>
   <button class="ghost">Exit quiz</button>

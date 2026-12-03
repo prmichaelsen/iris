@@ -4422,6 +4422,11 @@ footer {
 .quiz-result-right {
   color: #7f9a6a;
 }
+/* Correct row: show user's answer in the correct color */
+.quiz-result-answer-given {
+  color: #7f9a6a;
+  font-size: 0.875rem;
+}
 
 .quiz-result-actions {
   display: flex;

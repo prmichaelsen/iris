@@ -60,13 +60,16 @@ function IconRotateCcw() {
   )
 }
 
-/** Amber tilde icon for "almost correct" results. */
+/** Amber half-filled circle icon for "almost correct" results.
+ *  Left half of circle is filled; right half is outline only.
+ *  The vertical diameter acts as the visual divider. */
 function IconAlmost() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b87a2a"
-      strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {/* Tilde-like wavy line */}
-      <path d="M4 12 C6 9 8 9 10 12 C12 15 14 15 16 12 C18 9 20 9 22 12"/>
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      {/* Full circle outline */}
+      <circle cx="12" cy="12" r="9" fill="none" stroke="#b87a2a" strokeWidth="2" />
+      {/* Left half filled: arc counter-clockwise from top (12,3) to bottom (12,21), closed */}
+      <path d="M12 3 A9 9 0 0 0 12 21 Z" fill="#b87a2a" />
     </svg>
   )
 }
@@ -376,7 +379,7 @@ export function QuizResultsScreen({
         <div className="quiz-score-big">{score}&thinsp;/&thinsp;{total}</div>
         <div className="quiz-result-rows">
           {items.map((r) => {
-            const isAlmost = (r.kind === 'fill-blank' || r.kind === 'freeform') && r.almost
+            const isAlmost = (r.kind === 'fill-blank' || r.kind === 'freeform') && !!r.almost
             const feedback = (r.kind === 'fill-blank' || r.kind === 'freeform') ? r.feedback : undefined
             const rowClass = isAlmost
               ? 'quiz-result-row quiz-result-almost'
@@ -384,25 +387,30 @@ export function QuizResultsScreen({
               ? 'quiz-result-row quiz-result-correct'
               : 'quiz-result-row quiz-result-incorrect'
             const icon = isAlmost ? <IconAlmost /> : r.correct ? <IconCheck /> : <IconX />
+            const needsCorrection = !r.correct || isAlmost
+            const userAns = getUserAnswer(r)
+            const correctAns = getCorrectAnswer(r)
             return (
               <div key={r.item_id} className={rowClass}>
                 <span className="quiz-result-icon">{icon}</span>
                 <div className="quiz-result-content">
                   <div className="quiz-result-prompt">{getPromptText(r)}</div>
-                  {(!r.correct || isAlmost) && (
-                    <div className="quiz-result-correction">
-                      {!r.correct && !isAlmost && (
-                        <>
-                          <span className="quiz-result-wrong">{getUserAnswer(r)}</span>
-                          <span className="quiz-result-arrow">→</span>
-                          <span className="quiz-result-right">{getCorrectAnswer(r)}</span>
-                        </>
-                      )}
-                      {feedback && (
-                        <div className="quiz-result-feedback">{feedback}</div>
-                      )}
-                    </div>
-                  )}
+                  <div className="quiz-result-correction">
+                    {needsCorrection ? (
+                      /* Incorrect / almost: struck-through user answer → green correct, one line */
+                      <div className="quiz-result-correction-row">
+                        <span className="quiz-result-wrong">{userAns}</span>
+                        <span className="quiz-result-arrow">→</span>
+                        <span className="quiz-result-right">{correctAns}</span>
+                      </div>
+                    ) : (
+                      /* Correct: show what they gave (green) */
+                      <span className="quiz-result-answer-given">{userAns}</span>
+                    )}
+                    {feedback && (
+                      <div className="quiz-result-feedback">{feedback}</div>
+                    )}
+                  </div>
                 </div>
               </div>
             )
