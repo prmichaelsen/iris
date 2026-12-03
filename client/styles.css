@@ -165,6 +165,17 @@ header.app-header {
   margin: 2px 0;
 }
 
+.more-menu-legal {
+  padding: 0.4rem 0.75rem 0.2rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.more-menu-legal a {
+  color: var(--muted);
+  text-decoration: underline;
+}
+
 /* Change language bottom sheet */
 .lang-sheet-overlay {
   position: fixed;
@@ -744,6 +755,19 @@ footer {
 
 .auth-toggle:hover:not(:disabled) {
   color: var(--fg);
+}
+
+.auth-legal {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-align: center;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.auth-legal a {
+  color: var(--muted);
+  text-decoration: underline;
 }
 
 @keyframes pulse {
@@ -2132,4 +2156,147 @@ footer {
 
 .gq-retake:hover {
   border-color: var(--accent);
+}
+
+/* ---- Legal pages (/terms, /privacy) ---- */
+
+.legal-page {
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.legal-draft-banner {
+  background: #7a5a00;
+  color: #fff8e0;
+  font-size: 0.85rem;
+  font-family: system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-align: center;
+  padding: 0.6rem 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+@media (prefers-color-scheme: dark) {
+  .legal-draft-banner {
+    background: #5a4000;
+    color: #ffe88a;
+  }
+}
+
+.legal-content {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+.legal-header {
+  margin-bottom: 2.5rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 1.25rem;
+}
+
+.legal-back {
+  display: inline-block;
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 0.9rem;
+  margin-bottom: 0.75rem;
+}
+
+.legal-back:hover {
+  text-decoration: underline;
+}
+
+.legal-header h1 {
+  margin: 0 0 0.25rem;
+  font-size: 2rem;
+  font-style: italic;
+}
+
+.legal-date {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+.legal-content section {
+  margin-bottom: 2rem;
+}
+
+.legal-content h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin: 0 0 0.75rem;
+  color: var(--fg);
+}
+
+.legal-content h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin: 1.25rem 0 0.4rem;
+  color: var(--fg);
+}
+
+.legal-content p {
+  line-height: 1.65;
+  margin: 0 0 0.75rem;
+}
+
+.legal-content ul {
+  padding-left: 1.5rem;
+  margin: 0 0 0.75rem;
+  line-height: 1.65;
+}
+
+.legal-content li {
+  margin-bottom: 0.4rem;
+}
+
+.legal-content a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.legal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  margin-top: 0.75rem;
+  margin-bottom: 0.75rem;
+  overflow-x: auto;
+  display: block;
+}
+
+.legal-table th,
+.legal-table td {
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.5;
+}
+
+.legal-table th {
+  background: var(--user-bg);
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.legal-footer {
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.legal-footer a {
+  color: var(--muted);
+  text-decoration: underline;
 }

@@ -104,6 +104,14 @@ export default function AuthGate({ children }: Props) {
           <button type="submit" disabled={busy} className="auth-submit">
             {busy ? '…' : mode === 'login' ? 'Sign in' : 'Sign up'}
           </button>
+          {mode === 'signup' && (
+            <p className="auth-legal">
+              By signing up you agree to our{' '}
+              <a href="/terms" target="_blank" rel="noopener">Terms of Service</a>
+              {' '}and{' '}
+              <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.
+            </p>
+          )}
           <button
             type="button"
             className="auth-toggle"

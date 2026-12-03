@@ -601,6 +601,12 @@ export default function App({ user, signOut }: AppProps) {
             >
               Sign out
             </button>
+            <div className="more-menu-divider" />
+            <div className="more-menu-legal">
+              <a href="/terms" target="_blank" rel="noopener">Terms</a>
+              {' · '}
+              <a href="/privacy" target="_blank" rel="noopener">Privacy</a>
+            </div>
           </div>
         )}
       </header>
