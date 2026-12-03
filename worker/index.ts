@@ -19,6 +19,8 @@ import {
   verifyPassword,
 } from './auth'
 import { getTools, executeToolCall, pickVocab, newId, nowSec, ensureUserProgress, type Env, type PendingWidget } from './tools'
+import { emailServiceFromEnv } from './email'
+import { normalizeLocale } from './email-i18n'
 import { sanitizeToolMessages } from './sanitize-tool-messages'
 import {
   getOrCreateConversationState,
@@ -237,6 +239,9 @@ export default {
     if (url.pathname === '/api/auth/reset-request' && request.method === 'POST') {
       return handlePasswordResetRequest(request, env)
     }
+    if (url.pathname === '/api/auth/confirm-email' && request.method === 'GET') {
+      return handleConfirmEmail(request, env)
+    }
 
     if (url.pathname === '/api/word' && request.method === 'GET') {
       return handleWordLookup(request, env)
@@ -324,6 +329,9 @@ async function handleSignup(request: Request, env: Env, ctx: ExecutionContext): 
   if (!email) return jsonError('Invalid email', 400)
   if (!password) return jsonError('Password must be 8+ characters', 400)
 
+  // Detect UI locale from Accept-Language header (default en)
+  const uiLocale = normalizeLocale(request.headers.get('Accept-Language'))
+
   // Optional language selection from sign-up page
   let langToSet: { code: string; name: string; english: string } | null = null
   if (
@@ -347,8 +355,8 @@ async function handleSignup(request: Request, env: Env, ctx: ExecutionContext): 
   const userId = newId()
   const passwordHash = await hashPassword(password)
   await env.DB
-    .prepare('INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)')
-    .bind(userId, email, passwordHash, nowSec())
+    .prepare('INSERT INTO users (id, email, password_hash, created_at, ui_locale) VALUES (?, ?, ?, ?, ?)')
+    .bind(userId, email, passwordHash, nowSec(), uiLocale)
     .run()
 
   // Set initial target language if provided
@@ -366,14 +374,19 @@ async function handleSignup(request: Request, env: Env, ctx: ExecutionContext): 
   await ensureUserProgress(env.DB, userId)
 
   const token = await createSession(env.DB, userId)
-  // Grant 1,000 welcome credits for new users. Use ctx.waitUntil so the D1
-  // write completes even after the response is sent — without it, Cloudflare
-  // Workers may terminate the isolate before the async I/O finishes.
+
+  // Fire-and-forget: grant welcome credits + send confirmation email.
   ctx.waitUntil(
-    grantWelcomeCredits(env.DB, userId).catch((err) =>
-      console.warn('[iris] welcome credits grant failed for new user:', err),
-    ),
+    Promise.all([
+      grantWelcomeCredits(env.DB, userId).catch((err) =>
+        console.warn('[iris] welcome credits grant failed for new user:', err),
+      ),
+      sendSignupConfirmationEmail(env, userId, email, uiLocale).catch((err) =>
+        console.warn('[iris] confirmation email failed for new user:', err),
+      ),
+    ])
   )
+
   return new Response(
     JSON.stringify({ user: { id: userId, email, targetLang: langToSet } }),
     {
@@ -384,6 +397,36 @@ async function handleSignup(request: Request, env: Env, ctx: ExecutionContext): 
       },
     },
   )
+}
+
+async function sendSignupConfirmationEmail(
+  env: Env,
+  userId: string,
+  email: string,
+  locale: ReturnType<typeof normalizeLocale>,
+): Promise<void> {
+  const emailSvc = emailServiceFromEnv(env)
+  if (!emailSvc) return
+
+  const rawToken = crypto.randomUUID() + '-' + crypto.randomUUID()
+  const tokenHash = Array.from(
+    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawToken))),
+  ).map((b) => b.toString(16).padStart(2, '0')).join('')
+
+  const now = Math.floor(Date.now() / 1000)
+  const expiresAt = now + 72 * 3600 // 72 hours
+
+  await env.DB
+    .prepare(
+      `INSERT INTO email_confirmation_tokens (id, user_id, token_hash, created_at, expires_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+    .bind(newId(), userId, tokenHash, now, expiresAt)
+    .run()
+
+  const confirmLink = `https://askiris.site/api/auth/confirm-email?token=${encodeURIComponent(rawToken)}`
+  await emailSvc.sendEmail({ to: email, template: 'signup-confirmation', locale, data: { email, confirmLink } })
+  console.log('[iris] confirmation email sent to', email)
 }
 
 async function handleLogin(request: Request, env: Env): Promise<Response> {
@@ -469,6 +512,17 @@ async function handlePasswordResetRequest(request: Request, env: Env): Promise<R
     .first<{ id: string }>()
 
   if (user) {
+    // Rate-limit: max 3 reset requests per email per hour
+    const oneHourAgo = Math.floor(Date.now() / 1000) - 3600
+    const recentCount = await env.DB
+      .prepare('SELECT COUNT(*) AS cnt FROM password_reset_tokens WHERE user_id = ? AND created_at > ?')
+      .bind(user.id, oneHourAgo)
+      .first<{ cnt: number }>()
+    if ((recentCount?.cnt ?? 0) >= 3) {
+      // Return 200 silently (don't reveal rate-limiting to enumeration attacks)
+      return Response.json({ ok: true })
+    }
+
     // Generate a secure token and store its hash
     const rawToken = crypto.randomUUID() + '-' + crypto.randomUUID()
     const tokenHash = Array.from(
@@ -488,12 +542,64 @@ async function handlePasswordResetRequest(request: Request, env: Env): Promise<R
       .bind(newId(), user.id, tokenHash, now, expiresAt)
       .run()
 
-    // TODO: send email via Mandrill when MANDRILL_API_KEY is configured
-    console.log('[iris] password reset token created for user', user.id)
+    // Send reset email (fire in background — don't block the response)
+    const emailSvc = emailServiceFromEnv(env)
+    if (emailSvc) {
+      const userLocale = await env.DB
+        .prepare('SELECT ui_locale FROM users WHERE id = ?')
+        .bind(user.id)
+        .first<{ ui_locale: string }>()
+      const locale = normalizeLocale(userLocale?.ui_locale)
+      const resetLink = `https://askiris.site/reset-password?token=${encodeURIComponent(rawToken)}`
+      emailSvc.sendEmail({ to: email, template: 'reset-password', locale, data: { email, resetLink } })
+        .catch((err) => console.warn('[iris] reset email send failed:', err))
+      console.log('[iris] password reset email queued for', email)
+    } else {
+      console.log('[iris] password reset token created (no email service configured)')
+    }
   }
 
   // Always return 200 (don't reveal whether email exists)
   return Response.json({ ok: true })
+}
+
+/**
+ * Email confirmation — GET /api/auth/confirm-email?token=X
+ *
+ * Verifies the token, marks email_verified_at on the user, then
+ * redirects to the home page with a ?confirmed=1 query param so the
+ * UI can show a "Email confirmed" toast.
+ */
+async function handleConfirmEmail(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url)
+  const rawToken = url.searchParams.get('token')
+  if (!rawToken) return jsonError('Missing token', 400)
+
+  const tokenHash = Array.from(
+    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawToken))),
+  ).map((b) => b.toString(16).padStart(2, '0')).join('')
+
+  const now = Math.floor(Date.now() / 1000)
+  const row = await env.DB
+    .prepare(
+      `SELECT id, user_id FROM email_confirmation_tokens
+       WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?`,
+    )
+    .bind(tokenHash, now)
+    .first<{ id: string; user_id: string }>()
+
+  if (!row) {
+    // Token invalid, expired, or already used — redirect to home with error flag
+    return Response.redirect('https://askiris.site/?confirm_error=1', 302)
+  }
+
+  // Mark token used and confirm email atomically
+  await env.DB.batch([
+    env.DB.prepare('UPDATE email_confirmation_tokens SET used_at = ? WHERE id = ?').bind(now, row.id),
+    env.DB.prepare('UPDATE users SET email_verified_at = ? WHERE id = ?').bind(now, row.user_id),
+  ])
+
+  return Response.redirect('https://askiris.site/?confirmed=1', 302)
 }
 
 async function handleMe(request: Request, env: Env): Promise<Response> {

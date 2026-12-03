@@ -1,0 +1,192 @@
+/**
+ * EmailService — a thin send layer over swappable transports.
+ *
+ * Usage:
+ *   const svc = new EmailService(new MandrillTransport(apiKey))
+ *   await svc.sendEmail({ to, template: 'reset-password', locale, data: { resetLink } })
+ *
+ * Template keys:
+ *   'reset-password'      — vars: { email, resetLink }
+ *   'signup-confirmation' — vars: { email, confirmLink }
+ *
+ * Transport interface: any object that implements EmailTransport.
+ * MandrillTransport: sends via Mandrill's /messages/send API.
+ * TestTransport: accumulates messages in memory (for tests).
+ */
+
+import { type Locale } from './email-i18n'
+import { renderResetPassword, renderSignupConfirmation, type RenderedEmail } from './email-templates'
+
+// ---------------------------------------------------------------------------
+// Transport interface
+// ---------------------------------------------------------------------------
+
+export interface OutboundMessage {
+  to: string
+  fromEmail: string
+  fromName: string
+  subject: string
+  html: string
+  text: string
+}
+
+export interface SendResult {
+  id: string
+  status: string
+}
+
+export interface EmailTransport {
+  send(msg: OutboundMessage): Promise<SendResult>
+}
+
+// ---------------------------------------------------------------------------
+// Mandrill transport
+// ---------------------------------------------------------------------------
+
+const MANDRILL_SEND_URL = 'https://mandrillapp.com/api/1.0/messages/send'
+
+export class MandrillTransport implements EmailTransport {
+  constructor(private readonly apiKey: string) {}
+
+  async send(msg: OutboundMessage): Promise<SendResult> {
+    const payload = {
+      key: this.apiKey,
+      message: {
+        html: msg.html,
+        text: msg.text,
+        subject: msg.subject,
+        from_email: msg.fromEmail,
+        from_name: msg.fromName,
+        to: [{ email: msg.to, type: 'to' }],
+        track_opens: false,
+        track_clicks: false,
+      },
+    }
+
+    const resp = await fetch(MANDRILL_SEND_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+
+    if (!resp.ok) {
+      const body = await resp.text()
+      throw new Error(`Mandrill HTTP ${resp.status}: ${body}`)
+    }
+
+    const results = await resp.json() as Array<{ _id: string; status: string; email: string }>
+    if (!Array.isArray(results) || results.length === 0) {
+      throw new Error('Mandrill returned no results')
+    }
+
+    const first = results[0]
+    if (first.status === 'rejected' || first.status === 'invalid') {
+      throw new Error(`Mandrill rejected send: ${first.status} to ${first.email}`)
+    }
+
+    return { id: first._id ?? '', status: first.status }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Test transport (accumulates sent messages for test assertions)
+// ---------------------------------------------------------------------------
+
+export interface CapturedMessage {
+  to: string
+  subject: string
+  html: string
+  text: string
+  template: string
+  locale: Locale
+}
+
+export class TestTransport implements EmailTransport {
+  public readonly sent: CapturedMessage[] = []
+  private _lastResult: SendResult = { id: 'test-id', status: 'sent' }
+
+  /** Override the result returned on the next send (for error testing). */
+  setNextResult(result: SendResult) {
+    this._lastResult = result
+  }
+
+  // Store the extra fields by the last send's template/locale — set before send call.
+  _pendingMeta: { template: string; locale: Locale } = { template: '', locale: 'en' }
+
+  async send(msg: OutboundMessage): Promise<SendResult> {
+    this.sent.push({
+      to: msg.to,
+      subject: msg.subject,
+      html: msg.html,
+      text: msg.text,
+      template: this._pendingMeta.template,
+      locale: this._pendingMeta.locale,
+    })
+    return this._lastResult
+  }
+}
+
+// ---------------------------------------------------------------------------
+// EmailService
+// ---------------------------------------------------------------------------
+
+export type EmailTemplate = 'reset-password' | 'signup-confirmation'
+
+export interface EmailRequest {
+  to: string
+  template: EmailTemplate
+  locale: Locale
+  data: Record<string, string>
+}
+
+const FROM_EMAIL = 'support@askiris.site'
+const FROM_NAME = 'Iris'
+
+export class EmailService {
+  constructor(private readonly transport: EmailTransport) {}
+
+  async sendEmail(req: EmailRequest): Promise<SendResult> {
+    const rendered = this.render(req)
+
+    if (this.transport instanceof TestTransport) {
+      this.transport._pendingMeta = { template: req.template, locale: req.locale }
+    }
+
+    const msg: OutboundMessage = {
+      to: req.to,
+      fromEmail: FROM_EMAIL,
+      fromName: FROM_NAME,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    }
+
+    return this.transport.send(msg)
+  }
+
+  private render(req: EmailRequest): RenderedEmail {
+    switch (req.template) {
+      case 'reset-password':
+        return renderResetPassword(req.locale, {
+          email: req.data.email ?? req.to,
+          resetLink: req.data.resetLink ?? '',
+        })
+      case 'signup-confirmation':
+        return renderSignupConfirmation(req.locale, {
+          email: req.data.email ?? req.to,
+          confirmLink: req.data.confirmLink ?? '',
+        })
+      default: {
+        // TypeScript exhaustiveness check
+        const _exhaustive: never = req.template
+        throw new Error(`Unknown email template: ${String(_exhaustive)}`)
+      }
+    }
+  }
+}
+
+/** Build an EmailService from env, or null if MANDRILL_API_KEY is unset. */
+export function emailServiceFromEnv(env: { MANDRILL_API_KEY?: string }): EmailService | null {
+  if (!env.MANDRILL_API_KEY) return null
+  return new EmailService(new MandrillTransport(env.MANDRILL_API_KEY))
+}
