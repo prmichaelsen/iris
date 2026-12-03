@@ -1,0 +1,74 @@
+<!-- @scry.entry
+id: design.iris-quiz-grading-state-mock~6bf9c937
+kind: design
+summary: Four alternatives for the Iris quiz "grading" state shown after the last answer, replacing today's blank full screen with a grey spinner and "Grading...". A) results appear at once and only open answers show a per-row spinner until graded (recommended; multiple choice and der/die/das are graded instantly); B) skeleton results rows with the score placeholder; C) compact grading panel inside the quiz screen with a per-question checklist; D) minimal centered state using the existing orange quarter-arc spinner, keeping the quiz top bar. Also: quiz grading state, loading state, grading spinner, progressive results, skeleton rows, quarter-arc spinner reuse, quiz finish
+status: draft
+weight: 0.5
+tags: ["topic:iris", "iris", "topic:quiz", "quiz", "mock", "loading"]
+rationale: The shipped grading screen added a new grey spinner and a blank page without a mock; the originator asked for alternatives and a mocks-first rule.
+applies: designing the quiz grading state, showing loading while answers are graded, reusing the quarter-arc spinner
+seeded_questions: ["What should Iris show while grading a quiz?", "quiz grading loading state options", "progressive quiz results per-row spinner"]
+@scry.entry.end -->
+<title>Iris Quiz Grading State</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#1b1a18;--row:#2a2420;--rowok:#242a20;--rowalm:#2b2619;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#b8613f;--wrong:#d07a55;--ok:#7fa86a;--alm:#d1a24a;color-scheme:dark;background:#111}
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif}
+.page{max-width:1700px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
+.intro{width:100%;max-width:860px;color:var(--dim);font-size:15px;line-height:1.55;margin:0;font-family:system-ui,sans-serif}
+.intro b{color:var(--fg)}
+.col{display:flex;flex-direction:column;gap:8px;width:100%;max-width:360px}
+.cap{font-size:13px;color:var(--dim);font-family:system-ui,sans-serif;line-height:1.45}.cap b{color:var(--fg)}
+.phone{width:100%;max-width:360px;height:700px;background:var(--bg);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+.top{height:54px;display:flex;align-items:center;gap:10px;padding:0 4px 0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
+.tt{flex:1;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qn{font-size:14px;color:var(--dim)}
+.x{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--fg)}
+.bar{height:3px;background:var(--line)}.bar i{display:block;height:100%;background:var(--accent)}
+.body{padding:16px;display:flex;flex-direction:column;gap:9px;flex:1}
+.score{text-align:center;padding:4px 0 8px}.score b{display:block;font-size:34px}.score span{color:var(--dim);font-size:14px}
+.row{display:flex;gap:10px;padding:12px 14px;border-radius:10px;background:var(--row)}.row.ok{background:var(--rowok)}.row.pend{background:#23211e}
+.ic{flex-shrink:0;margin-top:2px}
+.rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.q{font-size:16px;line-height:1.35}
+.ans{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:16px}
+.you{color:var(--wrong);font-style:italic}.cor{color:var(--ok);font-style:italic}.mine{color:var(--fg);font-style:italic}
+.fb{font-size:13px;color:var(--dim);font-style:italic}
+.pl{font-size:13px;color:var(--dim)}
+.sk{height:12px;border-radius:6px;background:linear-gradient(90deg,#2a2723 25%,#34302a 50%,#2a2723 75%);background-size:200% 100%;animation:sh 1.4s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.spin{animation:sp .9s linear infinite;transform-origin:50% 50%}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin,.sk{animation:none}}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center}
+.center h3{margin:0;font-size:22px}.center p{margin:0;color:var(--dim);font-size:15px}
+.chk{display:flex;flex-direction:column;gap:8px;margin-top:6px;width:100%}
+.ci{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--dim)}.ci.done{color:var(--fg)}
+.panel{border-top:1px solid var(--line);padding-top:14px;margin-top:auto;display:flex;flex-direction:column;gap:10px}
+</style>
+<div class="page">
+<p class="intro">Today: after the last answer the quiz turns into a blank screen with a grey spinner and "Grading...", a new spinner that does not match Iris's existing orange quarter-arc one. Only open (typed) answers actually need the grader; multiple choice and der/die/das are graded instantly. <b>A</b> uses that, B to D are more conventional. All keep the quiz top bar (X top right, square outer corners) and reuse the existing quarter-arc spinner.</p>
+<div class="col"><span class="cap"><b>A. Progressive results (recommended).</b> Results show immediately; instant answers are already marked, open answers show your answer with a small spinner until the grader returns, then flip to right / almost / wrong. The score counts up as rows resolve.</span><div class="phone" id="a"></div></div>
+<div class="col"><span class="cap"><b>B. Skeleton results.</b> The results layout appears with shimmering placeholder rows and a spinner where the score will be; everything fills in at once when grading finishes.</span><div class="phone" id="b"></div></div>
+<div class="col"><span class="cap"><b>C. Grading checklist.</b> Stays on the quiz screen; a short panel lists each question and ticks it off as it is graded, then opens the results.</span><div class="phone" id="c"></div></div>
+<div class="col"><span class="cap"><b>D. Minimal, but on-brand.</b> Today's centered state, fixed: quiz top bar kept, the orange quarter-arc spinner, and a specific line ("Checking 2 written answers").</span><div class="phone" id="d"></div></div>
+</div>
+<script>
+const SP=(s=20)=>`<svg class="spin ic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-label="Grading"><circle cx="12" cy="12" r="9" fill="none" stroke="#4a453e" stroke-width="2.4"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="#b8613f" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+const ICW='<svg class="ic" width="18" height="18" viewBox="0 0 24 24"><path d="M5.2 5.8c4.6 3.4 8.9 7.6 13.4 13.1-.2.6-.7.9-1.3.8C13.1 14.9 9.3 11 4.6 7c-.2-.6.1-1.1.6-1.2z" fill="#d07a55" stroke="#d07a55" stroke-width="1.3" transform="skewX(-8) translate(1.5 0)"/><path d="M18.6 4.6c-4.1 4.6-8.4 9.4-12.6 14.6-.6 0-1-.4-1-1 3.9-5.4 8-10.4 12.3-14.8.6-.2 1.2.4 1.3 1.2z" fill="#d07a55" stroke="#d07a55" stroke-width="1.3" transform="skewX(-8) translate(1.5 0)"/></svg>';
+const ICOK='<svg class="ic" width="18" height="18" viewBox="0 0 24 24"><path d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z" fill="#7fa86a" stroke="#7fa86a" stroke-width="1.3" transform="skewX(-6) translate(1.5 0)"/></svg>';
+const AR='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a39b8e" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const X='<span class="x"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>';
+const topBar=(n,w)=>`<div class="top"><span class="tt">Quiz: Alltag</span><span class="qn">${n}</span>${X}</div><div class="bar"><i style="width:${w}%"></i></div>`;
+document.getElementById('a').innerHTML=topBar('grading',100)+`<div class="body"><div class="score"><b>2 / 5</b><span>so far · 2 written answers being checked</span></div>
+<div class="row ok">${ICOK}<div class="rt"><div class="q">Was heißt „erzählen“?</div><div class="ans"><span class="cor">to tell (a story)</span></div></div></div>
+<div class="row">${ICW}<div class="rt"><div class="q">Welcher Artikel? Tasse</div><div class="ans"><span class="you">das</span>${AR}<span class="cor">die</span></div></div></div>
+<div class="row ok">${ICOK}<div class="rt"><div class="q">Welcher Artikel? Topf</div><div class="ans"><span class="cor">der</span></div></div></div>
+<div class="row pend">${SP(18)}<div class="rt"><div class="q">Kann ich Sie heute Abend [___]?</div><div class="ans"><span class="mine">gehen</span></div><span class="pl">checking...</span></div></div>
+<div class="row pend">${SP(18)}<div class="rt"><div class="q">Was sagst du, wenn du Brezen kaufen möchtest?</div><div class="ans"><span class="mine">Ich möchte ein Brezen, bitte</span></div><span class="pl">checking...</span></div></div></div>`;
+document.getElementById('b').innerHTML=topBar('grading',100)+`<div class="body"><div class="score">${SP(34)}<span style="display:block;margin-top:6px">Grading your answers</span></div>${[1,2,3,4,5].map(()=>`<div class="row pend"><div class="rt"><div class="sk" style="width:80%"></div><div class="sk" style="width:45%"></div></div></div>`).join('')}</div>`;
+document.getElementById('c').innerHTML=topBar('5 / 5',100)+`<div class="body"><div class="q" style="font-size:19px">Was sagst du, wenn du Brezen kaufen möchtest?</div><div class="ans"><span class="mine">Ich möchte ein Brezen, bitte</span></div>
+<div class="panel"><span class="pl" style="font-size:14px;letter-spacing:.08em">CHECKING YOUR ANSWERS</span><div class="chk">
+<div class="ci done">${ICOK}Question 1</div><div class="ci done">${ICOK}Question 2</div><div class="ci done">${ICOK}Question 3</div><div class="ci">${SP(18)}Question 4 (written)</div><div class="ci">${SP(18)}Question 5 (written)</div></div></div></div>`;
+document.getElementById('d').innerHTML=topBar('grading',100)+`<div class="body"><div class="center">${SP(40)}<h3>Checking your answers</h3><p>2 written answers · usually a second or two</p></div></div>`;
+</script>
