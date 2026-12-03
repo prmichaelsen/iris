@@ -24,7 +24,7 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .top b{font-size:24px;font-style:italic}.pill{border:1px solid var(--line2);border-radius:999px;padding:3px 12px;font-size:15px;font-style:italic;color:#d7d0c5}
 .chat{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
 .bubble{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px 16px;max-width:86%}
-.bubble.full{max-width:100%;width:100%;border-radius:0}
+.bubble.full{max-width:100%;width:100%}
 .lab{font-size:13px;letter-spacing:.12em;color:var(--dim);margin-bottom:6px;display:block}
 .txt{font-size:18px;line-height:1.45;margin:0}
 .inner{border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:10px}
@@ -49,7 +49,7 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .go{height:48px;padding:0 18px;border:0;border-radius:10px;background:var(--accent);color:#fbf6ee;font-family:inherit;font-size:17px}
 </style>
 <div class="page">
-<p class="intro">Not a full-screen view: the flashcard exercise stays in the chat flow, but its Iris bubble uses the full chat width (same side margins as the page) and the exercise sits directly in the bubble, with no second bordered box and no extra inner padding. The full-width exercise bubble has square outer corners; the result rows inside keep their small rounding. Left: today (narrow bubble with a card nested inside, rows cut off). Middle and right: the proof of concept, results and an active card.</p>
+<p class="intro">Not a full-screen view: the flashcard exercise stays in the chat flow, but its Iris bubble uses the full chat width (same side margins as the page) and the exercise sits directly in the bubble, with no second bordered box and no extra inner padding. The full-width bubble keeps its normal rounded corners. Left: today (narrow bubble with a card nested inside, rows cut off). Middle and right: the proof of concept, results and an active card.</p>
 <div class="col"><span class="cap">Today: nested card in a narrow bubble</span><div class="phone" id="before"></div></div>
 <div class="col"><span class="cap">POC: full-width bubble, results</span><div class="phone" id="after"></div></div>
 <div class="col"><span class="cap">POC: full-width bubble, active card</span><div class="phone" id="active"></div></div>
