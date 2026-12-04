@@ -1223,7 +1223,10 @@ export default function App({ user, signOut }: AppProps) {
       // Pass a snapshot of partialSegmentsRef when it has badges so the
       // streaming partial item renders badge chips between text runs.
       const segs = partialSegmentsRef.current
-      const hasSeqBadges = segs.some((s) => s.kind === 'badge')
+      const hasSeqBadges = segs.some(
+        (s) => s.kind === 'badge' || s.kind === 'badge-loading' ||
+               s.kind === 'badge-cancelled' || s.kind === 'badge-error',
+      )
       items.push({
         type: 'partial',
         text: partial,
