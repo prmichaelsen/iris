@@ -6,7 +6,7 @@ import type {
   GenderPickWidget,
   GenderPickCard,
 } from '../../shared/types/widgets'
-import { newId, nowSec, type ToolContext } from './shared'
+import { newId, nowSec, abandonOtherSessions, type ToolContext } from './shared'
 
 export async function executeGenderPick(
   input: Record<string, unknown>,
@@ -50,6 +50,7 @@ export async function executeGenderPick(
     cefr_level: cefrLevelActual,
   }
 
+  await abandonOtherSessions(env.DB, conversationId, widgetId, send)
   send({ type: 'widget', widget })
 
   const t = nowSec()

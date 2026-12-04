@@ -265,4 +265,41 @@ export async function ensureUserProgress(db: D1Database, userId: string): Promis
     .run()
 }
 
+/**
+ * Before starting a new widget session, mark every other in_progress session
+ * in the same conversation as abandoned and tell the client so it can render
+ * them collapsed/read-only.
+ *
+ * Call this BEFORE the INSERT for the new session, passing the new widget's
+ * ID so it is excluded from the update.
+ */
+export async function abandonOtherSessions(
+  db: D1Database,
+  conversationId: string,
+  newWidgetId: string,
+  send: (payload: Record<string, unknown>) => void,
+): Promise<void> {
+  const existing = await db
+    .prepare(
+      `SELECT id FROM widget_sessions
+       WHERE conversation_id = ? AND status = 'in_progress' AND id != ?`,
+    )
+    .bind(conversationId, newWidgetId)
+    .all<{ id: string }>()
+
+  if (!existing.results?.length) return
+
+  const ids = existing.results.map((r) => r.id)
+
+  await db
+    .prepare(
+      `UPDATE widget_sessions SET status = 'abandoned'
+       WHERE conversation_id = ? AND status = 'in_progress' AND id != ?`,
+    )
+    .bind(conversationId, newWidgetId)
+    .run()
+
+  send({ type: 'widget_abandoned', widget_ids: ids })
+}
+
 export { newId, nowSec }

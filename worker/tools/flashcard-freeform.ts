@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import type {
   FlashcardFreeformWidget,
 } from '../../shared/types/widgets'
-import { pickVocab, ensureGlossesAndDistractors, newId, nowSec, type ToolContext, type ToolRegistration, type Env } from './shared'
+import { pickVocab, ensureGlossesAndDistractors, newId, nowSec, abandonOtherSessions, type ToolContext, type ToolRegistration, type Env } from './shared'
 
 // Synonym table for fuzzy matching (used by gradeAnswer, exported for Step D widget_answer handler)
 export const SYNONYMS: Record<string, string[]> = {
@@ -70,6 +70,7 @@ async function executeFlashcardFreeform(
     cefr_level: vc.cefr_level,
   }
 
+  await abandonOtherSessions(env.DB, conversationId, widgetId, send)
   send({ type: 'widget', widget })
 
   const t = nowSec()

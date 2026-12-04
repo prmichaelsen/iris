@@ -3,7 +3,7 @@ import type {
   FlashcardMatchingWidget,
   FlashcardMatchingCard,
 } from '../../shared/types/widgets'
-import { pickVocab, ensureGlossesAndDistractors, newId, nowSec, type ToolContext, type ToolRegistration } from './shared'
+import { pickVocab, ensureGlossesAndDistractors, newId, nowSec, abandonOtherSessions, type ToolContext, type ToolRegistration } from './shared'
 
 export const flashcardTool: ToolRegistration = {
   tool: {
@@ -185,6 +185,7 @@ Cards: ${JSON.stringify(validationInput)}`,
     cefr_level: cefrLevelActual,
   }
 
+  await abandonOtherSessions(env.DB, conversationId, widgetId, send)
   send({ type: 'widget', widget })
 
   const t = nowSec()

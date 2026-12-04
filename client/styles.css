@@ -808,6 +808,42 @@ footer {
   box-sizing: border-box;
 }
 
+/* Abandoned exercise — collapsed read-only state */
+.widget-abandoned {
+  background: var(--assistant-bg);
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  padding: 1rem 1.25rem;
+  width: 100%;
+  box-sizing: border-box;
+  opacity: 0.6;
+}
+
+.widget-abandoned-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.widget-abandoned-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text);
+}
+
+.widget-abandoned-count {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.widget-abandoned-note {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin: 0.25rem 0 0;
+}
+
 /* IRIS label: visually inside the bubble (seamless top cap).
  * Only applies to widget-only turns (no .text sibling). */
 .turn.turn-assistant:has(.fc-widget):not(:has(.text)) .role,

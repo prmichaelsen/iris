@@ -2,7 +2,7 @@ import type {
   FillBlankWidget,
   FillBlankCard,
 } from '../../shared/types/widgets'
-import { newId, nowSec, type ToolContext, type ToolRegistration } from './shared'
+import { newId, nowSec, abandonOtherSessions, type ToolContext, type ToolRegistration } from './shared'
 
 export function normalizeGerman(s: string): string {
   return s
@@ -170,6 +170,7 @@ async function executeFillBlank(
     cefr_level: cefrLevelActual,
   }
 
+  await abandonOtherSessions(env.DB, conversationId, widgetId, send)
   send({ type: 'widget', widget })
 
   const t = nowSec()

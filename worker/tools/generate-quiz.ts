@@ -19,7 +19,7 @@ import type {
   GeneratedQuizResult,
 } from '../../shared/types/widgets'
 import { lookupWord } from '../word-lookup'
-import { newId, nowSec, type ToolContext, type ToolRegistration } from './shared'
+import { newId, nowSec, abandonOtherSessions, type ToolContext, type ToolRegistration } from './shared'
 
 const MAX_ITEMS = 10
 const DEFAULT_ITEMS = 5
@@ -163,6 +163,7 @@ async function executeGenerateQuiz(
     cefr_level: cefrLevel,
   }
 
+  await abandonOtherSessions(env.DB, conversationId, widgetId, send)
   send({ type: 'widget', widget })
 
   // Persist session so answers can be graded and the widget can resume.

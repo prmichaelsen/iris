@@ -1830,6 +1830,24 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
     }
   }
 
+  // Abandoned sessions: send their IDs so the client can render them
+  // collapsed/read-only.
+  {
+    const abandonedRes = await env.DB
+      .prepare(
+        `SELECT id FROM widget_sessions
+         WHERE conversation_id = ? AND status = 'abandoned'`,
+      )
+      .bind(conversationId)
+      .all<{ id: string }>()
+    if (abandonedRes.results && abandonedRes.results.length > 0) {
+      send({
+        type: 'widget_abandoned',
+        widget_ids: abandonedRes.results.map((r) => r.id),
+      })
+    }
+  }
+
   // Script display preference: 'native' | 'romanized' | 'both' | null (null = not yet set).
   // Only relevant for non-Latin-script languages. null triggers the first-use prompt.
   let scriptMode: 'native' | 'romanized' | 'both' | null = null
@@ -1865,8 +1883,10 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
     sttModel = 'scribe_v2_realtime',
     opts: { silent?: boolean; msgCharacter?: string } = {},
   ): Promise<void> => {
+    const t_turn_start = Date.now()
     // Billing preflight — block the turn if the user has insufficient credits
     const preflight = await preflightCheck(env.DB, userId)
+    console.log(`[iris-timing] preflight=${Date.now() - t_turn_start}ms`)
     if (!preflight.ok) {
       send({ type: 'billing_blocked', balance: preflight.balance })
       send({ type: 'done' })
@@ -1878,6 +1898,7 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
     }
     history.push({ role: 'user', content: transcript })
     await persistMessage(env.DB, conversationId, 'user', transcript, opts.msgCharacter ?? 'user')
+    console.log(`[iris-timing] user-persist=${Date.now() - t_turn_start}ms`)
 
     // Open a streaming row for this response before Iris starts talking.
     // The heartbeat keeps updated_at fresh so the 5-min stale check in
@@ -1892,6 +1913,7 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
         )
         .bind(currentAssistantMsgId, conversationId, activeCharacterId, t, t)
         .run()
+      console.log(`[iris-timing] asst-insert=${Date.now() - t_turn_start}ms`)
     }
     let heartbeatTimer: ReturnType<typeof setInterval> | null = setInterval(() => {
       env.DB
@@ -1919,6 +1941,7 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
     const vocab = targetLang
       ? await pickVocab(env.DB, userId, targetLang.code, 5)
       : []
+    console.log(`[iris-timing] vocab=${Date.now() - t_turn_start}ms`)
 
     const tools = getTools(targetLang)
     let fullAssistantText = ''
@@ -2071,10 +2094,14 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
 
     for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration++) {
       let iterationText = ''
+      let t_first_token = 0
+      const t_sys_start = Date.now()
+      const systemPrompt = await buildSystemPromptAsync(targetLang, vocab, activeCharacter, env.DB, userId, activeCharacterId, activeQuest || undefined, currentRegion)
+      console.log(`[iris-timing] sysprompt=${Date.now() - t_turn_start}ms (sysbuild=${Date.now() - t_sys_start}ms) iter=${iteration}`)
       const stream = anthropic.messages.stream({
         model: MODEL,
         max_tokens: 1024,
-        system: await buildSystemPromptAsync(targetLang, vocab, activeCharacter, env.DB, userId, activeCharacterId, activeQuest || undefined, currentRegion),
+        system: systemPrompt,
         messages: sanitizeToolMessages(history),
         ...(tools.length > 0 ? { tools } : {}),
       })
@@ -2083,6 +2110,10 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
         console.error('[iris] stream error (tool-loop path):', err)
       })
       stream.on('text', (delta) => {
+        if (!t_first_token) {
+          t_first_token = Date.now()
+          console.log(`[iris-timing] first-token=${t_first_token - t_turn_start}ms iter=${iteration}`)
+        }
         iterationText += delta
         fullAssistantText += delta
         contentBlockText += delta
@@ -2992,7 +3023,9 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
 
       // PTT path: one complete blob = one turn.
       const audio = new Uint8Array(buf)
+      const t_stt_start = Date.now()
       const transcript = await transcribe(audio, nextLanguage, env)
+      console.log(`[iris-timing] stt=${Date.now() - t_stt_start}ms len=${audio.length}`)
       if (!transcript.trim()) {
         send({ type: 'error', message: 'No speech detected' })
         send({ type: 'done' })

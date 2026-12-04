@@ -43,6 +43,24 @@ import { isJson } from '../shared/utils'
 
 type Status = 'connecting' | 'reconnecting' | 'idle' | 'listening' | 'thinking' | 'speaking' | 'error'
 
+/** Collapsed read-only view for a widget session that was abandoned when
+ *  a newer exercise started in the same conversation. */
+function AbandonedExercise({ widgetClass, title, count }: {
+  widgetClass: string
+  title: string
+  count: number
+}) {
+  return (
+    <div className={`${widgetClass} widget-abandoned`}>
+      <div className="widget-abandoned-header">
+        <span className="widget-abandoned-title">{title}</span>
+        <span className="widget-abandoned-count">{count} cards</span>
+      </div>
+      <p className="widget-abandoned-note">Exercise ended</p>
+    </div>
+  )
+}
+
 interface WidgetTurn {
   widget: Widget
   result?: any
@@ -227,6 +245,8 @@ export default function App({ user, signOut }: AppProps) {
     currentItem: number
     answers: Array<{item_index: number; answer: unknown; is_correct: boolean | null}>
   }>>(new Map())
+  // Abandoned widget session IDs — render these collapsed/read-only.
+  const [widgetAbandoned, setWidgetAbandoned] = useState<Set<string>>(new Set())
   const playbackRef = useRef<PlaybackHandle | null>(null)
   // Cache for lazily fetched TTS audio (message_id → Blob). Avoids re-fetching
   // the same replay on the same page load. Not persisted across reloads.
@@ -624,6 +644,17 @@ export default function App({ user, signOut }: AppProps) {
               for (const s of sessions) {
                 if (s.session_type === 'generated-quiz') n.set(s.widget_id, s.current_item)
               }
+              return n
+            })
+          }
+        } else if (msg.type === 'widget_abandoned') {
+          // Server sends this when sessions are abandoned (new exercise started
+          // while another was in_progress). Render these as collapsed/read-only.
+          const ids = (msg as any).widget_ids as string[]
+          if (ids?.length) {
+            setWidgetAbandoned((s) => {
+              const n = new Set(s)
+              for (const id of ids) n.add(id)
               return n
             })
           }
@@ -1306,7 +1337,12 @@ export default function App({ user, signOut }: AppProps) {
                   <div className="text text-romanization">{turn.romanization}</div>
                 )}
                 {turn.widgets?.map((wt) => {
+                  const isAbandoned = widgetAbandoned.has(wt.widget.widget_id)
                   if (wt.widget.type === 'flashcard-matching') {
+                    if (isAbandoned && !wt.result) {
+                      const fc = wt.widget as FlashcardMatchingWidget
+                      return <AbandonedExercise key={wt.widget.widget_id} widgetClass="fc-widget" title="Flashcards" count={fc.cards.length} />
+                    }
                     return wt.result ? (
                       <FlashcardResult
                         key={wt.widget.widget_id}
@@ -1341,6 +1377,9 @@ export default function App({ user, signOut }: AppProps) {
                       />
                     )
                   } else if (wt.widget.type === 'flashcard-freeform') {
+                    if (isAbandoned && !wt.result) {
+                      return <AbandonedExercise key={wt.widget.widget_id} widgetClass="fcf-widget" title="Translate" count={1} />
+                    }
                     return wt.result ? (
                       <FlashcardFreeformResult
                         key={wt.widget.widget_id}
@@ -1368,6 +1407,10 @@ export default function App({ user, signOut }: AppProps) {
                       />
                     )
                   } else if (wt.widget.type === 'gender-pick') {
+                    if (isAbandoned && !wt.result) {
+                      const gp = wt.widget as GenderPickWidget
+                      return <AbandonedExercise key={wt.widget.widget_id} widgetClass="gp-widget" title="Gender" count={gp.cards.length} />
+                    }
                     return wt.result ? (
                       <GenderPickResult
                         key={wt.widget.widget_id}
@@ -1400,6 +1443,10 @@ export default function App({ user, signOut }: AppProps) {
                       />
                     )
                   } else if (wt.widget.type === 'definition') {
+                    if (isAbandoned && !wt.result) {
+                      const dw = wt.widget as DefinitionWidget
+                      return <AbandonedExercise key={wt.widget.widget_id} widgetClass="def-widget" title="Definitions" count={(dw as unknown as { cards?: unknown[] }).cards?.length ?? 1} />
+                    }
                     return wt.result ? (
                       <DefinitionResult
                         key={wt.widget.widget_id}
@@ -1432,6 +1479,10 @@ export default function App({ user, signOut }: AppProps) {
                       />
                     )
                   } else if (wt.widget.type === 'fill-blank') {
+                    if (isAbandoned && !wt.result) {
+                      const fb = wt.widget as FillBlankWidget
+                      return <AbandonedExercise key={wt.widget.widget_id} widgetClass="fb-widget" title="Fill Blank" count={fb.cards.length} />
+                    }
                     return wt.result ? (
                       <FillBlankResult
                         key={wt.widget.widget_id}
@@ -1467,6 +1518,9 @@ export default function App({ user, signOut }: AppProps) {
                     const qWidget = wt.widget as GeneratedQuizWidget
                     const qResult = wt.result
                     const qCurrentIdx = quizProgress.get(qWidget.widget_id) ?? 0
+                    if (isAbandoned && !qResult) {
+                      return <AbandonedExercise key={qWidget.widget_id} widgetClass="quiz-widget" title="Quiz" count={qWidget.questions.length} />
+                    }
                     return (
                       <QuizChatEntry
                         key={qWidget.widget_id}
