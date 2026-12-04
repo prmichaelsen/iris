@@ -2,7 +2,6 @@ import Anthropic from '@anthropic-ai/sdk'
 import type {
   FlashcardMatchingWidget,
   FlashcardMatchingCard,
-  WidgetContentBlock,
 } from '../../shared/types/widgets'
 import { pickVocab, ensureGlossesAndDistractors, newId, nowSec, type ToolContext, type ToolRegistration } from './shared'
 
@@ -187,16 +186,6 @@ Cards: ${JSON.stringify(validationInput)}`,
   }
 
   send({ type: 'widget', widget })
-
-  // Push a WidgetContentBlock so this widget appears in the assistant
-  // message's content_blocks and survives page reload.
-  const widgetBlock: WidgetContentBlock = {
-    type: 'widget',
-    widget_type: widget.type,
-    widget_id: widgetId,
-    payload: widget,
-  }
-  ctx.turnWidgetBlocks.push(widgetBlock)
 
   const t = nowSec()
   const content = JSON.stringify({
