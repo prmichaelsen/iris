@@ -1409,10 +1409,13 @@ async function buildWidgetResult(
     is_correct: a.is_correct === null ? null : a.is_correct === 1,
   }))
 
+  // base omits score intentionally — each branch computes correctCount (integer)
+  // and sets score to that count. widget_sessions.score stays as the 0.0-1.0
+  // fraction (per design doc §2); widget_result.score is always a correct-item
+  // count so the UI renders "9 / 10" and the debrief hears "9".
   const base = {
     type: 'widget_result',
     widget_id: session.id,
-    score: finalScore ?? 0,
   }
 
   if (session.type === 'flashcard-matching') {
@@ -1433,7 +1436,8 @@ async function buildWidgetResult(
         correct: saved?.is_correct ?? false,
       }
     })
-    return { ...base, widget_type: 'flashcard-matching', total: cards.length, cards: cardResults }
+    const correctCount = cardResults.filter((c) => c.correct).length
+    return { ...base, widget_type: 'flashcard-matching', score: correctCount, total: cards.length, cards: cardResults }
   }
 
   if (session.type === 'gender-pick') {
@@ -1451,7 +1455,8 @@ async function buildWidgetResult(
         correct: saved?.is_correct ?? false,
       }
     })
-    return { ...base, widget_type: 'gender-pick', total: cards.length, cards: cardResults }
+    const correctCount = cardResults.filter((c) => c.correct).length
+    return { ...base, widget_type: 'gender-pick', score: correctCount, total: cards.length, cards: cardResults }
   }
 
   if (session.type === 'fill-blank') {
@@ -1468,7 +1473,8 @@ async function buildWidgetResult(
         correct: saved?.is_correct ?? false,
       }
     })
-    return { ...base, widget_type: 'fill-blank', total: cards.length, cards: cardResults }
+    const correctCount = cardResults.filter((c) => c.correct).length
+    return { ...base, widget_type: 'fill-blank', score: correctCount, total: cards.length, cards: cardResults }
   }
 
   if (session.type === 'definition') {
@@ -1492,7 +1498,8 @@ async function buildWidgetResult(
         feedback: '',
       }
     })
-    return { ...base, widget_type: 'definition', total: cards.length, cards: cardResults }
+    const correctCount = cardResults.filter((c) => c.correct).length
+    return { ...base, widget_type: 'definition', score: correctCount, total: cards.length, cards: cardResults }
   }
 
   if (session.type === 'flashcard-freeform') {
@@ -1500,13 +1507,16 @@ async function buildWidgetResult(
     const correctAnswer = content.correct_answer as string
     const saved = savedAnswers[0]
     const userAnswer = (saved?.answer as { typed_answer?: string })?.typed_answer ?? ''
+    const isCorrect = saved?.is_correct ?? false
     return {
       ...base,
       widget_type: 'flashcard-freeform',
+      score: isCorrect ? 1 : 0,
+      total: 1,
       word,
       correct_answer: correctAnswer,
       user_answer: userAnswer,
-      correct: saved?.is_correct ?? false,
+      correct: isCorrect,
       grading_method: 'exact',
     }
   }
@@ -1732,6 +1742,11 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
       /* socket closed */
     }
   }
+
+  // Track in-flight widget_answer DB writes per widget so widget_finish
+  // can wait for all writes to settle before querying widget_answers.
+  // key = widget_id; value = array of still-pending write Promises.
+  const pendingAnswerWrites: Map<string, Promise<void>[]> = new Map()
 
   // Resume: send any in-progress widget sessions so the client can resume at
   // the right card with earlier answers shown.
@@ -2592,7 +2607,8 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
           const isCorrect = await gradeWidgetItem(
             session.type, content, itemIndex, msg.answer, anthropic,
           )
-          await env.DB.batch([
+          // Track this write so widget_finish can wait for it to settle.
+          const writeP: Promise<void> = env.DB.batch([
             env.DB
               .prepare(
                 `INSERT INTO widget_answers
@@ -2622,11 +2638,22 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
                  WHERE id = ?1 AND status = 'in_progress'`,
               )
               .bind(widgetId),
-          ])
+          ]).then(() => { /* void */ })
+          if (!pendingAnswerWrites.has(widgetId)) pendingAnswerWrites.set(widgetId, [])
+          pendingAnswerWrites.get(widgetId)!.push(writeP)
+          await writeP
         } else if (msg.type === 'widget_finish') {
           // Status guard: exactly one debrief turn, idempotent on duplicate finish.
           const widgetId = typeof msg.widget_id === 'string' ? msg.widget_id : null
           if (!widgetId) return
+          // Wait for any in-flight widget_answer writes to settle before querying.
+          // widget_answer handlers are async and may still be awaiting their DB
+          // batch when this handler runs; querying now would miss those rows.
+          const pending = pendingAnswerWrites.get(widgetId) ?? []
+          if (pending.length > 0) {
+            await Promise.allSettled(pending)
+            pendingAnswerWrites.delete(widgetId)
+          }
           const session = await env.DB
             .prepare(
               `SELECT * FROM widget_sessions WHERE id = ? AND conversation_id = ?`,
@@ -2646,8 +2673,34 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
           // Send results to client immediately (before debrief turn).
           const widgetResult = await buildWidgetResult(env.DB, session, finalScore)
           send(widgetResult)
+          // Persist result into the message's content_blocks so it survives reload.
+          // The WidgetContentBlock.response field drives the result vs. active state.
+          try {
+            const msgRow = await env.DB
+              .prepare(`SELECT content FROM messages WHERE id = ?`)
+              .bind(session.message_id)
+              .first<{ content: string }>()
+            if (msgRow?.content?.startsWith('[')) {
+              const blocks = JSON.parse(msgRow.content) as ContentBlock[]
+              const updated = blocks.map((b) => {
+                if (b.type === 'widget' && (b as WidgetContentBlock).widget_id === widgetId) {
+                  return { ...b, response: widgetResult } as WidgetContentBlock
+                }
+                return b
+              })
+              await env.DB
+                .prepare(`UPDATE messages SET content = ?, updated_at = ? WHERE id = ?`)
+                .bind(JSON.stringify(updated), nowSec(), session.message_id)
+                .run()
+            }
+          } catch (err) {
+            console.warn('[iris] widget_finish: failed to update message content_blocks:', err)
+          }
           // Debrief turn: inject system context silently (not shown in UI).
-          const debriefText = `[widget_finished: ${JSON.stringify({ widget_id: widgetId, score: finalScore })}]`
+          // Use correctCount/total (integers) so Iris says "9 von 10", not "0.9".
+          const debriefScore = (widgetResult as Record<string, unknown>).score as number ?? 0
+          const debriefTotal = (widgetResult as Record<string, unknown>).total as number ?? 0
+          const debriefText = `[widget_finished: ${JSON.stringify({ widget_id: widgetId, score: debriefScore, total: debriefTotal })}]`
           const debriefP = runTurn(debriefText, 'widget', {
             silent: true,
             msgCharacter: '__widget_finish__',
