@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import type {
   FlashcardFreeformWidget,
+  WidgetContentBlock,
 } from '../../shared/types/widgets'
 import { pickVocab, ensureGlossesAndDistractors, newId, nowSec, type ToolContext, type ToolRegistration, type Env } from './shared'
 
@@ -71,6 +72,14 @@ async function executeFlashcardFreeform(
   }
 
   send({ type: 'widget', widget })
+
+  const widgetBlock: WidgetContentBlock = {
+    type: 'widget',
+    widget_type: widget.type,
+    widget_id: widgetId,
+    payload: widget,
+  }
+  ctx.turnWidgetBlocks.push(widgetBlock)
 
   const t = nowSec()
   const content = JSON.stringify({

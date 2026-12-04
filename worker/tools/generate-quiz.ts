@@ -17,6 +17,7 @@ import type {
   GeneratedQuizItemAnswer,
   GeneratedQuizItemResult,
   GeneratedQuizResult,
+  WidgetContentBlock,
 } from '../../shared/types/widgets'
 import { lookupWord } from '../word-lookup'
 import { newId, nowSec, type ToolContext, type ToolRegistration } from './shared'
@@ -164,6 +165,14 @@ async function executeGenerateQuiz(
   }
 
   send({ type: 'widget', widget })
+
+  const widgetBlock: WidgetContentBlock = {
+    type: 'widget',
+    widget_type: widget.type,
+    widget_id: widgetId,
+    payload: widget,
+  }
+  ctx.turnWidgetBlocks.push(widgetBlock)
 
   // Persist session so answers can be graded and the widget can resume.
   const t = nowSec()

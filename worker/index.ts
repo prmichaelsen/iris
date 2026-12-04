@@ -54,6 +54,11 @@ import {
   type BillingActivityFilter,
 } from './billing'
 import { findLanguage } from '../client/languages'
+import {
+  buildClientBundle,
+  runWeblabRolloutAdvances,
+  FEATURE_KEYS_FOR_CLIENT,
+} from './weblab'
 
 const ELEVEN_API = 'https://api.elevenlabs.io/v1'
 const ELEVENLABS_TTS_MODEL = 'eleven_v4_turbo'
@@ -194,14 +199,23 @@ function maybeSendBillingAlert(err: unknown, env: Env): void {
 }
 
 export default {
-  async scheduled(_event: ScheduledEvent, env: Env, _ctx: ExecutionContext): Promise<void> {
-    // Daily cron: refund purchased credits still unused after 12 months.
-    // Configured via wrangler.toml [triggers] crons = ["0 2 * * *"].
-    await runExpiredCreditRefunds(env)
-    // Daily provider balance checks and secret expiry reminders.
-    await runProviderAlerts(env).catch((e) =>
-      console.warn('[iris] runProviderAlerts failed:', e),
+  async scheduled(event: ScheduledEvent, env: Env, _ctx: ExecutionContext): Promise<void> {
+    // 15-min cron: advance weblab rollout steps.
+    // Configured via wrangler.toml [triggers] crons = ["*/15 * * * *"].
+    await runWeblabRolloutAdvances(env.DB).catch((e) =>
+      console.warn('[iris] runWeblabRolloutAdvances failed:', e),
     )
+
+    // Daily cron (0 2 * * *): only run time-sensitive daily jobs at 02:00.
+    // The 15-min cron also fires at 02:00 so guard with cron string check.
+    if (event.cron === '0 2 * * *') {
+      // Refund purchased credits still unused after 12 months.
+      await runExpiredCreditRefunds(env)
+      // Daily provider balance checks and secret expiry reminders.
+      await runProviderAlerts(env).catch((e) =>
+        console.warn('[iris] runProviderAlerts failed:', e),
+      )
+    }
   },
 
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -221,7 +235,7 @@ export default {
       return handleLogout(request, env)
     }
     if (url.pathname === '/api/auth/me' && request.method === 'GET') {
-      return handleMe(request, env)
+      return handleMe(request, env, ctx)
     }
     if (url.pathname === '/api/auth/reset-request' && request.method === 'POST') {
       return handlePasswordResetRequest(request, env)
@@ -605,7 +619,7 @@ async function handleConfirmEmail(request: Request, env: Env): Promise<Response>
   return Response.redirect('https://askiris.site/?confirmed=1', 302)
 }
 
-async function handleMe(request: Request, env: Env): Promise<Response> {
+async function handleMe(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const session = await getCurrentUser(env.DB, request)
   if (!session) return new Response(JSON.stringify({ user: null }), {
     status: 200,
@@ -618,8 +632,20 @@ async function handleMe(request: Request, env: Env): Promise<Response> {
   const targetLang = target && target.code && target.name && target.english
     ? { code: target.code, name: target.name, english: target.english }
     : null
+  // S-WLv2-9: inject weblab client bundle so the client can gate on features
+  const bundle = await buildClientBundle(
+    env.DB,
+    {
+      userId: session.user.id,
+      businessId: null,
+      email: session.user.email,
+      featureKeys: FEATURE_KEYS_FOR_CLIENT,
+    },
+    ctx,
+  )
   return Response.json({
     user: { id: session.user.id, email: session.user.email, targetLang },
+    features: bundle.features,
   })
 }
 

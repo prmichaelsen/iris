@@ -30,7 +30,7 @@ database_id = "b321796f-e099-42cd-8add-54502dd65da3"
 migrations_dir = "migrations"
 
 # Cron triggers
-# 12-month unused credit refund job runs daily at 02:00 UTC.
-# Nothing will be due before Dec 2027 (12 months after first paid users).
+# "*/15 * * * *" — weblab rollout step advancement (every 15 minutes).
+# "0 2 * * *"   — daily: expired credit refunds + provider alerts.
 [triggers]
-crons = ["0 2 * * *"]
+crons = ["*/15 * * * *", "0 2 * * *"]
