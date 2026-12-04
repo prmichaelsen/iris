@@ -1,9 +1,14 @@
 /**
- * Tests for Weblab v2 — evaluation engine and bucketing.
- * S-WLv2-4 conformance tests (CT-EVAL-1 through CT-EVAL-13 subset).
- * S-WLv2-2 FNV-32 and bucketing math.
+ * Tests for Weblab v2 — evaluation engine, bucketing, monitor gate,
+ * rollout advance, and exposure writes.
+ *
+ * S-WLv2-4: evaluation precedence (CT-EVAL-* series)
+ * S-WLv2-5: exposure writes
+ * S-WLv2-6: rollout advance + audit rows
+ * S-WLv2-7: monitor gate (CT-MG-* series from spec.weblab-monitor-gate~f80e220f)
  */
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
+import { checkMonitors, type MonitorFn, evaluateFeature, writeExposure, runWeblabRolloutAdvances } from '../worker/weblab'
 
 // ---------------------------------------------------------------------------
 // Extract tested logic (mirrors worker/weblab.ts, testable without D1)
@@ -168,5 +173,273 @@ describe('evaluation precedence rules (invariant checks)', () => {
     expect(rampResult.enrolled).toBe(true)
     expect(rampResult.bucket).toBeGreaterThanOrEqual(0)
     expect(rampResult.bucket).toBeLessThan(10000)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Helpers for D1 mock
+// ---------------------------------------------------------------------------
+
+/** Build a minimal D1Database mock from a query→rows map. */
+function makeMockD1(queryResultMap: Record<string, unknown[]>): D1Database {
+  const makeStmt = <T>(sql: string) => {
+    const key = Object.keys(queryResultMap).find((k) => sql.includes(k))
+    const rows = key ? (queryResultMap[key] as T[]) : []
+    const stmt = {
+      async all(): Promise<{ results: T[] }> { return { results: rows } },
+      async run(): Promise<{ success: boolean }> { return { success: true } },
+      async first(): Promise<T | null> { return rows[0] ?? null },
+      bind: (..._args: unknown[]) => stmt,  // bind returns self (fluent)
+    }
+    return stmt
+  }
+
+  return {
+    prepare: (sql: string) => makeStmt(sql),
+    dump: async () => new ArrayBuffer(0),
+    batch: async () => [],
+    exec: async () => ({ results: [], success: true, meta: {} } as unknown as D1ExecResult),
+    withSession: (arg: unknown) => arg as D1Database,
+  } as unknown as D1Database
+}
+
+// ---------------------------------------------------------------------------
+// S-WLv2-7 — checkMonitors (CT-MG-* series)
+// ---------------------------------------------------------------------------
+
+describe('checkMonitors — S-WLv2-7 (spec.weblab-monitor-gate~f80e220f)', () => {
+  it('CT-MG-1: no active monitor rows → returns true (auto-advance)', async () => {
+    const db = makeMockD1({ 'weblab_monitors': [] })
+    const registry = new Map<string, MonitorFn>()
+    expect(await checkMonitors(db, registry, 'iris-barge-in')).toBe(true)
+  })
+
+  it('CT-MG-2: active monitor, registered, returns green → true', async () => {
+    const db = makeMockD1({ 'weblab_monitors': [{ monitor_key: 'my-monitor' }] })
+    const registry = new Map<string, MonitorFn>([
+      ['my-monitor', async () => ({ green: true })],
+    ])
+    expect(await checkMonitors(db, registry, 'iris-barge-in')).toBe(true)
+  })
+
+  it('CT-MG-3: active monitor, registered, returns red → false (skip cycle)', async () => {
+    const db = makeMockD1({ 'weblab_monitors': [{ monitor_key: 'my-monitor' }] })
+    const registry = new Map<string, MonitorFn>([
+      ['my-monitor', async () => ({ green: false, detail: 'error rate high' })],
+    ])
+    expect(await checkMonitors(db, registry, 'iris-barge-in')).toBe(false)
+  })
+
+  it('CT-MG-4: active monitor, NOT registered → treated as green (forward-compat)', async () => {
+    const db = makeMockD1({ 'weblab_monitors': [{ monitor_key: 'future-monitor' }] })
+    const registry = new Map<string, MonitorFn>()  // empty — key not registered
+    expect(await checkMonitors(db, registry, 'iris-barge-in')).toBe(true)
+  })
+
+  it('CT-MG-5: mix of green, red, unregistered → false (red wins)', async () => {
+    const db = makeMockD1({
+      'weblab_monitors': [
+        { monitor_key: 'green-monitor' },
+        { monitor_key: 'red-monitor' },
+        { monitor_key: 'unregistered-monitor' },
+      ],
+    })
+    const registry = new Map<string, MonitorFn>([
+      ['green-monitor', async () => ({ green: true })],
+      ['red-monitor', async () => ({ green: false })],
+      // unregistered-monitor: not in registry
+    ])
+    expect(await checkMonitors(db, registry, 'iris-barge-in')).toBe(false)
+  })
+
+  it('CT-MG-9: D1 error in checkMonitors → treated as green (safe default)', async () => {
+    const db = {
+      prepare: () => ({
+        bind: () => ({
+          all: async () => { throw new Error('D1 unavailable') },
+        }),
+      }),
+    } as unknown as D1Database
+    const registry = new Map<string, MonitorFn>()
+    expect(await checkMonitors(db, registry, 'iris-barge-in')).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// S-WLv2-4 — evaluation precedence (7-step, with mock D1)
+// ---------------------------------------------------------------------------
+
+describe('evaluateFeature precedence — S-WLv2-4', () => {
+  it('step 1: kill_switch → treatment null, source kill_switch', async () => {
+    // kill_switch=1 on the feature row → first check fires immediately
+    const db = makeMockD1({
+      'weblab_features': [{
+        feature_key: 'iris-barge-in',
+        kill_switch: 1,
+        default_treatment: 'control',
+        fail_safe_treatment: 'control',
+        ramp_bp: 0,
+      }],
+    })
+    const result = await evaluateFeature(db, 'iris-barge-in', {})
+    expect(result.treatment).toBeNull()
+    expect(result.source).toBe('kill_switch')
+  })
+
+  it('step 2: email_override → treatment from override, source email_override', async () => {
+    // The override table is weblab_email_overrides (queried by evaluateFeature step 2)
+    const db = makeMockD1({
+      'weblab_features': [{
+        feature_key: 'iris-barge-in',
+        kill_switch: 0,
+        default_treatment: 'control',
+        fail_safe_treatment: 'control',
+        ramp_bp: 0,
+      }],
+      'weblab_email_overrides': [{ treatment: 'T1' }],
+    })
+    const result = await evaluateFeature(db, 'iris-barge-in', { email: 'any@example.com' })
+    expect(result.treatment).toBe('T1')
+    expect(result.source).toBe('email_override')
+  })
+
+  it('step 6: default treatment → source default, enrolled false', async () => {
+    // ramp_bp=0 means no entity enrolled; no kill switch; no overrides; no grants
+    const db = makeMockD1({
+      'weblab_features': [{
+        feature_key: 'iris-barge-in',
+        kill_switch: 0,
+        default_treatment: 'control',
+        fail_safe_treatment: 'control',
+        ramp_bp: 0,
+      }],
+      'weblab_email_overrides': [],
+      'weblab_entity_grants': [],
+      'weblab_treatments': [
+        { treatment_key: 'control', allocation_bp: 5000 },
+        { treatment_key: 'T1', allocation_bp: 5000 },
+      ],
+    })
+    const result = await evaluateFeature(db, 'iris-barge-in', {})
+    expect(result.source).toBe('default')
+    expect(result.enrolled).toBe(false)
+    expect(result.treatment).toBe('control')
+  })
+
+  it('step 7: D1 error on feature lookup → fail_safe treatment', async () => {
+    const db = {
+      prepare: (sql: string) => ({
+        bind: (..._args: unknown[]) => ({
+          first: async () => { throw new Error('D1 down') },
+          all: async () => { throw new Error('D1 down') },
+        }),
+        all: async () => { throw new Error('D1 down') },
+        first: async () => { throw new Error('D1 down') },
+      }),
+    } as unknown as D1Database
+    const result = await evaluateFeature(db, 'iris-barge-in', {})
+    expect(result.source).toBe('fail_safe')
+  })
+})
+
+// ---------------------------------------------------------------------------
+// S-WLv2-5 — writeExposure
+// ---------------------------------------------------------------------------
+
+describe('writeExposure — S-WLv2-5', () => {
+  // writeExposure signature: (db, result: EvalResult, context: { featureKey, entityType, entityId, ... })
+  const baseResult = { treatment: 'control', source: 'default' as const, enrolled: false, bucket: null }
+
+  it('anonymous entity (entityId: null) → skips INSERT', async () => {
+    let insertCalled = false
+    const db = {
+      prepare: () => ({
+        bind: (..._args: unknown[]) => ({ run: async () => { insertCalled = true; return { success: true } } }),
+      }),
+    } as unknown as D1Database
+    await writeExposure(db, baseResult, { featureKey: 'iris-barge-in', entityType: 'user', entityId: null })
+    expect(insertCalled).toBe(false)
+  })
+
+  it('named entity → INSERT called', async () => {
+    let insertCalled = false
+    const db = {
+      prepare: () => ({
+        bind: (..._args: unknown[]) => ({ run: async () => { insertCalled = true; return { success: true } } }),
+      }),
+    } as unknown as D1Database
+    await writeExposure(db, baseResult, { featureKey: 'iris-barge-in', entityType: 'user', entityId: 'user-123' })
+    expect(insertCalled).toBe(true)
+  })
+
+  it('D1 error on INSERT → swallows without throwing (INV-EXP-NOTHROW)', async () => {
+    const db = {
+      prepare: () => ({
+        bind: () => ({ run: async () => { throw new Error('INSERT failed') } }),
+      }),
+    } as unknown as D1Database
+    await expect(
+      writeExposure(db, baseResult, { featureKey: 'iris-barge-in', entityType: 'user', entityId: 'user-abc' }),
+    ).resolves.not.toThrow()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// S-WLv2-6 — rollout advance + audit rows
+// ---------------------------------------------------------------------------
+
+describe('runWeblabRolloutAdvances — S-WLv2-6', () => {
+  it('no eligible features → no updates, completes without error', async () => {
+    const db = makeMockD1({ 'weblab_features': [] })
+    await expect(runWeblabRolloutAdvances(db)).resolves.not.toThrow()
+  })
+
+  it('feature with monitor red → no UPDATE fired (monitor hold)', async () => {
+    const updatesRun: string[] = []
+    // Feature is overdue for advance; monitor returns red.
+    // runWeblabRolloutAdvances calls .prepare(...).all() (without bind).
+    // advanceFeature and checkMonitors call .prepare(...).bind(...).all/run().
+    const makeSqlStmt = (sql: string) => {
+      const stmt = {
+        all: async () => {
+          if (sql.includes('weblab_features')) return { results: [{ feature_key: 'iris-barge-in', rollout_state: 'experiment', rollout_step_index: 0, rollout_next_step_at: '2020-01-01T00:00:00Z', ramp_bp: 1000 }] }
+          if (sql.includes('weblab_monitors')) return { results: [{ monitor_key: 'red-mon' }] }
+          return { results: [] }
+        },
+        run: async () => { updatesRun.push(sql); return { success: true } },
+        first: async () => null,
+        bind: (..._args: unknown[]) => stmt,
+      }
+      return stmt
+    }
+    const db = { prepare: makeSqlStmt } as unknown as D1Database
+    const registry = new Map<string, MonitorFn>([['red-mon', async () => ({ green: false })]])
+    await runWeblabRolloutAdvances(db, registry)
+    expect(updatesRun.filter((s) => s.includes('UPDATE'))).toHaveLength(0)
+  })
+
+  it('monitor green → UPDATE and audit rows fired', async () => {
+    const statementsSql: string[] = []
+    const makeSqlStmt = (sql: string) => {
+      const stmt = {
+        all: async () => {
+          if (sql.includes('weblab_features')) return { results: [{ feature_key: 'iris-barge-in', rollout_state: 'experiment', rollout_step_index: 0, rollout_next_step_at: '2020-01-01T00:00:00Z', ramp_bp: 1000 }] }
+          if (sql.includes('weblab_monitors')) return { results: [] }  // no monitors → auto-green
+          return { results: [] }
+        },
+        run: async () => { statementsSql.push(sql); return { success: true } },
+        first: async () => null,
+        bind: (..._args: unknown[]) => stmt,
+      }
+      return stmt
+    }
+    const db = { prepare: makeSqlStmt } as unknown as D1Database
+    const registry = new Map<string, MonitorFn>()
+    await runWeblabRolloutAdvances(db, registry)
+    // Should have fired UPDATE on weblab_features + 2 audit INSERTs
+    const updates = statementsSql.filter((s) => s.includes('UPDATE'))
+    const audits = statementsSql.filter((s) => s.includes('weblab_audit'))
+    expect(updates.length).toBeGreaterThanOrEqual(1)
+    expect(audits.length).toBeGreaterThanOrEqual(2)  // ramp_bp + step_index
   })
 })

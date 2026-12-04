@@ -3,8 +3,9 @@
  * Weblab v2 — feature-flag and experiment system for iris.
  *
  * Implements specs S-WLv2-4 (evaluation engine), S-WLv2-5 (exposure
- * ledger), S-WLv2-6 (rollout scheduler), S-WLv2-7 (monitor gate),
- * and S-WLv2-9 (client bundle).
+ * ledger), S-WLv2-6 (rollout scheduler), S-WLv2-7 (monitor gate —
+ * MonitorFn, checkMonitors, monitorRegistry), and S-WLv2-9 (client
+ * bundle).
  *
  * Evaluation precedence (first match wins):
  *   1. Kill switch   → treatment null
@@ -458,6 +459,72 @@ export async function setRamp(db: D1Database, featureKey: string, rampBp: number
 }
 
 // ---------------------------------------------------------------------------
+// S-WLv2-7 — Monitor Gate
+// ---------------------------------------------------------------------------
+
+/**
+ * MonitorFn — a function that inspects runtime signal and returns
+ * green (advance OK) or red (hold this cron cycle).
+ * Implementations are registered in monitorRegistry at startup; the
+ * D1 table (weblab_monitors) stores which keys are active per feature.
+ */
+export type MonitorFn = (
+  db: D1Database,
+  featureKey: string,
+) => Promise<{ green: boolean; detail?: string }>
+
+/**
+ * Product-level monitor registry.  Ships empty (MVP posture):
+ * all rollout steps auto-advance because there are no active monitors
+ * in the weblab_monitors table.  Wire in monitor functions here as
+ * they are built (e.g. error-rate monitoring, latency gates).
+ */
+export const monitorRegistry = new Map<string, MonitorFn>()
+
+/**
+ * checkMonitors — queries weblab_monitors for active rows on this
+ * feature, calls each registered MonitorFn, returns false if any
+ * returns red.  Unregistered keys are treated as green (forward-compat).
+ * D1 errors are caught and treated as green (safe default: advance,
+ * not block forever).
+ *
+ * Implements spec.weblab-monitor-gate~f80e220f FR3.
+ */
+export async function checkMonitors(
+  db: D1Database,
+  registry: Map<string, MonitorFn>,
+  featureKey: string,
+): Promise<boolean> {
+  try {
+    const rows = await db
+      .prepare(
+        `SELECT monitor_key FROM weblab_monitors
+         WHERE feature_key = ? AND is_active = 1`,
+      )
+      .bind(featureKey)
+      .all<{ monitor_key: string }>()
+
+    const activeKeys = rows.results ?? []
+    if (activeKeys.length === 0) return true  // No active monitors → auto-advance
+
+    for (const { monitor_key } of activeKeys) {
+      const fn = registry.get(monitor_key)
+      if (!fn) continue  // Unregistered key → green (INV-MG-UNREGISTERED-GREEN)
+      const result = await fn(db, featureKey)
+      if (!result.green) {
+        console.log(`[weblab] monitor ${monitor_key} red for ${featureKey}: ${result.detail ?? ''}`)
+        return false  // Any red → skip this cycle (INV-MG-SKIP-NOT-PAUSE)
+      }
+    }
+    return true
+  } catch (err) {
+    // D1 error — treat as green (INV-MG-NOTHROW)
+    console.warn(`[weblab] checkMonitors error for ${featureKey}:`, err)
+    return true
+  }
+}
+
+// ---------------------------------------------------------------------------
 // S-WLv2-6 FR5 — advance() — cron-driven step advancement
 // ---------------------------------------------------------------------------
 
@@ -469,14 +536,25 @@ interface FeatureRow {
   ramp_bp: number
 }
 
-async function advanceFeature(db: D1Database, f: FeatureRow): Promise<void> {
+async function advanceFeature(
+  db: D1Database,
+  f: FeatureRow,
+  registry: Map<string, MonitorFn>,
+): Promise<void> {
   const now = Date.now()
   const nextAt = f.rollout_next_step_at ? new Date(f.rollout_next_step_at).getTime() : null
-  if (!nextAt || now < nextAt) return  // Not yet time
+  if (!nextAt || now < nextAt) return  // Pre-condition 1: timing
 
   const isExperiment = f.rollout_state === 'experiment'
   const isLaunch = f.rollout_state === 'launch'
-  if (!isExperiment && !isLaunch) return
+  if (!isExperiment && !isLaunch) return  // Pre-condition 2: active rollout state
+
+  // Pre-condition 3: monitor gate (S-WLv2-7)
+  const allGreen = await checkMonitors(db, registry, f.feature_key)
+  if (!allGreen) {
+    console.log(`[weblab] monitor hold — skipping advance for ${f.feature_key}`)
+    return
+  }
 
   const steps = isExperiment ? EXPERIMENT_STEPS : LAUNCH_STEPS
   const stepInterval = isExperiment ? H24 : H48
@@ -525,7 +603,10 @@ async function advanceFeature(db: D1Database, f: FeatureRow): Promise<void> {
 }
 
 /** Run all pending rollout step advances. Called by the cron handler. */
-export async function runWeblabRolloutAdvances(db: D1Database): Promise<void> {
+export async function runWeblabRolloutAdvances(
+  db: D1Database,
+  registry: Map<string, MonitorFn> = monitorRegistry,
+): Promise<void> {
   try {
     const rows = await db
       .prepare(
@@ -537,7 +618,7 @@ export async function runWeblabRolloutAdvances(db: D1Database): Promise<void> {
       )
       .all<FeatureRow>()
     for (const row of rows.results ?? []) {
-      await advanceFeature(db, row).catch((e) =>
+      await advanceFeature(db, row, registry).catch((e) =>
         console.error(`[weblab] advance error for ${row.feature_key}:`, e),
       )
     }
