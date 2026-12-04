@@ -44,7 +44,9 @@ export async function openStreamingTTS(
   clientWs: WebSocket,
   voiceId: string,
   env: Env,
-  model = 'eleven_v4_turbo',
+  // eleven_v4_turbo is not supported on the WS stream-input endpoint;
+  // eleven_turbo_v2_5 is the latest model supported for WS streaming.
+  model = 'eleven_turbo_v2_5',
 ): Promise<StreamingTTSHandle> {
   const url =
     `${TTS_INPUT_URL}/${voiceId}/stream-input` +

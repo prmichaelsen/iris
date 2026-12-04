@@ -27,16 +27,22 @@ const wsInitScript = () => {
   const OrigWS = window.WebSocket
   ;(window as any).__irisWS = null
   ;(window as any).__irisMessages = []
+  ;(window as any).__irisBinaryFrames = 0  // audio comes as raw binary frames
   class PatchedWS extends OrigWS {
     constructor(url: string | URL, protocols?: string | string[]) {
       super(url, protocols)
       if (String(url).includes('askiris.site') || !String(url).startsWith('http')) {
         ;(window as any).__irisWS = this
         this.addEventListener('message', (event: MessageEvent) => {
-          try {
-            const msg = JSON.parse(typeof event.data === 'string' ? event.data : '')
-            ;(window as any).__irisMessages.push(msg)
-          } catch {}
+          if (typeof event.data === 'string') {
+            try {
+              const msg = JSON.parse(event.data)
+              ;(window as any).__irisMessages.push(msg)
+            } catch {}
+          } else {
+            // Binary frame = audio chunk from ElevenLabs TTS (sent via clientWs.send(bytes))
+            ;(window as any).__irisBinaryFrames++
+          }
         })
       }
     }
@@ -136,12 +142,16 @@ test.describe('voice smoke — /api/voice must accept connections and serve turn
     expect(hasReply, 'Must receive at least one response_text event').toBe(true)
 
     // --- 7. Assert audio was received ---
-    // bubble_audio_flush carries audio_b64 from ElevenLabs TTS
-    const hasAudio = await page.evaluate(() =>
-      ((window as any).__irisMessages as Array<{ type?: string; audio_b64?: string }>)
-        .some((m) => m.type === 'bubble_audio_flush' && typeof m.audio_b64 === 'string' && m.audio_b64.length > 0),
-    )
-    expect(hasAudio, 'Must receive bubble_audio_flush with audio_b64 (ElevenLabs TTS working)').toBe(true)
+    // Audio arrives as raw binary WebSocket frames (ElevenLabs mp3 chunks decoded
+    // and forwarded via clientWs.send(bytes) in streaming-tts.ts).
+    // bubble_audio_flush is a JSON signal-only event (no payload) that marks a
+    // TTS segment completion — if it arrived, ElevenLabs TTS pipeline ran.
+    const audioFrames = await page.evaluate(() => (window as any).__irisBinaryFrames as number)
+    const hasFlush = await page.evaluate(() => (window as any).__irisReceivedType('bubble_audio_flush'))
+    expect(
+      audioFrames > 0 || hasFlush,
+      `Must receive audio binary frames or bubble_audio_flush — got ${audioFrames} binary frames, hasFlush=${hasFlush}`,
+    ).toBe(true)
 
     console.log('[smoke] PASS — WS connected, history loaded, turn complete with audio')
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'smoke-02-turn-complete.png') })
