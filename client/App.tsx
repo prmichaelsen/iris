@@ -15,6 +15,7 @@ import BillingPage from './BillingPage'
 import ProgressPage from './ProgressPage'
 import LettersPage from './LettersPage'
 import type { AuthUser } from './AuthGate'
+import { isBargeinEnabled } from './barge-in'
 import type {
   FlashcardMatchingWidget,
   FlashcardMatchingAnswer,
@@ -644,11 +645,13 @@ export default function App({ user, signOut }: AppProps) {
           setQuestNotice({ type: 'completed', text: msg.quest_name ?? 'Quest complete!' })
           setTimeout(() => setQuestNotice(null), 6000)
         } else if (msg.type === 'transcript_partial') {
-          // Live-mode interim transcript. stopActivePlayback() is a no-op
-          // when nothing is playing, so unconditional call doubles as
-          // barge-in for the speaking case.
+          // Live-mode interim transcript. When T1, stop active playback so
+          // the user's speech interrupts Iris. Control: let Iris finish —
+          // stopActivePlayback() is not called.
           setLiveCaption(msg.text)
-          stopActivePlayback()
+          if (isBargeinEnabled(user.features)) {
+            stopActivePlayback()
+          }
         } else if (msg.type === 'live_started') {
           // Upstream STT is ready. Drain any PCM chunks that piled up
           // during the handshake gap, then start sending directly.
@@ -795,8 +798,9 @@ export default function App({ user, signOut }: AppProps) {
     // Must be SYNC, before any await — iOS forgets the gesture otherwise
     unlockAudioPlayback()
 
-    // Barge-in: if Iris is speaking, stop her audio but keep the text
-    if (status === 'speaking') {
+    // Barge-in: if Iris is speaking, stop her audio but keep the text.
+    // Control behaviour (no T1): let Iris finish — do not interrupt.
+    if (status === 'speaking' && isBargeinEnabled(user.features)) {
       stopActivePlayback()
     }
 

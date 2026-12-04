@@ -1,10 +1,17 @@
 import { useEffect, useState } from 'react'
 import HomePage from './HomePage'
+import type { FeatureBundle } from './barge-in'
 
 export type AuthUser = {
   id: string
   email: string
   targetLang?: { code: string; name: string; english: string } | null
+  features?: FeatureBundle
+}
+
+type AuthMeResponse = {
+  user: Omit<AuthUser, 'features'> | null
+  features?: FeatureBundle
 }
 
 interface Props {
@@ -17,7 +24,9 @@ export default function AuthGate({ children }: Props) {
   useEffect(() => {
     fetch('/api/auth/me', { credentials: 'include' })
       .then((r) => r.json())
-      .then((d: { user: AuthUser | null }) => setUser(d.user))
+      .then((d: AuthMeResponse) =>
+        setUser(d.user ? { ...d.user, features: d.features ?? {} } : null),
+      )
       .catch(() => setUser(null))
   }, [])
 
