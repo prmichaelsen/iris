@@ -2760,7 +2760,9 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
               const blocks = JSON.parse(msgRow.content) as ContentBlock[]
               const updated = blocks.map((b) => {
                 if (b.type === 'widget' && (b as WidgetContentBlock).widget_id === widgetId) {
-                  return { ...b, response: widgetResult } as WidgetContentBlock
+                  // Store the result in the .result field (not .response — that's for user answers).
+                  // The client reads wb.result on history reload to restore finished widget state.
+                  return { ...b, result: widgetResult, status: 'completed' } as WidgetContentBlock
                 }
                 return b
               })

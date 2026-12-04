@@ -177,3 +177,86 @@ describe('flashcard grading with valid_answers synonyms', () => {
     expect(gradeFlashcard(options, info, 0)).toBe(false)
   })
 })
+
+// ---------------------------------------------------------------------------
+// Tests — synonym distractor removal (no card may show two correct answers)
+// ---------------------------------------------------------------------------
+
+/**
+ * Extracted from flashcard.ts post-Haiku-validation logic.
+ * When Haiku identifies a distractor as also valid (a synonym), it must be
+ * removed from the displayed options so the learner never sees two correct
+ * answers.  correct_index is recomputed from the new options array.
+ */
+function removeSynonymDistractors(
+  card: { options: string[] },
+  correctMap: { correct_answer: string; correct_index: number; valid_answers: string[] },
+  validDistractors: string[],
+): void {
+  correctMap.valid_answers = [correctMap.correct_answer, ...validDistractors]
+  const synonymSet = new Set(validDistractors.map((d) => d.toLowerCase().trim()))
+  const newOptions = card.options.filter(
+    (o) => !synonymSet.has(o.toLowerCase().trim()),
+  )
+  if (newOptions.length < card.options.length) {
+    const ci = newOptions.findIndex(
+      (o) => o.toLowerCase().trim() === correctMap.correct_answer.toLowerCase().trim(),
+    )
+    if (ci !== -1) {
+      correctMap.correct_index = ci
+      card.options = newOptions
+    }
+  }
+}
+
+describe('synonym distractor removal — no two correct answers', () => {
+  it('removes "holiday" from Urlaub options when it is a synonym of "vacation"', () => {
+    // der Urlaub: correct "vacation", distractors include "holiday" (synonym)
+    const card = { options: ['trip', 'vacation', 'holiday', 'journey'] }
+    const cm = { correct_answer: 'vacation', correct_index: 1, valid_answers: ['vacation'] }
+    removeSynonymDistractors(card, cm, ['holiday'])
+    expect(card.options).not.toContain('holiday')
+    expect(card.options).toContain('vacation')
+    expect(cm.correct_index).toBe(card.options.indexOf('vacation'))
+    expect(cm.valid_answers).toContain('holiday')
+  })
+
+  it('removes "their" from ihr/ihm/ihn options when it is a valid translation', () => {
+    // ihr/ihm/ihn: correct "her/him/him", distractor "their" is also valid (ihr = their)
+    const card = { options: ['her/him/him', 'we', 'their', 'you'] }
+    const cm = { correct_answer: 'her/him/him', correct_index: 0, valid_answers: ['her/him/him'] }
+    removeSynonymDistractors(card, cm, ['their'])
+    expect(card.options).not.toContain('their')
+    expect(card.options).toContain('her/him/him')
+    expect(cm.correct_index).toBe(card.options.indexOf('her/him/him'))
+    expect(cm.valid_answers).toContain('their')
+  })
+
+  it('leaves options unchanged when no synonyms are found', () => {
+    const card = { options: ['vacation', 'trip', 'journey', 'outing'] }
+    const cm = { correct_answer: 'vacation', correct_index: 0, valid_answers: ['vacation'] }
+    // No valid_distractors — Haiku found nothing
+    const before = [...card.options]
+    removeSynonymDistractors(card, cm, [])
+    expect(card.options).toEqual(before)
+    expect(cm.correct_index).toBe(0)
+  })
+
+  it('handles case-insensitive synonym match', () => {
+    const card = { options: ['vacation', 'trip', 'Holiday', 'journey'] }
+    const cm = { correct_answer: 'vacation', correct_index: 0, valid_answers: ['vacation'] }
+    removeSynonymDistractors(card, cm, ['holiday'])
+    expect(card.options).not.toContain('Holiday')
+    expect(card.options).toContain('vacation')
+  })
+
+  it('correct_index updates correctly when synonym is before the correct answer', () => {
+    const card = { options: ['holiday', 'vacation', 'trip', 'journey'] }
+    // 'holiday' at index 0 is a synonym; correct answer 'vacation' is at index 1
+    const cm = { correct_answer: 'vacation', correct_index: 1, valid_answers: ['vacation'] }
+    removeSynonymDistractors(card, cm, ['holiday'])
+    // After removing 'holiday', 'vacation' slides to index 0
+    expect(card.options[0]).toBe('vacation')
+    expect(cm.correct_index).toBe(0)
+  })
+})

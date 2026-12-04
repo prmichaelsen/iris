@@ -380,7 +380,10 @@ export default function App({ user, signOut }: AppProps) {
                 if (widgetBlocks.length > 0) {
                   turn.widgets = widgetBlocks.map((wb) => ({
                     widget: wb.payload,
-                    result: wb.result || undefined,
+                    // .result is the canonical field (set by current code).
+                    // .response was used as a fallback in older records before this fix;
+                    // check both so pre-fix sessions still show results after reload.
+                    result: wb.result || (wb as unknown as { response?: typeof wb.result }).response || undefined,
                   }))
                 }
                 const segs = segmentsFromContentBlocks(t.content_blocks)
@@ -478,11 +481,15 @@ export default function App({ user, signOut }: AppProps) {
               // This covers the case where the widget arrived BEFORE any text streamed
               // (widget-only stub in history), and Iris then spoke after the tool call.
               let newH: typeof h
+              // Merge only if the last turn is a widget stub with NO result yet.
+              // A turn that already has results is a finished exercise; Iris's
+              // debrief text must start its own new bubble, not nest inside it.
               if (
                 last?.role === 'assistant' &&
                 !last.text?.trim() &&
                 !last.audio &&
-                last.widgets?.length
+                last.widgets?.length &&
+                !last.widgets.some((wt) => wt.result)
               ) {
                 newH = [...h.slice(0, -1), {
                   ...last,

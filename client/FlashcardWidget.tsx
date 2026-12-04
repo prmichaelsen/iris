@@ -109,7 +109,14 @@ export function FlashcardActive({ widget, onSubmit }: ActiveProps) {
         )
       }, 400)
     } else {
-      setTimeout(() => setCurrentIndex((i) => i + 1), 400)
+      setTimeout(() => {
+        // Blur the tapped element before advancing the card so iOS Safari
+        // does not carry its sticky :hover/:focus state to the new card.
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur()
+        }
+        setCurrentIndex((i) => i + 1)
+      }, 400)
     }
   }
 

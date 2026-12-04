@@ -164,11 +164,28 @@ Cards: ${JSON.stringify(validationInput)}`,
     if (jsonMatch) {
       const parsed = JSON.parse(jsonMatch[0]) as { results?: Array<{ card_id: string; valid_distractors?: string[] }> }
       for (const r of parsed.results ?? []) {
-        if (correctMap[r.card_id] && r.valid_distractors?.length) {
-          correctMap[r.card_id].valid_answers = [
-            correctMap[r.card_id].correct_answer,
-            ...r.valid_distractors,
-          ]
+        const cm = correctMap[r.card_id]
+        const card = cards.find((c) => c.card_id === r.card_id)
+        if (cm && card && r.valid_distractors?.length) {
+          // 1. Add synonyms to valid_answers so grading accepts any of them.
+          cm.valid_answers = [cm.correct_answer, ...r.valid_distractors]
+
+          // 2. Remove synonym distractors from displayed options (originator rule:
+          //    no card may show two correct answers — the synonyms are valid answers
+          //    so they must not appear as separate selectable distractors).
+          const synonymSet = new Set(r.valid_distractors.map((d) => d.toLowerCase().trim()))
+          const newOptions = card.options.filter(
+            (o) => !synonymSet.has(o.toLowerCase().trim()),
+          )
+          if (newOptions.length < card.options.length) {
+            const ci = newOptions.findIndex(
+              (o) => o.toLowerCase().trim() === cm.correct_answer.toLowerCase().trim(),
+            )
+            if (ci !== -1) {
+              cm.correct_index = ci
+              card.options = newOptions
+            }
+          }
         }
       }
     }

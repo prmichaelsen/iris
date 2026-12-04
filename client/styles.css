@@ -907,9 +907,11 @@ footer {
   min-height: 46px;
 }
 
-.fc-option:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--user-bg);
+@media (hover:hover) {
+  .fc-option:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--user-bg);
+  }
 }
 
 .fc-option:disabled {
