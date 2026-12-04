@@ -42,13 +42,43 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin .arc{animation:none}}
 .chip.tap{cursor:pointer;border-color:#6b4a3a}
-/* Mirrors the app's .word-popover (client/styles.css) dark tokens: --popover-bg #2b2824, --popover-fg #f0ebe1, radius 8px, shadow 0 4px 18px rgba(0,0,0,.5), 6px arrow, placement above when there is room. */
+/* Copied verbatim from the app: client/styles.css .word-popover rules and the dark-mode --popover-* tokens. In the app the component (WordHoverText, usePopoverPosition) positions it fixed; here it is placed by hand where usePopoverPosition would put it: above the badge, 6px gap (BUBBLE_GAP), 8px from the screen edge (VIEWPORT_MARGIN), arrow centred on the badge. */
+:root{--popover-bg:#2b2824;--popover-fg:#f0ebe1;--popover-muted:#a8a099;--popover-border:rgba(255,255,255,0.1);--popover-shadow:0 4px 18px rgba(0,0,0,0.5)}
+.word-popover {
+  min-width: 180px;
+  max-width: 320px;
+  padding: 10px 12px;
+  background: var(--popover-bg);
+  color: var(--popover-fg);
+  border-radius: 8px;
+  box-shadow: var(--popover-shadow);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  z-index: 1000;
+  white-space: normal;
+  text-align: left;
+  border: 1px solid var(--popover-border);
+}
+.word-popover::after {
+  content: '';
+  position: absolute;
+  left: var(--arrow-left, 50%);
+  border-width: 6px;
+  border-style: solid;
+}
+.word-popover-above::after {
+  top: 100%;
+  border-color: var(--popover-bg) transparent transparent transparent;
+}
+.word-popover-below::after {
+  bottom: 100%;
+  border-color: transparent transparent var(--popover-bg) transparent;
+}
 .anchor{position:relative;display:inline-block}
-.pop{position:absolute;bottom:calc(100% + 6px);left:-4px;min-width:180px;max-width:320px;width:236px;padding:10px 12px;background:#2b2824;color:#f0ebe1;border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.5);font-size:.85rem;line-height:1.35;z-index:5;text-align:left;white-space:normal}
-.pop:after{content:"";position:absolute;top:100%;left:var(--arrow-left,40px);border-width:6px;border-style:solid;border-color:#2b2824 transparent transparent transparent}
-.pop .h{font-size:13px;color:var(--err);margin:0 0 4px}
-.pop .m{font-size:12px;color:var(--dim);line-height:1.45;margin:0 0 8px}
-.pop .act{font-size:13px;color:var(--accent);text-decoration:underline;font-family:Georgia,serif;background:none;border:0;padding:0}
+.anchor .word-popover{position:absolute;bottom:calc(100% + 6px);left:-4px;width:236px}
+.word-popover .h{font-size:.95rem;color:var(--err);margin:0 0 3px}
+.word-popover .m{color:var(--popover-muted);margin:0 0 8px}
+.word-popover .act{font-size:13px;color:var(--accent);text-decoration:underline;font-family:Georgia,serif;background:none;border:0;padding:0}
 .tag{font-family:system-ui,sans-serif;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
 </style>
 <div class="page">
@@ -59,7 +89,7 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 <div class="col"><span class="cap"><span class="tag">2c</span> <b>Generating, "thinking..."</b> in grey, the same label used before Iris replies.</span><div class="phone" id="p2c"></div></div>
 <div class="col"><span class="cap"><span class="tag">3</span> <b>Cards ready.</b> The spinner disappears from the badge and the full-width flashcard bubble appears below.</span><div class="phone" id="p3"></div></div>
 <div class="col"><span class="cap"><span class="tag">4</span> <b>Generation failed.</b> The badge text turns to the error color and the spinner on its right is replaced by an alert icon. No separate link: the badge itself is tappable.</span><div class="phone" id="p4"></div></div>
-<div class="col"><span class="cap"><span class="tag">4b</span> <b>Badge tapped.</b> The existing word popover component (WordHoverText's .word-popover with usePopoverPosition) opens from the badge: same colors, radius, shadow and arrow, placed above the badge when there's room and kept 8px inside the screen edges. Content: the error message, when there is one, and a Try again text button. Tap outside or Escape closes it; only one popover open at a time.</span><div class="phone" id="p4b"></div></div>
+<div class="col"><span class="cap"><span class="tag">4b</span> <b>Badge tapped.</b> The existing word popover component (WordHoverText's .word-popover, positioned by usePopoverPosition) opens from the badge. Its CSS is copied verbatim here, including the faint border and the arrow; it opens above the badge when there's room, flips below when there isn't, and stays 8px inside the screen edges. Content: the error message, when there is one, and a Try again text button. Tap outside or Escape closes it; only one popover open at a time.</span><div class="phone" id="p4b"></div></div>
 <div class="col"><span class="cap"><span class="tag">5</span> <b>Cancelled.</b> After Cancel on 2b: generation stops, the badge reads "Flashcard · cancelled" in muted text, no cards appear, and the buttons return to hold to talk / go live.</span><div class="phone" id="p5"></div></div>
 </div>
 <script>
@@ -73,7 +103,7 @@ const msg=chip=>`<div class="b"><span class="lab">IRIS ${PLAY}</span><p class="t
 const loading=`<span class="chip">${LAYERS}Flashcard ${SP}</span>`;
 const done=`<span class="chip">${LAYERS}Flashcard</span>`;
 const failed=`<span class="chip err tap">${LAYERS}Flashcard ${ALERT}</span>`;
-const failedOpen=`<span class="anchor">${failed}<span class="pop" style="--arrow-left:40px"><p class="h">Couldn't create the flashcards</p><p class="m">The request timed out. Your other messages are fine.</p><button class="act">Try again</button></span></span>`;
+const failedOpen=`<span class="anchor">${failed}<span class="word-popover word-popover-above" style="--arrow-left:38px"><p class="h">Couldn't create the flashcards</p><p class="m">The request timed out. Your other messages are fine.</p><button class="act">Try again</button></span></span>`;
 const cards=`<div class="b full"><span class="lab">IRIS</span><div class="meta"><span>Flashcards</span><span>1 / 10</span></div><div class="big">die Halbpension</div><div class="opt">half board</div><div class="opt">room service</div><div class="opt">full board</div><div class="opt">bed and breakfast</div></div>`;
 const bar=(label,grey,right='go live')=>`<div class="bar"><button class="talk${grey?' grey':''}">${label}</button><button class="live">${right}</button></div>`;
 const cancelled=`<span class="chip">${LAYERS}Flashcard · cancelled</span>`;
