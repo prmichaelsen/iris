@@ -91,7 +91,7 @@ test.describe('tool-badge states — phone width, WebKit', () => {
     // In production, tool_start fires after Iris has streamed text, so `partial`
     // is already truthy. Simulate that by injecting a text delta first.
     await page.evaluate(() =>
-      (window as any).__injectFromServer({ type: 'text', delta: 'Hier ist deine Karteikarte!' })
+      (window as any).__injectFromServer({ type: 'response_text', delta: 'Hier ist deine Karteikarte!' })
     )
     // Wait for the text to appear in the partial bubble.
     await page.waitForFunction(
@@ -113,8 +113,9 @@ test.describe('tool-badge states — phone width, WebKit', () => {
       fullPage: false,
     })
 
-    // Assert the loading chip is present.
-    const chip = page.locator('span[aria-hidden="true"]').filter({ hasText: 'Flashcard' })
+    // Assert the loading chip is present. Use .last() since history may
+    // already contain prior Flashcard badges from previous test runs.
+    const chip = page.locator('span[aria-hidden="true"]').filter({ hasText: 'Flashcard' }).last()
     await expect(chip).toBeVisible()
   })
 
@@ -159,7 +160,7 @@ test.describe('tool-badge states — phone width, WebKit', () => {
 
     // Inject text first so partial is truthy (badge chips only render in partial).
     await page.evaluate(() =>
-      (window as any).__injectFromServer({ type: 'text', delta: 'Okay! Hier ist deine Karteikarte.' })
+      (window as any).__injectFromServer({ type: 'response_text', delta: 'Okay! Hier ist deine Karteikarte.' })
     )
     await page.waitForFunction(
       () => document.body.innerText.includes('Okay! Hier'),
@@ -169,7 +170,10 @@ test.describe('tool-badge states — phone width, WebKit', () => {
     await page.evaluate(() =>
       (window as any).__injectFromServer({ type: 'tool_start', label: 'Flashcard', icon: 'layers' })
     )
-    await page.waitForSelector('.mic-preparing', { timeout: 5000 })
+    // Wait for cancel button — appears when activityPreparing=true && !liveActive.
+    // This condition has no status dependency (unlike .mic-preparing which requires
+    // status !== 'speaking', and response_text sets status to 'speaking').
+    await page.getByRole('button', { name: /cancel/i }).waitFor({ timeout: 5000 })
 
     // User taps cancel.
     await page.getByRole('button', { name: /cancel/i }).click()
@@ -207,7 +211,7 @@ test.describe('tool-badge states — phone width, WebKit', () => {
     )
 
     await page.evaluate(() =>
-      (window as any).__injectFromServer({ type: 'text', delta: 'Hier, schau dir das an.' })
+      (window as any).__injectFromServer({ type: 'response_text', delta: 'Hier, schau dir das an.' })
     )
     await page.waitForFunction(
       () => document.body.innerText.includes('Hier, schau'),
@@ -217,7 +221,9 @@ test.describe('tool-badge states — phone width, WebKit', () => {
     await page.evaluate(() =>
       (window as any).__injectFromServer({ type: 'tool_start', label: 'Flashcard', icon: 'layers' })
     )
-    await page.waitForSelector('.mic-preparing', { timeout: 5000 })
+    // Wait for cancel button — appears when activityPreparing=true && !liveActive.
+    // No status dependency (unlike .mic-preparing which requires status !== 'speaking').
+    await page.getByRole('button', { name: /cancel/i }).waitFor({ timeout: 5000 })
 
     // Server responds with tool_badge error.
     await page.evaluate(() =>
@@ -260,7 +266,7 @@ test.describe('tool-badge states — phone width, WebKit', () => {
     )
 
     await page.evaluate(() =>
-      (window as any).__injectFromServer({ type: 'text', delta: 'Hier, schau dir das an.' })
+      (window as any).__injectFromServer({ type: 'response_text', delta: 'Hier, schau dir das an.' })
     )
     await page.waitForFunction(
       () => document.body.innerText.includes('Hier, schau'),
@@ -270,7 +276,8 @@ test.describe('tool-badge states — phone width, WebKit', () => {
     await page.evaluate(() =>
       (window as any).__injectFromServer({ type: 'tool_start', label: 'Flashcard', icon: 'layers' })
     )
-    await page.waitForSelector('.mic-preparing', { timeout: 5000 })
+    // Wait for cancel button — no status dependency.
+    await page.getByRole('button', { name: /cancel/i }).waitFor({ timeout: 5000 })
 
     await page.evaluate(() =>
       (window as any).__injectFromServer({
@@ -326,7 +333,7 @@ test.describe('tool-badge states — phone width, WebKit', () => {
 
     // Inject text first so partial is truthy (badge chips only render in partial).
     await page.evaluate(() =>
-      (window as any).__injectFromServer({ type: 'text', delta: 'Super! Hier ist dein Quiz.' })
+      (window as any).__injectFromServer({ type: 'response_text', delta: 'Super! Hier ist dein Quiz.' })
     )
     await page.waitForFunction(
       () => document.body.innerText.includes('Super! Hier'),
@@ -336,7 +343,8 @@ test.describe('tool-badge states — phone width, WebKit', () => {
     await page.evaluate(() =>
       (window as any).__injectFromServer({ type: 'tool_start', label: 'Quiz', icon: 'list-checks' })
     )
-    await page.waitForSelector('.mic-preparing', { timeout: 5000 })
+    // Wait for cancel button — no status dependency.
+    await page.getByRole('button', { name: /cancel/i }).waitFor({ timeout: 5000 })
 
     await page.evaluate(() =>
       (window as any).__injectFromServer({
