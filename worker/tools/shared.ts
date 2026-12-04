@@ -1,7 +1,6 @@
 /// Shared types and helpers for all tool executors.
 import Anthropic from '@anthropic-ai/sdk'
 import type {
-  FlashcardMatchingAnswer,
   WidgetContentBlock,
 } from '../../shared/types/widgets'
 import { newId, nowSec } from '../auth'
@@ -32,14 +31,6 @@ export interface VocabCard {
   sentence_en: string
 }
 
-export interface PendingWidget {
-  widgetId: string | null
-  resolve: ((answers: any) => void) | null
-  reject: ((reason: string) => void) | null
-  timer: ReturnType<typeof setTimeout> | null
-  correctMap: Map<string, any>
-}
-
 export interface ToolContext {
   env: Env
   userId: string
@@ -47,26 +38,11 @@ export interface ToolContext {
   send: (payload: Record<string, unknown>) => void
   targetLang: { code: string; name: string; english: string } | null
   turnWidgetBlocks: WidgetContentBlock[]
-  pendingWidget: PendingWidget
   conversationHistory?: Anthropic.MessageParam[]
-  /**
-   * Mutable bag shared across all tool calls in a turn. Tracks the D1
-   * message ID of the in-flight widget stub written by persistEarlyWidget
-   * so the same row can be updated (not duplicated) on quiz completion.
-   */
-  earlyWidgetMessage: { id: string | null }
-  /**
-   * Write a preliminary widget block to D1 immediately (before awaiting
-   * the user's quiz response), so the quiz card survives page reload.
-   * Sets earlyWidgetMessage.id on success.
-   */
-  persistEarlyWidget: (block: WidgetContentBlock) => Promise<void>
-  /**
-   * Replace the stub row's content with the completed block.
-   * No-op if earlyWidgetMessage.id is null (early persist failed).
-   * Clears earlyWidgetMessage.id on success.
-   */
-  updateEarlyWidget: (block: WidgetContentBlock) => Promise<void>
+  /** D1 conversation ID for the current session. */
+  conversationId: string
+  /** D1 message ID for the currently-open streaming assistant row. */
+  currentAssistantMsgId: string
 }
 
 export interface ToolRegistration {
@@ -224,8 +200,8 @@ ${wordList}`,
   })
 
   const text = response.content
-    .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
-    .map((b) => b.text)
+    .filter((b) => b.type === 'text')
+    .map((b) => (b as { type: 'text'; text: string }).text)
     .join('')
 
   for (const line of text.split('\n')) {

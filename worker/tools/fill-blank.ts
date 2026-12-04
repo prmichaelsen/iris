@@ -1,15 +1,10 @@
 import type {
   FillBlankWidget,
   FillBlankCard,
-  FillBlankCardResult,
-  FillBlankAnswer,
 } from '../../shared/types/widgets'
-import type { WidgetContentBlock } from '../../shared/types/widgets'
-import { updateSm2, newId, type ToolContext, type ToolRegistration } from './shared'
+import { newId, nowSec, type ToolContext, type ToolRegistration } from './shared'
 
-const WIDGET_TIMEOUT_MS = 300_000
-
-function normalizeGerman(s: string): string {
+export function normalizeGerman(s: string): string {
   return s
     .toLowerCase()
     .trim()
@@ -53,7 +48,7 @@ async function executeFillBlank(
   input: Record<string, unknown>,
   ctx: ToolContext,
 ): Promise<string> {
-  const { env, userId, send, targetLang } = ctx
+  const { env, userId, send, targetLang, conversationId, currentAssistantMsgId } = ctx
 
   if (!targetLang) return 'Please select a language first.'
 
@@ -110,7 +105,7 @@ async function executeFillBlank(
 
   // Build cards by blanking out the lemma in each example sentence
   const cards: FillBlankCard[] = []
-  const serverState: Map<string, { expected: string; vocab_id: string; lemma: string }> = new Map()
+  const serverState: Record<string, { expected: string; vocab_id: string; lemma: string }> = {}
 
   for (const row of result.results) {
     if (cards.length >= count) break
@@ -119,9 +114,7 @@ async function executeFillBlank(
     const sentence = row.sentence_de
 
     // Try to find the lemma (or a variant) in the sentence
-    // For simplicity, we'll do case-insensitive match
     const lemmaNormalized = normalizeGerman(lemma)
-    const sentenceNormalized = normalizeGerman(sentence)
 
     // Find the word in the sentence that matches the lemma
     const words = sentence.split(/\s+/)
@@ -156,146 +149,41 @@ async function executeFillBlank(
       vocab_id: lemma,
     })
 
-    serverState.set(cardId, {
+    serverState[cardId] = {
       expected: originalWord,
       vocab_id: lemma,
       lemma,
-    })
+    }
   }
 
   if (cards.length === 0) {
     return 'Unable to generate cards — no suitable example sentences found.'
   }
 
+  const cefrLevelActual = result.results[0]?.cefr_level || 'A1'
   const widgetId = newId()
-  ctx.pendingWidget.widgetId = widgetId
 
   const widget: FillBlankWidget = {
     type: 'fill-blank',
     widget_id: widgetId,
     cards,
-    cefr_level: result.results[0]?.cefr_level || 'A1',
+    cefr_level: cefrLevelActual,
   }
-
-  // Set resolve/reject BEFORE any async gap so a widget_response arriving
-  // during persistEarlyWidget is not dropped (same pattern as generate-quiz).
-  let answersResolve!: (answers: FillBlankAnswer[]) => void
-  let answersReject!: (reason: string) => void
-  const answersPromise = new Promise<FillBlankAnswer[]>((res, rej) => {
-    answersResolve = res
-    answersReject = rej
-  })
-  ctx.pendingWidget.resolve = answersResolve as (a: unknown) => void
-  ctx.pendingWidget.reject = answersReject
-  ctx.pendingWidget.timer = setTimeout(() => {
-    ctx.pendingWidget.widgetId = null
-    ctx.pendingWidget.resolve = null
-    ctx.pendingWidget.reject = null
-    ctx.pendingWidget.timer = null
-    answersReject('Widget timed out — user did not respond within 5 minutes')
-  }, WIDGET_TIMEOUT_MS)
 
   send({ type: 'widget', widget })
 
-  // Early-persist stub so the widget survives page reload.
-  const stubBlock: WidgetContentBlock = {
-    type: 'widget',
-    widget_type: 'fill-blank',
-    widget_id: widgetId,
-    payload: widget,
-    response: null,
-    result: null,
-    status: 'active',
-  }
-  await ctx.persistEarlyWidget(stubBlock)
-
-  let answers: FillBlankAnswer[]
-  try {
-    answers = await answersPromise
-  } catch (reason) {
-    ctx.pendingWidget.widgetId = null
-    await ctx.updateEarlyWidget({ ...stubBlock, status: 'cancelled' }).catch(() => {})
-    return typeof reason === 'string' ? reason : 'Widget cancelled'
-  }
-
-  // Grade answers
-  const answerMap = new Map(answers.map((a) => [a.card_id, a.typed_answer]))
-  const cardResults: FillBlankCardResult[] = []
-  let correctCount = 0
-
-  for (const card of cards) {
-    const serverCard = serverState.get(card.card_id)!
-    const typedAnswer = answerMap.get(card.card_id) ?? ''
-    const isCorrect = normalizeGerman(typedAnswer) === normalizeGerman(serverCard.expected)
-
-    if (isCorrect) correctCount++
-
-    // Restore the original sentence with the expected word
-    const restoredSentence = card.sentence.replace('___', serverCard.expected)
-
-    cardResults.push({
-      card_id: card.card_id,
-      sentence: restoredSentence,
-      expected: serverCard.expected,
-      typed_answer: typedAnswer,
-      correct: isCorrect,
-      hint: card.hint,
-    })
-  }
-
-  // Send result to client
-  send({
-    type: 'widget_result',
-    widget_id: widgetId,
-    widget_type: 'fill-blank',
-    score: correctCount,
-    total: cards.length,
-    cards: cardResults,
+  const t = nowSec()
+  const content = JSON.stringify({
+    type: 'fill-blank',
+    cefr_level: cefrLevelActual,
+    cards,
+    server_state: serverState,
   })
+  await env.DB.prepare(
+    `INSERT INTO widget_sessions
+     (id, conversation_id, message_id, type, content, status, position, current_item, created_at)
+     VALUES (?, ?, ?, 'fill-blank', ?, 'in_progress', ?, 0, ?)`
+  ).bind(widgetId, conversationId, currentAssistantMsgId, content, t, t).run()
 
-  // Update SM-2 progress
-  for (const cr of cardResults) {
-    const serverCard = serverState.get(cr.card_id)
-    if (!serverCard) continue
-    try {
-      await updateSm2(env.DB, userId, serverCard.lemma, targetLang.code, cr.correct)
-    } catch (err) {
-      console.warn(`[iris] SM-2 update failed for ${serverCard.lemma}:`, err)
-    }
-  }
-
-  // Persist widget
-  const completedBlock: WidgetContentBlock = {
-    type: 'widget',
-    widget_type: 'fill-blank',
-    widget_id: widgetId,
-    payload: widget,
-    response: { type: 'widget_response', widget_id: widgetId, answers },
-    result: {
-      type: 'widget_result',
-      widget_id: widgetId,
-      widget_type: 'fill-blank',
-      score: correctCount,
-      total: cards.length,
-      cards: cardResults,
-    },
-    status: 'completed',
-  }
-  if (ctx.earlyWidgetMessage.id) {
-    await ctx.updateEarlyWidget(completedBlock)
-  } else {
-    ctx.turnWidgetBlocks.push(completedBlock)
-  }
-
-  ctx.pendingWidget.widgetId = null
-
-  // Build text summary for Claude
-  const summary = cardResults
-    .map((c) => {
-      const blank = c.sentence.replace(c.expected, '___')
-      return `${blank} (${c.expected}) ${c.correct ? '✓' : '✗'}`
-    })
-    .join(', ')
-
-  return `User scored ${correctCount}/${cards.length}: ${summary}`
+  return `Fill-in-the-blank widget started — ${cards.length} sentences ready.`
 }

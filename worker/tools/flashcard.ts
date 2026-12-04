@@ -1,14 +1,8 @@
-import Anthropic from '@anthropic-ai/sdk'
 import type {
   FlashcardMatchingWidget,
   FlashcardMatchingCard,
-  FlashcardMatchingCardResult,
-  FlashcardMatchingAnswer,
 } from '../../shared/types/widgets'
-import type { WidgetContentBlock } from '../../shared/types/widgets'
-import { pickVocab, updateSm2, ensureGlossesAndDistractors, newId, type ToolContext, type ToolRegistration, type VocabCard, type Env } from './shared'
-
-const WIDGET_TIMEOUT_MS = 300_000
+import { pickVocab, ensureGlossesAndDistractors, newId, nowSec, type ToolContext, type ToolRegistration } from './shared'
 
 export const flashcardTool: ToolRegistration = {
   tool: {
@@ -35,7 +29,7 @@ async function executeFlashcard(
   input: Record<string, unknown>,
   ctx: ToolContext,
 ): Promise<string> {
-  const { env, userId, send, targetLang, pendingWidget } = ctx
+  const { env, userId, send, targetLang, conversationId, currentAssistantMsgId } = ctx
 
   if (!targetLang) return 'Please select a language first.'
   const mode = input.mode as string
@@ -52,7 +46,7 @@ async function executeFlashcard(
 
   const widgetId = newId()
   const cards: FlashcardMatchingCard[] = []
-  const correctMap = new Map<string, { correct_index: number; correct_answer: string; word: string }>()
+  const correctMap: Record<string, { correct_index: number; correct_answer: string; word: string }> = {}
 
   for (const vc of vocabCards) {
     const cardId = newId()
@@ -90,126 +84,35 @@ async function executeFlashcard(
     const correctIndex = shuffled.findIndex((s) => s.origIdx === 0)
 
     cards.push({ card_id: cardId, word, options: shuffledOptions })
-    correctMap.set(cardId, { correct_index: correctIndex, correct_answer: correctAnswer, word })
+    correctMap[cardId] = { correct_index: correctIndex, correct_answer: correctAnswer, word }
   }
 
-  pendingWidget.correctMap = correctMap
-  pendingWidget.widgetId = widgetId
+  if (cards.length === 0) {
+    return 'No vocabulary with glosses available. Try a different level or topic.'
+  }
 
+  const cefrLevelActual = vocabCards[0]?.cefr_level || 'A1'
   const widget: FlashcardMatchingWidget = {
     type: 'flashcard-matching',
     widget_id: widgetId,
     cards,
-    cefr_level: vocabCards[0]?.cefr_level || 'A1',
+    cefr_level: cefrLevelActual,
   }
-
-  // Set resolve/reject BEFORE any async gap so a widget_response arriving
-  // during persistEarlyWidget is not dropped (same pattern as generate-quiz).
-  let answersResolve!: (answers: FlashcardMatchingAnswer[]) => void
-  let answersReject!: (reason: string) => void
-  const answersPromise = new Promise<FlashcardMatchingAnswer[]>((res, rej) => {
-    answersResolve = res
-    answersReject = rej
-  })
-  pendingWidget.resolve = answersResolve as (a: unknown) => void
-  pendingWidget.reject = answersReject
-  pendingWidget.timer = setTimeout(() => {
-    pendingWidget.widgetId = null
-    pendingWidget.resolve = null
-    pendingWidget.reject = null
-    pendingWidget.timer = null
-    answersReject('Widget timed out — user did not respond within 5 minutes')
-  }, WIDGET_TIMEOUT_MS)
 
   send({ type: 'widget', widget })
 
-  // Early-persist stub so the widget survives page reload.
-  const stubBlock: WidgetContentBlock = {
-    type: 'widget',
-    widget_type: 'flashcard-matching',
-    widget_id: widgetId,
-    payload: widget,
-    response: null,
-    result: null,
-    status: 'active',
-  }
-  await ctx.persistEarlyWidget(stubBlock)
-
-  let answers: FlashcardMatchingAnswer[]
-  try {
-    answers = await answersPromise
-  } catch (reason) {
-    pendingWidget.widgetId = null
-    pendingWidget.correctMap.clear()
-    await ctx.updateEarlyWidget({ ...stubBlock, status: 'cancelled' }).catch(() => {})
-    return typeof reason === 'string' ? reason : 'Widget cancelled'
-  }
-
-  const answerMap = new Map(answers.map((a) => [a.card_id, a.selected_index]))
-  const cardResults: FlashcardMatchingCardResult[] = []
-  let correctCount = 0
-
-  for (const card of cards) {
-    const correct = correctMap.get(card.card_id)!
-    const selectedIndex = answerMap.get(card.card_id) ?? -1
-    const isCorrect = selectedIndex === correct.correct_index
-    if (isCorrect) correctCount++
-    cardResults.push({
-      card_id: card.card_id,
-      word: correct.word,
-      correct_answer: correct.correct_answer,
-      correct_index: correct.correct_index,
-      selected_index: selectedIndex,
-      correct: isCorrect,
-    })
-  }
-
-  send({
-    type: 'widget_result',
-    widget_id: widgetId,
-    widget_type: 'flashcard-matching',
-    score: correctCount,
-    total: cards.length,
-    cards: cardResults,
+  const t = nowSec()
+  const content = JSON.stringify({
+    type: 'flashcard-matching',
+    cefr_level: cefrLevelActual,
+    cards,
+    correct_map: correctMap,
   })
+  await env.DB.prepare(
+    `INSERT INTO widget_sessions
+     (id, conversation_id, message_id, type, content, status, position, current_item, created_at)
+     VALUES (?, ?, ?, 'flashcard-matching', ?, 'in_progress', ?, 0, ?)`
+  ).bind(widgetId, conversationId, currentAssistantMsgId, content, t, t).run()
 
-  for (const cr of cardResults) {
-    const vocab = vocabCards.find((v) => correctMap.get(cr.card_id)?.word === (v.display || v.lemma) || correctMap.get(cr.card_id)?.word === `${v.article} ${v.lemma}`)
-    if (!vocab) continue
-    try {
-      await updateSm2(env.DB, userId, vocab.lemma, targetLang.code, cr.correct)
-    } catch (err) {
-      console.warn(`[iris] SM-2 update failed for ${vocab.lemma}:`, err)
-    }
-  }
-
-  const completedBlock: WidgetContentBlock = {
-    type: 'widget',
-    widget_type: 'flashcard-matching',
-    widget_id: widgetId,
-    payload: widget,
-    response: { type: 'widget_response', widget_id: widgetId, answers },
-    result: {
-      type: 'widget_result',
-      widget_id: widgetId,
-      widget_type: 'flashcard-matching',
-      score: correctCount,
-      total: cards.length,
-      cards: cardResults,
-    },
-    status: 'completed',
-  }
-  if (ctx.earlyWidgetMessage.id) {
-    await ctx.updateEarlyWidget(completedBlock)
-  } else {
-    ctx.turnWidgetBlocks.push(completedBlock)
-  }
-
-  pendingWidget.widgetId = null
-  pendingWidget.correctMap.clear()
-
-  const summary = cardResults.map((c) => `${c.word} ${c.correct ? '✓' : '✗'}`).join(', ')
-  return `User scored ${correctCount}/${cards.length}: ${summary}`
+  return `Flashcard matching widget started — ${cards.length} cards ready.`
 }
-
-// ensureGlossesAndDistractors is now in shared.ts

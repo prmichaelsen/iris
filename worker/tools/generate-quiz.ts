@@ -16,14 +16,11 @@ import type {
   GeneratedQuizItem,
   GeneratedQuizItemAnswer,
   GeneratedQuizItemResult,
-  GeneratedQuizResponse,
   GeneratedQuizResult,
-  WidgetContentBlock,
 } from '../../shared/types/widgets'
 import { lookupWord } from '../word-lookup'
-import { updateSm2, newId, nowSec, type ToolContext, type ToolRegistration } from './shared'
+import { newId, nowSec, type ToolContext, type ToolRegistration } from './shared'
 
-const WIDGET_TIMEOUT_MS = 300_000
 const MAX_ITEMS = 10
 const DEFAULT_ITEMS = 5
 const HISTORY_LOOKBACK_TURNS = 12 // recent context the generator gets to see
@@ -100,7 +97,7 @@ async function executeGenerateQuiz(
   input: Record<string, unknown>,
   ctx: ToolContext,
 ): Promise<string> {
-  const { env, userId, send, targetLang, conversationHistory } = ctx
+  const { env, userId, send, targetLang, conversationHistory, conversationId, currentAssistantMsgId } = ctx
   if (!targetLang) return 'Please select a language first.'
   // For now only German is fully supported (gender-pick + word_lookup).
   if (targetLang.code !== 'deu' && targetLang.code !== 'de') {
@@ -142,15 +139,6 @@ async function executeGenerateQuiz(
     return 'Quiz generation produced no items. Tell the user we tried but came up empty — try again with a different topic.'
   }
 
-  // Idempotency guard: prevent creating a second quiz while one is in progress.
-  // Returns JSON so makeBadge can classify it as an error (isError=true → "Could not start quiz").
-  if (ctx.pendingWidget.widgetId !== null) {
-    return JSON.stringify({
-      error: 'quiz_already_open',
-      message: 'A quiz is already in progress. Tell the user honestly that the quiz could not be started because one is already open — do NOT say it should be appearing on their screen.',
-    })
-  }
-
   const validated = await validateItems(specs, env, targetLang.code)
   if (validated.length === 0) {
     return 'Quiz items all failed validation (likely bad articles or empty answers). Tell the user we tried but the generator was hallucinating — try again.'
@@ -175,135 +163,25 @@ async function executeGenerateQuiz(
     cefr_level: cefrLevel,
   }
 
-  ctx.pendingWidget.widgetId = widgetId
-  const startedAt = nowSec()
   send({ type: 'widget', widget })
 
-  // CRITICAL: Set up resolve/reject BEFORE any async gap so that
-  // widget_response arriving during persistEarlyWidget isn't dropped.
-  // The Promise constructor runs synchronously — resolve/reject are
-  // captured into ctx.pendingWidget immediately, before the first
-  // microtask, so the index.ts handler always sees a non-null resolve.
-  let answersResolve: ((answers: GeneratedQuizItemAnswer[]) => void)
-  let answersReject: ((reason: string) => void)
-  const answersPromise = new Promise<GeneratedQuizItemAnswer[]>((res, rej) => {
-    answersResolve = res
-    answersReject = rej
+  // Persist session so answers can be graded and the widget can resume.
+  const t = nowSec()
+  const content = JSON.stringify({
+    type: 'generated-quiz',
+    title: widgetTitle,
+    topic_hint: topicHint,
+    cefr_level: cefrLevel,
+    items,   // client-visible (no correct answers)
+    specs: validated,  // server-side specs with correct answers for grading
   })
-  ctx.pendingWidget.resolve = answersResolve! as (a: unknown) => void
-  ctx.pendingWidget.reject = answersReject!
-  ctx.pendingWidget.timer = setTimeout(() => {
-    ctx.pendingWidget.widgetId = null
-    ctx.pendingWidget.resolve = null
-    ctx.pendingWidget.reject = null
-    ctx.pendingWidget.timer = null
-    answersReject!('Widget timed out — user did not respond within 5 minutes')
-  }, WIDGET_TIMEOUT_MS)
+  await env.DB.prepare(
+    `INSERT INTO widget_sessions
+     (id, conversation_id, message_id, type, content, status, position, current_item, created_at)
+     VALUES (?, ?, ?, 'generated-quiz', ?, 'in_progress', ?, 0, ?)`
+  ).bind(widgetId, conversationId, currentAssistantMsgId, content, t, t).run()
 
-  // Early-persist the widget as a stub row in D1 so the quiz card survives
-  // page reload while the quiz is still in progress. The row is updated
-  // (not duplicated) when the quiz completes or is cancelled.
-  // This runs AFTER resolve is set so an arriving widget_response isn't dropped.
-  const stubBlock: WidgetContentBlock = {
-    type: 'widget',
-    widget_type: 'generated-quiz',
-    widget_id: widgetId,
-    payload: widget,
-    response: null,
-    result: null,
-    status: 'active',
-  }
-  await ctx.persistEarlyWidget(stubBlock)
-
-  let answers: GeneratedQuizItemAnswer[]
-  try {
-    answers = await answersPromise
-  } catch (reason) {
-    ctx.pendingWidget.widgetId = null
-    // Update the stub to 'cancelled' so a future reload shows the card
-    // in a terminal state rather than "Start quiz".
-    const cancelledBlock: WidgetContentBlock = {
-      type: 'widget',
-      widget_type: 'generated-quiz',
-      widget_id: widgetId,
-      payload: widget,
-      response: null,
-      result: null,
-      status: 'cancelled',
-    }
-    await ctx.updateEarlyWidget(cancelledBlock).catch(() => {})
-    return typeof reason === 'string' ? reason : 'Widget cancelled'
-  }
-
-  const itemResults = await gradeItemsAsync(validated, answers, anthropic, targetLang.code)
-  const correctCount = itemResults.filter((r) => r.correct).length
-
-  const result: GeneratedQuizResult = {
-    type: 'widget_result',
-    widget_id: widgetId,
-    widget_type: 'generated-quiz',
-    score: correctCount,
-    total: itemResults.length,
-    items: itemResults,
-  }
-  send(result as unknown as Record<string, unknown>)
-
-  // Persist the attempt and per-answer rows (non-critical; fail silently).
-  storeQuizAttempt(
-    env.DB,
-    userId,
-    targetLang.code,
-    topicHint,
-    cefrLevel,
-    startedAt,
-    validated,
-    itemResults,
-  ).catch((err) => {
-    console.warn('[iris] generate_quiz: failed to store attempt:', err)
-  })
-
-  // SM-2 update for any items that referenced a known lemma.
-  for (let i = 0; i < validated.length; i++) {
-    const spec = validated[i]
-    const lemma = spec.target_lemma
-    if (!lemma) continue
-    try {
-      await updateSm2(env.DB, userId, lemma, targetLang.code, itemResults[i].correct)
-    } catch (err) {
-      console.warn(`[iris] generate_quiz: SM-2 update failed for ${lemma}:`, err)
-    }
-  }
-
-  const response: GeneratedQuizResponse = {
-    type: 'widget_response',
-    widget_id: widgetId,
-    answers,
-  }
-  const completedBlock: WidgetContentBlock = {
-    type: 'widget',
-    widget_type: 'generated-quiz',
-    widget_id: widgetId,
-    payload: widget,
-    response,
-    result,
-    status: 'completed',
-  }
-  // Update the early-persisted stub with the final completed block.
-  // If early persist failed (earlyWidgetMessage.id is null), fall back
-  // to the standard turnWidgetBlocks path so the widget is not lost.
-  if (ctx.earlyWidgetMessage.id) {
-    await ctx.updateEarlyWidget(completedBlock)
-  } else {
-    ctx.turnWidgetBlocks.push(completedBlock)
-  }
-
-  ctx.pendingWidget.widgetId = null
-
-  // Compact summary back to Claude so the assistant can react in dialogue.
-  const summary = itemResults
-    .map((r, i) => `${i + 1}. ${describeItemResult(r)} ${r.correct ? '✓' : '✗'}`)
-    .join('; ')
-  return `User scored ${correctCount}/${itemResults.length} on a generated quiz: ${summary}`
+  return `Quiz widget started — ${validated.length} items ready. The quiz is now active.`
 }
 
 // ---------------------------------------------------------------------------

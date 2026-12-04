@@ -5,19 +5,14 @@
 import type {
   GenderPickWidget,
   GenderPickCard,
-  GenderPickCardResult,
-  GenderPickAnswer,
 } from '../../shared/types/widgets'
-import type { WidgetContentBlock } from '../../shared/types/widgets'
-import { updateSm2, newId, nowSec, type ToolContext } from './shared'
-
-const WIDGET_TIMEOUT_MS = 300_000
+import { newId, nowSec, type ToolContext } from './shared'
 
 export async function executeGenderPick(
   input: Record<string, unknown>,
   ctx: ToolContext,
 ): Promise<string> {
-  const { env, userId, send, targetLang, pendingWidget } = ctx
+  const { env, userId, send, targetLang, conversationId, currentAssistantMsgId } = ctx
 
   if (!targetLang) return 'Please select a language first.'
 
@@ -38,127 +33,39 @@ export async function executeGenderPick(
 
   const widgetId = newId()
   const cards: GenderPickCard[] = []
-  const correctMap = new Map<string, { article: string; lemma: string }>()
+  const correctMap: Record<string, { article: string; lemma: string }> = {}
 
   for (const noun of nouns) {
     const cardId = newId()
     const bareNoun = stripArticle(noun.display, noun.article)
     cards.push({ card_id: cardId, noun: bareNoun })
-    correctMap.set(cardId, { article: noun.article, lemma: noun.lemma })
+    correctMap[cardId] = { article: noun.article, lemma: noun.lemma }
   }
 
-  pendingWidget.widgetId = widgetId
-
+  const cefrLevelActual = nouns[0]?.cefr_level || 'A1'
   const widget: GenderPickWidget = {
     type: 'gender-pick',
     widget_id: widgetId,
     cards,
-    cefr_level: nouns[0]?.cefr_level || 'A1',
+    cefr_level: cefrLevelActual,
   }
-
-  let answersResolve!: (answers: GenderPickAnswer[]) => void
-  let answersReject!: (reason: string) => void
-  const answersPromise = new Promise<GenderPickAnswer[]>((res, rej) => {
-    answersResolve = res
-    answersReject = rej
-  })
-  pendingWidget.resolve = answersResolve as (a: unknown) => void
-  pendingWidget.reject = answersReject
-  pendingWidget.timer = setTimeout(() => {
-    pendingWidget.widgetId = null
-    pendingWidget.resolve = null
-    pendingWidget.reject = null
-    pendingWidget.timer = null
-    answersReject('Widget timed out — user did not respond within 5 minutes')
-  }, WIDGET_TIMEOUT_MS)
 
   send({ type: 'widget', widget })
 
-  const stubBlock: WidgetContentBlock = {
-    type: 'widget',
-    widget_type: 'gender-pick',
-    widget_id: widgetId,
-    payload: widget,
-    response: null,
-    result: null,
-    status: 'active',
-  }
-  await ctx.persistEarlyWidget(stubBlock)
-
-  let answers: GenderPickAnswer[]
-  try {
-    answers = await answersPromise
-  } catch (reason) {
-    pendingWidget.widgetId = null
-    pendingWidget.correctMap.clear()
-    await ctx.updateEarlyWidget({ ...stubBlock, status: 'cancelled' }).catch(() => {})
-    return typeof reason === 'string' ? reason : 'Widget cancelled'
-  }
-
-  const answerMap = new Map(answers.map((a) => [a.card_id, a.selected_article]))
-  const cardResults: GenderPickCardResult[] = []
-  let correctCount = 0
-
-  for (const card of cards) {
-    const correct = correctMap.get(card.card_id)!
-    const selectedArticle = answerMap.get(card.card_id) || 'der'
-    const isCorrect = selectedArticle === correct.article
-    if (isCorrect) correctCount++
-    cardResults.push({
-      card_id: card.card_id,
-      noun: card.noun,
-      correct_article: correct.article as 'der' | 'die' | 'das',
-      selected_article: selectedArticle as 'der' | 'die' | 'das',
-      correct: isCorrect,
-    })
-  }
-
-  send({
-    type: 'widget_result',
-    widget_id: widgetId,
-    widget_type: 'gender-pick',
-    score: correctCount,
-    total: cards.length,
-    cards: cardResults,
+  const t = nowSec()
+  const content = JSON.stringify({
+    type: 'gender-pick',
+    cefr_level: cefrLevelActual,
+    cards,
+    correct_map: correctMap,
   })
+  await env.DB.prepare(
+    `INSERT INTO widget_sessions
+     (id, conversation_id, message_id, type, content, status, position, current_item, created_at)
+     VALUES (?, ?, ?, 'gender-pick', ?, 'in_progress', ?, 0, ?)`
+  ).bind(widgetId, conversationId, currentAssistantMsgId, content, t, t).run()
 
-  for (const cr of cardResults) {
-    const noun = nouns.find((n) => correctMap.get(cr.card_id)?.lemma === n.lemma)
-    if (!noun) continue
-    try {
-      await updateSm2(env.DB, userId, noun.lemma, targetLang.code, cr.correct)
-    } catch (err) {
-      console.warn(`[iris] SM-2 update failed for ${noun.lemma}:`, err)
-    }
-  }
-
-  const completedBlock: WidgetContentBlock = {
-    type: 'widget',
-    widget_type: 'gender-pick',
-    widget_id: widgetId,
-    payload: widget,
-    response: { type: 'widget_response', widget_id: widgetId, answers },
-    result: {
-      type: 'widget_result',
-      widget_id: widgetId,
-      widget_type: 'gender-pick',
-      score: correctCount,
-      total: cards.length,
-      cards: cardResults,
-    },
-    status: 'completed',
-  }
-  if (ctx.earlyWidgetMessage.id) {
-    await ctx.updateEarlyWidget(completedBlock)
-  } else {
-    ctx.turnWidgetBlocks.push(completedBlock)
-  }
-
-  pendingWidget.widgetId = null
-  pendingWidget.correctMap.clear()
-
-  const summary = cardResults.map((c) => `${c.noun} (${c.correct_article}) ${c.correct ? '✓' : '✗'}`).join(', ')
-  return `User scored ${correctCount}/${cards.length}: ${summary}`
+  return `Gender-pick widget started — ${cards.length} nouns ready.`
 }
 
 interface NounRow {

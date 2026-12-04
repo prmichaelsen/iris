@@ -1,15 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk'
 import type {
   FlashcardFreeformWidget,
-  FlashcardFreeformResult,
 } from '../../shared/types/widgets'
-import type { WidgetContentBlock } from '../../shared/types/widgets'
-import { pickVocab, updateSm2, ensureGlossesAndDistractors, newId, type ToolContext, type ToolRegistration, type VocabCard, type Env } from './shared'
+import { pickVocab, ensureGlossesAndDistractors, newId, nowSec, type ToolContext, type ToolRegistration, type Env } from './shared'
 
-const WIDGET_TIMEOUT_MS = 300_000
-
-// Synonym table for fuzzy matching
-const SYNONYMS: Record<string, string[]> = {
+// Synonym table for fuzzy matching (used by gradeAnswer, exported for Step D widget_answer handler)
+export const SYNONYMS: Record<string, string[]> = {
   'departure': ['leaving', 'going away', 'exit'],
   'arrival': ['coming', 'arriving'],
   'work': ['job', 'labor'],
@@ -41,7 +37,7 @@ async function executeFlashcardFreeform(
   input: Record<string, unknown>,
   ctx: ToolContext,
 ): Promise<string> {
-  const { env, userId, send, targetLang, pendingWidget } = ctx
+  const { env, userId, send, targetLang, conversationId, currentAssistantMsgId } = ctx
 
   if (!targetLang) return 'Please select a language first.'
   const cefrLevel = (input.cefr_level as string) || undefined
@@ -74,105 +70,28 @@ async function executeFlashcardFreeform(
     cefr_level: vc.cefr_level,
   }
 
-  pendingWidget.widgetId = widgetId
-  pendingWidget.correctMap.set(widgetId, { correct_index: 0, correct_answer: correctAnswer, word })
-
-  // Set resolve/reject BEFORE any async gap so a widget_response arriving
-  // during persistEarlyWidget is not dropped (same pattern as generate-quiz).
-  // Freeform sends a string answer; wrap the resolve to extract it.
-  let answersResolve!: (answer: string) => void
-  let answersReject!: (reason: string) => void
-  const answersPromise = new Promise<string>((res, rej) => {
-    answersResolve = res
-    answersReject = rej
-  })
-  pendingWidget.resolve = (answers: any) => {
-    if (typeof answers === 'string') answersResolve(answers)
-  }
-  pendingWidget.reject = answersReject
-  pendingWidget.timer = setTimeout(() => {
-    pendingWidget.widgetId = null
-    pendingWidget.resolve = null
-    pendingWidget.reject = null
-    pendingWidget.timer = null
-    answersReject('Widget timed out — user did not respond within 5 minutes')
-  }, WIDGET_TIMEOUT_MS)
-
   send({ type: 'widget', widget })
 
-  // Early-persist stub so the widget survives page reload.
-  const stubBlock: WidgetContentBlock = {
-    type: 'widget',
-    widget_type: 'flashcard-freeform',
-    widget_id: widgetId,
-    payload: widget,
-    response: null,
-    result: null,
-    status: 'active',
-  }
-  await ctx.persistEarlyWidget(stubBlock)
-
-  let userAnswer: string
-  try {
-    userAnswer = await answersPromise
-  } catch (reason) {
-    pendingWidget.widgetId = null
-    pendingWidget.correctMap.clear()
-    await ctx.updateEarlyWidget({ ...stubBlock, status: 'cancelled' }).catch(() => {})
-    return typeof reason === 'string' ? reason : 'Widget cancelled'
-  }
-
-  const gradeResult = await gradeAnswer(userAnswer, correctAnswer, word, env)
-
-  const result: FlashcardFreeformResult = {
-    type: 'widget_result',
-    widget_id: widgetId,
-    widget_type: 'flashcard-freeform',
+  const t = nowSec()
+  const content = JSON.stringify({
+    type: 'flashcard-freeform',
     word,
+    cefr_level: vc.cefr_level,
+    lemma: vc.lemma,
+    vocab_id: vocabRow.id,
     correct_answer: correctAnswer,
-    user_answer: userAnswer,
-    correct: gradeResult.correct,
-    grading_method: gradeResult.method as 'exact' | 'fuzzy' | 'claude',
-    claude_explanation: gradeResult.explanation,
-  }
+  })
+  await env.DB.prepare(
+    `INSERT INTO widget_sessions
+     (id, conversation_id, message_id, type, content, status, position, current_item, created_at)
+     VALUES (?, ?, ?, 'flashcard-freeform', ?, 'in_progress', ?, 0, ?)`
+  ).bind(widgetId, conversationId, currentAssistantMsgId, content, t, t).run()
 
-  send(result)
-
-  try {
-    await updateSm2(env.DB, userId, vc.lemma, targetLang.code, gradeResult.correct)
-  } catch (err) {
-    console.warn(`[iris] SM-2 update failed for ${vc.lemma}:`, err)
-  }
-
-  const completedBlock: WidgetContentBlock = {
-    type: 'widget',
-    widget_type: 'flashcard-freeform',
-    widget_id: widgetId,
-    payload: widget,
-    response: { type: 'widget_response', widget_id: widgetId, answer: userAnswer },
-    result,
-    status: 'completed',
-  }
-  if (ctx.earlyWidgetMessage.id) {
-    await ctx.updateEarlyWidget(completedBlock)
-  } else {
-    ctx.turnWidgetBlocks.push(completedBlock)
-  }
-
-  pendingWidget.widgetId = null
-  pendingWidget.correctMap.clear()
-
-  const mark = gradeResult.correct ? '✓' : '✗'
-  const explanation = gradeResult.method === 'claude' && gradeResult.explanation
-    ? ` (${gradeResult.explanation})`
-    : gradeResult.method === 'fuzzy'
-    ? ` (synonym for ${correctAnswer})`
-    : ''
-
-  return `${word} → '${userAnswer}' ${mark}${explanation}`
+  return `Freeform flashcard widget started — "${word}" is ready.`
 }
 
-async function gradeAnswer(
+// gradeAnswer is exported for use in the widget_answer handler (Step D).
+export async function gradeAnswer(
   userAnswer: string,
   expected: string,
   word: string,
@@ -249,5 +168,3 @@ Is the user's answer semantically equivalent? Answer with JSON:
     return { correct: false, method: 'claude', explanation: 'Grading service unavailable' }
   }
 }
-
-// ensureGloss removed — using shared ensureGlossesAndDistractors instead

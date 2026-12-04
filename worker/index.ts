@@ -1,7 +1,6 @@
 /// <reference types="@cloudflare/workers-types" />
 import Anthropic from '@anthropic-ai/sdk'
 import type {
-  FlashcardMatchingAnswer,
   WidgetContentBlock,
   ToolBadgeContentBlock,
   ContentBlock,
@@ -18,7 +17,7 @@ import {
   validatePassword,
   verifyPassword,
 } from './auth'
-import { getTools, executeToolCall, pickVocab, newId, nowSec, ensureUserProgress, type Env, type PendingWidget } from './tools'
+import { getTools, executeToolCall, pickVocab, newId, nowSec, ensureUserProgress, type Env } from './tools'
 import { emailServiceFromEnv } from './email'
 import { normalizeLocale } from './email-i18n'
 import { sanitizeToolMessages } from './sanitize-tool-messages'
@@ -179,48 +178,6 @@ async function buildSystemPromptAsync(
   }
 }
 
-async function pickVocab(
-  db: D1Database,
-  userId: string,
-  langCode: string,
-  count = 5,
-  cefrLevel?: string,
-): Promise<VocabCard[]> {
-  const cefrFilter = cefrLevel ? `AND v.cefr_level = '${cefrLevel}'` : ''
-  const result = await db
-    .prepare(
-      `SELECT v.lemma, v.display, v.article, v.cefr_level,
-              e.sentence_de, e.sentence_en
-       FROM vocab_items v
-       LEFT JOIN vocab_examples e ON e.vocab_item_id = v.id
-       LEFT JOIN user_vocab_progress p ON p.vocab_item_id = v.id AND p.user_id = ?
-       WHERE v.language = ? ${cefrFilter}
-       ORDER BY
-         CASE WHEN p.due_at IS NULL THEN 0 ELSE 1 END,
-         CASE WHEN p.due_at IS NOT NULL AND p.due_at <= ? THEN 0 ELSE 1 END,
-         v.cefr_level ASC,
-         RANDOM()
-       LIMIT ?`,
-    )
-    .bind(userId, langCode, nowSec(), count)
-    .all<{
-      lemma: string
-      display: string
-      article: string | null
-      cefr_level: string
-      sentence_de: string | null
-      sentence_en: string | null
-    }>()
-
-  return (result.results || []).map((r) => ({
-    lemma: r.lemma,
-    display: r.display,
-    article: r.article,
-    cefr_level: r.cefr_level,
-    sentence_de: r.sentence_de ?? '',
-    sentence_en: r.sentence_en ?? '',
-  }))
-}
 
 /** Fire-and-forget reactive billing alert. Never throws. */
 function maybeSendBillingAlert(err: unknown, env: Env): void {
@@ -1441,41 +1398,6 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
     )
   }
 
-  // Pending widget state — at most one widget active per connection.
-  // When a widget is pending, the promise resolves with the user's answers
-  // or rejects on timeout/cancel.
-  const pendingWidget: {
-    widgetId: string | null
-    resolve: ((answers: FlashcardMatchingAnswer[]) => void) | null
-    reject: ((reason: string) => void) | null
-    timer: ReturnType<typeof setTimeout> | null
-    correctMap: Map<string, { correct_index: number; correct_answer: string; word: string }>
-  } = { widgetId: null, resolve: null, reject: null, timer: null, correctMap: new Map() }
-
-  // Early-persist widget tracking — allows generate_quiz to save a stub row
-  // immediately when the widget is sent, so the chat entry survives page reload
-  // while the quiz is still in progress.
-  const earlyWidgetMessage = { id: null as string | null }
-
-  const persistEarlyWidget = async (block: WidgetContentBlock): Promise<void> => {
-    try {
-      earlyWidgetMessage.id = await persistMessage(env.DB, conversationId, 'assistant', [block], activeCharacterId)
-    } catch (err) {
-      console.warn('[iris] early widget persist failed:', err)
-      earlyWidgetMessage.id = null
-    }
-  }
-
-  const updateEarlyWidget = async (block: WidgetContentBlock): Promise<void> => {
-    if (!earlyWidgetMessage.id) return
-    try {
-      await updateMessage(env.DB, earlyWidgetMessage.id, [block])
-      earlyWidgetMessage.id = null
-    } catch (err) {
-      console.warn('[iris] early widget update failed:', err)
-    }
-  }
-
   // Load history from D1 (cap at most recent 100 turns to keep context manageable)
   const HISTORY_CAP = 100
   const fullHistory: Anthropic.MessageParam[] = await loadHistory(env.DB, conversationId)
@@ -1868,7 +1790,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         const result = await executeToolCall(
           block.name,
           block.input as Record<string, unknown>,
-          { env, userId, server, send: interceptSend, targetLang, turnWidgetBlocks, pendingWidget, earlyWidgetMessage, persistEarlyWidget, updateEarlyWidget, conversationHistory: history },
+          { env, userId, server, send: interceptSend, targetLang, turnWidgetBlocks, conversationId, currentAssistantMsgId, conversationHistory: history },
         )
         // Emit and persist a user-visible tool badge if applicable.
         const badge = makeBadge(block.name, block.input as Record<string, unknown>, result)
@@ -2208,8 +2130,6 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         },
         onCommitted: (text) => {
           if (micSuppressed()) return
-          // Don't start new turns while a widget is waiting for user input.
-          if (pendingWidget.widgetId !== null) return
           // Filter non-speech transcription tags (e.g. "[Wassergeräusch]", "[Noise]").
           if (/^\[.+\]$/.test(text.trim())) return
           liveTurnChain = liveTurnChain
@@ -2318,49 +2238,28 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
             send({ type: 'done' })
           }
           return
-        } else if (msg.type === 'widget_response' && pendingWidget.widgetId === msg.widget_id && pendingWidget.resolve) {
-          if (pendingWidget.timer) clearTimeout(pendingWidget.timer)
-          // Handle both array answers (matching/gender-pick) and single answer (freeform)
-          const payload = msg.answer !== undefined ? msg.answer : (msg.answers ?? [])
-          // Clear widgetId BEFORE resolving so the generate_quiz guard does not
-          // block a subsequent quiz request (retake or new quiz) in the same session.
-          pendingWidget.widgetId = null
-          pendingWidget.resolve(payload)
-          pendingWidget.resolve = null
-          pendingWidget.reject = null
-          pendingWidget.timer = null
+        } else if (msg.type === 'widget_response') {
+          // Legacy message — no-op under the records model (Step D handles per-item grading).
         } else if (msg.type === 'widget_cancel') {
-          // Client closed the quiz overlay mid-way. Clear the pending widget
-          // so a retake or new quiz in the same session is not blocked by the
-          // duplicate guard in generate_quiz.
-          if (
-            pendingWidget.widgetId !== null &&
-            (msg.widget_id === pendingWidget.widgetId || !msg.widget_id)
-          ) {
-            if (pendingWidget.timer) clearTimeout(pendingWidget.timer)
-            pendingWidget.reject?.('Widget cancelled by user')
-            pendingWidget.widgetId = null
-            pendingWidget.resolve = null
-            pendingWidget.reject = null
-            pendingWidget.timer = null
-          }
+          // No-op: widgets are non-blocking; cancels are handled client-side.
+          // widget_sessions row stays as 'in_progress'; future resume will start over.
         } else if (msg.type === 'widget_retake') {
-          // Retake: treat as a new voice turn with a retake request.
-          // Clear any lingering pending widget from the quiz being retaken so
-          // the duplicate guard does not block generate_quiz.
-          if (pendingWidget.widgetId && pendingWidget.reject) {
-            if (pendingWidget.timer) clearTimeout(pendingWidget.timer)
-            pendingWidget.reject('Quiz retaken')
-            pendingWidget.widgetId = null
-            pendingWidget.resolve = null
-            pendingWidget.reject = null
-            pendingWidget.timer = null
-          }
+          // Retake: treat as a new voice turn asking Iris to restart the same quiz.
           const retakeText = 'Please start another round of the same type of quiz.'
           history.push({ role: 'user', content: retakeText })
           await persistMessage(env.DB, conversationId, 'user', retakeText, 'user')
 
-          // Re-use the same tool-use loop as a normal voice turn
+          // Re-use the same tool-use loop as a normal voice turn.
+          // Open a streaming assistant row so widget tool calls have a message_id to reference.
+          const retakeMsgId = newId()
+          {
+            const t = nowSec()
+            await env.DB.prepare(
+              `INSERT INTO messages (id, conversation_id, role, content, character, status, created_at, updated_at)
+               VALUES (?, ?, 'assistant', '', ?, 'streaming', ?, ?)`
+            ).bind(retakeMsgId, conversationId, activeCharacterId, t, t).run()
+          }
+
           const vocab = targetLang ? await pickVocab(env.DB, userId, targetLang.code, 5) : []
           const tools = getTools(targetLang)
           const turnWidgetBlocks: WidgetContentBlock[] = []
@@ -2397,7 +2296,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
               const result = await executeToolCall(
                 block.name,
                 block.input as Record<string, unknown>,
-                { env, userId, server, send, targetLang, turnWidgetBlocks, pendingWidget, earlyWidgetMessage, persistEarlyWidget, updateEarlyWidget, conversationHistory: history },
+                { env, userId, server, send, targetLang, turnWidgetBlocks, conversationId, currentAssistantMsgId: retakeMsgId, conversationHistory: history },
               )
               toolResults.push({ type: 'tool_result', tool_use_id: block.id, content: result })
             }
@@ -2414,7 +2313,11 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
             if (fullAssistantText.trim()) blocks.push({ type: 'text', text: fullAssistantText })
             blocks.push(...turnWidgetBlocks)
             history.push({ role: 'assistant', content: fullAssistantText || '(widget interaction)' })
-            await persistMessage(env.DB, conversationId, 'assistant', turnWidgetBlocks.length > 0 ? blocks : fullAssistantText, activeCharacterId)
+            const finalContent = turnWidgetBlocks.length > 0 ? JSON.stringify(blocks) : fullAssistantText
+            await completeMessage(env.DB, conversationId, retakeMsgId, finalContent)
+            send({ type: 'bubble_message_id', id: retakeMsgId })
+          } else {
+            await abandonMessage(env.DB, retakeMsgId)
           }
           if (fullAssistantText.trim()) {
             try {
@@ -2445,16 +2348,6 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
               .run()
           }
         } else if (msg.type === 'language') {
-          // Cancel pending widget on language change
-          if (pendingWidget.widgetId && pendingWidget.reject) {
-            send({ type: 'widget_cancel', widget_id: pendingWidget.widgetId, reason: 'Language changed' })
-            if (pendingWidget.timer) clearTimeout(pendingWidget.timer)
-            pendingWidget.reject('Language changed')
-            pendingWidget.widgetId = null
-            pendingWidget.resolve = null
-            pendingWidget.reject = null
-            pendingWidget.timer = null
-          }
           if (msg.code === 'auto' || !msg.code) {
             nextLanguage = undefined
             targetLang = null
@@ -2587,9 +2480,6 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       }
 
       // PTT path: one complete blob = one turn.
-      // Skip if a widget (e.g. quiz) is waiting for user input — the mic button
-      // is visually disabled on the client but we guard server-side too.
-      if (pendingWidget.widgetId !== null) return
       const audio = new Uint8Array(buf)
       const transcript = await transcribe(audio, nextLanguage, env)
       if (!transcript.trim()) {
@@ -2738,338 +2628,6 @@ function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms))
 }
 
-// ---- Tool execution ----
-
-interface ToolContext {
-  env: Env
-  userId: string
-  server: WebSocket
-  send: (payload: Record<string, unknown>) => void
-  targetLang: { code: string; name: string; english: string } | null
-  turnWidgetBlocks: WidgetContentBlock[]
-  pendingWidget: {
-    widgetId: string | null
-    resolve: ((answers: FlashcardMatchingAnswer[]) => void) | null
-    reject: ((reason: string) => void) | null
-    timer: ReturnType<typeof setTimeout> | null
-    correctMap: Map<string, { correct_index: number; correct_answer: string; word: string }>
-  }
-}
-
-// Inline executeToolCall REMOVED — use the imported one from ./tools/index.ts
-
-async function executeFlashcard(
-  input: Record<string, unknown>,
-  ctx: ToolContext,
-): Promise<string> {
-  const { env, userId, send, targetLang, pendingWidget } = ctx
-
-  // Validate
-  if (!targetLang) return 'Please select a language first.'
-  const mode = input.mode as string
-  if (mode !== 'matching') return 'Only matching mode is supported in Phase 1.'
-  const count = Math.max(1, Math.min(20, Number(input.count) || 10))
-  const cefrLevel = (input.cefr_level as string) || undefined
-
-  // Query vocab
-  const vocabCards = await pickVocab(env.DB, userId, targetLang.code, count, cefrLevel)
-  if (vocabCards.length === 0) {
-    return `No vocabulary available for ${targetLang.english}. Try a different CEFR level.`
-  }
-
-  // Ensure all words have glosses + distractors cached in D1.
-  // On first encounter per word, a small Claude call generates them.
-  await ensureGlossesAndDistractors(env, vocabCards, targetLang.code)
-
-  // Build flashcard cards from cached data
-  const widgetId = newId()
-  const cards: FlashcardMatchingCard[] = []
-  const correctMap = new Map<string, { correct_index: number; correct_answer: string; word: string }>()
-
-  for (const vc of vocabCards) {
-    const cardId = newId()
-
-    // Fetch cached gloss + distractors
-    const vocabRow = await env.DB
-      .prepare('SELECT id, gloss_en FROM vocab_items WHERE lemma = ? AND language = ? AND source = \'goethe\' LIMIT 1')
-      .bind(vc.lemma, targetLang.code)
-      .first<{ id: number; gloss_en: string | null }>()
-
-    const correctAnswer = vocabRow?.gloss_en || vc.lemma
-    const word = vc.article ? `${vc.article} ${vc.lemma}` : vc.lemma
-
-    let distractors: string[] = []
-    if (vocabRow) {
-      const dResult = await env.DB
-        .prepare('SELECT distractor_en FROM vocab_distractors WHERE vocab_item_id = ? ORDER BY RANDOM() LIMIT 3')
-        .bind(vocabRow.id)
-        .all<{ distractor_en: string }>()
-      distractors = (dResult.results || []).map((r) => r.distractor_en)
-    }
-
-    // Pad if somehow we don't have 3 distractors
-    while (distractors.length < 3) {
-      const fallback = await env.DB
-        .prepare('SELECT gloss_en FROM vocab_items WHERE language = ? AND lemma != ? AND gloss_en IS NOT NULL ORDER BY RANDOM() LIMIT 1')
-        .bind(targetLang.code, vc.lemma)
-        .first<{ gloss_en: string }>()
-      distractors.push(fallback?.gloss_en || `option ${distractors.length + 2}`)
-    }
-
-    // Shuffle: correct answer + 3 distractors
-    const options = [correctAnswer, ...distractors.slice(0, 3)]
-    const shuffled = options
-      .map((o, i) => ({ o, sort: Math.random(), origIdx: i }))
-      .sort((a, b) => a.sort - b.sort)
-    const shuffledOptions = shuffled.map((s) => s.o)
-    const correctIndex = shuffled.findIndex((s) => s.origIdx === 0)
-
-    cards.push({ card_id: cardId, word, options: shuffledOptions })
-    correctMap.set(cardId, { correct_index: correctIndex, correct_answer: correctAnswer, word })
-  }
-
-  // Store correct answers server-side
-  pendingWidget.correctMap = correctMap
-  pendingWidget.widgetId = widgetId
-
-  // Send widget to client (no correct_index!)
-  const widget: FlashcardMatchingWidget = {
-    type: 'flashcard-matching',
-    widget_id: widgetId,
-    cards,
-    cefr_level: vocabCards[0]?.cefr_level || 'A1',
-  }
-  send({ type: 'widget', widget })
-
-  // Wait for response or timeout
-  let answers: FlashcardMatchingAnswer[]
-  try {
-    answers = await new Promise<FlashcardMatchingAnswer[]>((resolve, reject) => {
-      pendingWidget.resolve = resolve
-      pendingWidget.reject = reject
-      pendingWidget.timer = setTimeout(() => {
-        pendingWidget.widgetId = null
-        pendingWidget.resolve = null
-        pendingWidget.reject = null
-        pendingWidget.timer = null
-        reject('Widget timed out — user did not respond within 5 minutes')
-      }, WIDGET_TIMEOUT_MS)
-    })
-  } catch (reason) {
-    pendingWidget.widgetId = null
-    pendingWidget.correctMap.clear()
-    return typeof reason === 'string' ? reason : 'Widget cancelled'
-  }
-
-  // Grade
-  const answerMap = new Map(answers.map((a) => [a.card_id, a.selected_index]))
-  const cardResults: FlashcardMatchingCardResult[] = []
-  let correctCount = 0
-
-  for (const card of cards) {
-    const correct = correctMap.get(card.card_id)!
-    const selectedIndex = answerMap.get(card.card_id) ?? -1
-    const isCorrect = selectedIndex === correct.correct_index
-    if (isCorrect) correctCount++
-    cardResults.push({
-      card_id: card.card_id,
-      word: correct.word,
-      correct_answer: correct.correct_answer,
-      correct_index: correct.correct_index,
-      selected_index: selectedIndex,
-      correct: isCorrect,
-    })
-  }
-
-  // Send result to client (with revealed answers)
-  send({
-    type: 'widget_result',
-    widget_id: widgetId,
-    widget_type: 'flashcard-matching',
-    score: correctCount,
-    total: cards.length,
-    cards: cardResults,
-  })
-
-  // SM-2 updates
-  for (const cr of cardResults) {
-    const vocab = vocabCards.find((v) => correctMap.get(cr.card_id)?.word === (v.display || v.lemma))
-    if (!vocab) continue
-    try {
-      await updateSm2(env.DB, userId, vocab.lemma, targetLang.code, cr.correct)
-    } catch (err) {
-      console.warn(`[iris] SM-2 update failed for ${vocab.lemma}:`, err)
-    }
-  }
-
-  // Persist widget lifecycle as a content block
-  ctx.turnWidgetBlocks.push({
-    type: 'widget',
-    widget_type: 'flashcard-matching',
-    widget_id: widgetId,
-    payload: widget,
-    response: { type: 'widget_response', widget_id: widgetId, answers },
-    result: {
-      type: 'widget_result',
-      widget_id: widgetId,
-      widget_type: 'flashcard-matching',
-      score: correctCount,
-      total: cards.length,
-      cards: cardResults,
-    },
-    status: 'completed',
-  })
-
-  // Clean up
-  pendingWidget.widgetId = null
-  pendingWidget.correctMap.clear()
-
-  // Build text summary for Claude
-  const summary = cardResults.map((c) => `${c.word} ${c.correct ? '✓' : '✗'}`).join(', ')
-  return `User scored ${correctCount}/${cards.length}: ${summary}`
-}
-
-async function ensureGlossesAndDistractors(
-  env: Env,
-  vocabCards: VocabCard[],
-  langCode: string,
-): Promise<void> {
-  // Find words missing glosses
-  const needsGloss: { id: number; lemma: string; article: string | null }[] = []
-  for (const vc of vocabCards) {
-    const row = await env.DB
-      .prepare('SELECT id, gloss_en FROM vocab_items WHERE lemma = ? AND language = ? AND source = \'goethe\' LIMIT 1')
-      .bind(vc.lemma, langCode)
-      .first<{ id: number; gloss_en: string | null }>()
-    if (!row) continue
-    // Check if this word has both a gloss and distractors
-    if (!row.gloss_en) {
-      needsGloss.push({ id: row.id, lemma: vc.lemma, article: vc.article })
-      continue
-    }
-    const dCount = await env.DB
-      .prepare('SELECT COUNT(*) AS c FROM vocab_distractors WHERE vocab_item_id = ?')
-      .bind(row.id)
-      .first<{ c: number }>()
-    if (!dCount || dCount.c < 3) {
-      needsGloss.push({ id: row.id, lemma: vc.lemma, article: vc.article })
-    }
-  }
-
-  if (needsGloss.length === 0) return
-
-  // Ask Claude (Haiku for speed + cost) to generate glosses + distractors
-  console.log(`[iris] generating glosses + distractors for ${needsGloss.length} words`)
-  const wordList = needsGloss
-    .map((w) => `${w.id}|${w.article ? w.article + ' ' : ''}${w.lemma}`)
-    .join('\n')
-
-  const glossClient = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
-  const response = await glossClient.messages.create({
-    model: 'claude-haiku-4-5',
-    max_tokens: 4096,
-    messages: [
-      {
-        role: 'user',
-        content: `For each German word, provide:
-1. A short English gloss (1-3 words, like a dictionary entry)
-2. Three plausible-but-wrong English distractors (similar category/difficulty, 1-3 words each)
-
-Format each line as: ID|gloss|distractor1|distractor2|distractor3
-No extra text, just the lines.
-
-Example:
-123|greeting|farewell|question|answer
-456|departure|arrival|entrance|delay
-
-Words:
-${wordList}`,
-      },
-    ],
-  })
-
-  const text = response.content
-    .filter((b): b is Anthropic.TextBlock => b.type === 'text')
-    .map((b) => b.text)
-    .join('')
-
-  // Parse and cache
-  for (const line of text.split('\n')) {
-    const parts = line.trim().split('|')
-    if (parts.length < 4) continue
-    const id = parseInt(parts[0], 10)
-    if (isNaN(id)) continue
-    const gloss = parts[1].trim()
-    const d1 = parts[2]?.trim()
-    const d2 = parts[3]?.trim()
-    const d3 = parts[4]?.trim()
-
-    if (gloss) {
-      await env.DB
-        .prepare('UPDATE vocab_items SET gloss_en = ? WHERE id = ?')
-        .bind(gloss, id)
-        .run()
-    }
-    for (const d of [d1, d2, d3]) {
-      if (d) {
-        await env.DB
-          .prepare('INSERT OR IGNORE INTO vocab_distractors (vocab_item_id, distractor_en) VALUES (?, ?)')
-          .bind(id, d)
-          .run()
-          .catch(() => {})
-      }
-    }
-  }
-  console.log(`[iris] cached glosses + distractors for ${needsGloss.length} words`)
-}
-
-async function updateSm2(
-  db: D1Database,
-  userId: string,
-  lemma: string,
-  langCode: string,
-  correct: boolean,
-): Promise<void> {
-  const now = nowSec()
-  const prev = await db
-    .prepare(
-      `SELECT p.ease, p.interval_days FROM user_vocab_progress p
-       JOIN vocab_items v ON v.id = p.vocab_item_id
-       WHERE p.user_id = ? AND v.lemma = ? AND v.language = ?
-       LIMIT 1`,
-    )
-    .bind(userId, lemma, langCode)
-    .first<{ ease: number; interval_days: number }>()
-
-  const ease = prev?.ease ?? 2.5
-  const interval = prev?.interval_days ?? 0
-
-  let newEase: number
-  let newInterval: number
-  if (correct) {
-    newInterval = interval === 0 ? 1 : interval === 1 ? 6 : Math.round(interval * ease)
-    newEase = Math.max(1.3, ease + 0.1)
-  } else {
-    newInterval = 0
-    newEase = Math.max(1.3, ease - 0.2)
-  }
-
-  const dueAt = now + newInterval * 86400
-
-  await db
-    .prepare(
-      `INSERT INTO user_vocab_progress (user_id, vocab_item_id, ease, interval_days, due_at, last_seen_at, correct_count, incorrect_count)
-       SELECT ?, v.id, ?, ?, ?, ?, ?, ?
-       FROM vocab_items v WHERE v.lemma = ? AND v.language = ? AND v.source = 'goethe' LIMIT 1
-       ON CONFLICT (user_id, vocab_item_id)
-       DO UPDATE SET ease = excluded.ease, interval_days = excluded.interval_days,
-         due_at = excluded.due_at, last_seen_at = excluded.last_seen_at,
-         correct_count = correct_count + excluded.correct_count,
-         incorrect_count = incorrect_count + excluded.incorrect_count`,
-    )
-    .bind(userId, newEase, newInterval, dueAt, now, correct ? 1 : 0, correct ? 0 : 1, lemma, langCode)
-    .run()
-}
 
 async function markVocabSeen(
   db: D1Database,

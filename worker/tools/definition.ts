@@ -2,13 +2,9 @@ import Anthropic from '@anthropic-ai/sdk'
 import type {
   DefinitionWidget,
   DefinitionCard,
-  DefinitionCardResult,
   DefinitionAnswer,
 } from '../../shared/types/widgets'
-import type { WidgetContentBlock } from '../../shared/types/widgets'
-import { pickVocab, updateSm2, ensureGlossesAndDistractors, newId, type ToolContext, type ToolRegistration, type VocabCard, type Env } from './shared'
-
-const WIDGET_TIMEOUT_MS = 300_000
+import { pickVocab, ensureGlossesAndDistractors, newId, nowSec, type ToolContext, type ToolRegistration, type Env } from './shared'
 
 // TTS for speak-mode definition drills.
 // Uses the same ElevenLabs model as the conversation; returns a data URL
@@ -82,7 +78,7 @@ async function executeDefinition(
   input: Record<string, unknown>,
   ctx: ToolContext,
 ): Promise<string> {
-  const { env, userId, send, targetLang, pendingWidget } = ctx
+  const { env, userId, send, targetLang, conversationId, currentAssistantMsgId } = ctx
 
   if (!targetLang) return 'Please select a language first.'
   const count = Math.max(1, Math.min(20, Number(input.count) || 10))
@@ -94,17 +90,14 @@ async function executeDefinition(
     return `No vocabulary available for ${targetLang.english}. Try a different CEFR level.`
   }
 
-  // Ensure glosses exist (reuse pattern from flashcard-matching)
+  // Ensure glosses exist
   await ensureGlossesAndDistractors(env, vocabCards, targetLang.code)
 
   const widgetId = newId()
 
   // Build all card data first (D1 queries serialized)
-  type PreCard = {
-    card: DefinitionCard
-    state: { card_id: string; vocab_id: number; word: string; lemma: string; expected_meaning: string }
-  }
-  const preCards: PreCard[] = []
+  type ServerState = { card_id: string; vocab_id: number; word: string; lemma: string; expected_meaning: string }
+  const preCards: Array<{ card: DefinitionCard; state: ServerState }> = []
 
   for (const vc of vocabCards) {
     const cardId = newId()
@@ -128,6 +121,10 @@ async function executeDefinition(
     })
   }
 
+  if (preCards.length === 0) {
+    return 'No vocabulary with glosses available. Please try again.'
+  }
+
   // Generate TTS in parallel when speak=true; fall back gracefully on error
   if (speak && preCards.length > 0) {
     const audioUrls = await Promise.all(
@@ -140,152 +137,37 @@ async function executeDefinition(
 
   const cards = preCards.map((pc) => pc.card)
   const serverState = preCards.map((pc) => pc.state)
+  const cefrLevelActual = vocabCards[0]?.cefr_level || 'A1'
 
   const widget: DefinitionWidget = {
     type: 'definition',
     widget_id: widgetId,
     cards,
-    cefr_level: vocabCards[0]?.cefr_level || 'A1',
+    cefr_level: cefrLevelActual,
     speak,
   }
-  // Store server state for grading
-  pendingWidget.widgetId = widgetId
-  // Repurpose correctMap to store server state
-  pendingWidget.correctMap.clear()
-  for (const state of serverState) {
-    pendingWidget.correctMap.set(state.card_id, {
-      correct_index: -1, // not used for definition
-      correct_answer: state.expected_meaning,
-      word: state.word,
-    })
-  }
-
-  // Set resolve/reject BEFORE any async gap so a widget_response arriving
-  // during persistEarlyWidget is not dropped (same pattern as generate-quiz).
-  let answersResolve!: (answers: DefinitionAnswer[]) => void
-  let answersReject!: (reason: string) => void
-  const answersPromise = new Promise<DefinitionAnswer[]>((res, rej) => {
-    answersResolve = res
-    answersReject = rej
-  })
-  pendingWidget.resolve = answersResolve as (a: unknown) => void
-  pendingWidget.reject = answersReject
-  pendingWidget.timer = setTimeout(() => {
-    pendingWidget.widgetId = null
-    pendingWidget.resolve = null
-    pendingWidget.reject = null
-    pendingWidget.timer = null
-    answersReject('Widget timed out — user did not respond within 5 minutes')
-  }, WIDGET_TIMEOUT_MS)
 
   send({ type: 'widget', widget })
 
-  // Early-persist stub so the widget survives page reload.
-  const stubBlock: WidgetContentBlock = {
-    type: 'widget',
-    widget_type: 'definition',
-    widget_id: widgetId,
-    payload: widget,
-    response: null,
-    result: null,
-    status: 'active',
-  }
-  await ctx.persistEarlyWidget(stubBlock)
-
-  let answers: DefinitionAnswer[]
-  try {
-    answers = await answersPromise
-  } catch (reason) {
-    pendingWidget.widgetId = null
-    pendingWidget.correctMap.clear()
-    await ctx.updateEarlyWidget({ ...stubBlock, status: 'cancelled' }).catch(() => {})
-    return typeof reason === 'string' ? reason : 'Widget cancelled'
-  }
-
-  // Grade via Claude Haiku
-  const gradingResults = await gradeDefinitions(env, serverState, answers)
-
-  const answerMap = new Map(answers.map((a) => [a.card_id, a.answer.trim()]))
-  const cardResults: DefinitionCardResult[] = []
-  let correctCount = 0
-
-  for (let i = 0; i < serverState.length; i++) {
-    const state = serverState[i]
-    const userAnswer = answerMap.get(state.card_id) ?? ''
-    const grading = gradingResults.find((g) => g.card_id === state.card_id)
-    const isCorrect = grading?.correct ?? false
-    const feedback = grading?.feedback ?? 'Grading unavailable'
-
-    if (isCorrect) correctCount++
-    cardResults.push({
-      card_id: state.card_id,
-      word: state.word,
-      user_answer: userAnswer,
-      expected_meaning: state.expected_meaning,
-      correct: isCorrect,
-      feedback,
-    })
-  }
-
-  send({
-    type: 'widget_result',
-    widget_id: widgetId,
-    widget_type: 'definition',
-    score: correctCount,
-    total: cards.length,
-    cards: cardResults,
+  const t = nowSec()
+  const content = JSON.stringify({
+    type: 'definition',
+    cefr_level: cefrLevelActual,
+    cards,
+    server_state: serverState,
+    speak,
   })
+  await env.DB.prepare(
+    `INSERT INTO widget_sessions
+     (id, conversation_id, message_id, type, content, status, position, current_item, created_at)
+     VALUES (?, ?, ?, 'definition', ?, 'in_progress', ?, 0, ?)`
+  ).bind(widgetId, conversationId, currentAssistantMsgId, content, t, t).run()
 
-  // SM-2 updates
-  for (const cr of cardResults) {
-    const state = serverState.find((s) => s.card_id === cr.card_id)
-    if (!state || state.vocab_id === -1) continue
-    try {
-      await updateSm2(env.DB, userId, state.lemma, targetLang.code, cr.correct)
-    } catch (err) {
-      console.warn(`[iris] SM-2 update failed for ${state.lemma}:`, err)
-    }
-  }
-
-  const completedBlock: WidgetContentBlock = {
-    type: 'widget',
-    widget_type: 'definition',
-    widget_id: widgetId,
-    payload: widget,
-    response: { type: 'widget_response', widget_id: widgetId, answers },
-    result: {
-      type: 'widget_result',
-      widget_id: widgetId,
-      widget_type: 'definition',
-      score: correctCount,
-      total: cards.length,
-      cards: cardResults,
-    },
-    status: 'completed',
-  }
-  if (ctx.earlyWidgetMessage.id) {
-    await ctx.updateEarlyWidget(completedBlock)
-  } else {
-    ctx.turnWidgetBlocks.push(completedBlock)
-  }
-
-  pendingWidget.widgetId = null
-  pendingWidget.correctMap.clear()
-
-  // Tool result summary with feedback
-  const summary = cardResults
-    .map((c) => {
-      if (c.correct) {
-        return `${c.word} ✓ (correct)`
-      } else {
-        return `${c.word} ✗ (you wrote "${c.user_answer}" but expected "${c.expected_meaning}")`
-      }
-    })
-    .join(', ')
-  return `User scored ${correctCount}/${cards.length}: ${summary}`
+  return `Definition widget started — ${cards.length} words ready.`
 }
 
-async function gradeDefinitions(
+// gradeDefinitions is exported for use in the widget_answer handler (Step D).
+export async function gradeDefinitions(
   env: Env,
   serverState: Array<{ card_id: string; word: string; expected_meaning: string }>,
   answers: DefinitionAnswer[],
@@ -336,8 +218,8 @@ Output JSON only, no markdown.`,
     })
 
     const text = response.content
-      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
-      .map((b) => b.text)
+      .filter((b) => b.type === 'text')
+      .map((b) => (b as Anthropic.TextBlock).text)
       .join('')
 
     // Parse JSON from Claude's response
@@ -353,5 +235,3 @@ Output JSON only, no markdown.`,
     }))
   }
 }
-
-// ensureGlossesAndDistractors is now in shared.ts
