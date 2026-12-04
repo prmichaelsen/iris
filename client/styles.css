@@ -789,7 +789,9 @@ footer {
  * message carries both Iris's words and the flashcard in one history entry.
  */
 .turn.turn-assistant:has(.fc-widget):not(:has(.text)),
-.turn.turn-assistant:has(.fcf-widget):not(:has(.text)) {
+.turn.turn-assistant:has(.fcf-widget):not(:has(.text)),
+.turn.turn-assistant:has(.gp-widget):not(:has(.text)),
+.turn.turn-assistant:has(.fb-widget):not(:has(.text)) {
   max-width: 100%;
   background: transparent;
   border: none;
@@ -806,10 +808,12 @@ footer {
   box-sizing: border-box;
 }
 
-/* IRIS label: visually inside the flashcard bubble (seamless top cap).
+/* IRIS label: visually inside the bubble (seamless top cap).
  * Only applies to widget-only turns (no .text sibling). */
 .turn.turn-assistant:has(.fc-widget):not(:has(.text)) .role,
-.turn.turn-assistant:has(.fcf-widget):not(:has(.text)) .role {
+.turn.turn-assistant:has(.fcf-widget):not(:has(.text)) .role,
+.turn.turn-assistant:has(.gp-widget):not(:has(.text)) .role,
+.turn.turn-assistant:has(.fb-widget):not(:has(.text)) .role {
   background: var(--assistant-bg);
   border: 1px solid var(--border);
   border-bottom: none;
@@ -821,7 +825,9 @@ footer {
 /* Remove top corners and border from widget when role label sits above.
  * Only applies to widget-only turns. */
 .turn.turn-assistant:has(.fc-widget):not(:has(.text)) .fc-widget,
-.turn.turn-assistant:has(.fcf-widget):not(:has(.text)) .fcf-widget {
+.turn.turn-assistant:has(.fcf-widget):not(:has(.text)) .fcf-widget,
+.turn.turn-assistant:has(.gp-widget):not(:has(.text)) .gp-widget,
+.turn.turn-assistant:has(.fb-widget):not(:has(.text)) .fb-widget {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
   border-top: none;
@@ -1011,30 +1017,32 @@ footer {
   background: var(--user-bg);
 }
 
-/* ---- Gender Pick Widget ---- */
+/* ---- Gender Pick Widget (full-width bubble, v2) ---- */
 
 .gp-widget {
   background: var(--assistant-bg);
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: 0.875rem;
   padding: 1.25rem;
-  margin-bottom: 0.75rem;
-  max-width: 85%;
+  width: 100%;
+  box-sizing: border-box;
 }
 
-.gp-progress {
-  font-size: 0.75rem;
-  color: var(--muted);
-  text-align: center;
+.gp-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 0.5rem;
-  letter-spacing: 0.1em;
+  font-size: 0.8rem;
+  color: var(--muted);
+  letter-spacing: 0.08em;
 }
 
 .gp-noun {
-  font-size: 1.5rem;
+  font-size: 1.75rem;
   font-style: italic;
   text-align: center;
-  padding: 1rem 0;
+  padding: 1.25rem 0 0.75rem;
   line-height: 1.3;
 }
 
@@ -1045,7 +1053,8 @@ footer {
 }
 
 .gp-option {
-  padding: 0.75rem 1.25rem;
+  flex: 1;
+  padding: 0.75rem 1rem;
   font-size: 1rem;
   font-family: inherit;
   border: 1px solid var(--border);
@@ -1054,6 +1063,7 @@ footer {
   color: var(--fg);
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
+  min-height: 46px;
 }
 
 .gp-option:hover:not(:disabled) {
@@ -1063,103 +1073,134 @@ footer {
 
 .gp-option:disabled {
   cursor: default;
-  opacity: 0.7;
 }
 
 .gp-option-selected {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: white;
+  border-color: var(--accent) !important;
+  background: var(--accent) !important;
+  color: white !important;
 }
 
-/* ---- Gender Pick Result ---- */
+/* ---- Gender Pick Result (v2 rows) ---- */
 
-.gp-result {
+.gp-score-wrap {
   text-align: center;
+  padding: 0.25rem 0 0.75rem;
 }
 
-.gp-score {
+.gp-score-big {
+  display: block;
   font-size: 2rem;
   font-style: italic;
-  margin-bottom: 0.25rem;
 }
 
-.gp-score-label {
+.gp-score-sub {
   display: block;
   font-size: 0.8rem;
   color: var(--muted);
-  font-style: normal;
-  text-transform: lowercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
 }
 
-.gp-result-cards {
+.gp-result-rows {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  margin: 1rem 0;
-  text-align: left;
+  gap: 0.5rem;
 }
 
-.gp-result-card {
+.gp-result-row {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.625rem;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.gp-result-row-ok {
+  background: rgba(127, 168, 106, 0.1);
+  align-items: center;
+}
+
+.gp-result-row-wrong {
+  background: rgba(190, 90, 55, 0.07);
+}
+
+.gp-ic-wrap {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+  display: flex;
+}
+
+.gp-result-row-ok .gp-ic-wrap {
+  margin-top: 0;
+}
+
+.gp-rt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.gp-row-line {
   display: flex;
   align-items: baseline;
   gap: 0.5rem;
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.35rem;
-  font-size: 0.9rem;
+  flex-wrap: wrap;
 }
 
-.gp-correct {
-  background: rgba(34, 139, 34, 0.08);
-}
-
-.gp-incorrect {
-  background: rgba(185, 74, 58, 0.08);
-}
-
-.gp-result-mark {
-  font-size: 0.8rem;
-  flex-shrink: 0;
-  width: 1rem;
-}
-
-.gp-correct .gp-result-mark {
-  color: forestgreen;
-}
-
-.gp-incorrect .gp-result-mark {
-  color: var(--accent);
+.gp-result-article {
+  color: var(--muted);
+  font-size: 0.95rem;
 }
 
 .gp-result-noun {
   font-style: italic;
-  flex-shrink: 0;
-  min-width: 0;
+  font-size: 1.125rem;
 }
 
-.gp-result-answer {
-  color: var(--muted);
-  font-size: 0.8rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.gp-result-answer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 1rem;
 }
 
-.gp-retake {
-  padding: 0.5rem 1.25rem;
-  font-family: inherit;
-  font-size: 0.85rem;
+.gp-result-yours {
+  color: #d07a55;
   font-style: italic;
-  border: 1px solid var(--border);
+}
+
+.gp-result-correct {
+  color: #7fa86a;
+  font-style: italic;
+}
+
+.gp-actions {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.75rem;
+}
+
+.gp-btn-retake {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 44px;
+  padding: 0 1.125rem;
   border-radius: 999px;
+  border: 1px solid var(--border);
   background: transparent;
   color: var(--fg);
+  font-family: inherit;
+  font-size: 1rem;
+  font-style: italic;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 }
 
-.gp-retake:hover {
+.gp-btn-retake:hover {
   border-color: var(--accent);
   background: var(--user-bg);
 }
@@ -1371,18 +1412,20 @@ footer {
 .fb-widget {
   background: var(--assistant-bg);
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: 0.875rem;
   padding: 1.25rem;
-  margin-bottom: 0.75rem;
-  max-width: 85%;
+  width: 100%;
+  box-sizing: border-box;
 }
 
-.fb-progress {
-  font-size: 0.75rem;
-  color: var(--muted);
-  text-align: center;
+.fb-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 0.5rem;
-  letter-spacing: 0.1em;
+  font-size: 0.8rem;
+  color: var(--muted);
+  letter-spacing: 0.08em;
 }
 
 .fb-sentence {
@@ -1450,68 +1493,62 @@ footer {
   opacity: 0.5;
 }
 
-/* ---- Fill-Blank Result ---- */
+/* ---- Fill-Blank Result (v2 rows) ---- */
 
-.fb-result {
+.fb-score-wrap {
   text-align: center;
+  padding: 0.25rem 0 0.75rem;
 }
 
-.fb-score {
+.fb-score-big {
+  display: block;
   font-size: 2rem;
   font-style: italic;
-  margin-bottom: 0.25rem;
 }
 
-.fb-score-label {
+.fb-score-sub {
   display: block;
   font-size: 0.8rem;
   color: var(--muted);
-  font-style: normal;
-  text-transform: lowercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
 }
 
-.fb-result-cards {
+.fb-result-rows {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  margin: 1rem 0;
-  text-align: left;
 }
 
-.fb-result-card {
+.fb-result-row {
   display: flex;
-  gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.35rem;
-  font-size: 0.9rem;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.625rem;
+  background: rgba(255, 255, 255, 0.04);
 }
 
-.fb-correct {
-  background: rgba(34, 139, 34, 0.08);
+.fb-result-row-ok {
+  background: rgba(127, 168, 106, 0.1);
+  align-items: center;
 }
 
-.fb-incorrect {
-  background: rgba(185, 74, 58, 0.08);
+.fb-result-row-wrong {
+  background: rgba(190, 90, 55, 0.07);
 }
 
-.fb-result-mark {
-  font-size: 0.9rem;
+.fb-ic-wrap {
   flex-shrink: 0;
-  width: 1rem;
   margin-top: 0.1rem;
+  display: flex;
 }
 
-.fb-correct .fb-result-mark {
-  color: forestgreen;
+.fb-result-row-ok .fb-ic-wrap {
+  margin-top: 0;
 }
 
-.fb-incorrect .fb-result-mark {
-  color: var(--accent);
-}
-
-.fb-result-content {
+.fb-rt {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -1519,44 +1556,51 @@ footer {
 
 .fb-result-sentence {
   line-height: 1.4;
+  font-size: 1rem;
 }
 
-.fb-result-correction {
+.fb-result-answer-row {
   display: flex;
-  gap: 0.5rem;
   align-items: center;
-  font-size: 0.8rem;
-  color: var(--muted);
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 1rem;
 }
 
-.fb-result-user-answer {
-  color: var(--accent);
+.fb-result-yours {
+  color: #d07a55;
   font-style: italic;
 }
 
-.fb-result-arrow {
-  opacity: 0.5;
-}
-
-.fb-result-expected {
-  color: forestgreen;
-  font-weight: 600;
-}
-
-.fb-retake {
-  padding: 0.5rem 1.25rem;
-  font-family: inherit;
-  font-size: 0.85rem;
+.fb-result-correct {
+  color: #7fa86a;
   font-style: italic;
-  border: 1px solid var(--border);
+}
+
+.fb-actions {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.75rem;
+}
+
+.fb-btn-retake {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 44px;
+  padding: 0 1.125rem;
   border-radius: 999px;
+  border: 1px solid var(--border);
   background: transparent;
   color: var(--fg);
+  font-family: inherit;
+  font-size: 1rem;
+  font-style: italic;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 }
 
-.fb-retake:hover {
+.fb-btn-retake:hover {
   border-color: var(--accent);
   background: var(--user-bg);
 }
