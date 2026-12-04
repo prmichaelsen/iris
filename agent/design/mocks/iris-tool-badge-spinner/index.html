@@ -46,11 +46,12 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 <div class="page">
 <p class="intro">Today, after Iris says "Super gesagt! Los geht's!", the button keeps saying <b>speaking...</b> for 6-8 seconds while the flashcards are generated, so it looks like she's still talking. Here the <b>Flashcard</b> badge under her message carries the existing orange quarter-arc spinner (InlineSpinner, 12 px) on its right while the set is being made, and the button stops saying "speaking..." as soon as her voice ends. <b>Screens 2a-2c</b> are the open choice: what the button shows while the cards are being generated. Screen 3 is the finished state, screen 4 a failure.</p>
 <div class="col"><span class="cap"><span class="tag">1</span> <b>Iris speaking.</b> Unchanged: her line plays, the button says speaking..., the badge already shows the spinner because the tool call has started.</span><div class="phone" id="p1"></div></div>
-<div class="col"><span class="cap"><span class="tag">2a · recommended</span> <b>Generating, button back to "hold to talk".</b> You can talk again; the spinner on the badge shows the wait.</span><div class="phone" id="p2a"></div></div>
-<div class="col"><span class="cap"><span class="tag">2b</span> <b>Generating, "preparing flashcards..."</b> in grey; talking is blocked until the cards arrive.</span><div class="phone" id="p2b"></div></div>
+<div class="col"><span class="cap"><span class="tag">2a</span> <b>Generating, button back to "hold to talk".</b> You can talk again; the spinner on the badge shows the wait.</span><div class="phone" id="p2a"></div></div>
+<div class="col"><span class="cap"><span class="tag">2b · originator pick</span> <b>Generating, "preparing activity..."</b> in grey (one label for every activity type); the go live button becomes <b>Cancel</b>.</span><div class="phone" id="p2b"></div></div>
 <div class="col"><span class="cap"><span class="tag">2c</span> <b>Generating, "thinking..."</b> in grey, the same label used before Iris replies.</span><div class="phone" id="p2c"></div></div>
 <div class="col"><span class="cap"><span class="tag">3</span> <b>Cards ready.</b> The spinner disappears from the badge and the full-width flashcard bubble appears below.</span><div class="phone" id="p3"></div></div>
 <div class="col"><span class="cap"><span class="tag">4</span> <b>Generation failed.</b> The badge turns to the error color with an alert icon and a Try again link; nothing is left spinning.</span><div class="phone" id="p4"></div></div>
+<div class="col"><span class="cap"><span class="tag">5</span> <b>Cancelled.</b> After Cancel on 2b: generation stops, the badge reads "Flashcard · cancelled" in muted text, no cards appear, and the buttons return to hold to talk / go live.</span><div class="phone" id="p5"></div></div>
 </div>
 <script>
 const SP='<svg class="spin" width="12" height="12" viewBox="0 0 24 24" fill="none" aria-label="Loading"><circle cx="12" cy="12" r="10" stroke="#4a453e" stroke-width="2"/><circle class="arc" cx="12" cy="12" r="10" stroke="#b8613f" stroke-width="2" stroke-linecap="round" stroke-dasharray="15.71 47.12"/></svg>';
@@ -64,12 +65,14 @@ const loading=`<span class="chip">${LAYERS}Flashcard ${SP}</span>`;
 const done=`<span class="chip">${LAYERS}Flashcard</span>`;
 const failed=`<span class="chip err">${ALERT}Flashcard</span><span class="retry">Try again</span>`;
 const cards=`<div class="b full"><span class="lab">IRIS</span><div class="meta"><span>Flashcards</span><span>1 / 10</span></div><div class="big">die Halbpension</div><div class="opt">half board</div><div class="opt">room service</div><div class="opt">full board</div><div class="opt">bed and breakfast</div></div>`;
-const bar=(label,grey)=>`<div class="bar"><button class="talk${grey?' grey':''}">${label}</button><button class="live">go live</button></div>`;
+const bar=(label,grey,right='go live')=>`<div class="bar"><button class="talk${grey?' grey':''}">${label}</button><button class="live">${right}</button></div>`;
+const cancelled=`<span class="chip">${LAYERS}Flashcard · cancelled</span>`;
 const phone=(id,body,b)=>document.getElementById(id).innerHTML=top+`<div class="chat">${body}</div>`+b;
 phone('p1',you+msg(loading),bar('speaking...',true));
 phone('p2a',you+msg(loading),bar('hold to talk',false));
-phone('p2b',you+msg(loading),bar('preparing flashcards...',true));
+phone('p2b',you+msg(loading),bar('preparing activity...',true,'cancel'));
 phone('p2c',you+msg(loading),bar('thinking...',true));
 phone('p3',you+msg(done)+cards,bar('hold to talk',false));
 phone('p4',you+msg(failed),bar('hold to talk',false));
+phone('p5',you+msg(cancelled),bar('hold to talk',false));
 </script>
