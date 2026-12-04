@@ -27,7 +27,7 @@ const HISTORY_LOOKBACK_TURNS = 12 // recent context the generator gets to see
 
 // Server-side spec retains correct answers; client-facing GeneratedQuizItem
 // strips them. We grade locally against this map.
-type QuizItemSpec =
+export type QuizItemSpec =
   | {
       item_id: string
       kind: 'multiple-choice'
@@ -561,7 +561,7 @@ No prose, no markdown fences.`
   }
 }
 
-async function gradeItemAsync(
+export async function gradeItemAsync(
   spec: QuizItemSpec,
   answer: GeneratedQuizItemAnswer | undefined,
   anthropic: Anthropic,
@@ -641,7 +641,7 @@ export async function gradeItemsAsync(
   return Promise.all(specs.map((spec) => gradeItemAsync(spec, answerMap.get(spec.item_id), anthropic)))
 }
 
-function normalizeGerman(s: string): string {
+export function normalizeGerman(s: string): string {
   return s
     .toLowerCase()
     .trim()

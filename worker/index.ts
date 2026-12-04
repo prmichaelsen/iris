@@ -4,6 +4,7 @@ import type {
   WidgetContentBlock,
   ToolBadgeContentBlock,
   ContentBlock,
+  GeneratedQuizItemAnswer,
 } from '../shared/types/widgets'
 import { isJson } from '../shared/utils'
 import {
@@ -17,7 +18,7 @@ import {
   validatePassword,
   verifyPassword,
 } from './auth'
-import { getTools, executeToolCall, pickVocab, newId, nowSec, ensureUserProgress, type Env } from './tools'
+import { getTools, executeToolCall, pickVocab, newId, nowSec, ensureUserProgress, gradeItemAsync, normalizeGerman, type Env, type QuizItemSpec } from './tools'
 import { emailServiceFromEnv } from './email'
 import { normalizeLocale } from './email-i18n'
 import { sanitizeToolMessages } from './sanitize-tool-messages'
@@ -207,7 +208,7 @@ export default {
     const url = new URL(request.url)
 
     if (url.pathname === '/api/voice') {
-      return handleWebSocket(request, env)
+      return handleWebSocket(request, env, ctx)
     }
 
     if (url.pathname === '/api/auth/signup' && request.method === 'POST') {
@@ -1292,7 +1293,292 @@ async function handleBillingRefund(request: Request, env: Env): Promise<Response
   return Response.json({ refund_id: refund.id, status: refund.status })
 }
 
-async function handleWebSocket(request: Request, env: Env): Promise<Response> {
+// Row type for widget_sessions D1 table.
+interface WidgetSessionRow {
+  id: string
+  conversation_id: string
+  message_id: string
+  type: string
+  content: string
+  status: 'in_progress' | 'finished' | 'abandoned'
+  position: number
+  current_item: number
+  running_score: number | null
+  score: number | null
+  created_at: number
+  finished_at: number | null
+}
+
+/** Grade one item from any widget session type. Returns null when grading is
+ *  not applicable (definition, freeform) or on failure. */
+async function gradeWidgetItem(
+  sessionType: string,
+  content: Record<string, unknown>,
+  itemIndex: number,
+  answer: unknown,
+  anthropic: Anthropic,
+): Promise<boolean | null> {
+  try {
+    if (sessionType === 'flashcard-matching') {
+      const cards = content.cards as Array<{ card_id: string }>
+      const correctMap = content.correct_map as Record<string, { correct_index: number }>
+      const card = cards?.[itemIndex]
+      if (!card) return null
+      const ans = answer as { selected_index?: number }
+      if (typeof ans?.selected_index !== 'number') return null
+      return ans.selected_index === (correctMap[card.card_id]?.correct_index ?? -2)
+    }
+    if (sessionType === 'gender-pick') {
+      const cards = content.cards as Array<{ card_id: string }>
+      const correctMap = content.correct_map as Record<string, { article: string }>
+      const card = cards?.[itemIndex]
+      if (!card) return null
+      const ans = answer as { selected_article?: string }
+      if (!ans?.selected_article) return null
+      return ans.selected_article === correctMap[card.card_id]?.article
+    }
+    if (sessionType === 'fill-blank') {
+      const cards = content.cards as Array<{ card_id: string }>
+      const serverState = content.server_state as Record<string, { expected: string }>
+      const card = cards?.[itemIndex]
+      if (!card) return null
+      const expected = serverState?.[card.card_id]?.expected
+      if (!expected) return null
+      const typed = (answer as { typed_answer?: string })?.typed_answer ?? ''
+      return normalizeGerman(typed) === normalizeGerman(expected)
+    }
+    if (sessionType === 'generated-quiz') {
+      const specs = content.specs as QuizItemSpec[]
+      const spec = specs?.[itemIndex]
+      if (!spec) return null
+      const result = await gradeItemAsync(
+        spec,
+        answer as GeneratedQuizItemAnswer | undefined,
+        anthropic,
+      )
+      return result.correct
+    }
+    if (sessionType === 'flashcard-freeform') {
+      const correctAnswer = content.correct_answer as string
+      if (!correctAnswer) return null
+      const typed = (answer as { typed_answer?: string })?.typed_answer ?? ''
+      const u = typed.toLowerCase().trim()
+      const e = correctAnswer.toLowerCase().trim()
+      return u === e || u.includes(e) || e.includes(u)
+    }
+    // definition: no programmatic grading
+    return null
+  } catch {
+    return null
+  }
+}
+
+/** Compute final score (fraction correct) from stored widget_answers rows. */
+async function computeFinalScore(
+  db: D1Database,
+  widgetId: string,
+): Promise<number | null> {
+  const result = await db
+    .prepare(
+      `SELECT CAST(SUM(is_correct) AS REAL) / NULLIF(COUNT(is_correct), 0) AS score
+       FROM widget_answers WHERE widget_session_id = ? AND is_correct IS NOT NULL`,
+    )
+    .bind(widgetId)
+    .first<{ score: number | null }>()
+  return result?.score ?? null
+}
+
+/** Build the widget_result payload to send to the client after widget_finish.
+ *  Returns a plain object ready for JSON.stringify / send(). */
+async function buildWidgetResult(
+  db: D1Database,
+  session: WidgetSessionRow,
+  finalScore: number | null,
+): Promise<Record<string, unknown>> {
+  const content = JSON.parse(session.content) as Record<string, unknown>
+  const answersRes = await db
+    .prepare(
+      `SELECT item_index, answer, is_correct
+       FROM widget_answers WHERE widget_session_id = ? ORDER BY item_index ASC`,
+    )
+    .bind(session.id)
+    .all<{ item_index: number; answer: string; is_correct: number | null }>()
+  const savedAnswers = (answersRes.results || []).map((a) => ({
+    item_index: a.item_index,
+    answer: JSON.parse(a.answer) as unknown,
+    is_correct: a.is_correct === null ? null : a.is_correct === 1,
+  }))
+
+  const base = {
+    type: 'widget_result',
+    widget_id: session.id,
+    score: finalScore ?? 0,
+  }
+
+  if (session.type === 'flashcard-matching') {
+    const cards = content.cards as Array<{ card_id: string; word: string; options: string[] }>
+    const correctMap = content.correct_map as Record<
+      string,
+      { correct_index: number; correct_answer: string }
+    >
+    const cardResults = cards.map((card, i) => {
+      const saved = savedAnswers.find((a) => a.item_index === i)
+      const selectedIndex = (saved?.answer as { selected_index?: number })?.selected_index ?? -1
+      return {
+        card_id: card.card_id,
+        word: card.word,
+        correct_answer: correctMap[card.card_id]?.correct_answer ?? '',
+        correct_index: correctMap[card.card_id]?.correct_index ?? 0,
+        selected_index: selectedIndex,
+        correct: saved?.is_correct ?? false,
+      }
+    })
+    return { ...base, widget_type: 'flashcard-matching', total: cards.length, cards: cardResults }
+  }
+
+  if (session.type === 'gender-pick') {
+    const cards = content.cards as Array<{ card_id: string; noun: string }>
+    const correctMap = content.correct_map as Record<string, { article: string }>
+    const cardResults = cards.map((card, i) => {
+      const saved = savedAnswers.find((a) => a.item_index === i)
+      const selectedArticle =
+        (saved?.answer as { selected_article?: string })?.selected_article ?? 'der'
+      return {
+        card_id: card.card_id,
+        noun: card.noun,
+        correct_article: correctMap[card.card_id]?.article ?? 'der',
+        selected_article: selectedArticle,
+        correct: saved?.is_correct ?? false,
+      }
+    })
+    return { ...base, widget_type: 'gender-pick', total: cards.length, cards: cardResults }
+  }
+
+  if (session.type === 'fill-blank') {
+    const cards = content.cards as Array<{ card_id: string; sentence: string }>
+    const serverState = content.server_state as Record<string, { expected: string }>
+    const cardResults = cards.map((card, i) => {
+      const saved = savedAnswers.find((a) => a.item_index === i)
+      const typedAnswer = (saved?.answer as { typed_answer?: string })?.typed_answer ?? ''
+      return {
+        card_id: card.card_id,
+        sentence: card.sentence,
+        expected: serverState?.[card.card_id]?.expected ?? '',
+        typed_answer: typedAnswer,
+        correct: saved?.is_correct ?? false,
+      }
+    })
+    return { ...base, widget_type: 'fill-blank', total: cards.length, cards: cardResults }
+  }
+
+  if (session.type === 'definition') {
+    const cards = content.cards as Array<{ card_id: string; word: string }>
+    const serverStateArr = content.server_state as Array<{
+      card_id: string
+      expected_meaning: string
+    }>
+    const stateMap = Object.fromEntries(
+      (serverStateArr || []).map((s) => [s.card_id, s.expected_meaning]),
+    )
+    const cardResults = cards.map((card, i) => {
+      const saved = savedAnswers.find((a) => a.item_index === i)
+      const userAnswer = (saved?.answer as { answer?: string })?.answer ?? ''
+      return {
+        card_id: card.card_id,
+        word: card.word,
+        user_answer: userAnswer,
+        expected_meaning: stateMap[card.card_id] ?? '',
+        correct: saved?.is_correct ?? false,
+        feedback: '',
+      }
+    })
+    return { ...base, widget_type: 'definition', total: cards.length, cards: cardResults }
+  }
+
+  if (session.type === 'flashcard-freeform') {
+    const word = content.word as string
+    const correctAnswer = content.correct_answer as string
+    const saved = savedAnswers[0]
+    const userAnswer = (saved?.answer as { typed_answer?: string })?.typed_answer ?? ''
+    return {
+      ...base,
+      widget_type: 'flashcard-freeform',
+      word,
+      correct_answer: correctAnswer,
+      user_answer: userAnswer,
+      correct: saved?.is_correct ?? false,
+      grading_method: 'exact',
+    }
+  }
+
+  if (session.type === 'generated-quiz') {
+    const specs = content.specs as QuizItemSpec[]
+    const items = (specs || []).map((spec, i) => {
+      const saved = savedAnswers.find((a) => a.item_index === i)
+      const ans = saved?.answer as GeneratedQuizItemAnswer | undefined
+      const isCorrect = saved?.is_correct ?? false
+      if (spec.kind === 'multiple-choice') {
+        const selectedIndex =
+          ans && ans.kind === 'multiple-choice' ? ans.selected_index : -1
+        return {
+          item_id: spec.item_id,
+          kind: 'multiple-choice',
+          prompt: spec.prompt,
+          options: spec.options,
+          correct_index: spec.correct_index,
+          selected_index: selectedIndex,
+          correct: isCorrect,
+          explanation: spec.explanation,
+        }
+      }
+      if (spec.kind === 'fill-blank') {
+        const typedAnswer = ans && ans.kind === 'fill-blank' ? ans.typed_answer : ''
+        return {
+          item_id: spec.item_id,
+          kind: 'fill-blank',
+          sentence: spec.sentence,
+          expected: spec.expected,
+          typed_answer: typedAnswer,
+          correct: isCorrect,
+        }
+      }
+      if (spec.kind === 'gender-pick') {
+        const selectedArticle =
+          ans && ans.kind === 'gender-pick' ? ans.selected_article : 'der'
+        return {
+          item_id: spec.item_id,
+          kind: 'gender-pick',
+          noun: spec.noun,
+          correct_article: spec.correct_article,
+          selected_article: selectedArticle,
+          correct: isCorrect,
+        }
+      }
+      // freeform
+      const typedAnswer = ans && ans.kind === 'freeform' ? ans.typed_answer : ''
+      return {
+        item_id: spec.item_id,
+        kind: 'freeform',
+        prompt: spec.prompt,
+        expected: spec.expected,
+        typed_answer: typedAnswer,
+        correct: isCorrect,
+      }
+    })
+    const correctCount = items.filter((it) => it.correct).length
+    return {
+      ...base,
+      widget_type: 'generated-quiz',
+      score: correctCount,
+      total: items.length,
+      items,
+    }
+  }
+
+  return { ...base, total: 0 }
+}
+
+async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (request.headers.get('Upgrade') !== 'websocket') {
     return new Response('Expected WebSocket', { status: 426 })
   }
@@ -1447,6 +1733,43 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
     }
   }
 
+  // Resume: send any in-progress widget sessions so the client can resume at
+  // the right card with earlier answers shown.
+  {
+    const inProgressRes = await env.DB
+      .prepare(
+        `SELECT * FROM widget_sessions
+         WHERE conversation_id = ? AND status = 'in_progress'
+         ORDER BY position ASC`,
+      )
+      .bind(conversationId)
+      .all<WidgetSessionRow>()
+    if (inProgressRes.results && inProgressRes.results.length > 0) {
+      const sessionsWithAnswers = await Promise.all(
+        inProgressRes.results.map(async (session) => {
+          const answersRes = await env.DB
+            .prepare(
+              `SELECT item_index, answer, is_correct
+               FROM widget_answers WHERE widget_session_id = ? ORDER BY item_index ASC`,
+            )
+            .bind(session.id)
+            .all<{ item_index: number; answer: string; is_correct: number | null }>()
+          return {
+            widget_id: session.id,
+            session_type: session.type,
+            current_item: session.current_item,
+            answers: (answersRes.results || []).map((a) => ({
+              item_index: a.item_index,
+              answer: JSON.parse(a.answer) as unknown,
+              is_correct: a.is_correct === null ? null : a.is_correct === 1,
+            })),
+          }
+        }),
+      )
+      send({ type: 'widget_in_progress', sessions: sessionsWithAnswers })
+    }
+  }
+
   // Script display preference: 'native' | 'romanized' | 'both' | null (null = not yet set).
   // Only relevant for non-Latin-script languages. null triggers the first-use prompt.
   let scriptMode: 'native' | 'romanized' | 'both' | null = null
@@ -1477,7 +1800,11 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
   // Claude tool-loop, persists messages, streams TTS, and emits done.
   // Used by both PTT (after Scribe transcribes the held blob) and live mode
   // (on each committed_transcript from Scribe v2 Realtime).
-  const runTurn = async (transcript: string, sttModel = 'scribe_v2_realtime'): Promise<void> => {
+  const runTurn = async (
+    transcript: string,
+    sttModel = 'scribe_v2_realtime',
+    opts: { silent?: boolean; msgCharacter?: string } = {},
+  ): Promise<void> => {
     // Billing preflight — block the turn if the user has insufficient credits
     const preflight = await preflightCheck(env.DB, userId)
     if (!preflight.ok) {
@@ -1486,9 +1813,11 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       return
     }
 
-    send({ type: 'transcript', text: transcript })
+    if (!opts.silent) {
+      send({ type: 'transcript', text: transcript })
+    }
     history.push({ role: 'user', content: transcript })
-    await persistMessage(env.DB, conversationId, 'user', transcript, 'user')
+    await persistMessage(env.DB, conversationId, 'user', transcript, opts.msgCharacter ?? 'user')
 
     // Open a streaming row for this response before Iris starts talking.
     // The heartbeat keeps updated_at fresh so the 5-min stale check in
@@ -2143,6 +2472,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
               send({ type: 'done' })
               maybeSendBillingAlert(err, env)
             })
+          ctx.waitUntil(liveTurnChain)
         },
         onError: (msg) => send({ type: 'error', message: msg }),
         onClose: () => {
@@ -2243,6 +2573,87 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         } else if (msg.type === 'widget_cancel') {
           // No-op: widgets are non-blocking; cancels are handled client-side.
           // widget_sessions row stays as 'in_progress'; future resume will start over.
+        } else if (msg.type === 'widget_answer') {
+          // Per-item answer: grade, INSERT widget_answers (idempotent), UPDATE progress.
+          const widgetId = typeof msg.widget_id === 'string' ? msg.widget_id : null
+          const itemIndex = typeof msg.item_index === 'number' ? msg.item_index : null
+          const clientAnswerId = typeof msg.client_answer_id === 'string' ? msg.client_answer_id : null
+          if (!widgetId || itemIndex === null || !clientAnswerId) return
+          const session = await env.DB
+            .prepare(
+              `SELECT * FROM widget_sessions WHERE id = ? AND status = 'in_progress'`,
+            )
+            .bind(widgetId)
+            .first<WidgetSessionRow>()
+          if (!session) return
+          let content: Record<string, unknown>
+          try { content = JSON.parse(session.content) as Record<string, unknown> }
+          catch { content = {} }
+          const isCorrect = await gradeWidgetItem(
+            session.type, content, itemIndex, msg.answer, anthropic,
+          )
+          await env.DB.batch([
+            env.DB
+              .prepare(
+                `INSERT INTO widget_answers
+                 (id, widget_session_id, item_index, client_answer_id, answer, is_correct, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                 ON CONFLICT DO NOTHING`,
+              )
+              .bind(
+                newId(),
+                widgetId,
+                itemIndex,
+                clientAnswerId,
+                JSON.stringify(msg.answer),
+                isCorrect === null ? null : isCorrect ? 1 : 0,
+                nowSec(),
+              ),
+            env.DB
+              .prepare(
+                `UPDATE widget_sessions
+                 SET current_item = COALESCE(
+                       (SELECT MAX(item_index) + 1 FROM widget_answers
+                        WHERE widget_session_id = ?1), 0),
+                     running_score = (
+                       SELECT CAST(SUM(is_correct) AS REAL) /
+                              NULLIF(COUNT(is_correct), 0)
+                       FROM widget_answers WHERE widget_session_id = ?1)
+                 WHERE id = ?1 AND status = 'in_progress'`,
+              )
+              .bind(widgetId),
+          ])
+        } else if (msg.type === 'widget_finish') {
+          // Status guard: exactly one debrief turn, idempotent on duplicate finish.
+          const widgetId = typeof msg.widget_id === 'string' ? msg.widget_id : null
+          if (!widgetId) return
+          const session = await env.DB
+            .prepare(
+              `SELECT * FROM widget_sessions WHERE id = ? AND conversation_id = ?`,
+            )
+            .bind(widgetId, conversationId)
+            .first<WidgetSessionRow>()
+          if (!session || session.status !== 'in_progress') return
+          const finalScore = await computeFinalScore(env.DB, widgetId)
+          await env.DB
+            .prepare(
+              `UPDATE widget_sessions
+               SET status = 'finished', score = ?, finished_at = ?
+               WHERE id = ?`,
+            )
+            .bind(finalScore, nowSec(), widgetId)
+            .run()
+          // Send results to client immediately (before debrief turn).
+          const widgetResult = await buildWidgetResult(env.DB, session, finalScore)
+          send(widgetResult)
+          // Debrief turn: inject system context silently (not shown in UI).
+          const debriefText = `[widget_finished: ${JSON.stringify({ widget_id: widgetId, score: finalScore })}]`
+          const debriefP = runTurn(debriefText, 'widget', {
+            silent: true,
+            msgCharacter: '__widget_finish__',
+          })
+          ctx.waitUntil(debriefP)
+          await debriefP
         } else if (msg.type === 'widget_retake') {
           // Retake: treat as a new voice turn asking Iris to restart the same quiz.
           const retakeText = 'Please start another round of the same type of quiz.'
@@ -2441,7 +2852,9 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         } else if (msg.type === 'text_input' && typeof msg.text === 'string' && msg.text.trim()) {
           // Debug/accessibility path: text message bypasses STT.
           // Used by E2E tests and keyboard-only users.
-          await runTurn(msg.text.trim())
+          const textTurn = runTurn(msg.text.trim())
+          ctx.waitUntil(textTurn)
+          await textTurn
         }
       } catch {}
       return
@@ -2491,7 +2904,9 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       if (/^\[.+\]$/.test(transcript.trim())) {
         return
       }
-      await runTurn(transcript, 'scribe_v3')
+      const pttTurn = runTurn(transcript, 'scribe_v3')
+      ctx.waitUntil(pttTurn)
+      await pttTurn
     } catch (err) {
       console.error('[iris] turn failed:', err)
       const msg = err instanceof IrisProviderError
@@ -2887,7 +3302,7 @@ function loadHistoryForClient(db: D1Database, conversationId: string): Promise<H
       `SELECT id, role, content, character, status
        FROM messages
        WHERE conversation_id = ?
-         AND character NOT IN ('__tool_use__', '__tool_result__')
+         AND character NOT IN ('__tool_use__', '__tool_result__', '__widget_finish__')
        ORDER BY created_at DESC
        LIMIT ?`,
     )

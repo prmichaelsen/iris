@@ -221,6 +221,11 @@ export default function App({ user, signOut }: AppProps) {
   // IDs of quizzes that have been submitted (answers sent). Used to show the
   // skeleton loading screen if the user closes and reopens before widget_result arrives.
   const [quizSubmittedIds, setQuizSubmittedIds] = useState<Set<string>>(new Set())
+  // Resume state for in-progress widget sessions (from server widget_in_progress msg).
+  const [widgetInProgress, setWidgetInProgress] = useState<Map<string, {
+    currentItem: number
+    answers: Array<{item_index: number; answer: unknown; is_correct: boolean | null}>
+  }>>(new Map())
   const playbackRef = useRef<PlaybackHandle | null>(null)
   // Cache for lazily fetched TTS audio (message_id → Blob). Avoids re-fetching
   // the same replay on the same page load. Not persisted across reloads.
@@ -568,6 +573,30 @@ export default function App({ user, signOut }: AppProps) {
           })
         } else if (msg.type === 'widget_cancel') {
           setActiveWidget(null)
+        } else if (msg.type === 'widget_in_progress') {
+          // Server sends this on connect for each in-progress widget session.
+          // Use it to resume exercises at the right card and seed quiz progress.
+          const sessions = (msg as any).sessions as Array<{
+            widget_id: string
+            session_type: string
+            current_item: number
+            answers: Array<{item_index: number; answer: unknown; is_correct: boolean | null}>
+          }>
+          if (sessions?.length) {
+            setWidgetInProgress((m) => {
+              const n = new Map(m)
+              for (const s of sessions) n.set(s.widget_id, { currentItem: s.current_item, answers: s.answers })
+              return n
+            })
+            // Seed generated-quiz progress so QuizFullScreen starts at right item.
+            setQuizProgress((m) => {
+              const n = new Map(m)
+              for (const s of sessions) {
+                if (s.session_type === 'generated-quiz') n.set(s.widget_id, s.current_item)
+              }
+              return n
+            })
+          }
         } else if (msg.type === 'timer_config') {
           setTimerEnabled(msg.enabled)
           setTimerDuration(msg.duration_ms)
@@ -1263,11 +1292,18 @@ export default function App({ user, signOut }: AppProps) {
                         key={wt.widget.widget_id}
                         widget={wt.widget as FlashcardMatchingWidget}
                         onSubmit={(answers) => {
-                          wsRef.current?.send(JSON.stringify({
-                            type: 'widget_response',
-                            widget_id: wt.widget.widget_id,
-                            answers,
-                          }))
+                          const ws = wsRef.current
+                          if (!ws) return
+                          answers.forEach((a, i) => {
+                            ws.send(JSON.stringify({
+                              type: 'widget_answer',
+                              widget_id: wt.widget.widget_id,
+                              item_index: i,
+                              client_answer_id: `${wt.widget.widget_id}-${i}`,
+                              answer: { selected_index: a.selected_index },
+                            }))
+                          })
+                          ws.send(JSON.stringify({ type: 'widget_finish', widget_id: wt.widget.widget_id }))
                         }}
                       />
                     )
@@ -1285,11 +1321,16 @@ export default function App({ user, signOut }: AppProps) {
                         key={wt.widget.widget_id}
                         widget={wt.widget as FlashcardFreeformWidget}
                         onSubmit={(answer) => {
-                          wsRef.current?.send(JSON.stringify({
-                            type: 'widget_response',
+                          const ws = wsRef.current
+                          if (!ws) return
+                          ws.send(JSON.stringify({
+                            type: 'widget_answer',
                             widget_id: wt.widget.widget_id,
-                            answer,
+                            item_index: 0,
+                            client_answer_id: `${wt.widget.widget_id}-0`,
+                            answer: { typed_answer: answer },
                           }))
+                          ws.send(JSON.stringify({ type: 'widget_finish', widget_id: wt.widget.widget_id }))
                         }}
                       />
                     )
@@ -1310,11 +1351,18 @@ export default function App({ user, signOut }: AppProps) {
                         key={wt.widget.widget_id}
                         widget={wt.widget as GenderPickWidget}
                         onSubmit={(answers) => {
-                          wsRef.current?.send(JSON.stringify({
-                            type: 'widget_response',
-                            widget_id: wt.widget.widget_id,
-                            answers,
-                          }))
+                          const ws = wsRef.current
+                          if (!ws) return
+                          answers.forEach((a, i) => {
+                            ws.send(JSON.stringify({
+                              type: 'widget_answer',
+                              widget_id: wt.widget.widget_id,
+                              item_index: i,
+                              client_answer_id: `${wt.widget.widget_id}-${i}`,
+                              answer: { selected_article: a.selected_article },
+                            }))
+                          })
+                          ws.send(JSON.stringify({ type: 'widget_finish', widget_id: wt.widget.widget_id }))
                         }}
                       />
                     )
@@ -1335,11 +1383,18 @@ export default function App({ user, signOut }: AppProps) {
                         key={wt.widget.widget_id}
                         widget={wt.widget as DefinitionWidget}
                         onSubmit={(answers) => {
-                          wsRef.current?.send(JSON.stringify({
-                            type: 'widget_response',
-                            widget_id: wt.widget.widget_id,
-                            answers,
-                          }))
+                          const ws = wsRef.current
+                          if (!ws) return
+                          answers.forEach((a, i) => {
+                            ws.send(JSON.stringify({
+                              type: 'widget_answer',
+                              widget_id: wt.widget.widget_id,
+                              item_index: i,
+                              client_answer_id: `${wt.widget.widget_id}-${i}`,
+                              answer: { answer: a.answer },
+                            }))
+                          })
+                          ws.send(JSON.stringify({ type: 'widget_finish', widget_id: wt.widget.widget_id }))
                         }}
                       />
                     )
@@ -1360,11 +1415,18 @@ export default function App({ user, signOut }: AppProps) {
                         key={wt.widget.widget_id}
                         widget={wt.widget as FillBlankWidget}
                         onSubmit={(answers) => {
-                          wsRef.current?.send(JSON.stringify({
-                            type: 'widget_response',
-                            widget_id: wt.widget.widget_id,
-                            answers,
-                          }))
+                          const ws = wsRef.current
+                          if (!ws) return
+                          answers.forEach((a, i) => {
+                            ws.send(JSON.stringify({
+                              type: 'widget_answer',
+                              widget_id: wt.widget.widget_id,
+                              item_index: i,
+                              client_answer_id: `${wt.widget.widget_id}-${i}`,
+                              answer: { typed_answer: a.typed_answer },
+                            }))
+                          })
+                          ws.send(JSON.stringify({ type: 'widget_finish', widget_id: wt.widget.widget_id }))
                         }}
                       />
                     )
@@ -1683,11 +1745,18 @@ export default function App({ user, signOut }: AppProps) {
                 quizSaveTimers.current.delete(qWidget.widget_id)
               }, 12000)
               quizSaveTimers.current.set(qWidget.widget_id, saveTimer)
-              wsRef.current?.send(JSON.stringify({
-                type: 'widget_response',
-                widget_id: qWidget.widget_id,
-                answers: lastAnswers,
-              }))
+              const ws = wsRef.current
+              if (!ws) return
+              lastAnswers.forEach((a, i) => {
+                ws.send(JSON.stringify({
+                  type: 'widget_answer',
+                  widget_id: qWidget.widget_id,
+                  item_index: i,
+                  client_answer_id: `${qWidget.widget_id}-${i}`,
+                  answer: a,
+                }))
+              })
+              ws.send(JSON.stringify({ type: 'widget_finish', widget_id: qWidget.widget_id }))
             }
 
             const handleCloseResults = () => {
@@ -1790,11 +1859,19 @@ export default function App({ user, signOut }: AppProps) {
                   }, 12000)
                   quizSaveTimers.current.set(qWidget.widget_id, saveTimer)
                   // Fire background save — no blocking on the response.
-                  wsRef.current?.send(JSON.stringify({
-                    type: 'widget_response',
-                    widget_id: qWidget.widget_id,
-                    answers,
-                  }))
+                  const ws = wsRef.current
+                  if (ws) {
+                    answers.forEach((a, i) => {
+                      ws.send(JSON.stringify({
+                        type: 'widget_answer',
+                        widget_id: qWidget.widget_id,
+                        item_index: i,
+                        client_answer_id: `${qWidget.widget_id}-${i}`,
+                        answer: a,
+                      }))
+                    })
+                    ws.send(JSON.stringify({ type: 'widget_finish', widget_id: qWidget.widget_id }))
+                  }
                 }}
                 onClose={(currentIndex) => {
                   // Tell the server the pending widget was abandoned so a
