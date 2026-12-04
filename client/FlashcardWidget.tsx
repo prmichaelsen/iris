@@ -133,7 +133,7 @@ export function FlashcardActive({ widget, onSubmit }: ActiveProps) {
           }
           return (
             <button
-              key={i}
+              key={`${card.card_id}-${i}`}
               className={cls}
               onClick={() => selectOption(i)}
               disabled={selected !== undefined}

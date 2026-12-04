@@ -779,12 +779,17 @@ footer {
 /* ---- Flashcard Widget (v2: full-width bubble) ---- */
 
 /*
- * When the assistant turn contains a flashcard widget, flatten the
- * .turn visual so the widget itself becomes the visible bubble.
+ * When the assistant turn contains ONLY a flashcard widget (no text), flatten
+ * the .turn visual so the widget itself becomes the visible bubble.
  * :has() supported: Chrome 105+, Safari 15.4+, Firefox 121+.
+ *
+ * :not(:has(.text)) guards turns that have BOTH text and a widget — those keep
+ * the outer .turn bubble so the text renders inside it normally, with the
+ * widget rendered as a sub-bubble below.  This covers the reload path where a
+ * message carries both Iris's words and the flashcard in one history entry.
  */
-.turn.turn-assistant:has(.fc-widget),
-.turn.turn-assistant:has(.fcf-widget) {
+.turn.turn-assistant:has(.fc-widget):not(:has(.text)),
+.turn.turn-assistant:has(.fcf-widget):not(:has(.text)) {
   max-width: 100%;
   background: transparent;
   border: none;
@@ -801,9 +806,10 @@ footer {
   box-sizing: border-box;
 }
 
-/* IRIS label: visually inside the flashcard bubble (seamless top cap). */
-.turn.turn-assistant:has(.fc-widget) .role,
-.turn.turn-assistant:has(.fcf-widget) .role {
+/* IRIS label: visually inside the flashcard bubble (seamless top cap).
+ * Only applies to widget-only turns (no .text sibling). */
+.turn.turn-assistant:has(.fc-widget):not(:has(.text)) .role,
+.turn.turn-assistant:has(.fcf-widget):not(:has(.text)) .role {
   background: var(--assistant-bg);
   border: 1px solid var(--border);
   border-bottom: none;
@@ -812,9 +818,10 @@ footer {
   margin-bottom: 0;
 }
 
-/* Remove top corners and border from widget when role label sits above */
-.turn.turn-assistant:has(.fc-widget) .fc-widget,
-.turn.turn-assistant:has(.fcf-widget) .fcf-widget {
+/* Remove top corners and border from widget when role label sits above.
+ * Only applies to widget-only turns. */
+.turn.turn-assistant:has(.fc-widget):not(:has(.text)) .fc-widget,
+.turn.turn-assistant:has(.fcf-widget):not(:has(.text)) .fcf-widget {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
   border-top: none;

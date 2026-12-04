@@ -281,6 +281,10 @@ export default function App({ user, signOut }: AppProps) {
   // Holds the message ID received from the latest bubble_message_id event.
   // The done handler reads it to attach the ID to the finished Turn.
   const pendingMessageIdRef = useRef<string | null>(null)
+  // Widgets that arrived mid-stream (while partialRef has text) are deferred
+  // here so they can be inserted AFTER the text turn when done fires, preventing
+  // the "widget appears above its message" reorder bug.
+  const pendingWidgetsRef = useRef<Widget[]>([])
 
   // Live mode ("voice call"): mic stays open, server-side VAD endpoints
   // utterances. Independent of `status` — status still tracks the
@@ -438,6 +442,10 @@ export default function App({ user, signOut }: AppProps) {
           pendingRomanizationRef.current = null
           const pendingMsgId = pendingMessageIdRef.current
           pendingMessageIdRef.current = null
+          // Drain widgets that were deferred because they arrived while Iris was streaming text.
+          // These get appended as separate widget-only turns AFTER the text turn.
+          const deferredWidgets = pendingWidgetsRef.current
+          pendingWidgetsRef.current = []
           // Bug 5 fix: only add to history if there is actual text or badge segments.
           // Empty bubbles (no text, no badges) should never persist in the UI.
           const hasBadges = finalSegs.some((s) => s.kind === 'badge')
@@ -446,14 +454,16 @@ export default function App({ user, signOut }: AppProps) {
               const last = h[h.length - 1]
               // If the last turn is a widget-only stub (empty text, has widgets, no audio),
               // merge the text into it so the quiz card and Iris's words share one bubble.
-              // This prevents the quiz card from appearing above Iris's response text.
+              // This covers the case where the widget arrived BEFORE any text streamed
+              // (widget-only stub in history), and Iris then spoke after the tool call.
+              let newH: typeof h
               if (
                 last?.role === 'assistant' &&
                 !last.text?.trim() &&
                 !last.audio &&
                 last.widgets?.length
               ) {
-                return [...h.slice(0, -1), {
+                newH = [...h.slice(0, -1), {
                   ...last,
                   text: finalText,
                   audio: audio ?? undefined,
@@ -462,16 +472,31 @@ export default function App({ user, signOut }: AppProps) {
                   segments: hasBadges ? [...finalSegs] : undefined,
                   messageId: pendingMsgId ?? last.messageId,
                 }]
+              } else {
+                newH = [...h, {
+                  role: 'assistant' as const,
+                  text: finalText,
+                  audio: audio ?? undefined,
+                  romanization: roman ?? undefined,
+                  speakerName: currentSpeakerRef.current.name,
+                  segments: hasBadges ? [...finalSegs] : undefined,
+                  messageId: pendingMsgId ?? undefined,
+                }]
               }
-              return [...h, {
-                role: 'assistant',
-                text: finalText,
-                audio: audio ?? undefined,
-                romanization: roman ?? undefined,
-                speakerName: currentSpeakerRef.current.name,
-                segments: hasBadges ? [...finalSegs] : undefined,
-                messageId: pendingMsgId ?? undefined,
-              }]
+              // Append any deferred widgets as separate widget-only turns after the text.
+              for (const dw of deferredWidgets) {
+                newH = [...newH, { role: 'assistant' as const, text: '', widgets: [{ widget: dw }] }]
+              }
+              return newH
+            })
+          } else if (deferredWidgets.length > 0) {
+            // No text at all but have deferred widgets — push them directly.
+            setHistory((h) => {
+              let newH = [...h]
+              for (const dw of deferredWidgets) {
+                newH = [...newH, { role: 'assistant' as const, text: '', widgets: [{ widget: dw }] }]
+              }
+              return newH
             })
           }
           // Playback gate: either the incremental streaming path or the
@@ -528,17 +553,21 @@ export default function App({ user, signOut }: AppProps) {
             const idx = loadProgress(w.widget_id)
             setQuizProgress((m) => { const n = new Map(m); n.set(w.widget_id, idx); return n })
           }
-          // Only merge into an existing assistant stub that has no text yet.
-          // If the last turn has text, create a fresh stub so the done handler
-          // can merge Iris's words above the card in the same bubble — keeping
-          // text first and the quiz card below it in one turn.
-          setHistory((h) => {
-            const last = h[h.length - 1]
-            if (last?.role === 'assistant' && !last.text?.trim() && !last.audio) {
-              return [...h.slice(0, -1), { ...last, widgets: [...(last.widgets || []), { widget: w }] }]
-            }
-            return [...h, { role: 'assistant', text: '', widgets: [{ widget: w }] }]
-          })
+          // If Iris is currently streaming text, defer this widget until `done`
+          // so the text renders ABOVE the widget without a reorder.
+          // If no partial text yet, add to history immediately (widget-only stub
+          // that the done handler may later merge text into if Iris keeps talking).
+          if (partialRef.current.trim()) {
+            pendingWidgetsRef.current = [...pendingWidgetsRef.current, w]
+          } else {
+            setHistory((h) => {
+              const last = h[h.length - 1]
+              if (last?.role === 'assistant' && !last.text?.trim() && !last.audio) {
+                return [...h.slice(0, -1), { ...last, widgets: [...(last.widgets || []), { widget: w }] }]
+              }
+              return [...h, { role: 'assistant', text: '', widgets: [{ widget: w }] }]
+            })
+          }
         } else if (msg.type === 'widget_result') {
           const result = msg as any
           setActiveWidget(null)
