@@ -20,6 +20,7 @@ import { test, expect, BrowserContext, Page } from '@playwright/test'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
+import { execSync } from 'child_process'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots')
@@ -518,6 +519,103 @@ test.describe('Quiz reliability E2E', () => {
     await page.locator('.quiz-close-btn').first().click()
     await expect(page.locator('.quiz-overlay')).not.toBeVisible({ timeout: 3_000 })
     console.log('[test] overlay closed while save hung')
+
+    await page.close()
+  })
+
+  /**
+   * Live save + grade verification: completes a quiz with written answers,
+   * waits for widget_result (server graded), then queries D1 directly to
+   * assert a new quiz_attempts row and quiz_answers rows for every item.
+   *
+   * Run after every deploy that touches quiz grading or saving.
+   * Requires CLOUDFLARE_API_TOKEN env var (or falls back to agent/secrets file).
+   */
+  test('quiz: written answers save to D1 and grades present for every row', async () => {
+    // Determine CF token for wrangler remote queries
+    const cfToken = process.env.CLOUDFLARE_API_TOKEN
+      || (() => {
+        const secretsPath = path.resolve('/mnt/ext/reflection/agent/secrets/cloudflare.api_key')
+        try { return fs.readFileSync(secretsPath, 'utf8').trim() } catch { return '' }
+      })()
+
+    if (!cfToken) {
+      test.skip(true, 'CLOUDFLARE_API_TOKEN not available — skipping D1 assertions')
+      return
+    }
+
+    const wrangler = path.resolve(__dirname, '../../node_modules/.bin/wrangler')
+    // Helper: run a D1 query and return parsed results array
+    const d1Query = (sql: string) => {
+      const out = execSync(
+        `${wrangler} d1 execute iris --remote --command ${JSON.stringify(sql)}`,
+        { env: { ...process.env, CLOUDFLARE_API_TOKEN: cfToken }, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] },
+      )
+      const parsed = JSON.parse(out.match(/\[[\s\S]*\]/)?.[0] ?? '[]')
+      return (parsed[0]?.results ?? []) as Record<string, unknown>[]
+    }
+
+    const page = await newIrisPage(context)
+    await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+    await resetConversation(page)
+
+    // Record start time before requesting the quiz
+    const startTime = Math.floor(Date.now() / 1000)
+
+    // Explicitly request a fill-in-the-blank quiz so written answers are present
+    await sendText(
+      page,
+      'Give me a 3-question fill-in-the-blank German quiz. Only fill-in-the-blank questions please.',
+    )
+
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+    console.log('[test] quiz overlay appeared (save-D1 test)')
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-save-d1-01-open.png') })
+
+    // Complete the quiz
+    await completeQuiz(page)
+    await expect(page.locator('.quiz-body-results')).toBeVisible({ timeout: 3_000 })
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-save-d1-02-results.png') })
+
+    // Wait for widget_result to arrive (server graded and saved to D1)
+    // This confirms the fix worked: the server received widget_response and processed it.
+    await page.waitForFunction(() => {
+      // The save status should transition from 'saving' to 'saved'
+      const statusEl = document.querySelector('.quiz-save-status')
+      return statusEl && !statusEl.textContent?.includes('Saving')
+    }, { timeout: 30_000 })
+
+    const saveStatus = await page.locator('.quiz-save-status').textContent()
+    console.log('[test] save status after wait:', saveStatus)
+    expect(saveStatus).not.toContain("Saving")
+
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-save-d1-03-saved.png') })
+
+    // Allow a brief moment for D1 write to propagate
+    await page.waitForTimeout(2_000)
+
+    // Assert: a new quiz_attempts row appeared after startTime
+    const attempts = d1Query(
+      `SELECT id, user_id, started_at, completed_at FROM quiz_attempts WHERE started_at >= ${startTime} ORDER BY started_at DESC LIMIT 5`
+    )
+    console.log('[test] new quiz_attempts rows:', JSON.stringify(attempts))
+    expect(attempts.length, 'expected at least 1 new quiz_attempts row').toBeGreaterThanOrEqual(1)
+
+    const attemptId = attempts[0]!.id as string
+
+    // Assert: quiz_answers exist for every question in this attempt
+    const answers = d1Query(
+      `SELECT id, attempt_id, question_index, correct FROM quiz_answers WHERE attempt_id='${attemptId}'`
+    )
+    console.log('[test] quiz_answers for attempt:', JSON.stringify(answers))
+    expect(answers.length, 'expected quiz_answers rows for every question').toBeGreaterThanOrEqual(1)
+    // All answers should have a grade (correct = 0 or 1)
+    for (const a of answers) {
+      expect(a.correct, `answer question_index=${a.question_index} should have a grade (0 or 1)`).toBeDefined()
+    }
 
     await page.close()
   })

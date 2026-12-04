@@ -606,11 +606,12 @@ export function QuizResultsScreen({
             const userAns = getUserAnswer(r)
             const correctAns = getCorrectAnswer(r)
             // Show inline spinner for wrong written answers while server is confirming
+            const isWritten = r.kind === 'fill-blank' || r.kind === 'freeform'
             const isPending =
-              saveState === 'saving' &&
-              (r.kind === 'fill-blank' || r.kind === 'freeform') &&
-              !r.correct &&
-              !r.almost
+              saveState === 'saving' && isWritten && !r.correct && !r.almost
+            // Show "Couldn't check" note when save timed out before server confirmed
+            const isUnconfirmed =
+              saveState === 'error' && isWritten && !r.correct && !r.almost
 
             const rowClass = isAlmost
               ? 'quiz-result-row quiz-result-almost'
@@ -647,6 +648,11 @@ export function QuizResultsScreen({
                     )}
                     {feedback && (
                       <div className="quiz-result-feedback">{feedback}</div>
+                    )}
+                    {isUnconfirmed && (
+                      <div className="quiz-result-unconfirmed">
+                        Couldn't check this answer
+                      </div>
                     )}
                   </div>
                 </div>

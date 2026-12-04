@@ -214,6 +214,8 @@ export default function App({ user, signOut }: AppProps) {
   const [quizLastAnswers, setQuizLastAnswers] = useState<Map<string, GeneratedQuizItemAnswer[]>>(new Map())
   // Save state per widget: 'saving' while waiting for widget_result, 'saved', 'error'.
   const [quizSaveMap, setQuizSaveMap] = useState<Map<string, 'saving' | 'saved' | 'error'>>(new Map())
+  // Per-widget save-timeout timer refs — cleared when widget_result arrives.
+  const quizSaveTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
   // Per-quiz progress (current question index), tracked for the compact entry display
   const [quizProgress, setQuizProgress] = useState<Map<string, number>>(new Map())
   // IDs of quizzes that have been submitted (answers sent). Used to show the
@@ -535,7 +537,12 @@ export default function App({ user, signOut }: AppProps) {
         } else if (msg.type === 'widget_result') {
           const result = msg as any
           setActiveWidget(null)
-          // Mark save as persisted on the server.
+          // Mark save as persisted on the server; clear any pending save timeout.
+          const saveTimer = quizSaveTimers.current.get(result.widget_id)
+          if (saveTimer) {
+            clearTimeout(saveTimer)
+            quizSaveTimers.current.delete(result.widget_id)
+          }
           setQuizSaveMap((m) => {
             const n = new Map(m)
             n.set(result.widget_id, 'saved')
@@ -1653,6 +1660,20 @@ export default function App({ user, signOut }: AppProps) {
             const handleRetakeSave = () => {
               const lastAnswers = quizLastAnswers.get(qWidget.widget_id) ?? []
               setQuizSaveMap((m) => { const n = new Map(m); n.set(qWidget.widget_id, 'saving'); return n })
+              // Reset save timeout on retry.
+              const prevTimer = quizSaveTimers.current.get(qWidget.widget_id)
+              if (prevTimer) clearTimeout(prevTimer)
+              const saveTimer = setTimeout(() => {
+                setQuizSaveMap((m) => {
+                  const cur = m.get(qWidget.widget_id)
+                  if (cur === 'saving') {
+                    const n = new Map(m); n.set(qWidget.widget_id, 'error'); return n
+                  }
+                  return m
+                })
+                quizSaveTimers.current.delete(qWidget.widget_id)
+              }, 12000)
+              quizSaveTimers.current.set(qWidget.widget_id, saveTimer)
               wsRef.current?.send(JSON.stringify({
                 type: 'widget_response',
                 widget_id: qWidget.widget_id,
@@ -1744,6 +1765,21 @@ export default function App({ user, signOut }: AppProps) {
                   setQuizSaveMap((m) => { const n = new Map(m); n.set(qWidget.widget_id, 'saving'); return n })
                   // Track that this quiz was submitted (for skeleton on reopen)
                   setQuizSubmittedIds((s) => { const n = new Set(s); n.add(qWidget.widget_id); return n })
+                  // Start a 12s save timeout — if widget_result hasn't arrived,
+                  // flip to 'error' so the user sees "Couldn't save" with retry.
+                  const prevTimer = quizSaveTimers.current.get(qWidget.widget_id)
+                  if (prevTimer) clearTimeout(prevTimer)
+                  const saveTimer = setTimeout(() => {
+                    setQuizSaveMap((m) => {
+                      const cur = m.get(qWidget.widget_id)
+                      if (cur === 'saving') {
+                        const n = new Map(m); n.set(qWidget.widget_id, 'error'); return n
+                      }
+                      return m
+                    })
+                    quizSaveTimers.current.delete(qWidget.widget_id)
+                  }, 12000)
+                  quizSaveTimers.current.set(qWidget.widget_id, saveTimer)
                   // Fire background save — no blocking on the response.
                   wsRef.current?.send(JSON.stringify({
                     type: 'widget_response',

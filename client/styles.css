@@ -4523,6 +4523,12 @@ footer {
   line-height: 1.4;
 }
 
+.quiz-result-unconfirmed {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin-top: 0.2rem;
+}
+
 /* Wrong answer: italic accent (no strikethrough) */
 .quiz-result-wrong {
   color: var(--accent);

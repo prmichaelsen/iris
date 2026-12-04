@@ -179,9 +179,31 @@ async function executeGenerateQuiz(
   const startedAt = nowSec()
   send({ type: 'widget', widget })
 
+  // CRITICAL: Set up resolve/reject BEFORE any async gap so that
+  // widget_response arriving during persistEarlyWidget isn't dropped.
+  // The Promise constructor runs synchronously — resolve/reject are
+  // captured into ctx.pendingWidget immediately, before the first
+  // microtask, so the index.ts handler always sees a non-null resolve.
+  let answersResolve: ((answers: GeneratedQuizItemAnswer[]) => void)
+  let answersReject: ((reason: string) => void)
+  const answersPromise = new Promise<GeneratedQuizItemAnswer[]>((res, rej) => {
+    answersResolve = res
+    answersReject = rej
+  })
+  ctx.pendingWidget.resolve = answersResolve! as (a: unknown) => void
+  ctx.pendingWidget.reject = answersReject!
+  ctx.pendingWidget.timer = setTimeout(() => {
+    ctx.pendingWidget.widgetId = null
+    ctx.pendingWidget.resolve = null
+    ctx.pendingWidget.reject = null
+    ctx.pendingWidget.timer = null
+    answersReject!('Widget timed out — user did not respond within 5 minutes')
+  }, WIDGET_TIMEOUT_MS)
+
   // Early-persist the widget as a stub row in D1 so the quiz card survives
   // page reload while the quiz is still in progress. The row is updated
   // (not duplicated) when the quiz completes or is cancelled.
+  // This runs AFTER resolve is set so an arriving widget_response isn't dropped.
   const stubBlock: WidgetContentBlock = {
     type: 'widget',
     widget_type: 'generated-quiz',
@@ -195,17 +217,7 @@ async function executeGenerateQuiz(
 
   let answers: GeneratedQuizItemAnswer[]
   try {
-    answers = await new Promise<GeneratedQuizItemAnswer[]>((resolve, reject) => {
-      ctx.pendingWidget.resolve = resolve as (a: unknown) => void
-      ctx.pendingWidget.reject = reject
-      ctx.pendingWidget.timer = setTimeout(() => {
-        ctx.pendingWidget.widgetId = null
-        ctx.pendingWidget.resolve = null
-        ctx.pendingWidget.reject = null
-        ctx.pendingWidget.timer = null
-        reject('Widget timed out — user did not respond within 5 minutes')
-      }, WIDGET_TIMEOUT_MS)
-    })
+    answers = await answersPromise
   } catch (reason) {
     ctx.pendingWidget.widgetId = null
     // Update the stub to 'cancelled' so a future reload shows the card

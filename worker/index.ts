@@ -1483,29 +1483,37 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
   console.log(`[iris] loaded ${fullHistory.length} prior messages for conversation ${conversationId}, sending last ${history.length}`)
 
   // Send the loaded history to the client so it can render past turns.
-  // Uses loadHistoryForClient which parses content_blocks for widget turns.
+  // Uses loadHistoryForClient (capped to CLIENT_HISTORY_CAP visible rows) so the
+  // payload stays under CF's 1MB WebSocket message limit.  Wrapped in try/catch
+  // so an oversized payload never crashes the Worker and prevents all connections.
   if (history.length > 0) {
-    const clientHistory = await loadHistoryForClient(env.DB, conversationId)
-    server.send(
-      JSON.stringify({
-        type: 'history',
-        turns: clientHistory.map((m) => {
-          const charId = m.character || 'iris'
-          const charDef = charId !== 'iris' ? getCharacter(charId) : null
-          const speakerName = charDef ? charDef.name : (charId === 'iris' ? 'Iris' : charId)
-          return {
-            role: m.role,
-            text: m.content_blocks
-              ? m.content_blocks.filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text').map((b) => b.text).join('')
-              : (isJson(m.content) ? '' : m.content),
-            content_blocks: m.content_blocks,
-            speakerName: m.role === 'assistant' ? speakerName : undefined,
-            messageId: m.id,
-            characterId: m.role === 'assistant' ? charId : undefined,
-          }
+    try {
+      const clientHistory = await loadHistoryForClient(env.DB, conversationId)
+      server.send(
+        JSON.stringify({
+          type: 'history',
+          turns: clientHistory.map((m) => {
+            const charId = m.character || 'iris'
+            const charDef = charId !== 'iris' ? getCharacter(charId) : null
+            const speakerName = charDef ? charDef.name : (charId === 'iris' ? 'Iris' : charId)
+            return {
+              role: m.role,
+              text: m.content_blocks
+                ? m.content_blocks.filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text').map((b) => b.text).join('')
+                : (isJson(m.content) ? '' : m.content),
+              content_blocks: m.content_blocks,
+              speakerName: m.role === 'assistant' ? speakerName : undefined,
+              messageId: m.id,
+              characterId: m.role === 'assistant' ? charId : undefined,
+            }
+          }),
         }),
-      }),
-    )
+      )
+    } catch (err) {
+      // History payload too large or D1 error — log and continue.
+      // The connection still works; the user just won't see past history.
+      console.error('[iris] loadHistoryForClient failed, skipping history send:', err)
+    }
   }
 
   const send = (payload: Record<string, unknown>) => {
@@ -1624,21 +1632,41 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
         })
     }
 
+    // Max wall-time we will wait for ElevenLabs to send is_final after EOS.
+    // Without this guard, a hung ElevenLabs WS (no is_final, no close event)
+    // keeps the CF Worker alive indefinitely → loadShed for all users.
+    const FLUSH_STTS_TIMEOUT_MS = 15_000
+
     /**
      * Finish the current streaming TTS segment and wait for all audio to arrive.
      * After this resolves, the client has received all audio for this segment.
      * Resets state so the next segment opens a fresh connection.
+     * Guards with a 15s timeout so a stalled ElevenLabs WS never blocks the Worker.
      */
     const flushSTTS = async (): Promise<void> => {
-      if (streamingTTSOpenPromise) {
-        const h = await streamingTTSOpenPromise
+      const withTimeout = (p: Promise<void>): Promise<void> =>
+        Promise.race([
+          p,
+          new Promise<void>((_, reject) =>
+            setTimeout(() => reject(new Error('flushSTTS timeout')), FLUSH_STTS_TIMEOUT_MS),
+          ),
+        ])
+      try {
+        if (streamingTTSOpenPromise) {
+          const h = await streamingTTSOpenPromise
+          streamingTTSOpenPromise = null
+          if (h) await withTimeout(h.finish())
+          streamingTTSHandle = null
+        } else if (streamingTTSHandle) {
+          const h = streamingTTSHandle
+          streamingTTSHandle = null
+          await withTimeout(h.finish())
+        }
+      } catch (err) {
+        console.warn('[iris] flushSTTS:', err instanceof Error ? err.message : err)
+        streamingTTSHandle?.abort()
+        streamingTTSHandle = null
         streamingTTSOpenPromise = null
-        if (h) await h.finish()
-        streamingTTSHandle = null
-      } else if (streamingTTSHandle) {
-        const h = streamingTTSHandle
-        streamingTTSHandle = null
-        await h.finish()
       }
     }
 
@@ -3222,18 +3250,30 @@ interface HistoryMessageWithCharacter extends HistoryMessage {
   character?: string | null
 }
 
+// CLIENT_HISTORY_CAP caps the rows returned to the client for rendering.
+// Avoids loading hundreds of rows with large content_blocks (widget JSON) that
+// would exceed CF's 1MB WebSocket message limit and cause loadShed at connect time.
+// 100 messages matches the AI HISTORY_CAP, which is what the user just experienced.
+const CLIENT_HISTORY_CAP = 100
+
 function loadHistoryForClient(db: D1Database, conversationId: string): Promise<HistoryMessageWithCharacter[]> {
+  // Filter internal tool messages in SQL (not JS) and cap to CLIENT_HISTORY_CAP most-recent
+  // visible rows. Fetching DESC then reversing gives ascending display order without
+  // loading thousands of rows.
   return db
     .prepare(
-      'SELECT id, role, content, character FROM messages WHERE conversation_id = ? ORDER BY created_at ASC',
+      `SELECT id, role, content, character
+       FROM messages
+       WHERE conversation_id = ?
+         AND character NOT IN ('__tool_use__', '__tool_result__')
+       ORDER BY created_at DESC
+       LIMIT ?`,
     )
-    .bind(conversationId)
+    .bind(conversationId, CLIENT_HISTORY_CAP)
     .all<{ id: string; role: 'user' | 'assistant'; content: string; character: string | null }>()
     .then((result) =>
       (result.results || [])
-        // Filter out internal tool messages — they carry API plumbing, not
-        // user-visible content. The client only renders visible chat turns.
-        .filter((r) => r.character !== '__tool_use__' && r.character !== '__tool_result__')
+        .reverse() // DESC → ASC for display
         .map((r) => {
           let contentBlocks: ContentBlock[] | null = null
           if (r.content.startsWith('[')) {
