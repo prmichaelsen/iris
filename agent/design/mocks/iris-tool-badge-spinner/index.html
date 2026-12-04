@@ -76,40 +76,6 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 }
 .anchor{position:relative;display:inline-block}
 .anchor .word-popover{position:absolute;bottom:calc(100% + 6px);left:-4px;width:236px}
-/* Inner layout, also verbatim from client/styles.css */
-:root{--popover-gloss:#d7d0c5;--popover-divider:rgba(255,255,255,0.08);--popover-example-de:#f0ebe1}
-.word-popover-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 3px;
-}
-.word-popover-lemma {
-  font-size: 0.95rem;
-}
-.word-popover-lemma strong {
-  font-weight: 600;
-}
-.word-popover-cefr {
-  font-size: 0.7rem;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 10px;
-}
-.word-popover-gloss {
-  color: var(--popover-gloss);
-  margin-bottom: 6px;
-}
-.word-popover-example {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--popover-divider);
-  font-size: 0.78rem;
-}
-.example-en { color: var(--popover-muted); margin-top: 2px; }
-/* New: error-tinted pill in the CEFR pill slot */
-.pill-failed{background:rgba(200,120,75,0.18);color:#e0916a}
 .word-popover .h{font-size:.95rem;color:var(--err);margin:0 0 3px}
 .word-popover .m{color:var(--popover-muted);margin:0 0 8px}
 .word-popover .act{font-size:13px;color:var(--accent);text-decoration:underline;font-family:Georgia,serif;background:none;border:0;padding:0}
@@ -123,7 +89,7 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 <div class="col"><span class="cap"><span class="tag">2c</span> <b>Generating, "thinking..."</b> in grey, the same label used before Iris replies.</span><div class="phone" id="p2c"></div></div>
 <div class="col"><span class="cap"><span class="tag">3</span> <b>Cards ready.</b> The spinner disappears from the badge and the full-width flashcard bubble appears below.</span><div class="phone" id="p3"></div></div>
 <div class="col"><span class="cap"><span class="tag">4</span> <b>Generation failed.</b> The badge text turns to the error color and the spinner on its right is replaced by an alert icon. No separate link: the badge itself is tappable.</span><div class="phone" id="p4"></div></div>
-<div class="col"><span class="cap"><span class="tag">4b</span> <b>Badge tapped.</b> The existing word popover component (WordHoverText's .word-popover, positioned by usePopoverPosition) opens from the badge. Its CSS is copied verbatim here, including the faint border and the arrow; it opens above the badge when there's room, flips below when there isn't, and stays 8px inside the screen edges. Same inner layout as the word popover: bold title (Flashcard) with a pill in the CEFR slot ("failed"), the gloss line ("Couldn't create the flashcards."), then below the divider the error detail, when there is one, and a Try again text button. Tap outside or Escape closes it; only one popover open at a time.</span><div class="phone" id="p4b"></div></div>
+<div class="col"><span class="cap"><span class="tag">4b</span> <b>Badge tapped.</b> The existing word popover component (WordHoverText's .word-popover, positioned by usePopoverPosition) opens from the badge. Its CSS is copied verbatim here, including the faint border and the arrow; it opens above the badge when there's room, flips below when there isn't, and stays 8px inside the screen edges. Content: the error message, when there is one, and a Try again text button. Tap outside or Escape closes it; only one popover open at a time.</span><div class="phone" id="p4b"></div></div>
 <div class="col"><span class="cap"><span class="tag">5</span> <b>Cancelled.</b> After Cancel on 2b: generation stops, the badge reads "Flashcard · cancelled" in muted text, no cards appear, and the buttons return to hold to talk / go live.</span><div class="phone" id="p5"></div></div>
 </div>
 <script>
@@ -137,7 +103,7 @@ const msg=chip=>`<div class="b"><span class="lab">IRIS ${PLAY}</span><p class="t
 const loading=`<span class="chip">${LAYERS}Flashcard ${SP}</span>`;
 const done=`<span class="chip">${LAYERS}Flashcard</span>`;
 const failed=`<span class="chip err tap">${LAYERS}Flashcard ${ALERT}</span>`;
-const failedOpen=`<span class="anchor">${failed}<span class="word-popover word-popover-above" style="--arrow-left:38px"><div class="word-popover-header"><span class="word-popover-lemma"><strong>Flashcard</strong></span><span class="word-popover-cefr pill-failed">failed</span></div><div class="word-popover-gloss">Couldn't create the flashcards.</div><div class="word-popover-example"><div class="example-en">The request timed out. Your other messages are fine.</div><button class="act" style="margin-top:6px">Try again</button></div></span></span>`;
+const failedOpen=`<span class="anchor">${failed}<span class="word-popover word-popover-above" style="--arrow-left:38px"><p class="h">Couldn't create the flashcards</p><p class="m">The request timed out. Your other messages are fine.</p><button class="act">Try again</button></span></span>`;
 const cards=`<div class="b full"><span class="lab">IRIS</span><div class="meta"><span>Flashcards</span><span>1 / 10</span></div><div class="big">die Halbpension</div><div class="opt">half board</div><div class="opt">room service</div><div class="opt">full board</div><div class="opt">bed and breakfast</div></div>`;
 const bar=(label,grey,right='go live')=>`<div class="bar"><button class="talk${grey?' grey':''}">${label}</button><button class="live">${right}</button></div>`;
 const cancelled=`<span class="chip">${LAYERS}Flashcard · cancelled</span>`;
