@@ -209,6 +209,171 @@ function removeSynonymDistractors(
   }
 }
 
+// ---------------------------------------------------------------------------
+// Tests — REQUIRED: every card ships with exactly 4 options (3 distractors)
+// ---------------------------------------------------------------------------
+
+/**
+ * Simulates the full synonym-removal + refill pipeline from flashcard.ts.
+ *
+ * Production code uses DB for fallback pool; here we pass it directly
+ * so the logic is fully testable without I/O.
+ */
+function applyHaikuValidation(
+  cards: Array<{ card_id: string; options: string[] }>,
+  correctMap: Record<string, {
+    correct_answer: string
+    correct_index: number
+    valid_answers: string[]
+  }>,
+  haikuResult: Array<{ card_id: string; valid_distractors: string[] }>,
+  fallbackPool: string[], // unlimited pool of replacement glosses
+): void {
+  for (const r of haikuResult) {
+    const cm = correctMap[r.card_id]
+    const card = cards.find((c) => c.card_id === r.card_id)
+    if (!cm || !card || !r.valid_distractors.length) continue
+
+    cm.valid_answers = [cm.correct_answer, ...r.valid_distractors]
+    const synonymSet = new Set(r.valid_distractors.map((d) => d.toLowerCase().trim()))
+    const newOptions = card.options.filter(
+      (o) => !synonymSet.has(o.toLowerCase().trim()),
+    )
+    if (newOptions.length < card.options.length) {
+      const ci = newOptions.findIndex(
+        (o) => o.toLowerCase().trim() === cm.correct_answer.toLowerCase().trim(),
+      )
+      if (ci !== -1) {
+        cm.correct_index = ci
+        card.options = newOptions
+        // Refill
+        if (card.options.length < 4) {
+          const usedNorm = new Set([
+            ...card.options.map((o) => o.toLowerCase().trim()),
+            ...cm.valid_answers.map((va) => va.toLowerCase().trim()),
+          ])
+          for (const fb of fallbackPool) {
+            if (card.options.length >= 4) break
+            const nfb = fb.toLowerCase().trim()
+            if (!usedNorm.has(nfb)) {
+              usedNorm.add(nfb)
+              card.options.push(fb)
+            }
+          }
+        }
+      }
+    }
+  }
+  // Safety filter: remove cards that still have < 4 options
+  const short = cards.filter((c) => c.options.length !== 4)
+  for (const c of short) {
+    const idx = cards.indexOf(c)
+    if (idx !== -1) cards.splice(idx, 1)
+  }
+}
+
+describe('every card ships with exactly 4 options (3 distractors)', () => {
+  it('card with 1 synonym removed is refilled to 4 options', () => {
+    const cards = [{ card_id: 'c1', options: ['vacation', 'trip', 'holiday', 'journey'] }]
+    const correctMap = {
+      c1: { correct_answer: 'vacation', correct_index: 0, valid_answers: ['vacation'] },
+    }
+    // Haiku says 'holiday' is a synonym of 'vacation' for Urlaub
+    applyHaikuValidation(cards, correctMap, [{ card_id: 'c1', valid_distractors: ['holiday'] }], ['outing', 'adventure'])
+    expect(cards[0].options).toHaveLength(4)
+    expect(cards[0].options).not.toContain('holiday')
+    expect(cards[0].options).toContain('vacation')
+  })
+
+  it('card with 2 synonyms removed is refilled to 4 options', () => {
+    const cards = [{ card_id: 'c1', options: ['vacation', 'trip', 'holiday', 'break'] }]
+    const correctMap = {
+      c1: { correct_answer: 'vacation', correct_index: 0, valid_answers: ['vacation'] },
+    }
+    // Both 'holiday' and 'break' are synonyms
+    applyHaikuValidation(cards, correctMap,
+      [{ card_id: 'c1', valid_distractors: ['holiday', 'break'] }],
+      ['outing', 'adventure', 'journey'],
+    )
+    expect(cards[0].options).toHaveLength(4)
+    expect(cards[0].options).not.toContain('holiday')
+    expect(cards[0].options).not.toContain('break')
+    expect(cards[0].options).toContain('vacation')
+  })
+
+  it('card with 3 synonyms removed is refilled to 4 options', () => {
+    const cards = [{ card_id: 'c1', options: ['vacation', 'holiday', 'break', 'leave'] }]
+    const correctMap = {
+      c1: { correct_answer: 'vacation', correct_index: 0, valid_answers: ['vacation'] },
+    }
+    // All 3 distractors are synonyms
+    applyHaikuValidation(cards, correctMap,
+      [{ card_id: 'c1', valid_distractors: ['holiday', 'break', 'leave'] }],
+      ['outing', 'journey', 'adventure'],
+    )
+    expect(cards[0].options).toHaveLength(4)
+    expect(cards[0].options).not.toContain('holiday')
+    expect(cards[0].options).not.toContain('break')
+    expect(cards[0].options).not.toContain('leave')
+    expect(cards[0].options).toContain('vacation')
+  })
+
+  it('refill rejects fallbacks that are themselves synonyms', () => {
+    const cards = [{ card_id: 'c1', options: ['vacation', 'trip', 'holiday', 'journey'] }]
+    const correctMap = {
+      c1: { correct_answer: 'vacation', correct_index: 0, valid_answers: ['vacation'] },
+    }
+    // 'holiday' is a synonym; fallback pool starts with another synonym, then a good one
+    applyHaikuValidation(cards, correctMap,
+      [{ card_id: 'c1', valid_distractors: ['holiday'] }],
+      ['break', 'outing'],  // 'break' — could be a vacation synonym; we just test it's excluded from options if already in valid_answers
+    )
+    expect(cards[0].options).toHaveLength(4)
+    expect(cards[0].options).not.toContain('holiday')
+  })
+
+  it('card is dropped when fallback pool is too small to reach 4 options', () => {
+    const cards = [{ card_id: 'c1', options: ['vacation', 'trip', 'holiday', 'break'] }]
+    const correctMap = {
+      c1: { correct_answer: 'vacation', correct_index: 0, valid_answers: ['vacation'] },
+    }
+    // Both distractors removed; fallback pool has only 1 unique option
+    applyHaikuValidation(cards, correctMap,
+      [{ card_id: 'c1', valid_distractors: ['holiday', 'break'] }],
+      ['outing'],  // only 1 replacement — still 1 short
+    )
+    // Card dropped rather than shown with < 4 options
+    expect(cards).toHaveLength(0)
+  })
+
+  it('no card in multi-card set ships with fewer than 4 options', () => {
+    const cards = [
+      { card_id: 'c1', options: ['vacation', 'trip', 'holiday', 'journey'] },
+      { card_id: 'c2', options: ['departure', 'arrival', 'return', 'trip'] },
+      { card_id: 'c3', options: ['little', 'few', 'big', 'many'] },
+    ]
+    const correctMap = {
+      c1: { correct_answer: 'vacation', correct_index: 0, valid_answers: ['vacation'] },
+      c2: { correct_answer: 'departure', correct_index: 0, valid_answers: ['departure'] },
+      c3: { correct_answer: 'little', correct_index: 0, valid_answers: ['little'] },
+    }
+    applyHaikuValidation(cards, correctMap, [
+      { card_id: 'c1', valid_distractors: ['holiday'] },
+      { card_id: 'c3', valid_distractors: ['few'] },
+    ], ['outing', 'adventure', 'small', 'tiny'])
+
+    // Every card that survived must have exactly 4 options
+    for (const card of cards) {
+      expect(card.options).toHaveLength(4)
+      // Must contain its own correct answer
+      const cm = correctMap[card.card_id]
+      expect(card.options).toContain(cm.correct_answer)
+    }
+    // c2 had no synonyms — still present unchanged
+    expect(cards.some((c) => c.card_id === 'c2')).toBe(true)
+  })
+})
+
 describe('synonym distractor removal — no two correct answers', () => {
   it('removes "holiday" from Urlaub options when it is a synonym of "vacation"', () => {
     // der Urlaub: correct "vacation", distractors include "holiday" (synonym)

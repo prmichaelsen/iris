@@ -54,6 +54,9 @@ async function executeFlashcard(
     word: string
     valid_answers: string[]
   }> = {}
+  // Track each card's source lemma so we can query replacement distractors
+  // if synonym removal shrinks a card below 4 options.
+  const cardLemmaMap: Record<string, string> = {}
 
   for (const vc of vocabCards) {
     const cardId = newId()
@@ -65,6 +68,7 @@ async function executeFlashcard(
     if (!vocabRow?.gloss_en) continue
     const correctAnswer = vocabRow.gloss_en
     const word = vc.article ? `${vc.article} ${vc.lemma}` : vc.lemma
+    cardLemmaMap[cardId] = vc.lemma
 
     // Collect distractors, deduplicating against correctAnswer and each other
     // (case-insensitive) to prevent valid answers appearing as wrong options.
@@ -184,6 +188,43 @@ Cards: ${JSON.stringify(validationInput)}`,
             if (ci !== -1) {
               cm.correct_index = ci
               card.options = newOptions
+
+              // Refill to exactly 4 options when synonyms reduced the count.
+              // Pull replacements from vocab_items, deduped against all current
+              // options AND valid_answers so we never re-introduce a synonym.
+              if (card.options.length < 4) {
+                const lemma = cardLemmaMap[card.card_id]
+                const usedNorm = new Set([
+                  ...card.options.map((o) => o.toLowerCase().trim()),
+                  ...cm.valid_answers.map((va) => va.toLowerCase().trim()),
+                ])
+                let refillAttempts = 0
+                while (card.options.length < 4 && refillAttempts < 15) {
+                  refillAttempts++
+                  const fallback = await env.DB
+                    .prepare('SELECT gloss_en FROM vocab_items WHERE language = ? AND lemma != ? AND gloss_en IS NOT NULL ORDER BY RANDOM() LIMIT 1')
+                    .bind(targetLang.code, lemma)
+                    .first<{ gloss_en: string }>()
+                  const fb = fallback?.gloss_en
+                  if (fb) {
+                    const nfb = fb.toLowerCase().trim()
+                    if (!usedNorm.has(nfb)) {
+                      usedNorm.add(nfb)
+                      card.options.push(fb)
+                    }
+                  } else {
+                    break
+                  }
+                }
+                // Re-shuffle so replacement options don't always appear last.
+                if (card.options.length >= 2) {
+                  const shuffledFill = card.options
+                    .map((o, i) => ({ o, isCorrect: i === cm.correct_index }))
+                    .sort(() => Math.random() - 0.5)
+                  card.options = shuffledFill.map((s) => s.o)
+                  cm.correct_index = shuffledFill.findIndex((s) => s.isCorrect)
+                }
+              }
             }
           }
         }
@@ -192,6 +233,18 @@ Cards: ${JSON.stringify(validationInput)}`,
   } catch {
     // Synonym validation failed — proceed with just the primary correct answer.
     // Grading will still accept exact-index matches; only synonym acceptance is lost.
+  }
+
+  // Safety filter: drop any card that ended up with fewer than 4 options
+  // (should be very rare — only if DB had no suitable replacement distractors).
+  {
+    const before = cards.length
+    const shortCards = cards.filter((c) => c.options.length !== 4)
+    if (shortCards.length > 0) {
+      for (const c of shortCards) delete correctMap[c.card_id]
+      cards.splice(0, cards.length, ...cards.filter((c) => c.options.length === 4))
+      console.warn(`[flashcard] dropped ${before - cards.length} card(s) with < 4 options`)
+    }
   }
 
   const cefrLevelActual = vocabCards[0]?.cefr_level || 'A1'
