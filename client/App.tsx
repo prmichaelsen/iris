@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { searchLanguages, findLanguage } from './languages'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { Recorder, LiveRecorder, StreamingPlayer, playBlob, unlockAudioPlayback, stopActivePlayback, type PlaybackHandle } from './audio'
@@ -9,7 +10,8 @@ import { DefinitionActive, DefinitionResult } from './widgets/Definition'
 import { FillBlankActive, FillBlankResult } from './widgets/FillBlank'
 import { QuizChatEntry, QuizFullScreen, QuizResultsScreen, QuizResultsSkeleton, buildClientResults, computeQuizScore, loadProgress } from './widgets/GeneratedQuiz'
 import TimerCountdown from './TimerCountdown'
-import { WordHoverText } from './WordHoverText'
+import { WordHoverText, claimPopover, usePopoverPosition } from './WordHoverText'
+import { InlineSpinner } from './InlineSpinner'
 import { TranslateSwapBlock } from './TranslateSwap'
 import BillingPage from './BillingPage'
 import ProgressPage from './ProgressPage'
@@ -70,6 +72,12 @@ interface WidgetTurn {
 type TurnSegment =
   | { kind: 'text'; text: string }
   | { kind: 'badge'; label: string; status: 'success' | 'error'; icon: string }
+  /** Transient loading state — spinner on badge right; never persisted to history. */
+  | { kind: 'badge-loading'; label: string; icon: string }
+  /** Cancelled badge: "X · cancelled", muted. Persisted. */
+  | { kind: 'badge-cancelled'; label: string; icon: string }
+  /** Failed badge: tappable, opens error popover. Persisted. */
+  | { kind: 'badge-error'; label: string; icon: string; error_detail?: string; tool_name?: string; tool_input?: Record<string, unknown> }
 
 type Turn = {
   role: 'user' | 'assistant'
@@ -183,6 +191,190 @@ function BadgeChip({ label, status, icon }: { label: string; status: 'success' |
   )
 }
 
+/** Badge with spinner on the right — shown while an activity tool is running. */
+function LoadingBadgeChip({ label, icon }: { label: string; icon: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '4px',
+        padding: '2px 8px',
+        borderRadius: '10px',
+        border: '1px solid #4a453e',
+        fontSize: '11px',
+        lineHeight: '1.4',
+        color: '#a39b8e',
+        fontFamily: 'Georgia, serif',
+        userSelect: 'none',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      <ToolBadgeSvg name={icon} />
+      {label}
+      <InlineSpinner size={12} />
+    </span>
+  )
+}
+
+/** Muted badge — shown after user cancels an activity. */
+function CancelledBadgeChip({ label, icon }: { label: string; icon: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '4px',
+        padding: '2px 8px',
+        borderRadius: '10px',
+        border: '1px solid #4a453e',
+        fontSize: '11px',
+        lineHeight: '1.4',
+        color: '#a39b8e',
+        fontFamily: 'Georgia, serif',
+        userSelect: 'none',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      <ToolBadgeSvg name={icon} />
+      {label}
+    </span>
+  )
+}
+
+/**
+ * Error badge — tappable, opens a word-popover with error detail + Try again.
+ * Uses the app's existing word-popover CSS (.word-popover) and the
+ * claimPopover / usePopoverPosition hooks from WordHoverText.
+ */
+function FailedBadgeChip({
+  label, icon, errorDetail, toolName, onRetry,
+}: {
+  label: string
+  icon: string
+  errorDetail?: string
+  toolName?: string
+  onRetry?: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const anchorRef = useRef<HTMLSpanElement>(null)
+  const popoverRef = useRef<HTMLSpanElement>(null)
+  const releaseClaim = useRef<(() => void) | null>(null)
+
+  const closePopover = useCallback(() => {
+    setOpen(false)
+    releaseClaim.current?.()
+    releaseClaim.current = null
+  }, [])
+
+  const openPopover = useCallback(() => {
+    releaseClaim.current?.()
+    releaseClaim.current = claimPopover(closePopover)
+    setOpen(true)
+  }, [closePopover])
+
+  useEffect(() => () => { releaseClaim.current?.() }, [])
+
+  // Close on outside click.
+  useEffect(() => {
+    if (!open) return
+    const onDocClick = (e: MouseEvent) => {
+      if (anchorRef.current?.contains(e.target as Node)) return
+      if (popoverRef.current?.contains(e.target as Node)) return
+      closePopover()
+    }
+    document.addEventListener('click', onDocClick)
+    return () => document.removeEventListener('click', onDocClick)
+  }, [open, closePopover])
+
+  const pos = usePopoverPosition(open, anchorRef, popoverRef, closePopover, [errorDetail])
+
+  // Human-readable activity name from label.
+  const activityName = label.toLowerCase()
+
+  return (
+    <span
+      ref={anchorRef}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '4px',
+        padding: '2px 8px',
+        borderRadius: '10px',
+        border: '1px solid #6b4a3a',
+        fontSize: '11px',
+        lineHeight: '1.4',
+        color: '#c8784b',
+        fontFamily: 'Georgia, serif',
+        userSelect: 'none',
+        whiteSpace: 'nowrap',
+        cursor: 'pointer',
+      }}
+      role="button"
+      tabIndex={0}
+      aria-label={`${label} failed — tap for details`}
+      aria-expanded={open}
+      onClick={() => open ? closePopover() : openPopover()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          open ? closePopover() : openPopover()
+        }
+      }}
+    >
+      <ToolBadgeSvg name={icon} />
+      {label}
+      <ToolBadgeSvg name="alert-circle" />
+      {open && createPortal(
+        <span
+          ref={popoverRef}
+          className={`word-popover word-popover-${pos?.placement ?? 'above'}`}
+          style={{
+            position: 'fixed',
+            left: pos?.left ?? -9999,
+            top: pos?.top ?? -9999,
+            ['--arrow-left' as string]: `${pos?.arrowLeft ?? 0}px`,
+          } as React.CSSProperties}
+          role="dialog"
+          aria-label="Activity error details"
+        >
+          <p style={{ color: 'var(--err, #c8784b)', margin: '0 0 3px', fontSize: '0.875rem', lineHeight: '1.3' }}>
+            {`Couldn't create the ${activityName}`}
+          </p>
+          {errorDetail && (
+            <p style={{ color: 'var(--popover-muted, #a8a099)', margin: '0 0 8px', fontSize: '0.8rem', lineHeight: '1.35' }}>
+              {errorDetail}
+            </p>
+          )}
+          {onRetry && toolName && (
+            <button
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                color: 'var(--accent, #b8613f)',
+                fontSize: '13px',
+                fontFamily: 'Georgia, serif',
+                textDecoration: 'underline',
+                cursor: 'pointer',
+                minHeight: '44px',
+                display: 'inline-flex',
+                alignItems: 'center',
+              }}
+              onClick={(e) => { e.stopPropagation(); closePopover(); onRetry() }}
+            >
+              Try again
+            </button>
+          )}
+        </span>,
+        document.body,
+      )}
+    </span>
+  )
+}
+
 /** Build a TurnSegment[] from persisted ContentBlock[]. */
 function segmentsFromContentBlocks(blocks: ContentBlock[]): TurnSegment[] | undefined {
   const hasBadge = blocks.some((b) => b.type === 'tool_badge')
@@ -193,7 +385,20 @@ function segmentsFromContentBlocks(blocks: ContentBlock[]): TurnSegment[] | unde
       segs.push({ kind: 'text', text: b.text })
     } else if (b.type === 'tool_badge') {
       const tb = b as ToolBadgeContentBlock
-      segs.push({ kind: 'badge', label: tb.label, status: tb.status, icon: tb.icon })
+      if (tb.status === 'cancelled') {
+        segs.push({ kind: 'badge-cancelled', label: tb.label, icon: tb.icon })
+      } else if (tb.status === 'error') {
+        segs.push({
+          kind: 'badge-error',
+          label: tb.label,
+          icon: tb.icon,
+          error_detail: tb.error_detail,
+          tool_name: tb.tool_name,
+          tool_input: tb.tool_input,
+        })
+      } else {
+        segs.push({ kind: 'badge', label: tb.label, status: tb.status, icon: tb.icon })
+      }
     }
     // widget blocks are rendered separately via turn.widgets
   }
@@ -262,6 +467,13 @@ export default function App({ user, signOut }: AppProps) {
   const [langSheetSelection, setLangSheetSelection] = useState<string | null>(null)
   const [userChatCodes, setUserChatCodes] = useState<string[]>([])
   const menuRef = useRef<HTMLDivElement>(null)
+
+  // Activity preparation state: true while an activity tool is running server-side.
+  // Shows "preparing activity..." in the talk button and "cancel" in the live button.
+  const [activityPreparing, setActivityPreparing] = useState(false)
+  // True after the user taps Cancel, until the cancelled badge arrives or done fires.
+  // Used to suppress any widget that arrives after cancel was sent.
+  const activityCancelSentRef = useRef(false)
 
   // Balance (credits) + letters unread count — fetched on mount for menu display
   const [balance, setBalance] = useState<number | null>(null)
@@ -397,11 +609,56 @@ export default function App({ user, signOut }: AppProps) {
           setHistory((h) => [...h, { role: 'user', text: msg.text }])
           setLiveCaption('')
           setStatus('thinking')
-        } else if (msg.type === 'tool_badge') {
-          // Append badge segment; trigger a partial re-render so the badge
-          // appears inline between the two text segments during streaming.
+        } else if (msg.type === 'tool_start') {
+          // Server signals that an activity tool is now running.
+          // Replace any existing loading badge (or push a new one).
           const segs = partialSegmentsRef.current
-          segs.push({ kind: 'badge', label: msg.label as string, status: msg.status as 'success' | 'error', icon: msg.icon as string })
+          const label = msg.label as string
+          const icon = msg.icon as string
+          // If we already have a loading badge (batch tool calls), update it;
+          // otherwise push a new one.
+          let existingIdx = -1
+          for (let i = segs.length - 1; i >= 0; i--) {
+            if (segs[i].kind === 'badge-loading') { existingIdx = i; break }
+          }
+          if (existingIdx >= 0) {
+            segs[existingIdx] = { kind: 'badge-loading', label, icon }
+          } else {
+            segs.push({ kind: 'badge-loading', label, icon })
+          }
+          setActivityPreparing(true)
+          setPartialSegmentsVersion((v) => v + 1)
+        } else if (msg.type === 'tool_badge') {
+          // Server signals that an activity tool finished (success, error, or cancelled).
+          // Replace the last loading badge in partialSegmentsRef with the final state.
+          const segs = partialSegmentsRef.current
+          const badgeLabel = msg.label as string
+          const badgeStatus = msg.status as 'success' | 'error' | 'cancelled'
+          const badgeIcon = msg.icon as string
+          const errorDetail = msg.error_detail as string | undefined
+          const toolName = msg.tool_name as string | undefined
+          const toolInput = msg.tool_input as Record<string, unknown> | undefined
+
+          // Find and replace the last loading badge.
+          let loadingIdx = -1
+          for (let i = segs.length - 1; i >= 0; i--) {
+            if (segs[i].kind === 'badge-loading') { loadingIdx = i; break }
+          }
+          let finalSeg: TurnSegment
+          if (badgeStatus === 'cancelled') {
+            finalSeg = { kind: 'badge-cancelled', label: badgeLabel, icon: badgeIcon }
+          } else if (badgeStatus === 'error') {
+            finalSeg = { kind: 'badge-error', label: badgeLabel, icon: badgeIcon, error_detail: errorDetail, tool_name: toolName, tool_input: toolInput }
+          } else {
+            finalSeg = { kind: 'badge', label: badgeLabel, status: badgeStatus, icon: badgeIcon }
+          }
+          if (loadingIdx >= 0) {
+            segs[loadingIdx] = finalSeg
+          } else {
+            segs.push(finalSeg)
+          }
+          setActivityPreparing(false)
+          activityCancelSentRef.current = false
           setPartialSegmentsVersion((v) => v + 1)
         } else if (msg.type === 'response_text') {
           partialRef.current += msg.delta
@@ -470,9 +727,15 @@ export default function App({ user, signOut }: AppProps) {
           // These get appended as separate widget-only turns AFTER the text turn.
           const deferredWidgets = pendingWidgetsRef.current
           pendingWidgetsRef.current = []
+          // Clear preparing state — activity has concluded (success/error/cancelled).
+          setActivityPreparing(false)
+          activityCancelSentRef.current = false
+
           // Bug 5 fix: only add to history if there is actual text or badge segments.
           // Empty bubbles (no text, no badges) should never persist in the UI.
-          const hasBadges = finalSegs.some((s) => s.kind === 'badge')
+          const hasBadges = finalSegs.some((s) =>
+            s.kind === 'badge' || s.kind === 'badge-error' || s.kind === 'badge-cancelled',
+          )
           if (finalText.trim() || hasBadges) {
             setHistory((h) => {
               const last = h[h.length - 1]
@@ -574,6 +837,10 @@ export default function App({ user, signOut }: AppProps) {
           }
           setStatus('idle')
         } else if (msg.type === 'widget') {
+          // If the user cancelled the activity, suppress any widget that arrives
+          // after the cancel was sent (the server may still emit the widget before
+          // processing the cancel message).
+          if (activityCancelSentRef.current) return
           const w = msg.widget as Widget
           setActiveWidget(w)
           // Load saved progress for quiz cards (do not auto-open).
@@ -911,6 +1178,33 @@ export default function App({ user, signOut }: AppProps) {
     setLiveStarting(false)
   }
 
+  /** Cancel an in-progress activity tool call. */
+  const cancelActivity = useCallback(() => {
+    wsRef.current?.send(JSON.stringify({ type: 'activity_cancel' }))
+    activityCancelSentRef.current = true
+    setActivityPreparing(false)
+    // Optimistically replace the loading badge with a cancelled badge.
+    const segs = partialSegmentsRef.current
+    let loadingIdx = -1
+    for (let i = segs.length - 1; i >= 0; i--) {
+      if (segs[i].kind === 'badge-loading') { loadingIdx = i; break }
+    }
+    if (loadingIdx >= 0) {
+      const loading = segs[loadingIdx] as { kind: 'badge-loading'; label: string; icon: string }
+      segs[loadingIdx] = {
+        kind: 'badge-cancelled',
+        label: loading.label + ' · cancelled',
+        icon: loading.icon,
+      }
+      setPartialSegmentsVersion((v) => v + 1)
+    }
+  }, [])
+
+  /** Retry the last failed activity tool. */
+  const retryActivity = useCallback((toolName: string) => {
+    wsRef.current?.send(JSON.stringify({ type: 'activity_retry', tool_name: toolName }))
+  }, [])
+
   // Display items: persisted turns plus the in-flight assistant partial as a
   // synthetic last item. When `partial` arrives, item count grows by 1 once;
   // followOutput handles that. Subsequent token deltas grow the same item's
@@ -1218,6 +1512,33 @@ export default function App({ user, signOut }: AppProps) {
                               </div>
                             )
                           }
+                          if (seg.kind === 'badge-loading') {
+                            return (
+                              <div key={si} style={{ display: 'block', margin: '4px 0' }}>
+                                <LoadingBadgeChip label={seg.label} icon={seg.icon} />
+                              </div>
+                            )
+                          }
+                          if (seg.kind === 'badge-cancelled') {
+                            return (
+                              <div key={si} style={{ display: 'block', margin: '4px 0' }}>
+                                <CancelledBadgeChip label={seg.label} icon={seg.icon} />
+                              </div>
+                            )
+                          }
+                          if (seg.kind === 'badge-error') {
+                            return (
+                              <div key={si} style={{ display: 'block', margin: '4px 0' }}>
+                                <FailedBadgeChip
+                                  label={seg.label}
+                                  icon={seg.icon}
+                                  errorDetail={seg.error_detail}
+                                  toolName={seg.tool_name}
+                                  onRetry={seg.tool_name ? () => retryActivity(seg.tool_name!) : undefined}
+                                />
+                              </div>
+                            )
+                          }
                           return (
                             <span key={si}>
                               {lang && lang !== 'auto'
@@ -1319,6 +1640,33 @@ export default function App({ user, signOut }: AppProps) {
                           // Each badge gets its own block line with a small gap above and below.
                           <div key={si} style={{ display: 'block', margin: '4px 0' }}>
                             <BadgeChip label={seg.label} status={seg.status} icon={seg.icon} />
+                          </div>
+                        )
+                      }
+                      if (seg.kind === 'badge-loading') {
+                        return (
+                          <div key={si} style={{ display: 'block', margin: '4px 0' }}>
+                            <LoadingBadgeChip label={seg.label} icon={seg.icon} />
+                          </div>
+                        )
+                      }
+                      if (seg.kind === 'badge-cancelled') {
+                        return (
+                          <div key={si} style={{ display: 'block', margin: '4px 0' }}>
+                            <CancelledBadgeChip label={seg.label} icon={seg.icon} />
+                          </div>
+                        )
+                      }
+                      if (seg.kind === 'badge-error') {
+                        return (
+                          <div key={si} style={{ display: 'block', margin: '4px 0' }}>
+                            <FailedBadgeChip
+                              label={seg.label}
+                              icon={seg.icon}
+                              errorDetail={seg.error_detail}
+                              toolName={seg.tool_name}
+                              onRetry={seg.tool_name ? () => retryActivity(seg.tool_name!) : undefined}
+                            />
                           </div>
                         )
                       }
@@ -1595,6 +1943,16 @@ export default function App({ user, signOut }: AppProps) {
           >
             end call
           </button>
+        ) : activityPreparing && status !== 'speaking' ? (
+          // Activity tool is running server-side and Iris has finished speaking.
+          // Talk is blocked; show "preparing activity..." in the grey state.
+          <button
+            className="mic mic-preparing"
+            disabled={true}
+            aria-label="Preparing activity, please wait"
+          >
+            preparing activity…
+          </button>
         ) : (
           <button
             className={`mic mic-${status}`}
@@ -1615,20 +1973,31 @@ export default function App({ user, signOut }: AppProps) {
             {status === 'error' && 'disconnected'}
           </button>
         )}
-        <button
-          className={`live-toggle${liveActive ? ' live-toggle-on' : ''}`}
-          onClick={liveActive ? exitLive : enterLive}
-          disabled={
-            liveStarting ||
-            status === 'connecting' ||
-            status === 'reconnecting' ||
-            status === 'error' ||
-            (!liveActive && status !== 'idle' && status !== 'speaking')
-          }
-          title={liveActive ? 'Stop live call' : 'Start live call (continuous mic, server VAD)'}
-        >
-          {liveStarting ? 'starting…' : liveActive ? 'live ●' : 'go live'}
-        </button>
+        {activityPreparing && !liveActive ? (
+          // While an activity is being prepared, the live button becomes "cancel".
+          <button
+            className="live-toggle"
+            onClick={cancelActivity}
+            title="Cancel activity generation"
+          >
+            cancel
+          </button>
+        ) : (
+          <button
+            className={`live-toggle${liveActive ? ' live-toggle-on' : ''}`}
+            onClick={liveActive ? exitLive : enterLive}
+            disabled={
+              liveStarting ||
+              status === 'connecting' ||
+              status === 'reconnecting' ||
+              status === 'error' ||
+              (!liveActive && status !== 'idle' && status !== 'speaking')
+            }
+            title={liveActive ? 'Stop live call' : 'Start live call (continuous mic, server VAD)'}
+          >
+            {liveStarting ? 'starting…' : liveActive ? 'live ●' : 'go live'}
+          </button>
+        )}
       </footer>
 
       {/* Change language bottom sheet */}

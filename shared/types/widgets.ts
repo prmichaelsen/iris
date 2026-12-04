@@ -429,12 +429,21 @@ export interface TextContentBlock {
 
 /** Inline tool-call badge: rendered between text segments inside a chat bubble.
  *  TTS never reads this; it is display-only.
- *  `icon` is a Lucide icon name (kebab-case, e.g. "play-circle"). */
+ *  `icon` is a Lucide icon name (kebab-case, e.g. "play-circle").
+ *  `status` variants:
+ *    success   — activity completed; spinner gone, activity bubble below.
+ *    error     — activity failed; badge tappable, opens error popover.
+ *    cancelled — user cancelled; badge reads "X · cancelled", muted.
+ *  `error_detail` — human-readable error shown in the failed-badge popover.
+ *  `tool_name` / `tool_input` — stored on error badges to enable "Try again". */
 export interface ToolBadgeContentBlock {
   type: 'tool_badge'
   label: string
-  status: 'success' | 'error'
+  status: 'success' | 'error' | 'cancelled'
   icon: string
+  error_detail?: string
+  tool_name?: string
+  tool_input?: Record<string, unknown>
 }
 
 export type ContentBlock = TextContentBlock | WidgetContentBlock | ToolBadgeContentBlock

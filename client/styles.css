@@ -468,7 +468,8 @@ footer {
 }
 
 .mic-thinking,
-.mic-speaking {
+.mic-speaking,
+.mic-preparing {
   background: var(--muted);
   border-color: var(--muted);
 }

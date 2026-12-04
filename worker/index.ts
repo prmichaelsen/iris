@@ -1878,6 +1878,13 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
   // Claude tool-loop, persists messages, streams TTS, and emits done.
   // Used by both PTT (after Scribe transcribes the held blob) and live mode
   // (on each committed_transcript from Scribe v2 Realtime).
+
+  // Set to true by activity_cancel message; the tool loop checks after
+  // executeToolCall completes to convert the result into a cancelled badge.
+  let activityCancelPending = false
+  // Last failed activity tool — stored so activity_retry can re-run it.
+  let lastFailedActivityTool: string | null = null
+
   const runTurn = async (
     transcript: string,
     sttModel = 'scribe_v2_realtime',
@@ -2041,6 +2048,29 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
       }
     }
 
+    // Activity tools are those that produce a widget bubble.
+    // These get a spinner / cancel / retry treatment.
+    const isActivityTool = (toolName: string): boolean =>
+      toolName === 'flashcard' || toolName === 'flashcard_freeform' ||
+      toolName === 'generate_quiz' || toolName === 'definition' ||
+      toolName === 'fill_blank'
+
+    const getActivityStartLabel = (toolName: string): string => {
+      if (toolName === 'flashcard' || toolName === 'flashcard_freeform') return 'Flashcard'
+      if (toolName === 'generate_quiz') return 'Quiz'
+      if (toolName === 'definition') return 'Definition card'
+      if (toolName === 'fill_blank') return 'Fill-in-the-blank'
+      return 'Activity'
+    }
+
+    const getActivityIcon = (toolName: string): string => {
+      if (toolName === 'flashcard' || toolName === 'flashcard_freeform') return 'layers'
+      if (toolName === 'generate_quiz') return 'list-checks'
+      if (toolName === 'definition') return 'book-open'
+      if (toolName === 'fill_blank') return 'pen-line'
+      return 'layers'
+    }
+
     // Return a user-visible badge for a tool call, or null for internal tools.
     const makeBadge = (
       toolName: string,
@@ -2078,16 +2108,32 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
         return null
       }
       if (toolName === 'flashcard' || toolName === 'flashcard_freeform') {
-        return { type: 'tool_badge', label: 'Flashcard', status: isError ? 'error' : 'success', icon: 'layers' }
+        const errorDetail = isError && typeof resultObj.error === 'string' ? resultObj.error : undefined
+        return {
+          type: 'tool_badge', label: 'Flashcard', status: isError ? 'error' : 'success', icon: 'layers',
+          ...(isError && { error_detail: errorDetail, tool_name: toolName, tool_input: toolInput }),
+        }
       }
       if (toolName === 'generate_quiz') {
-        return { type: 'tool_badge', label: isError ? 'Could not start quiz' : 'Quiz started', status: isError ? 'error' : 'success', icon: 'list-checks' }
+        const errorDetail = isError && typeof resultObj.error === 'string' ? resultObj.error : undefined
+        return {
+          type: 'tool_badge', label: isError ? 'Could not start quiz' : 'Quiz started', status: isError ? 'error' : 'success', icon: 'list-checks',
+          ...(isError && { error_detail: errorDetail, tool_name: toolName, tool_input: toolInput }),
+        }
       }
       if (toolName === 'definition') {
-        return { type: 'tool_badge', label: 'Definition card', status: isError ? 'error' : 'success', icon: 'book-open' }
+        const errorDetail = isError && typeof resultObj.error === 'string' ? resultObj.error : undefined
+        return {
+          type: 'tool_badge', label: 'Definition card', status: isError ? 'error' : 'success', icon: 'book-open',
+          ...(isError && { error_detail: errorDetail, tool_name: toolName, tool_input: toolInput }),
+        }
       }
       if (toolName === 'fill_blank') {
-        return { type: 'tool_badge', label: 'Fill-in-the-blank', status: isError ? 'error' : 'success', icon: 'pen-line' }
+        const errorDetail = isError && typeof resultObj.error === 'string' ? resultObj.error : undefined
+        return {
+          type: 'tool_badge', label: 'Fill-in-the-blank', status: isError ? 'error' : 'success', icon: 'pen-line',
+          ...(isError && { error_detail: errorDetail, tool_name: toolName, tool_input: toolInput }),
+        }
       }
       return null // internal tools: set_context, view_progress, regions, debug_state, pen_pals
     }
@@ -2164,6 +2210,15 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
       // Flush text accumulated before this tool batch into contentBlocks.
       flushTextBlock()
 
+      // Emit tool_start for each activity tool so the client shows a loading
+      // badge (with spinner) before the voice stream finishes playing.
+      // Sent before flushSTTS so the badge appears while Iris is still speaking.
+      for (const startBlock of toolUseBlocks) {
+        if (isActivityTool(startBlock.name)) {
+          send({ type: 'tool_start', label: getActivityStartLabel(startBlock.name), icon: getActivityIcon(startBlock.name) })
+        }
+      }
+
       // Flush streaming TTS audio for the pre-tool text so the user hears
       // the text that led up to the tool call before we execute the tool.
       await flushSTTS()
@@ -2202,21 +2257,51 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
             region: (payload.region as string) || currentRegion,
           }
         }
+        // If a cancel was received during tool execution, suppress the widget
+        // so nothing arrives on the client after the cancelled badge.
+        if (activityCancelPending && payload.type === 'widget') return
         send(payload)
       }
 
       const toolResults: Anthropic.ToolResultBlockParam[] = []
+      let activityCancelled = false
       for (const block of toolUseBlocks) {
         const result = await executeToolCall(
           block.name,
           block.input as Record<string, unknown>,
           { env, userId, server, send: interceptSend, targetLang, turnWidgetBlocks, conversationId, currentAssistantMsgId, conversationHistory: history },
         )
+        // After executeToolCall: check if cancel was requested (may have arrived
+        // during the async tool execution via the message event handler).
+        if (activityCancelPending && isActivityTool(block.name)) {
+          activityCancelPending = false
+          activityCancelled = true
+          const cancelLabel = getActivityStartLabel(block.name) + ' · cancelled'
+          const cancelBadge: ToolBadgeContentBlock = {
+            type: 'tool_badge', label: cancelLabel, status: 'cancelled', icon: getActivityIcon(block.name),
+          }
+          send({ type: 'tool_badge', label: cancelBadge.label, status: cancelBadge.status, icon: cancelBadge.icon })
+          contentBlocks.push(cancelBadge)
+          // Don't push a tool_result — the orphaned tool_use in history will be
+          // cleaned by sanitizeToolMessages on the next API call.
+          continue
+        }
         // Emit and persist a user-visible tool badge if applicable.
         const badge = makeBadge(block.name, block.input as Record<string, unknown>, result)
         if (badge) {
-          send({ type: 'tool_badge', label: badge.label, status: badge.status, icon: badge.icon })
+          send({
+            type: 'tool_badge',
+            label: badge.label,
+            status: badge.status,
+            icon: badge.icon,
+            ...(badge.error_detail !== undefined && { error_detail: badge.error_detail }),
+            ...(badge.tool_name !== undefined && { tool_name: badge.tool_name }),
+            ...(badge.tool_input !== undefined && { tool_input: badge.tool_input }),
+          })
           contentBlocks.push(badge)
+          if (badge.status === 'error' && isActivityTool(block.name)) {
+            lastFailedActivityTool = block.name
+          }
         }
         toolResults.push({
           type: 'tool_result',
@@ -2224,6 +2309,11 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
           content: result,
         })
       }
+
+      // Cancel: break out of the iteration loop without pushing tool results
+      // to history. The cancelled badge in contentBlocks will be persisted at
+      // end-of-turn via completeMessage.
+      if (activityCancelled) break
 
       history.push({ role: 'user', content: toolResults })
       // Persist the tool_result user message to D1 to match the tool_use row.
@@ -2872,6 +2962,19 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
           }
           send({ type: 'done' })
           return
+        } else if (msg.type === 'activity_cancel') {
+          // Set the flag; the in-flight runTurn will check it after
+          // executeToolCall completes to convert the result to a cancelled badge.
+          activityCancelPending = true
+        } else if (msg.type === 'activity_retry') {
+          // Re-run the last failed activity tool via a synthetic user turn.
+          if (!lastFailedActivityTool) return
+          const retryTool = lastFailedActivityTool
+          lastFailedActivityTool = null
+          const retryText = `Please try creating the ${retryTool.replace(/_/g, ' ')} activity again.`
+          const retryP = runTurn(retryText, 'retry')
+          ctx.waitUntil(retryP)
+          await retryP
         } else if (msg.type === 'script_preference_set') {
           if (
             typeof msg.lang === 'string' &&
