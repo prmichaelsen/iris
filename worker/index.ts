@@ -1505,6 +1505,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
               speakerName: m.role === 'assistant' ? speakerName : undefined,
               messageId: m.id,
               characterId: m.role === 'assistant' ? charId : undefined,
+              status: m.status || 'complete',
             }
           }),
         }),
@@ -1566,6 +1567,34 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
     send({ type: 'transcript', text: transcript })
     history.push({ role: 'user', content: transcript })
     await persistMessage(env.DB, conversationId, 'user', transcript, 'user')
+
+    // Open a streaming row for this response before Iris starts talking.
+    // The heartbeat keeps updated_at fresh so the 5-min stale check in
+    // loadHistory never incorrectly marks an active turn as abandoned.
+    let currentAssistantMsgId = newId()
+    {
+      const t = nowSec()
+      await env.DB
+        .prepare(
+          `INSERT INTO messages (id, conversation_id, role, content, character, status, created_at, updated_at)
+           VALUES (?, ?, 'assistant', '', ?, 'streaming', ?, ?)`,
+        )
+        .bind(currentAssistantMsgId, conversationId, activeCharacterId, t, t)
+        .run()
+    }
+    let heartbeatTimer: ReturnType<typeof setInterval> | null = setInterval(() => {
+      env.DB
+        .prepare(`UPDATE messages SET updated_at = ? WHERE id = ? AND status = 'streaming'`)
+        .bind(nowSec(), currentAssistantMsgId)
+        .run()
+        .catch(() => {})
+    }, 30_000)
+    const stopHeartbeat = () => {
+      if (heartbeatTimer !== null) {
+        clearInterval(heartbeatTimer)
+        heartbeatTimer = null
+      }
+    }
 
     recordUserResponse(conversationId)
     // Track token usage across all Claude iterations for end-of-turn billing
@@ -1884,16 +1913,28 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
             .map((b) => b.text)
             .join('')
           if (speakerText.trim() || hasSpecial) {
-            const msgId = await persistMessage(
-              env.DB,
-              conversationId,
-              'assistant',
-              hasSpecial ? contentBlocks : speakerText,
-              activeCharacterId,
-            )
-            // Let the client associate this bubble with its message ID for
-            // translate-swap D1 cache lookups.
-            send({ type: 'bubble_message_id', id: msgId })
+            const speakerContent: ContentBlock[] | string = hasSpecial ? contentBlocks : speakerText
+            if (characterId !== activeCharacterId) {
+              // Character is changing: complete the streaming row for the outgoing
+              // speaker and open a fresh streaming row for the incoming character.
+              await completeMessage(env.DB, conversationId, currentAssistantMsgId, speakerContent)
+              // Let the client associate this bubble with its message ID for
+              // translate-swap D1 cache lookups.
+              send({ type: 'bubble_message_id', id: currentAssistantMsgId })
+              currentAssistantMsgId = newId()
+              const t = nowSec()
+              await env.DB
+                .prepare(
+                  `INSERT INTO messages (id, conversation_id, role, content, character, status, created_at, updated_at)
+                   VALUES (?, ?, 'assistant', '', ?, 'streaming', ?, ?)`,
+                )
+                .bind(currentAssistantMsgId, conversationId, characterId, t, t)
+                .run()
+            } else {
+              // Voice/quest switch without character change: flush accumulated
+              // content to the streaming row but leave it open.
+              await appendMessageContent(env.DB, currentAssistantMsgId, speakerContent)
+            }
           }
           contentBlocks = []
         }
@@ -1983,12 +2024,13 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
       voiceSegments.push({ text: voiceSegmentText, voiceId: activeVoiceId })
     }
 
+    stopHeartbeat()
+
     if (fullAssistantText.trim() || turnWidgetBlocks.length > 0) {
       history.push({ role: 'assistant', content: fullAssistantText || '(widget interaction)' })
-      // Persist the final (or only) speaker's content. When a character switch
-      // occurred mid-turn, earlier speakers were already persisted in the
-      // interceptedCharSwitch block above, so contentBlocks here holds only the
-      // last speaker's accumulated blocks.
+      // Complete the streaming row for the final (or only) speaker.
+      // Earlier speakers' rows were already completed in the interceptedCharSwitch
+      // block, so contentBlocks here holds only the last speaker's accumulated blocks.
       const persistBlocks: ContentBlock[] = [...contentBlocks, ...turnWidgetBlocks]
       if (persistBlocks.length > 0) {
         const hasSpecialBlocks = persistBlocks.some((b) => b.type !== 'text')
@@ -1997,22 +2039,22 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
           .map((b) => b.text)
           .join('')
         if (finalSpeakerText.trim() || hasSpecialBlocks) {
-          const finalMsgId = await persistMessage(
-            env.DB,
-            conversationId,
-            'assistant',
-            hasSpecialBlocks ? persistBlocks : finalSpeakerText,
-            activeCharacterId,
-          )
+          const finalContent: ContentBlock[] | string = hasSpecialBlocks ? persistBlocks : finalSpeakerText
+          await completeMessage(env.DB, conversationId, currentAssistantMsgId, finalContent)
           // Signal to the client so it can key translate-swap cache lookups.
           // Sent before `done` so the client can include it on the final Turn.
-          send({ type: 'bubble_message_id', id: finalMsgId })
+          send({ type: 'bubble_message_id', id: currentAssistantMsgId })
+        } else {
+          await abandonMessage(env.DB, currentAssistantMsgId)
         }
-      } else if (fullAssistantText.trim()) {
-        // All content was already persisted as intermediate speaker messages;
-        // nothing left to store. (Edge case: single-speaker text-only turns
-        // reach here with contentBlocks populated, not this branch.)
+      } else {
+        // No new content for the last speaker — earlier speakers' rows covered
+        // all the text. Abandon the empty streaming row for the last speaker.
+        await abandonMessage(env.DB, currentAssistantMsgId)
       }
+    } else {
+      // Empty turn — no text and no widgets produced. Abandon the streaming row.
+      await abandonMessage(env.DB, currentAssistantMsgId)
     }
 
     // ---- TTS path ----
@@ -3138,6 +3180,7 @@ interface HistoryMessage {
   role: 'user' | 'assistant'
   content: string
   content_blocks?: ContentBlock[] | null
+  status?: string | null
 }
 
 // Phrases that indicate an Iris assistant message where the model narrated a
@@ -3174,9 +3217,30 @@ function hasHallucinationPattern(text: string): boolean {
 }
 
 async function loadHistory(db: D1Database, conversationId: string): Promise<Anthropic.MessageParam[]> {
+  // Mark streaming rows older than 5 minutes as abandoned. Any row still
+  // 'streaming' at connect time means the isolate died mid-turn. Runs once
+  // per connection so both loadHistory and loadHistoryForClient see correct
+  // status without a redundant second UPDATE.
+  const STALE_THRESHOLD_S = 300
+  const staleCutoff = nowSec() - STALE_THRESHOLD_S
+  await db
+    .prepare(
+      `UPDATE messages SET status = 'abandoned', updated_at = ?
+       WHERE conversation_id = ? AND status = 'streaming'
+         AND (
+           (updated_at IS NOT NULL AND updated_at < ?)
+           OR (updated_at IS NULL AND created_at < ?)
+         )`,
+    )
+    .bind(nowSec(), conversationId, staleCutoff, staleCutoff)
+    .run()
+    .catch(() => {})
+
   const result = await db
     .prepare(
-      'SELECT role, content, character FROM messages WHERE conversation_id = ? ORDER BY created_at ASC',
+      `SELECT role, content, character FROM messages
+       WHERE conversation_id = ? AND status = 'complete'
+       ORDER BY created_at ASC`,
     )
     .bind(conversationId)
     .all<{ role: 'user' | 'assistant'; content: string; character: string | null }>()
@@ -3262,7 +3326,7 @@ function loadHistoryForClient(db: D1Database, conversationId: string): Promise<H
   // loading thousands of rows.
   return db
     .prepare(
-      `SELECT id, role, content, character
+      `SELECT id, role, content, character, status
        FROM messages
        WHERE conversation_id = ?
          AND character NOT IN ('__tool_use__', '__tool_result__')
@@ -3270,7 +3334,7 @@ function loadHistoryForClient(db: D1Database, conversationId: string): Promise<H
        LIMIT ?`,
     )
     .bind(conversationId, CLIENT_HISTORY_CAP)
-    .all<{ id: string; role: 'user' | 'assistant'; content: string; character: string | null }>()
+    .all<{ id: string; role: 'user' | 'assistant'; content: string; character: string | null; status: string | null }>()
     .then((result) =>
       (result.results || [])
         .reverse() // DESC → ASC for display
@@ -3281,7 +3345,7 @@ function loadHistoryForClient(db: D1Database, conversationId: string): Promise<H
               contentBlocks = JSON.parse(r.content) as ContentBlock[]
             } catch {}
           }
-          return { id: r.id, role: r.role, content: r.content, content_blocks: contentBlocks, character: r.character }
+          return { id: r.id, role: r.role, content: r.content, content_blocks: contentBlocks, character: r.character, status: r.status }
         }),
     )
 }
@@ -3292,14 +3356,18 @@ async function persistMessage(
   role: 'user' | 'assistant',
   content: string | ContentBlock[],
   characterId: string = 'iris',
+  status: 'complete' | 'streaming' | 'abandoned' = 'complete',
+  clientMsgId: string | null = null,
 ): Promise<string> {
   const id = newId()
   const t = nowSec()
   const serialized = typeof content === 'string' ? content : JSON.stringify(content)
   await db.batch([
     db
-      .prepare('INSERT INTO messages (id, conversation_id, role, content, character, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(id, conversationId, role, serialized, characterId, t),
+      .prepare(
+        'INSERT INTO messages (id, conversation_id, role, content, character, status, client_msg_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      )
+      .bind(id, conversationId, role, serialized, characterId, status, clientMsgId, t, t),
     db.prepare('UPDATE conversations SET updated_at = ? WHERE id = ?').bind(t, conversationId),
   ])
   return id
@@ -3312,6 +3380,56 @@ async function updateMessage(
 ): Promise<void> {
   const serialized = typeof content === 'string' ? content : JSON.stringify(content)
   await db.prepare('UPDATE messages SET content = ? WHERE id = ?').bind(serialized, messageId).run()
+}
+
+/**
+ * Flush accumulated content to a streaming assistant row without closing it.
+ * Used during character-voice switches where the character does not change.
+ */
+async function appendMessageContent(
+  db: D1Database,
+  messageId: string,
+  content: string | ContentBlock[],
+): Promise<void> {
+  const serialized = typeof content === 'string' ? content : JSON.stringify(content)
+  await db
+    .prepare('UPDATE messages SET content = ?, updated_at = ? WHERE id = ? AND status = ?')
+    .bind(serialized, nowSec(), messageId, 'streaming')
+    .run()
+    .catch(() => {})
+}
+
+/**
+ * Complete a streaming assistant row: write final content and flip status.
+ * Also bumps conversation.updated_at so the conversation list stays sorted.
+ */
+async function completeMessage(
+  db: D1Database,
+  conversationId: string,
+  messageId: string,
+  content: string | ContentBlock[],
+): Promise<void> {
+  const serialized = typeof content === 'string' ? content : JSON.stringify(content)
+  const t = nowSec()
+  await db.batch([
+    db
+      .prepare(`UPDATE messages SET content = ?, status = 'complete', updated_at = ? WHERE id = ?`)
+      .bind(serialized, t, messageId),
+    db.prepare('UPDATE conversations SET updated_at = ? WHERE id = ?').bind(t, conversationId),
+  ])
+}
+
+/**
+ * Mark a streaming row abandoned when the isolate died before the turn could
+ * complete. Partial content (if any) is preserved for "Incomplete reply" UI.
+ * Fire-and-forget safe — errors are swallowed so cleanup never breaks callers.
+ */
+async function abandonMessage(db: D1Database, messageId: string): Promise<void> {
+  await db
+    .prepare(`UPDATE messages SET status = 'abandoned', updated_at = ? WHERE id = ? AND status = 'streaming'`)
+    .bind(nowSec(), messageId)
+    .run()
+    .catch(() => {})
 }
 
 // ---- Progress routes ----
