@@ -1500,7 +1500,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
               role: m.role,
               text: m.content_blocks
                 ? m.content_blocks.filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text').map((b) => b.text).join('')
-                : (isJson(m.content) ? '' : m.content),
+                : (isJson(m.content) || m.content === '(tool interaction)' ? '' : m.content),
               content_blocks: m.content_blocks,
               speakerName: m.role === 'assistant' ? speakerName : undefined,
               messageId: m.id,
@@ -2452,7 +2452,7 @@ async function handleWebSocket(request: Request, env: Env): Promise<Response> {
                 role: m.role,
                 text: m.content_blocks
                   ? m.content_blocks.filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text').map((b) => b.text).join('')
-                  : (isJson(m.content) ? '' : m.content),
+                  : (isJson(m.content) || m.content === '(tool interaction)' ? '' : m.content),
                 content_blocks: m.content_blocks,
                 speakerName: m.role === 'assistant' ? speakerName2 : undefined,
                 messageId: m.id,

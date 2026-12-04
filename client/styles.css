@@ -801,6 +801,25 @@ footer {
   box-sizing: border-box;
 }
 
+/* IRIS label: visually inside the flashcard bubble (seamless top cap). */
+.turn.turn-assistant:has(.fc-widget) .role,
+.turn.turn-assistant:has(.fcf-widget) .role {
+  background: var(--assistant-bg);
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 0.875rem 0.875rem 0 0;
+  padding: 0.5rem 1.25rem 0.25rem;
+  margin-bottom: 0;
+}
+
+/* Remove top corners and border from widget when role label sits above */
+.turn.turn-assistant:has(.fc-widget) .fc-widget,
+.turn.turn-assistant:has(.fcf-widget) .fcf-widget {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top: none;
+}
+
 .fc-header {
   display: flex;
   justify-content: space-between;
