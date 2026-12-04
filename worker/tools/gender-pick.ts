@@ -8,6 +8,7 @@ import type {
   GenderPickCardResult,
   GenderPickAnswer,
 } from '../../shared/types/widgets'
+import type { WidgetContentBlock } from '../../shared/types/widgets'
 import { updateSm2, newId, nowSec, type ToolContext } from './shared'
 
 const WIDGET_TIMEOUT_MS = 300_000
@@ -54,24 +55,43 @@ export async function executeGenderPick(
     cards,
     cefr_level: nouns[0]?.cefr_level || 'A1',
   }
+
+  let answersResolve!: (answers: GenderPickAnswer[]) => void
+  let answersReject!: (reason: string) => void
+  const answersPromise = new Promise<GenderPickAnswer[]>((res, rej) => {
+    answersResolve = res
+    answersReject = rej
+  })
+  pendingWidget.resolve = answersResolve as (a: unknown) => void
+  pendingWidget.reject = answersReject
+  pendingWidget.timer = setTimeout(() => {
+    pendingWidget.widgetId = null
+    pendingWidget.resolve = null
+    pendingWidget.reject = null
+    pendingWidget.timer = null
+    answersReject('Widget timed out — user did not respond within 5 minutes')
+  }, WIDGET_TIMEOUT_MS)
+
   send({ type: 'widget', widget })
+
+  const stubBlock: WidgetContentBlock = {
+    type: 'widget',
+    widget_type: 'gender-pick',
+    widget_id: widgetId,
+    payload: widget,
+    response: null,
+    result: null,
+    status: 'active',
+  }
+  await ctx.persistEarlyWidget(stubBlock)
 
   let answers: GenderPickAnswer[]
   try {
-    answers = await new Promise<GenderPickAnswer[]>((resolve, reject) => {
-      pendingWidget.resolve = resolve as any
-      pendingWidget.reject = reject
-      pendingWidget.timer = setTimeout(() => {
-        pendingWidget.widgetId = null
-        pendingWidget.resolve = null
-        pendingWidget.reject = null
-        pendingWidget.timer = null
-        reject('Widget timed out — user did not respond within 5 minutes')
-      }, WIDGET_TIMEOUT_MS)
-    })
+    answers = await answersPromise
   } catch (reason) {
     pendingWidget.widgetId = null
     pendingWidget.correctMap.clear()
+    await ctx.updateEarlyWidget({ ...stubBlock, status: 'cancelled' }).catch(() => {})
     return typeof reason === 'string' ? reason : 'Widget cancelled'
   }
 
@@ -112,7 +132,7 @@ export async function executeGenderPick(
     }
   }
 
-  ctx.turnWidgetBlocks.push({
+  const completedBlock: WidgetContentBlock = {
     type: 'widget',
     widget_type: 'gender-pick',
     widget_id: widgetId,
@@ -127,7 +147,12 @@ export async function executeGenderPick(
       cards: cardResults,
     },
     status: 'completed',
-  })
+  }
+  if (ctx.earlyWidgetMessage.id) {
+    await ctx.updateEarlyWidget(completedBlock)
+  } else {
+    ctx.turnWidgetBlocks.push(completedBlock)
+  }
 
   pendingWidget.widgetId = null
   pendingWidget.correctMap.clear()

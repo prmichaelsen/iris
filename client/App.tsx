@@ -674,10 +674,13 @@ export default function App({ user, signOut }: AppProps) {
         setError(null)
         setStatus('idle')
         // Mid-turn state from before the drop is gone — reset partial buffer.
-        // Server will replay history via the 'history' message.
+        // Server will replay history via the 'history' message; clear local
+        // history now so the server's replay is a clean replacement, not a
+        // merge that can produce duplicate messages.
         partialRef.current = ''
         setPartial('')
         setPartialSegmentsVersion(0)
+        setHistory([])
       }
 
       ws.onmessage = onMessage
@@ -1135,6 +1138,12 @@ export default function App({ user, signOut }: AppProps) {
               )
             }
             const turn = item.turn
+            // Skip assistant turns that have no text, no segments, and no widgets.
+            // These are empty bubbles that result from tool-interaction-only turns.
+            const hasContent = turn.text.trim() ||
+              (turn.segments && turn.segments.some(s => s.kind === 'text' && s.text.trim())) ||
+              (turn.widgets && turn.widgets.length > 0)
+            if (turn.role === 'assistant' && !hasContent) return null
             return (
               <div style={{ paddingBottom: pb }}>
               <div className={`turn turn-${turn.role}`}>
@@ -1235,8 +1244,6 @@ export default function App({ user, signOut }: AppProps) {
                   <div className="text text-romanization">{turn.romanization}</div>
                 )}
                 {turn.widgets?.map((wt) => {
-                  const isActive = activeWidget?.widget_id === wt.widget.widget_id
-
                   if (wt.widget.type === 'flashcard-matching') {
                     return wt.result ? (
                       <FlashcardResult
@@ -1249,7 +1256,9 @@ export default function App({ user, signOut }: AppProps) {
                           wsRef.current?.send(JSON.stringify({ type: 'widget_retake', widget_id: wt.widget.widget_id }))
                         }}
                       />
-                    ) : isActive ? (
+                    ) : (
+                      // Render from history even when not the live active widget
+                      // (early-persist ensures the stub is in D1 on reload).
                       <FlashcardActive
                         key={wt.widget.widget_id}
                         widget={wt.widget as FlashcardMatchingWidget}
@@ -1261,7 +1270,7 @@ export default function App({ user, signOut }: AppProps) {
                           }))
                         }}
                       />
-                    ) : null
+                    )
                   } else if (wt.widget.type === 'flashcard-freeform') {
                     return wt.result ? (
                       <FlashcardFreeformResult
@@ -1271,7 +1280,7 @@ export default function App({ user, signOut }: AppProps) {
                           wsRef.current?.send(JSON.stringify({ type: 'widget_retake', widget_id: wt.widget.widget_id }))
                         }}
                       />
-                    ) : isActive ? (
+                    ) : (
                       <FlashcardFreeformActive
                         key={wt.widget.widget_id}
                         widget={wt.widget as FlashcardFreeformWidget}
@@ -1283,7 +1292,7 @@ export default function App({ user, signOut }: AppProps) {
                           }))
                         }}
                       />
-                    ) : null
+                    )
                   } else if (wt.widget.type === 'gender-pick') {
                     return wt.result ? (
                       <GenderPickResult
@@ -1296,7 +1305,7 @@ export default function App({ user, signOut }: AppProps) {
                           wsRef.current?.send(JSON.stringify({ type: 'widget_retake', widget_id: wt.widget.widget_id }))
                         }}
                       />
-                    ) : isActive ? (
+                    ) : (
                       <GenderPickActive
                         key={wt.widget.widget_id}
                         widget={wt.widget as GenderPickWidget}
@@ -1308,7 +1317,7 @@ export default function App({ user, signOut }: AppProps) {
                           }))
                         }}
                       />
-                    ) : null
+                    )
                   } else if (wt.widget.type === 'definition') {
                     return wt.result ? (
                       <DefinitionResult
@@ -1321,7 +1330,7 @@ export default function App({ user, signOut }: AppProps) {
                           wsRef.current?.send(JSON.stringify({ type: 'widget_retake', widget_id: wt.widget.widget_id }))
                         }}
                       />
-                    ) : isActive ? (
+                    ) : (
                       <DefinitionActive
                         key={wt.widget.widget_id}
                         widget={wt.widget as DefinitionWidget}
@@ -1333,7 +1342,7 @@ export default function App({ user, signOut }: AppProps) {
                           }))
                         }}
                       />
-                    ) : null
+                    )
                   } else if (wt.widget.type === 'fill-blank') {
                     return wt.result ? (
                       <FillBlankResult
@@ -1346,7 +1355,7 @@ export default function App({ user, signOut }: AppProps) {
                           wsRef.current?.send(JSON.stringify({ type: 'widget_retake', widget_id: wt.widget.widget_id }))
                         }}
                       />
-                    ) : isActive ? (
+                    ) : (
                       <FillBlankActive
                         key={wt.widget.widget_id}
                         widget={wt.widget as FillBlankWidget}
@@ -1358,7 +1367,7 @@ export default function App({ user, signOut }: AppProps) {
                           }))
                         }}
                       />
-                    ) : null
+                    )
                   } else if (wt.widget.type === 'generated-quiz') {
                     const qWidget = wt.widget as GeneratedQuizWidget
                     const qResult = wt.result

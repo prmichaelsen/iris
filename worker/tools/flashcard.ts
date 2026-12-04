@@ -5,6 +5,7 @@ import type {
   FlashcardMatchingCardResult,
   FlashcardMatchingAnswer,
 } from '../../shared/types/widgets'
+import type { WidgetContentBlock } from '../../shared/types/widgets'
 import { pickVocab, updateSm2, ensureGlossesAndDistractors, newId, type ToolContext, type ToolRegistration, type VocabCard, type Env } from './shared'
 
 const WIDGET_TIMEOUT_MS = 300_000
@@ -101,24 +102,46 @@ async function executeFlashcard(
     cards,
     cefr_level: vocabCards[0]?.cefr_level || 'A1',
   }
+
+  // Set resolve/reject BEFORE any async gap so a widget_response arriving
+  // during persistEarlyWidget is not dropped (same pattern as generate-quiz).
+  let answersResolve!: (answers: FlashcardMatchingAnswer[]) => void
+  let answersReject!: (reason: string) => void
+  const answersPromise = new Promise<FlashcardMatchingAnswer[]>((res, rej) => {
+    answersResolve = res
+    answersReject = rej
+  })
+  pendingWidget.resolve = answersResolve as (a: unknown) => void
+  pendingWidget.reject = answersReject
+  pendingWidget.timer = setTimeout(() => {
+    pendingWidget.widgetId = null
+    pendingWidget.resolve = null
+    pendingWidget.reject = null
+    pendingWidget.timer = null
+    answersReject('Widget timed out — user did not respond within 5 minutes')
+  }, WIDGET_TIMEOUT_MS)
+
   send({ type: 'widget', widget })
+
+  // Early-persist stub so the widget survives page reload.
+  const stubBlock: WidgetContentBlock = {
+    type: 'widget',
+    widget_type: 'flashcard-matching',
+    widget_id: widgetId,
+    payload: widget,
+    response: null,
+    result: null,
+    status: 'active',
+  }
+  await ctx.persistEarlyWidget(stubBlock)
 
   let answers: FlashcardMatchingAnswer[]
   try {
-    answers = await new Promise<FlashcardMatchingAnswer[]>((resolve, reject) => {
-      pendingWidget.resolve = resolve
-      pendingWidget.reject = reject
-      pendingWidget.timer = setTimeout(() => {
-        pendingWidget.widgetId = null
-        pendingWidget.resolve = null
-        pendingWidget.reject = null
-        pendingWidget.timer = null
-        reject('Widget timed out — user did not respond within 5 minutes')
-      }, WIDGET_TIMEOUT_MS)
-    })
+    answers = await answersPromise
   } catch (reason) {
     pendingWidget.widgetId = null
     pendingWidget.correctMap.clear()
+    await ctx.updateEarlyWidget({ ...stubBlock, status: 'cancelled' }).catch(() => {})
     return typeof reason === 'string' ? reason : 'Widget cancelled'
   }
 
@@ -160,7 +183,7 @@ async function executeFlashcard(
     }
   }
 
-  ctx.turnWidgetBlocks.push({
+  const completedBlock: WidgetContentBlock = {
     type: 'widget',
     widget_type: 'flashcard-matching',
     widget_id: widgetId,
@@ -175,7 +198,12 @@ async function executeFlashcard(
       cards: cardResults,
     },
     status: 'completed',
-  })
+  }
+  if (ctx.earlyWidgetMessage.id) {
+    await ctx.updateEarlyWidget(completedBlock)
+  } else {
+    ctx.turnWidgetBlocks.push(completedBlock)
+  }
 
   pendingWidget.widgetId = null
   pendingWidget.correctMap.clear()

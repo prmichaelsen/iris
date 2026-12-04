@@ -3,6 +3,7 @@ import type {
   FlashcardFreeformWidget,
   FlashcardFreeformResult,
 } from '../../shared/types/widgets'
+import type { WidgetContentBlock } from '../../shared/types/widgets'
 import { pickVocab, updateSm2, ensureGlossesAndDistractors, newId, type ToolContext, type ToolRegistration, type VocabCard, type Env } from './shared'
 
 const WIDGET_TIMEOUT_MS = 300_000
@@ -76,33 +77,48 @@ async function executeFlashcardFreeform(
   pendingWidget.widgetId = widgetId
   pendingWidget.correctMap.set(widgetId, { correct_index: 0, correct_answer: correctAnswer, word })
 
+  // Set resolve/reject BEFORE any async gap so a widget_response arriving
+  // during persistEarlyWidget is not dropped (same pattern as generate-quiz).
+  // Freeform sends a string answer; wrap the resolve to extract it.
+  let answersResolve!: (answer: string) => void
+  let answersReject!: (reason: string) => void
+  const answersPromise = new Promise<string>((res, rej) => {
+    answersResolve = res
+    answersReject = rej
+  })
+  pendingWidget.resolve = (answers: any) => {
+    if (typeof answers === 'string') answersResolve(answers)
+  }
+  pendingWidget.reject = answersReject
+  pendingWidget.timer = setTimeout(() => {
+    pendingWidget.widgetId = null
+    pendingWidget.resolve = null
+    pendingWidget.reject = null
+    pendingWidget.timer = null
+    answersReject('Widget timed out — user did not respond within 5 minutes')
+  }, WIDGET_TIMEOUT_MS)
+
   send({ type: 'widget', widget })
+
+  // Early-persist stub so the widget survives page reload.
+  const stubBlock: WidgetContentBlock = {
+    type: 'widget',
+    widget_type: 'flashcard-freeform',
+    widget_id: widgetId,
+    payload: widget,
+    response: null,
+    result: null,
+    status: 'active',
+  }
+  await ctx.persistEarlyWidget(stubBlock)
 
   let userAnswer: string
   try {
-    userAnswer = await new Promise<string>((resolve, reject) => {
-      const originalResolve = pendingWidget.resolve
-      const originalReject = pendingWidget.reject
-
-      pendingWidget.resolve = (answers: any) => {
-        if (typeof answers === 'string') {
-          resolve(answers)
-        } else if (originalResolve) {
-          originalResolve(answers)
-        }
-      }
-      pendingWidget.reject = reject
-      pendingWidget.timer = setTimeout(() => {
-        pendingWidget.widgetId = null
-        pendingWidget.resolve = null
-        pendingWidget.reject = null
-        pendingWidget.timer = null
-        reject('Widget timed out — user did not respond within 5 minutes')
-      }, WIDGET_TIMEOUT_MS)
-    })
+    userAnswer = await answersPromise
   } catch (reason) {
     pendingWidget.widgetId = null
     pendingWidget.correctMap.clear()
+    await ctx.updateEarlyWidget({ ...stubBlock, status: 'cancelled' }).catch(() => {})
     return typeof reason === 'string' ? reason : 'Widget cancelled'
   }
 
@@ -128,7 +144,7 @@ async function executeFlashcardFreeform(
     console.warn(`[iris] SM-2 update failed for ${vc.lemma}:`, err)
   }
 
-  ctx.turnWidgetBlocks.push({
+  const completedBlock: WidgetContentBlock = {
     type: 'widget',
     widget_type: 'flashcard-freeform',
     widget_id: widgetId,
@@ -136,7 +152,12 @@ async function executeFlashcardFreeform(
     response: { type: 'widget_response', widget_id: widgetId, answer: userAnswer },
     result,
     status: 'completed',
-  })
+  }
+  if (ctx.earlyWidgetMessage.id) {
+    await ctx.updateEarlyWidget(completedBlock)
+  } else {
+    ctx.turnWidgetBlocks.push(completedBlock)
+  }
 
   pendingWidget.widgetId = null
   pendingWidget.correctMap.clear()

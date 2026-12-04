@@ -4,6 +4,7 @@ import type {
   FillBlankCardResult,
   FillBlankAnswer,
 } from '../../shared/types/widgets'
+import type { WidgetContentBlock } from '../../shared/types/widgets'
 import { updateSm2, newId, type ToolContext, type ToolRegistration } from './shared'
 
 const WIDGET_TIMEOUT_MS = 300_000
@@ -176,23 +177,44 @@ async function executeFillBlank(
     cefr_level: result.results[0]?.cefr_level || 'A1',
   }
 
+  // Set resolve/reject BEFORE any async gap so a widget_response arriving
+  // during persistEarlyWidget is not dropped (same pattern as generate-quiz).
+  let answersResolve!: (answers: FillBlankAnswer[]) => void
+  let answersReject!: (reason: string) => void
+  const answersPromise = new Promise<FillBlankAnswer[]>((res, rej) => {
+    answersResolve = res
+    answersReject = rej
+  })
+  ctx.pendingWidget.resolve = answersResolve as (a: unknown) => void
+  ctx.pendingWidget.reject = answersReject
+  ctx.pendingWidget.timer = setTimeout(() => {
+    ctx.pendingWidget.widgetId = null
+    ctx.pendingWidget.resolve = null
+    ctx.pendingWidget.reject = null
+    ctx.pendingWidget.timer = null
+    answersReject('Widget timed out — user did not respond within 5 minutes')
+  }, WIDGET_TIMEOUT_MS)
+
   send({ type: 'widget', widget })
+
+  // Early-persist stub so the widget survives page reload.
+  const stubBlock: WidgetContentBlock = {
+    type: 'widget',
+    widget_type: 'fill-blank',
+    widget_id: widgetId,
+    payload: widget,
+    response: null,
+    result: null,
+    status: 'active',
+  }
+  await ctx.persistEarlyWidget(stubBlock)
 
   let answers: FillBlankAnswer[]
   try {
-    answers = await new Promise<FillBlankAnswer[]>((resolve, reject) => {
-      ctx.pendingWidget.resolve = resolve as any
-      ctx.pendingWidget.reject = reject
-      ctx.pendingWidget.timer = setTimeout(() => {
-        ctx.pendingWidget.widgetId = null
-        ctx.pendingWidget.resolve = null
-        ctx.pendingWidget.reject = null
-        ctx.pendingWidget.timer = null
-        reject('Widget timed out — user did not respond within 5 minutes')
-      }, WIDGET_TIMEOUT_MS)
-    })
+    answers = await answersPromise
   } catch (reason) {
     ctx.pendingWidget.widgetId = null
+    await ctx.updateEarlyWidget({ ...stubBlock, status: 'cancelled' }).catch(() => {})
     return typeof reason === 'string' ? reason : 'Widget cancelled'
   }
 
@@ -243,7 +265,7 @@ async function executeFillBlank(
   }
 
   // Persist widget
-  ctx.turnWidgetBlocks.push({
+  const completedBlock: WidgetContentBlock = {
     type: 'widget',
     widget_type: 'fill-blank',
     widget_id: widgetId,
@@ -258,7 +280,12 @@ async function executeFillBlank(
       cards: cardResults,
     },
     status: 'completed',
-  })
+  }
+  if (ctx.earlyWidgetMessage.id) {
+    await ctx.updateEarlyWidget(completedBlock)
+  } else {
+    ctx.turnWidgetBlocks.push(completedBlock)
+  }
 
   ctx.pendingWidget.widgetId = null
 
