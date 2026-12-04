@@ -1,6 +1,8 @@
+import Anthropic from '@anthropic-ai/sdk'
 import type {
   FlashcardMatchingWidget,
   FlashcardMatchingCard,
+  WidgetContentBlock,
 } from '../../shared/types/widgets'
 import { pickVocab, ensureGlossesAndDistractors, newId, nowSec, type ToolContext, type ToolRegistration } from './shared'
 
@@ -46,7 +48,13 @@ async function executeFlashcard(
 
   const widgetId = newId()
   const cards: FlashcardMatchingCard[] = []
-  const correctMap: Record<string, { correct_index: number; correct_answer: string; word: string }> = {}
+  // valid_answers starts as [correctAnswer]; Haiku may extend it with synonyms below.
+  const correctMap: Record<string, {
+    correct_index: number
+    correct_answer: string
+    word: string
+    valid_answers: string[]
+  }> = {}
 
   for (const vc of vocabCards) {
     const cardId = newId()
@@ -59,21 +67,46 @@ async function executeFlashcard(
     const correctAnswer = vocabRow.gloss_en
     const word = vc.article ? `${vc.article} ${vc.lemma}` : vc.lemma
 
+    // Collect distractors, deduplicating against correctAnswer and each other
+    // (case-insensitive) to prevent valid answers appearing as wrong options.
+    const normalizedCorrect = correctAnswer.toLowerCase().trim()
+    const seen = new Set([normalizedCorrect])
     let distractors: string[] = []
+
     if (vocabRow) {
       const dResult = await env.DB
-        .prepare('SELECT distractor_en FROM vocab_distractors WHERE vocab_item_id = ? ORDER BY RANDOM() LIMIT 3')
+        .prepare('SELECT distractor_en FROM vocab_distractors WHERE vocab_item_id = ? ORDER BY RANDOM() LIMIT 6')
         .bind(vocabRow.id)
         .all<{ distractor_en: string }>()
-      distractors = (dResult.results || []).map((r) => r.distractor_en)
+      for (const r of dResult.results || []) {
+        if (distractors.length >= 3) break
+        const nd = r.distractor_en.toLowerCase().trim()
+        if (!seen.has(nd)) {
+          seen.add(nd)
+          distractors.push(r.distractor_en)
+        }
+      }
     }
 
-    while (distractors.length < 3) {
+    // Fill up to 3 with fallbacks, deduplicating as well
+    let fallbackAttempts = 0
+    while (distractors.length < 3 && fallbackAttempts < 10) {
+      fallbackAttempts++
       const fallback = await env.DB
         .prepare('SELECT gloss_en FROM vocab_items WHERE language = ? AND lemma != ? AND gloss_en IS NOT NULL ORDER BY RANDOM() LIMIT 1')
         .bind(targetLang.code, vc.lemma)
         .first<{ gloss_en: string }>()
-      distractors.push(fallback?.gloss_en || `option ${distractors.length + 2}`)
+      const fb = fallback?.gloss_en
+      if (fb) {
+        const nfb = fb.toLowerCase().trim()
+        if (!seen.has(nfb)) {
+          seen.add(nfb)
+          distractors.push(fb)
+        }
+      } else {
+        distractors.push(`option ${distractors.length + 2}`)
+        break
+      }
     }
 
     const options = [correctAnswer, ...distractors.slice(0, 3)]
@@ -84,11 +117,65 @@ async function executeFlashcard(
     const correctIndex = shuffled.findIndex((s) => s.origIdx === 0)
 
     cards.push({ card_id: cardId, word, options: shuffledOptions })
-    correctMap[cardId] = { correct_index: correctIndex, correct_answer: correctAnswer, word }
+    correctMap[cardId] = {
+      correct_index: correctIndex,
+      correct_answer: correctAnswer,
+      word,
+      valid_answers: [correctAnswer],
+    }
   }
 
   if (cards.length === 0) {
     return 'No vocabulary with glosses available. Try a different level or topic.'
+  }
+
+  // Validate distractors for synonyms in one batched Haiku call.
+  // Any distractor that is also a valid English translation of the German word
+  // is added to valid_answers so grading accepts it.
+  try {
+    const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
+    const validationInput = cards.map((c) => ({
+      card_id: c.card_id,
+      german: c.word,
+      correct: correctMap[c.card_id].correct_answer,
+      distractors: c.options.filter(
+        (o) => o.toLowerCase().trim() !== correctMap[c.card_id].correct_answer.toLowerCase().trim()
+      ),
+    }))
+
+    const resp = await anthropic.messages.create({
+      model: 'claude-haiku-4-5',
+      max_tokens: 512,
+      messages: [
+        {
+          role: 'user',
+          content: `You are validating flashcard distractors for a German vocabulary app.
+For each card, the "correct" field is the primary English translation.
+Identify any "distractors" that are ALSO valid English translations of the German word (synonyms count).
+Return ONLY valid JSON, no prose: {"results":[{"card_id":"...","valid_distractors":["..."]}]}
+Only include cards where at least one distractor is also valid. If none qualify, return {"results":[]}.
+
+Cards: ${JSON.stringify(validationInput)}`,
+        },
+      ],
+    })
+
+    const responseText = resp.content[0]?.type === 'text' ? resp.content[0].text : ''
+    const jsonMatch = responseText.match(/\{[\s\S]*\}/)
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]) as { results?: Array<{ card_id: string; valid_distractors?: string[] }> }
+      for (const r of parsed.results ?? []) {
+        if (correctMap[r.card_id] && r.valid_distractors?.length) {
+          correctMap[r.card_id].valid_answers = [
+            correctMap[r.card_id].correct_answer,
+            ...r.valid_distractors,
+          ]
+        }
+      }
+    }
+  } catch {
+    // Synonym validation failed — proceed with just the primary correct answer.
+    // Grading will still accept exact-index matches; only synonym acceptance is lost.
   }
 
   const cefrLevelActual = vocabCards[0]?.cefr_level || 'A1'
@@ -100,6 +187,16 @@ async function executeFlashcard(
   }
 
   send({ type: 'widget', widget })
+
+  // Push a WidgetContentBlock so this widget appears in the assistant
+  // message's content_blocks and survives page reload.
+  const widgetBlock: WidgetContentBlock = {
+    type: 'widget',
+    widget_type: widget.type,
+    widget_id: widgetId,
+    payload: widget,
+  }
+  ctx.turnWidgetBlocks.push(widgetBlock)
 
   const t = nowSec()
   const content = JSON.stringify({

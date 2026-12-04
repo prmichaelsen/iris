@@ -1320,13 +1320,32 @@ async function gradeWidgetItem(
 ): Promise<boolean | null> {
   try {
     if (sessionType === 'flashcard-matching') {
-      const cards = content.cards as Array<{ card_id: string }>
-      const correctMap = content.correct_map as Record<string, { correct_index: number }>
+      const cards = content.cards as Array<{ card_id: string; options?: string[] }>
+      const correctMap = content.correct_map as Record<
+        string,
+        { correct_index: number; correct_answer?: string; valid_answers?: string[] }
+      >
       const card = cards?.[itemIndex]
       if (!card) return null
       const ans = answer as { selected_index?: number }
       if (typeof ans?.selected_index !== 'number') return null
-      return ans.selected_index === (correctMap[card.card_id]?.correct_index ?? -2)
+      const info = correctMap[card.card_id]
+      if (!info) return null
+      // Fast path: exact index match (most common).
+      if (ans.selected_index === (info.correct_index ?? -2)) return true
+      // Synonym path: check if the selected option text is in valid_answers.
+      // This catches cases where a distractor was also a valid translation
+      // (e.g. wenig → "few" vs "little", falsch → "false" vs "wrong").
+      const validAnswers = info.valid_answers
+      if (validAnswers && validAnswers.length > 1) {
+        const selectedOption = card.options?.[ans.selected_index]
+        if (selectedOption) {
+          return validAnswers.some(
+            (va) => va.toLowerCase().trim() === selectedOption.toLowerCase().trim()
+          )
+        }
+      }
+      return false
     }
     if (sessionType === 'gender-pick') {
       const cards = content.cards as Array<{ card_id: string }>
