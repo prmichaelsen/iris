@@ -1814,10 +1814,23 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
             )
             .bind(session.id)
             .all<{ item_index: number; answer: string; is_correct: number | null }>()
+          // Build widget payload for client-side restore.
+          // Strip correct_map (server-side grading only) and inject widget_id.
+          // Sent even when current_item = 0 / no answers so zero-answer sessions
+          // restore correctly after app-switch (a restore gated on answers.length
+          // would silently miss the opened-but-not-started case).
+          let widgetPayload: Record<string, unknown> | null = null
+          try {
+            const c = JSON.parse(session.content) as Record<string, unknown>
+            const { correct_map: _, ...rest } = c
+            widgetPayload = { ...rest, widget_id: session.id }
+          } catch { /* malformed content — skip payload */ }
           return {
             widget_id: session.id,
             session_type: session.type,
             current_item: session.current_item,
+            message_id: session.message_id,
+            widget_payload: widgetPayload,
             answers: (answersRes.results || []).map((a) => ({
               item_index: a.item_index,
               answer: JSON.parse(a.answer) as unknown,

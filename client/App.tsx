@@ -446,9 +446,15 @@ export default function App({ user, signOut }: AppProps) {
   // skeleton loading screen if the user closes and reopens before widget_result arrives.
   const [quizSubmittedIds, setQuizSubmittedIds] = useState<Set<string>>(new Set())
   // Resume state for in-progress widget sessions (from server widget_in_progress msg).
+  // widgetPayload + messageId are present when the server includes them (post-Dec-5 path).
+  // They are used to inject the widget back into history turns whose content_blocks no
+  // longer carry widget data (cfd46e3 removed widget blocks from content_blocks to fix
+  // double-rendering; widget_sessions is now the source of truth for in-progress widgets).
   const [widgetInProgress, setWidgetInProgress] = useState<Map<string, {
     currentItem: number
     answers: Array<{item_index: number; answer: unknown; is_correct: boolean | null}>
+    widgetPayload?: unknown
+    messageId?: string
   }>>(new Map())
   // Abandoned widget session IDs — render these collapsed/read-only.
   const [widgetAbandoned, setWidgetAbandoned] = useState<Set<string>>(new Set())
@@ -900,16 +906,30 @@ export default function App({ user, signOut }: AppProps) {
         } else if (msg.type === 'widget_in_progress') {
           // Server sends this on connect for each in-progress widget session.
           // Use it to resume exercises at the right card and seed quiz progress.
+          // Server also includes widget_payload + message_id so the client can
+          // inject the widget into history turns that have no content_blocks
+          // widget data (content_blocks no longer stores widget blocks after
+          // cfd46e3; widget_sessions is the source of truth for in-progress
+          // widgets). Covers zero-answer sessions (current_item 0, no answers)
+          // which were silently lost: a restore gated on answers.length would
+          // skip them entirely.
           const sessions = (msg as any).sessions as Array<{
             widget_id: string
             session_type: string
             current_item: number
+            message_id?: string
+            widget_payload?: unknown
             answers: Array<{item_index: number; answer: unknown; is_correct: boolean | null}>
           }>
           if (sessions?.length) {
             setWidgetInProgress((m) => {
               const n = new Map(m)
-              for (const s of sessions) n.set(s.widget_id, { currentItem: s.current_item, answers: s.answers })
+              for (const s of sessions) n.set(s.widget_id, {
+                currentItem: s.current_item,
+                answers: s.answers,
+                widgetPayload: s.widget_payload,
+                messageId: s.message_id,
+              })
               return n
             })
             // Seed generated-quiz progress so QuizFullScreen starts at right item.
@@ -920,6 +940,26 @@ export default function App({ user, signOut }: AppProps) {
               }
               return n
             })
+            // Inject widget into history turns that don't have widget data yet.
+            // Needed when content_blocks is empty of widget blocks (new sessions).
+            // Also handles the zero-answer case: current_item = 0, answers = []
+            // is a valid in-progress state that must be restored, not skipped.
+            const sessionsWithPayload = sessions.filter((s) => s.widget_payload && s.message_id)
+            if (sessionsWithPayload.length > 0) {
+              setHistory((h) => h.map((turn) => {
+                // Turn already has widget data (old path, pre-cfd46e3 sessions) — keep it.
+                if (turn.widgets?.length) return turn
+                // Find an in-progress session that belongs to this turn's assistant message.
+                const session = sessionsWithPayload.find((s) => s.message_id === turn.messageId)
+                if (!session) return turn
+                // Reconstruct widget in turn.widgets from widget_sessions content.
+                const payload = session.widget_payload as { type?: string; widget_id?: string } & Record<string, unknown>
+                if (!payload?.type) return turn
+                // widget_id is already injected server-side; keep it consistent.
+                const widget = { ...payload, widget_id: session.widget_id } as Widget
+                return { ...turn, widgets: [{ widget }] }
+              }))
+            }
           }
         } else if (msg.type === 'widget_abandoned') {
           // Server sends this when sessions are abandoned (new exercise started

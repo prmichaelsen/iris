@@ -342,6 +342,81 @@ test.describe('Flashcard widget persistence', () => {
     await page.close()
   })
 
+  test('zero-answer app-switch: opened-but-not-started set restores at card 1', async () => {
+    // Regression: a set that was opened (widget_session row created) but not
+    // started (current_item = 0, no widget_answers rows) was silently lost after
+    // app-switch / reconnect. The restore path skipped sessions with no answers,
+    // so the widget disappeared. Now widget_in_progress always includes the
+    // widget payload regardless of answer count; the client injects it back into
+    // the history turn so the user can continue from card 1.
+    const page = await newIrisPage(context)
+    await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+
+    await resetConversation(page)
+    await sendText(page, 'Give me a quick flashcard matching quiz, 3 cards')
+    await waitForFlashcard(page, 40_000)
+
+    // Verify we start at card 1 — no answers yet.
+    const counterBefore = await page.locator('.fc-header-counter').first().textContent({ timeout: 5_000 })
+    expect(counterBefore?.trim(), 'should start at card 1 of 3').toBe('1 / 3')
+
+    await page.screenshot({
+      path: path.join(SCREENSHOTS_DIR, 'fc-zero-answer-01-card1-before-switch.png'),
+      fullPage: false,
+    })
+
+    // ── Simulate app-switch WITHOUT answering any cards ──
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get() { return 'hidden' },
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await page.waitForTimeout(500)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get() { return 'visible' },
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+
+    // Wait for WS to reconnect and server to replay widget_in_progress.
+    await waitForWS(page, 20_000)
+    await page.waitForTimeout(2_000)
+
+    await page.screenshot({
+      path: path.join(SCREENSHOTS_DIR, 'fc-zero-answer-02-after-switch.png'),
+      fullPage: false,
+    })
+
+    // Widget must still be visible at card 1.
+    const fcVisible = await page.locator('.fc-widget').first().isVisible({ timeout: 5_000 }).catch(() => false)
+    expect(fcVisible, 'flashcard widget must be visible after zero-answer app-switch').toBe(true)
+
+    const counterAfter = await page.locator('.fc-header-counter').first().textContent({ timeout: 8_000 })
+    expect(counterAfter?.trim(), 'widget must remain at card 1 after zero-answer app-switch').toBe('1 / 3')
+
+    // Options on card 1 must be enabled (not disabled / already-answered).
+    const enabledOpts = await page.locator('.fc-option:not([disabled])').count()
+    expect(enabledOpts, 'card 1 should have enabled options after restore').toBeGreaterThan(0)
+
+    // Confirm the user can still answer — advance to card 2.
+    await page.locator('.fc-option:not([disabled])').first().click()
+    await page.waitForTimeout(400)
+    const counterAfterAnswer = await page.locator('.fc-header-counter').first().textContent({ timeout: 5_000 })
+    expect(counterAfterAnswer?.trim(), 'should advance to card 2 after answering').toBe('2 / 3')
+
+    await page.screenshot({
+      path: path.join(SCREENSHOTS_DIR, 'fc-zero-answer-03-answered-card1.png'),
+      fullPage: false,
+    })
+
+    await page.close()
+  })
+
   test('completed flashcard result persists through reload', async () => {
     const page = await newIrisPage(context)
     await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
