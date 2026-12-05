@@ -72,6 +72,7 @@ export async function openStreamingTTS(
   const finishPromise = new Promise<void>((resolve) => {
     resolveFinish = resolve
   })
+  let _chunkIdx = 0
 
   const complete = () => {
     if (_done) return
@@ -95,6 +96,8 @@ export async function openStreamingTTS(
       if (msg.audio) {
         // base64-encoded mp3 chunk — decode and forward to client
         const bytes = Buffer.from(msg.audio, 'base64')
+        const chunkSeq = _chunkIdx++
+        console.log(`[iris:tts] send chunk seq=${chunkSeq} voice=${voiceId} bytes=${bytes.length}`)
         try {
           clientWs.send(bytes)
         } catch {

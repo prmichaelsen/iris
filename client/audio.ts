@@ -1,3 +1,6 @@
+import { ChunkReorderBuffer } from './chunk-reorder-buffer'
+export { ChunkReorderBuffer } from './chunk-reorder-buffer'
+
 // Single AudioContext for the whole page — used for response playback.
 // HTMLAudioElement was unreliable on iOS (per-element unlock); routing
 // playback through AudioContext + AudioBufferSourceNode unlocks globally
@@ -201,21 +204,46 @@ export class StreamingPlayer {
   private allDonePromise?: Promise<void>
   private eosReceived = false
 
+  // Reorder buffer: ensures _scheduleBuffer is called in arrival order
+  // even when concurrent decodeAudioData calls resolve out of order.
+  // Root cause of "audio drops or reorders at speaker switch" (2026-12-05).
+  private reorderBuf = new ChunkReorderBuffer<AudioBuffer | null>()
+
   // Decode chunk and schedule it on the AudioContext timeline.
   // Returns true only on the very first successfully-scheduled chunk of a
   // streaming session (the signal to send playback_state:true).
+  //
+  // Fix (2026-12-05): all chunks are decoded concurrently, but
+  // _scheduleBuffer is now called strictly in arrival order using the
+  // reorderBuf.  Previously, _scheduleBuffer was called in
+  // decode-completion order, causing out-of-sequence scheduling and
+  // the gaps / overlaps observed at speaker switches.
   async pushAsync(chunk: ArrayBuffer): Promise<boolean> {
     this.rawChunks.push(new Uint8Array(chunk))
     this.pendingDecodes++
+    // Assign seq BEFORE the concurrent await — this is what makes the fix work.
+    const mySeq = this.reorderBuf.alloc()
     let isFirst = false
+    let decoded: AudioBuffer | null = null
+    const c = ctx()
+    console.debug('[iris:tts] enqueue chunk', { seq: mySeq, pendingDecodes: this.pendingDecodes, ctxState: c.state })
     try {
-      const c = ctx()
-      if (c.state !== 'running') return false
-      const buf = await c.decodeAudioData(chunk.slice(0))
-      isFirst = this._scheduleBuffer(c, buf)
+      if (c.state === 'running') {
+        decoded = await c.decodeAudioData(chunk.slice(0))
+      }
     } catch {
       // Chunk not independently decodable — blob fallback path
+      decoded = null
     } finally {
+      // Deposit and drain in arrival order.
+      const toSchedule = this.reorderBuf.deposit(mySeq, decoded)
+      for (const { seq: drainSeq, item: buf } of toSchedule) {
+        console.debug('[iris:tts] schedule chunk', { seq: drainSeq, nextStart: this.nextStart, ctxState: c.state, hasBuffer: buf !== null })
+        if (buf !== null) {
+          const first = this._scheduleBuffer(c, buf)
+          if (first) isFirst = true
+        }
+      }
       this.pendingDecodes--
       if (this.pendingDecodes === 0) {
         const waiters = this.flushWaiters
@@ -319,6 +347,7 @@ export class StreamingPlayer {
     this.eosReceived = false
     this.allDonePromise = undefined
     this.resolveAllDone = undefined
+    this.reorderBuf.reset()
     // activeSources is empty at this point (waitForAllDone resolved)
   }
 
