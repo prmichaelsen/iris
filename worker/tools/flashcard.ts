@@ -112,6 +112,45 @@ async function executeFlashcard(
       }
     }
 
+    // Form-matching: if the correct answer is an English infinitive ("to ..."),
+    // all distractors must also be English infinitives. This prevents the correct
+    // answer from giving itself away by its grammatical form (e.g. "to save" vs
+    // "earn money / spend money / borrow money" is an obvious tell).
+    // Also guards against adjectives/nouns appearing as distractors on verb cards.
+    const isInfinitive = (s: string) => /^to\s+\w/i.test(s.trim())
+    if (isInfinitive(correctAnswer)) {
+      const usedNorm = new Set([normalizedCorrect])
+      // Keep only infinitive-form distractors
+      const matched = distractors.filter((d) => {
+        if (!isInfinitive(d)) return false
+        const nd = d.toLowerCase().trim()
+        if (usedNorm.has(nd)) return false
+        usedNorm.add(nd)
+        return true
+      })
+      // Fill remaining slots with infinitives from DB
+      let refillAttempts = 0
+      while (matched.length < 3 && refillAttempts < 20) {
+        refillAttempts++
+        const fb = await env.DB
+          .prepare("SELECT gloss_en FROM vocab_items WHERE language = ? AND lemma != ? AND gloss_en LIKE 'to %' AND gloss_en IS NOT NULL ORDER BY RANDOM() LIMIT 1")
+          .bind(targetLang.code, vc.lemma)
+          .first<{ gloss_en: string }>()
+        if (!fb?.gloss_en) break
+        const nfb = fb.gloss_en.toLowerCase().trim()
+        if (!usedNorm.has(nfb)) {
+          usedNorm.add(nfb)
+          matched.push(fb.gloss_en)
+        }
+      }
+      // Apply only when we collected enough form-matched distractors.
+      // If the vocab table lacks enough infinitives, fall back to the original
+      // mixed set rather than presenting an incomplete card.
+      if (matched.length >= 3) {
+        distractors = matched
+      }
+    }
+
     const options = [correctAnswer, ...distractors.slice(0, 3)]
     const shuffled = options
       .map((o, i) => ({ o, sort: Math.random(), origIdx: i }))

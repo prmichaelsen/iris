@@ -255,12 +255,17 @@ export class StreamingPlayer {
     return isFirst
   }
 
+  get isEOSReceived(): boolean { return this.eosReceived }
+
   private _scheduleBuffer(c: AudioContext, buf: AudioBuffer): boolean {
     const isFirst = !this.started
     if (!this.started) {
       this.nextStart = c.currentTime + 0.05 // 50 ms head-start
       this.started = true
-      this.eosReceived = false
+      // Do NOT reset eosReceived here. In normal flow it is false by default;
+      // in the race condition where markEOS() fires before the first audio chunk
+      // arrives, it is already true and must stay true so _checkAllDone() can
+      // resolve the allDonePromise once the sources finish playing.
 
       let resolveAllDone!: () => void
       this.allDonePromise = new Promise<void>((r) => { resolveAllDone = r })

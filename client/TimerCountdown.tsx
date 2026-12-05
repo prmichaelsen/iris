@@ -40,7 +40,7 @@ export default function TimerCountdown({ duration, onTimeout, active, className 
     setRemaining(duration)
 
     const tick = () => {
-      if (!startTimeRef.current) return
+      if (startTimeRef.current === null) return
 
       const elapsed = Date.now() - startTimeRef.current
       const left = Math.max(0, duration - elapsed)

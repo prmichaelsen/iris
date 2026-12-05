@@ -3,21 +3,27 @@ import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
 
-// Only include UI tests if jsdom + @testing-library/react are installed.
-let uiDepsAvailable = true
-try {
-  require.resolve('jsdom')
-  require.resolve('@testing-library/react')
-} catch {
-  uiDepsAvailable = false
+// Hard-fail if jsdom + @testing-library/react are not installed.
+// Previously this silently skipped client tests; a missing dep is a
+// configuration error that must be surfaced, not silently swallowed.
+let missingDep: string | null = null
+try { require.resolve('jsdom') } catch { missingDep = 'jsdom' }
+try { require.resolve('@testing-library/react') } catch {
+  missingDep = missingDep ?? '@testing-library/react'
 }
-
-const include = ['tests/**/*.test.ts']
-if (uiDepsAvailable) include.push('client/**/*.test.{ts,tsx}')
+if (missingDep) {
+  throw new Error(
+    `vitest: required test dependency '${missingDep}' is not installed. ` +
+    `Run: npm install -D jsdom @testing-library/react`,
+  )
+}
 
 export default defineConfig({
   test: {
-    include,
+    include: [
+      'tests/**/*.test.ts',
+      'client/**/*.test.{ts,tsx}',
+    ],
     testTimeout: 30000,
   },
 })

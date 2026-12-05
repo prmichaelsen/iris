@@ -677,7 +677,11 @@ export default function App({ user, signOut }: AppProps) {
           } else {
             segs.push({ kind: 'text', text: msg.delta as string })
           }
-          if (status !== 'speaking') setStatus('speaking')
+          // NOTE: do NOT setStatus('speaking') here. Text streaming starts
+          // well before TTS audio arrives; marking speaking at text-start causes
+          // the button to show "speaking…" for the entire generation phase even
+          // though nothing is playing yet (Bug 3). The binary audio handler sets
+          // 'speaking' when the first audio chunk is actually scheduled.
         } else if (msg.type === 'romanization') {
           pendingRomanizationRef.current = msg.text as string
         } else if (msg.type === 'script_preference_prompt') {
@@ -745,6 +749,17 @@ export default function App({ user, signOut }: AppProps) {
           if (finalText.trim() || hasBadges) {
             setHistory((h) => {
               const last = h[h.length - 1]
+              // Defensive dedup (Bug 1): if the most recent assistant turn already
+              // has the same non-trivial text, skip adding a duplicate. This can
+              // happen when Claude repeats the same phrasing in a debrief turn that
+              // it used in the initial response (e.g. "Klar, noch eine Runde A2!").
+              if (
+                finalText.trim().length > 2 &&
+                last?.role === 'assistant' &&
+                last.text?.trim() === finalText.trim()
+              ) {
+                return h
+              }
               // If the last turn is a widget-only stub (empty text, has widgets, no audio),
               // merge the text into it so the quiz card and Iris's words share one bubble.
               // This covers the case where the widget arrived BEFORE any text streamed
@@ -1056,12 +1071,28 @@ export default function App({ user, signOut }: AppProps) {
       } else {
         // Audio chunk from ElevenLabs streaming TTS.
         // pushAsync decodes and schedules the chunk for immediate playback.
-        // Returns true only on the very first successfully-decoded chunk,
-        // which is when we open the mic-gate and update status.
+        // Returns true only on the very first successfully-decoded chunk.
         const isFirst = await playerRef.current.pushAsync(e.data as ArrayBuffer)
         if (isFirst) {
           wsRef.current?.send(JSON.stringify({ type: 'playback_state', playing: true }))
-          setStatus('speaking') // in case there was no response_text (widget-only turns)
+          setStatus('speaking')
+          // Race-condition recovery (Bug 3): if the done event already fired before
+          // this first audio chunk arrived (hasStreamedAudio was false when done ran),
+          // the done handler set status=idle and skipped waitForAllDone. We need to
+          // clean up status and player state once this audio actually finishes.
+          if (playerRef.current.isEOSReceived) {
+            const ws = wsRef.current
+            playerRef.current.waitForAllDone()
+              .then(() => {
+                // Only clean up if the player hasn't been reset for a new turn yet.
+                if (playerRef.current.hasStreamedAudio) {
+                  ws?.send(JSON.stringify({ type: 'playback_state', playing: false }))
+                  playerRef.current.resetForNextTurn()
+                  setStatus('idle')
+                }
+              })
+              .catch(() => { /* barge-in stopped playback — that's fine */ })
+          }
         }
       }
     }

@@ -60,8 +60,12 @@ describe('TimerCountdown', () => {
 
   it('enters urgent state (red pulse) under 2 seconds', () => {
     vi.setSystemTime(0)
+    // Stable reference: inline () => {} creates a new fn each render, causing
+    // useEffect (dep: onTimeout) to re-run, which calls setRemaining(duration)
+    // and clobbers the in-progress countdown.
+    const onTimeout = vi.fn()
     const { container } = render(
-      <TimerCountdown duration={5000} onTimeout={() => {}} active={true} />,
+      <TimerCountdown duration={5000} onTimeout={onTimeout} active={true} />,
     )
 
     // 3.5s elapsed → 1.5s remaining → seconds=2 → urgent (seconds<=2)
@@ -109,8 +113,11 @@ describe('TimerCountdown', () => {
     vi.setSystemTime(0)
     render(<TimerCountdown duration={5000} onTimeout={onTimeout} active={true} />)
 
+    // Do NOT call vi.setSystemTime(4900) here: it would jump the fake clock
+    // to 4900 and then advanceTimersByTime(4900) would run from 4900→9800,
+    // chaining RAFs past t=5000 and incorrectly triggering onTimeout.
+    // Just advance from 0→4900 — all RAFs fire with elapsed < 5000.
     act(() => {
-      vi.setSystemTime(4900)
       vi.advanceTimersByTime(4900)
     })
 

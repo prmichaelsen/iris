@@ -2708,6 +2708,24 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
             .run()
           // Clear conversation state on reset
           clearConversationState(conversationId)
+          // Also reset session character state so the next turn starts as Iris
+          // in tutor mode — prevents a stale active_quest / active_character
+          // from a previous session bleeding into the next test or fresh start.
+          await updateSessionCharacterState(env.DB, userId, {
+            active_character: 'iris',
+            active_quest: null,
+            active_voice_id: DEFAULT_VOICE_ID,
+          }).catch((err) => console.error('[iris] reset: failed to clear session state:', err))
+          // Also update the LOCAL variables for the current WS connection so
+          // the NEXT turn in this same connection uses Iris, not the old character.
+          activeCharacterId = 'iris'
+          activeCharacter = getCharacter('iris')!
+          activeQuest = null
+          activeVoiceId = DEFAULT_VOICE_ID
+          // Notify client that reset is complete, including the resulting character.
+          // This allows tests to wait for confirmation instead of using a blind timeout.
+          send({ type: 'reset_ack', active_character: activeCharacterId })
+          console.log(`[iris] reset complete: activeCharacterId=${activeCharacterId}`)
         } else if (msg.type === 'timeout') {
           // User failed to respond in time (client-side timeout detection)
           const state = incrementStrike(conversationId)
