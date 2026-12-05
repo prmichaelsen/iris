@@ -83,11 +83,19 @@ function IconRotateCcw() {
 interface ActiveProps {
   widget: FlashcardMatchingWidget
   onSubmit: (answers: FlashcardMatchingAnswer[]) => void
+  /** Resume at this card index after reconnect (0-based). Default: 0. */
+  initialIndex?: number
+  /**
+   * Previously recorded answers by card_id → selected_index.
+   * Populated from widget_in_progress on reconnect so the final
+   * onSubmit sends correct answers for already-answered cards.
+   */
+  savedAnswers?: Map<string, number>
 }
 
-export function FlashcardActive({ widget, onSubmit }: ActiveProps) {
-  const [currentIndex, setCurrentIndex] = useState(0)
-  const [answers, setAnswers] = useState<Map<string, number>>(new Map())
+export function FlashcardActive({ widget, onSubmit, initialIndex, savedAnswers }: ActiveProps) {
+  const [currentIndex, setCurrentIndex] = useState(initialIndex ?? 0)
+  const [answers, setAnswers] = useState<Map<string, number>>(savedAnswers ?? new Map())
 
   const card = widget.cards[currentIndex]
   const isLast = currentIndex === widget.cards.length - 1

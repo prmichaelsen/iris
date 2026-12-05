@@ -264,6 +264,84 @@ test.describe('Flashcard widget persistence', () => {
     await page.close()
   })
 
+  test('in-progress flashcard resumes at correct card after app-switch reconnect', async () => {
+    // Bug: widget always started at card 1 after reconnect because FlashcardActive
+    // had no initialIndex prop — widgetInProgress data from server was never passed.
+    // Fix: FlashcardActive now accepts initialIndex + savedAnswers; App.tsx looks up
+    // widgetInProgress and passes them; key includes resumeIndex to force remount.
+    const page = await newIrisPage(context)
+    await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+
+    await resetConversation(page)
+    await sendText(page, 'Give me a quick flashcard matching quiz, 3 cards')
+    await waitForFlashcard(page, 40_000)
+
+    // Confirm we start at card 1
+    const counterBefore = await page.locator('.fc-header-counter').first().textContent({ timeout: 5_000 })
+    expect(counterBefore?.trim(), 'should start at card 1').toBe('1 / 3')
+
+    // Answer 2 cards — advances to card 3
+    await answerTwoFlashcards(page)
+    await page.waitForTimeout(200)
+
+    // Verify we're now at card 3 before the app-switch
+    const counterAtThree = await page.locator('.fc-header-counter').first().textContent({ timeout: 5_000 })
+    expect(counterAtThree?.trim(), 'should be at card 3 after answering 2').toBe('3 / 3')
+
+    await page.screenshot({
+      path: path.join(SCREENSHOTS_DIR, 'fc-resume-01-at-card-3.png'),
+      fullPage: false,
+    })
+
+    // ── Simulate app-switch (visibility hidden → visible, WS drops and reconnects) ──
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get() { return 'hidden' },
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await page.waitForTimeout(500)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get() { return 'visible' },
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+
+    // Wait for WS to reconnect and server to replay widget_in_progress
+    await waitForWS(page, 20_000)
+    await page.waitForTimeout(2_000)
+
+    await page.screenshot({
+      path: path.join(SCREENSHOTS_DIR, 'fc-resume-02-after-switch.png'),
+      fullPage: false,
+    })
+
+    // ── Core assertion: widget must resume at card 3, not card 1 ──
+    const counterAfter = await page.locator('.fc-header-counter').first().textContent({ timeout: 8_000 })
+    expect(counterAfter?.trim(), 'widget must resume at card 3 after app-switch — not reset to card 1').toBe('3 / 3')
+
+    // The unanswered card should have enabled options (not disabled)
+    const enabledOpts = await page.locator('.fc-option:not([disabled])').count()
+    expect(enabledOpts, 'unanswered card 3 should have enabled options').toBeGreaterThan(0)
+
+    // Answer the last card and verify result appears
+    await page.locator('.fc-option:not([disabled])').first().click()
+    await page.waitForTimeout(500)
+    const resultVisible = await page.locator('.fc-result').first().isVisible({ timeout: 10_000 }).catch(() => false)
+    expect(resultVisible, 'result should appear after answering the final card').toBe(true)
+
+    await page.screenshot({
+      path: path.join(SCREENSHOTS_DIR, 'fc-resume-03-result.png'),
+      fullPage: false,
+    })
+
+    await page.close()
+  })
+
   test('completed flashcard result persists through reload', async () => {
     const page = await newIrisPage(context)
     await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })

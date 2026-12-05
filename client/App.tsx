@@ -1712,28 +1712,50 @@ export default function App({ user, signOut }: AppProps) {
                           wsRef.current?.send(JSON.stringify({ type: 'widget_retake', widget_id: wt.widget.widget_id }))
                         }}
                       />
-                    ) : (
-                      // Render from history even when not the live active widget
-                      // (early-persist ensures the stub is in D1 on reload).
-                      <FlashcardActive
-                        key={wt.widget.widget_id}
-                        widget={wt.widget as FlashcardMatchingWidget}
-                        onSubmit={(answers) => {
-                          const ws = wsRef.current
-                          if (!ws) return
-                          answers.forEach((a, i) => {
-                            ws.send(JSON.stringify({
-                              type: 'widget_answer',
-                              widget_id: wt.widget.widget_id,
-                              item_index: i,
-                              client_answer_id: `${wt.widget.widget_id}-${i}`,
-                              answer: { selected_index: a.selected_index },
-                            }))
-                          })
-                          ws.send(JSON.stringify({ type: 'widget_finish', widget_id: wt.widget.widget_id }))
-                        }}
-                      />
-                    )
+                    ) : (() => {
+                      // Restore in-progress state after reconnect / app-switch.
+                      // The server sends widget_in_progress on every reconnect;
+                      // we pass initialIndex + savedAnswers so the component
+                      // resumes at the right card with prior answers intact.
+                      const inProgress = widgetInProgress.get(wt.widget.widget_id)
+                      const fcCards = (wt.widget as FlashcardMatchingWidget).cards
+                      let savedAnswersMap: Map<string, number> | undefined
+                      if (inProgress?.answers?.length) {
+                        savedAnswersMap = new Map()
+                        inProgress.answers.forEach((a) => {
+                          const card = fcCards[a.item_index]
+                          if (card) {
+                            const ans = a.answer as { selected_index: number }
+                            savedAnswersMap!.set(card.card_id, ans.selected_index)
+                          }
+                        })
+                      }
+                      const resumeIndex = inProgress?.currentItem ?? 0
+                      return (
+                        // Key includes resumeIndex so component remounts when
+                        // widget_in_progress arrives with a non-zero currentItem.
+                        <FlashcardActive
+                          key={`${wt.widget.widget_id}-${resumeIndex}`}
+                          widget={wt.widget as FlashcardMatchingWidget}
+                          initialIndex={resumeIndex}
+                          savedAnswers={savedAnswersMap}
+                          onSubmit={(answers) => {
+                            const ws = wsRef.current
+                            if (!ws) return
+                            answers.forEach((a, i) => {
+                              ws.send(JSON.stringify({
+                                type: 'widget_answer',
+                                widget_id: wt.widget.widget_id,
+                                item_index: i,
+                                client_answer_id: `${wt.widget.widget_id}-${i}`,
+                                answer: { selected_index: a.selected_index },
+                              }))
+                            })
+                            ws.send(JSON.stringify({ type: 'widget_finish', widget_id: wt.widget.widget_id }))
+                          }}
+                        />
+                      )
+                    })()
                   } else if (wt.widget.type === 'flashcard-freeform') {
                     if (isAbandoned && !wt.result) {
                       return <AbandonedExercise key={wt.widget.widget_id} widgetClass="fcf-widget" title="Translate" count={1} />
@@ -1946,9 +1968,12 @@ export default function App({ user, signOut }: AppProps) {
           >
             end call
           </button>
-        ) : activityPreparing && status !== 'speaking' ? (
-          // Activity tool is running server-side and Iris has finished speaking.
-          // Talk is blocked; show "preparing activity..." in the grey state.
+        ) : activityPreparing ? (
+          // Activity tool is running server-side. Talk is blocked; show
+          // "preparing activity..." throughout the tool call window.
+          // NOTE: status stays 'speaking' until done fires (which arrives
+          // after tool_badge), so the old check `status !== 'speaking'`
+          // prevented this from ever rendering — removed.
           <button
             className="mic mic-preparing"
             disabled={true}
