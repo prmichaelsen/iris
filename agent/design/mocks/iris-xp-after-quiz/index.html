@@ -1,102 +1,138 @@
 <!-- @scry.entry
 id: design.iris-xp-after-quiz-mock~eb75e3d7
 kind: design
-summary: Mock of the XP moment on the Iris quiz results screen. Under the score line, an XP block lists what was earned (correct answers, almost answers, quiz finished) and a level bar fills to the new total. When the gain crosses a level, the bar fills to 100%, holds, and a full-screen level-up overlay shows the new level, then the bar continues in the new level. Two phones: a normal gain and a level-up. Tapping a phone replays its animation. Uses the proposed XP rules (10 per correct, 5 per almost, 20 per finished set) and a level curve where each level needs 25% more XP than the last, starting at 100. Also: XP gain, level up, level-up celebration, XP bar fill, quiz results XP, post-quiz reward, gamification, experience points, progress bar animation
+summary: Interactive mock of XP in an Iris quiz. You take a 5-question quiz; the results screen shows the score, a one-line XP total that expands to the detailed breakdown, and a level bar that fills (with a full-screen level-up when the gain crosses a level). XP rules: 10 per correct answer, 20 for finishing, +20 perfect-score bonus, +30 extra when the perfect score is on the first try of that quiz; Retake keeps the level but no longer earns the first-try bonus. The top bar's right side reads "Results", not "done". Levels need 100 XP, then 25% more each level. Also: XP gain, XP breakdown expander, perfect score bonus, first try bonus, level up, quiz results, retake, gamification, experience points
 status: draft
 weight: 0.6
 tags: ["topic:iris", "iris", "topic:gamification", "gamification", "mock", "xp", "level-up", "quiz"]
-rationale: The Progress page shows Level 1 and 0 XP forever because nothing awards XP; the April gamification design never defined XP values or where the gain is shown. This mock places the XP moment on the results screen so the build has an approved target.
-applies: building XP awards, showing XP after a quiz, designing level-up feedback, changing the quiz results screen
-seeded_questions: ["Where does Iris show XP after a quiz?", "level up animation iris results", "How much XP does a quiz give?", "XP bar fill level-up overlay mock"]
+rationale: Nothing awards XP today (Progress always shows Level 1, 0 XP) and the April gamification design never defined XP values or where the gain shows; this mock is the target for building it.
+applies: building XP awards, showing XP after a quiz, designing level-up feedback, adding perfect-score or first-try bonuses, changing the quiz results screen
+seeded_questions: ["Where does Iris show XP after a quiz?", "How much XP does a quiz give?", "perfect score first try bonus XP", "XP breakdown expander results screen"]
 @scry.entry.end -->
 <title>Iris XP After Quiz</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-:root{--bg:#1b1a18;--row:#2a2420;--rowok:#242a20;--rowalm:#2b2619;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#c75d3a;--wrong:#d07a55;--ok:#7fa86a;--alm:#d1a24a;color-scheme:dark;background:#111}
+:root{--page:#111;--bg:#1b1a18;--surface:#23211e;--row:#2a2420;--rowok:#242a20;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#c75d3a;--accent-ink:#fbf6ee;--wrong:#d07a55;--ok:#7fa86a;
+  --serif:Georgia,'Iowan Old Style',Palatino,serif;--sans:system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif}
-.page{max-width:1000px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
-.phone{position:relative;width:100%;max-width:360px;height:700px;background:var(--bg);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column;cursor:pointer}
-.top{height:54px;flex:none;display:flex;align-items:center;gap:10px;padding:0 4px 0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
-.tt{flex:1;font-size:16px;font-weight:700}.qn{font-size:14px;color:var(--dim)}
+html,body{height:100%}
+body{margin:0;background:var(--page);color:var(--fg);font-family:var(--serif)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{position:relative;max-width:430px;height:100%;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.top{flex:none;height:56px;display:flex;align-items:center;gap:10px;padding:0 4px 0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
+.tt{flex:1;font-size:17px;font-weight:700}.qn{font-size:15px;color:var(--dim);font-family:var(--sans)}
 .x{width:44px;height:44px;display:flex;align-items:center;justify-content:center}
-.bar{height:3px;background:var(--line)}.bar i{display:block;height:100%;width:100%;background:var(--accent)}
-.body{padding:16px;display:flex;flex-direction:column;gap:10px;flex:1;overflow:hidden}
-.score{text-align:center;padding:4px 0}.score b{display:block;font-size:34px}.score span{color:var(--dim);font-size:14px}
-.xp{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-family:system-ui,sans-serif}
-.xp-head{display:flex;align-items:baseline;justify-content:space-between}
+.bar{flex:none;height:3px;background:var(--line)}.bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.body{flex:1;overflow-y:auto;overflow-x:hidden;padding:18px 16px;display:flex;flex-direction:column;gap:12px}
+.q{font-size:21px;line-height:1.4}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{min-height:52px;border:1px solid var(--line2);border-radius:12px;padding:10px 14px;text-align:left;font-size:18px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.opt.ok{border-color:var(--ok);color:var(--ok)}.opt.bad{border-color:var(--wrong);color:var(--wrong)}
+.opt[disabled]{cursor:default}
+.foot{flex:none;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);display:flex;gap:10px}
+.cta{flex:1;height:50px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-style:italic;font-size:18px}
+.cta[disabled]{opacity:.4;cursor:default}
+.cta.ghost{background:none;border:1px solid var(--accent);color:var(--accent)}
+.score{text-align:center;padding:4px 0}.score b{display:block;font-size:36px}.score span{color:var(--dim);font-size:15px;font-family:var(--sans)}
+.xp{border:1px solid var(--line);border-radius:12px;font-family:var(--sans)}
+.xp-sum{width:100%;display:flex;align-items:center;gap:10px;padding:12px 14px;text-align:left;min-height:52px}
 .xp-gain{font-size:22px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
-.xp-lines{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--dim)}
-.xp-lines div{display:flex;gap:8px}.xp-lines b{min-width:30px;color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
-.lvl{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
-.lvl strong{color:var(--fg)}
+.badges{flex:1;display:flex;flex-wrap:wrap;gap:6px}
+.badge{font-size:12px;border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:2px 8px}
+.more{font-size:13px;color:var(--dim)}
+.chev{color:var(--dim);transition:transform .2s;display:flex}
+.xp[data-open="true"] .chev{transform:rotate(180deg)}
+.xp-lines{display:none;flex-direction:column;gap:4px;padding:0 14px 10px;font-size:14px;color:var(--dim)}
+.xp[data-open="true"] .xp-lines{display:flex}
+.xp-lines div{display:flex;gap:10px}.xp-lines b{min-width:34px;color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+.xp-lines .bonus b{color:var(--accent)}
+.lvlwrap{padding:0 14px 14px;display:flex;flex-direction:column;gap:6px}
+.lvl{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}.lvl strong{color:var(--fg)}
 .track{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
 .fill{height:100%;width:0;border-radius:999px;background:var(--accent)}
-.row{display:flex;gap:10px;padding:12px 14px;border-radius:10px;background:var(--row)}.row.ok{background:var(--rowok)}.row.alm{background:var(--rowalm)}
-.rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
-.qq{font-size:14.5px;color:var(--dim)}
-.ans{font-size:16px;line-height:1.5;font-style:italic}
-.del{text-decoration:line-through;text-decoration-color:var(--alm);color:var(--alm)}
-.ins{color:var(--ok);font-weight:600;font-style:italic}
-.why{font-size:14px;color:var(--dim);font-style:italic}
+.row{display:flex;gap:10px;padding:12px 14px;border-radius:10px;background:var(--row)}.row.ok{background:var(--rowok)}
+.rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.qq{font-size:14.5px;color:var(--dim)}.ans{font-size:16px;font-style:italic}.fix{font-size:15px;color:var(--ok);font-style:italic}
 .ic{flex-shrink:0;margin-top:3px}
-.levelup{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle,rgba(199,93,58,.35) 0%,rgba(17,17,17,.92) 70%);opacity:0;pointer-events:none}
-.levelup .k{font-family:system-ui,sans-serif;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
-.levelup .n{font-size:64px;line-height:1}
-.levelup .s{font-size:16px;color:var(--dim);font-style:italic}
+.levelup{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle,rgba(199,93,58,.35) 0%,rgba(17,17,17,.94) 70%);opacity:0;pointer-events:none;z-index:5}
+.levelup .k{font-family:var(--sans);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.levelup .n{font-size:68px;line-height:1}.levelup .s{font-size:17px;color:var(--dim);font-style:italic}
 .levelup.show{animation:lu 2s cubic-bezier(.4,0,.2,1) forwards}
 @keyframes lu{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.08)}45%{transform:scale(1)}85%{opacity:1}100%{opacity:0}}
-@media (prefers-reduced-motion: reduce){.levelup.show{animation:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.levelup.show{animation:none;opacity:1}.fill{transition:none!important}}
 </style>
-<div class="page">
-  <div class="phone" id="p1" role="button" tabindex="0" aria-label="Quiz results with XP gain"></div>
-  <div class="phone" id="p2" role="button" tabindex="0" aria-label="Quiz results with level-up"></div>
-</div>
+<div class="app" id="app"></div>
 <script>
 (function(){
-const X='<span class="x"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f0ebe1" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></span>';
-const ALM='<svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#d1a24a" stroke-width="2.2"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="#d1a24a"/></svg>';
-const OK='<svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z" fill="#7fa86a"/></svg>';
-// Level curve: level 1 needs 100 XP, each next level needs 25% more.
+// ol = language of the answer options
+const QS=[
+ {q:'What does <i lang="de">die Fahrkarte</i> mean?',o:['ticket','driver','road','timetable'],a:0,ol:'en'},
+ {q:'Which article? <i lang="de">___ Brötchen</i>',o:['der','die','das'],a:2,ol:'de'},
+ {q:'How do you say <b>"to order"</b>?',o:['bezahlen','bestellen','bekommen','besuchen'],a:1,ol:'de'},
+ {q:'What does <i lang="de">deshalb</i> mean?',o:['meanwhile','therefore','although','instead'],a:1,ol:'en'},
+ {q:'Which article? <i lang="de">___ Tüte</i>',o:['der','die','das'],a:1,ol:'de'}
+];
+const XP={correct:10,finish:20,perfect:20,firstTry:30};
 const need=l=>Math.round(100*Math.pow(1.25,l-1));
+const I={
+  x:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  chev:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
+  ok:'<svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z" fill="#7fa86a"/></svg>',
+  wr:'<svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 5.8c4.6 3.4 8.9 7.6 13.4 13.1-.2.6-.7.9-1.3.8C13.1 14.9 9.3 11 4.6 7c-.2-.6.1-1.1.6-1.2z" fill="#d07a55"/><path d="M18.6 4.6c-4.1 4.6-8.4 9.4-12.6 14.6-.6 0-1-.4-1-1 3.9-5.4 8-10.4 12.3-14.8.6-.2 1.2.4 1.3 1.2z" fill="#d07a55"/></svg>',
+  check:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>'
+};
+const app=document.getElementById('app');
+let level=2, xpNow=70, attempts=0, idx=0, picked=null, answers=[], xpOpen=false, run=0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-function build(el,startLvl,startXp,gain){
-  el.innerHTML=`<div class="top"><span class="tt">Quiz: Alltag</span><span class="qn">done</span>${X}</div><div class="bar"><i></i></div>
-  <div class="body">
-    <div class="score"><b>3 / 5</b><span>3 correct · 1 almost · 1 wrong</span></div>
-    <div class="xp">
-      <div class="xp-head"><span class="xp-gain">+${gain} XP</span></div>
-      <div class="xp-lines"><div><b>+30</b>3 correct</div><div><b>+5</b>1 almost</div><div><b>+20</b>quiz finished</div></div>
-      <div class="lvl"><span><strong class="lv">Level ${startLvl}</strong></span><span class="xpn">${startXp} / ${need(startLvl)} XP</span></div>
-      <div class="track"><div class="fill"></div></div>
+const plain=s=>s.replace(/<[^>]+>/g,'');
+function top(right,pct){return `<div class="top"><span class="tt">Quiz: Alltag</span><span class="qn">${right}</span><button class="x" type="button" aria-label="Close">${I.x}</button></div><div class="bar"><i style="width:${pct}%"></i></div>`}
+function question(){
+  const Q=QS[idx];
+  app.innerHTML=top(`${idx+1} / ${QS.length}`,idx/QS.length*100)+`<div class="body"><div class="q">${Q.q}</div><div class="opts">${Q.o.map((o,i)=>{let c='',m='';if(picked!=null){if(i===Q.a){c=' ok';m=I.check}else if(i===picked){c=' bad'}}return `<button class="opt${c}" type="button" data-i="${i}" ${picked!=null?'disabled':''} lang="${Q.ol}"><span>${o}</span>${m}</button>`}).join('')}</div></div>
+  <div class="foot"><button class="cta next" type="button" ${picked==null?'disabled':''}>${idx===QS.length-1?'See results':'Next'}</button></div>`;
+  app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(picked!=null)return;picked=+b.dataset.i;answers[idx]=picked;question()});
+  app.querySelector('.next').onclick=()=>{if(picked==null)return;picked=null;idx++;idx<QS.length?question():results()};
+}
+async function results(){
+  attempts++; const myRun=++run;
+  const right=answers.filter((a,i)=>a===QS[i].a).length, perfect=right===QS.length, first=attempts===1;
+  const lines=[[right*XP.correct,`${right} correct`,false],[XP.finish,'quiz finished',false]];
+  if(perfect)lines.push([XP.perfect,'perfect score',true]);
+  if(perfect&&first)lines.push([XP.firstTry,'perfect on the first try',true]);
+  const gain=lines.reduce((s,l)=>s+l[0],0);
+  const badges=[perfect?'Perfect':null,perfect&&first?'First try':null].filter(Boolean);
+  app.innerHTML=top('Results',100)+`<div class="body">
+    <div class="score"><b>${right} / ${QS.length}</b><span>${right} correct${QS.length-right?` · ${QS.length-right} wrong`:''}</span></div>
+    <div class="xp" data-open="${xpOpen}">
+      <button class="xp-sum" type="button" aria-expanded="${xpOpen}" aria-controls="xpl"><span class="xp-gain">+${gain} XP</span><span class="badges">${badges.map(b=>`<span class="badge">${b}</span>`).join('')}</span><span class="more">Details</span><span class="chev">${I.chev}</span></button>
+      <div class="xp-lines" id="xpl">${lines.map(([n,t,b])=>`<div class="${b?'bonus':''}"><b>+${n}</b>${t}</div>`).join('')}</div>
+      <div class="lvlwrap"><div class="lvl"><strong class="lv">Level ${level}</strong><span class="xpn">${xpNow} / ${need(level)} XP</span></div><div class="track"><div class="fill"></div></div></div>
     </div>
-    <div class="row ok">${OK}<div class="rt"><div class="qq">"Can I call you tonight?"</div><div class="ans">Kann ich dich heute Abend anrufen?</div></div></div>
-    <div class="row alm">${ALM}<div class="rt"><div class="qq">"I'm going to the cinema with my sister."</div><div class="ans">Ich gehe mit <span class="del">meine</span> <span class="ins">meiner</span> Schwester ins Kino.</div><div class="why">Dativ nach mit</div></div></div>
+    ${QS.map((Q,i)=>{const ok=answers[i]===Q.a;return `<div class="row ${ok?'ok':''}">${ok?I.ok:I.wr}<div class="rt"><div class="qq">${plain(Q.q)}</div><div class="ans" lang="${Q.ol}">${Q.o[answers[i]]}</div>${ok?'':`<div class="fix" lang="${Q.ol}">${Q.o[Q.a]}</div>`}</div></div>`}).join('')}
   </div>
-  <div class="levelup" aria-live="polite"><span class="k">Level up</span><span class="n">${startLvl+1}</span><span class="s">Weiter so!</span></div>`;
-}
-async function play(el,startLvl,startXp,gain){
-  build(el,startLvl,startXp,gain);
-  const fill=el.querySelector('.fill'),xpn=el.querySelector('.xpn'),lv=el.querySelector('.lv'),lu=el.querySelector('.levelup');
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const set=(pct,ms)=>{fill.style.transition=ms&&!reduce?`width ${ms}ms ease-out`:'none';fill.style.width=pct+'%'};
-  set(startXp/need(startLvl)*100,0);
-  await sleep(700);
-  let lvl=startLvl,xp=startXp+gain;
-  if(xp>=need(lvl)){
-    set(100,500);xpn.textContent=`${need(lvl)} / ${need(lvl)} XP`;
-    await sleep(700);
-    lu.classList.remove('show');void lu.offsetWidth;lu.classList.add('show');
-    await sleep(1000);
-    xp-=need(lvl);lvl++;
-    lv.textContent=`Level ${lvl}`;set(0,0);xpn.textContent=`0 / ${need(lvl)} XP`;
-    await sleep(1100);
+  <div class="foot"><button class="cta ghost again" type="button">Retake</button><button class="cta done" type="button">Back to chat</button></div>
+  <div class="levelup" aria-live="polite"><span class="k">Level up</span><span class="n"></span><span class="s">Weiter so!</span></div>`;
+  const xpBox=app.querySelector('.xp'), sum=app.querySelector('.xp-sum');
+  sum.onclick=()=>{xpOpen=!xpOpen;xpBox.dataset.open=xpOpen;sum.setAttribute('aria-expanded',xpOpen)};
+  app.querySelector('.again').onclick=()=>{run++;idx=0;picked=null;answers=[];question()};
+  app.querySelector('.done').onclick=()=>{run++;attempts=0;idx=0;picked=null;answers=[];question()};
+  const fill=app.querySelector('.fill'),xpn=app.querySelector('.xpn'),lv=app.querySelector('.lv'),lu=app.querySelector('.levelup');
+  const set=(p,ms)=>{fill.style.transition=ms?`width ${ms}ms ease-out`:'none';fill.style.width=p+'%'};
+  // animate from the old totals; commit the new totals first so leaving mid-animation keeps them
+  const startLvl=level, startXp=xpNow;
+  let x=xpNow+gain; while(x>=need(level)){x-=need(level);level++} xpNow=x;
+  let cur=startLvl, curXp=startXp;
+  set(curXp/need(cur)*100,0); await sleep(600); if(myRun!==run)return;
+  let remaining=gain;
+  while(curXp+remaining>=need(cur)){
+    remaining-=need(cur)-curXp; set(100,500); xpn.textContent=`${need(cur)} / ${need(cur)} XP`; await sleep(700); if(myRun!==run)return;
+    cur++; lu.querySelector('.n').textContent=cur; lu.classList.remove('show'); void lu.offsetWidth; lu.classList.add('show');
+    await sleep(1000); if(myRun!==run)return;
+    lv.textContent=`Level ${cur}`; curXp=0; set(0,0); xpn.textContent=`0 / ${need(cur)} XP`; await sleep(1100); if(myRun!==run)return;
   }
-  set(xp/need(lvl)*100,500);xpn.textContent=`${xp} / ${need(lvl)} XP`;
+  curXp+=remaining; set(curXp/need(cur)*100,500); xpn.textContent=`${curXp} / ${need(cur)} XP`;
 }
-const p1=document.getElementById('p1'),p2=document.getElementById('p2');
-const run1=()=>play(p1,2,40,55), run2=()=>play(p2,2,100,55);
-[[p1,run1],[p2,run2]].forEach(([el,fn])=>{el.addEventListener('click',fn);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fn()}})});
-run1();run2();
+question();
 })();
 </script>
