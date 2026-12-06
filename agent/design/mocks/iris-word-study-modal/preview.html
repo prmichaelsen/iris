@@ -55,7 +55,7 @@ td:first-child{color:var(--dim);width:40%}
 .alert{display:flex;align-items:center;gap:.6rem;background:var(--accent);color:#fff;padding:.75rem 1rem;border-radius:.5rem;font-size:.95rem;font-family:system-ui,sans-serif;line-height:1.4}
 .alert svg{flex-shrink:0}
 .add{display:flex;align-items:center;justify-content:center;gap:8px;height:50px;border-radius:999px;border:1px solid var(--accent);font-size:17px;font-style:italic;width:100%;margin-top:auto;flex:none}
-.add.done{border-color:var(--ok);color:var(--ok);cursor:default}
+.add.done{border-color:var(--ok);color:var(--ok)}
 @media (prefers-reduced-motion:reduce){.view{animation:none}}
 </style>
 
@@ -107,6 +107,7 @@ function openView(key,tabName){
   const w=W[key];const names=Object.keys(w.tabs);let cur=tabName||names[0];
   const v=document.createElement('div');v.className='view';v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');v.setAttribute('aria-label',w.lemma);
   function render(alertShown){
+    const prevBody=v.querySelector('.vbody'); const keepScroll=prevBody?prevBody.scrollTop:0;
     const t=w.tabs[cur], on=study.has(key);
     v.innerHTML=`<div class="vtop"><span class="tt">${w.lemma}</span><button class="x" type="button" aria-label="Close">${X}</button></div>
     <div class="vbody"><div class="word"><h2>${w.lemma}</h2><span class="cefr">${w.cefr}</span></div><div class="gloss">${w.gloss}</div>
@@ -119,7 +120,8 @@ function openView(key,tabName){
     <button class="add ${on?'done':''}" type="button">${on?CHECK+' On your study list':PLUS+' Add to study list'}</button></div>`;
     v.querySelector('.x').addEventListener('click',()=>{cur=names[0];render(false);});
     v.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{cur=b.textContent;render(false);}));
-    v.querySelector('.add').addEventListener('click',()=>{if(add(key))render(true);});
+    v.querySelector('.add').addEventListener('click',()=>{if(study.has(key)){study.delete(key);render(false);}else{add(key);render(true);}});
+    v.querySelector('.vbody').scrollTop=keepScroll;
   }
   render(false);phone.appendChild(v);
 }
