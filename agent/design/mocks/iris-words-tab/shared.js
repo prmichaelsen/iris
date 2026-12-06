@@ -152,10 +152,11 @@ function openWord(w){
   }
   render();app.appendChild(L);
 }
-function startPractice(){
+function startPractice(opts={}){
   // Practice opens a choice of activities, each generated from the due words. In the app these are the
   // existing widgets (flashcards, generated quiz, fill-in-the-blank, gender pick) that Iris can also start by voice.
-  const q=practiceQueue();if(!q.length)return;
+  const q=(opts.words||practiceQueue()).slice(0,CAP);if(!q.length)return;
+  const setName=opts.title||'Due words';
   const app=document.querySelector('.app');
   const L=document.createElement('div');L.className='layer';L.setAttribute('role','dialog');L.setAttribute('aria-label','Practice');
   const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,r)=>p[0]-r[0]).map(x=>x[1]);
@@ -164,20 +165,21 @@ function startPractice(){
   const others=(w,n,key)=>shuffle(WORDS.filter(o=>o.id!==w.id&&key(o)!==key(w))).slice(0,n).map(key);
   const norm=s=>s.toLowerCase().replace(/[.,!?;:()’']/g,'').replace(/\s+/g,' ').trim();
   const nouns=q.filter(art);
-  const ACTS=[
+  const ACTS0=[
     {id:'flash',name:'Flashcards',desc:'See the German word, type what it means',icon:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>',words:q,
       make:w=>({w,label:'Flashcard',prompt:`<b lang="de">${esc(w.de)}</b>`,sub:'What does it mean?',type:true,check:a=>{const g=norm(w.gloss).replace(/^to /,'');return norm(a).replace(/^to /,'').length>1&&(g.split(/;|,/).map(x=>x.trim().replace(/^to /,'')).some(x=>x&&(norm(a).replace(/^to /,'')===x||x.includes(norm(a).replace(/^to /,''))&&norm(a).length>3)))},answer:w.gloss})},
-    {id:'quiz',name:'Quiz',desc:'Multiple choice: meanings and German words',icon:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>',words:q,
-      make:(w,i)=>i%2?{w,label:'German word',prompt:`How do you say <b>“${esc(w.gloss)}”</b>?`,opts:shuffle([w.de,...others(w,3,o=>o.de)]),answer:w.de,de:true}:{w,label:'Meaning',prompt:`What does <b lang="de">${esc(w.de)}</b> mean?`,opts:shuffle([w.gloss,...others(w,3,o=>o.gloss)]),answer:w.gloss}},
+    {id:'quiz',name:'Quiz',desc:'Mixed questions: meaning, German word, article',icon:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>',words:q,
+      make:(w,i)=>art(w)&&i%3===0?{w,label:'Article',prompt:`<b lang="de">___ ${esc(bare(w))}</b>`,sub:esc(w.gloss),opts:['der','die','das'],answer:art(w),row3:true,de:true}:i%2?{w,label:'German word',prompt:`How do you say <b>“${esc(w.gloss)}”</b>?`,opts:shuffle([w.de,...others(w,3,o=>o.de)]),answer:w.de,de:true}:{w,label:'Meaning',prompt:`What does <b lang="de">${esc(w.de)}</b> mean?`,opts:shuffle([w.gloss,...others(w,3,o=>o.gloss)]),answer:w.gloss}},
     {id:'blank',name:'Fill in the blank',desc:'Type the missing word in a sentence',icon:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h4M16 7h4M4 17h16"/><path d="M10 12h4"/></svg>',words:q.filter(w=>w.exde.toLowerCase().includes(bare(w).toLowerCase().slice(0,5))),
       make:w=>{const b=bare(w);const re=new RegExp(b.slice(0,Math.max(4,b.length-2))+'\\S*','i');const hit=(w.exde.match(re)||[b])[0];
         return {w,label:'Fill in the blank',prompt:`<span lang="de">${esc(w.exde.replace(hit,'_____'))}</span>`,sub:esc(w.exen),type:true,check:a=>norm(a)===norm(hit)||norm(a)===norm(b),answer:hit}}},
     {id:'gender',name:'der, die, das',desc:'Pick the article for each noun',icon:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="12" cy="12" r="3"/><circle cx="18" cy="12" r="3"/></svg>',words:nouns,
       make:w=>({w,label:'Article',prompt:`<b lang="de">___ ${esc(bare(w))}</b>`,sub:esc(w.gloss),opts:['der','die','das'],answer:art(w),row3:true,de:true})}
   ];
+  const ACTS=[ACTS0[1],ACTS0[0],ACTS0[2],ACTS0[3]];
   function chooser(){
     L.innerHTML=`<div class="lt"><span class="t">Practice</span><button class="ic" type="button" aria-label="Close">${I.x}</button></div>
-    <div class="wd"><div class="sub">${q.length} words due today. Pick how you want to practice them.</div>
+    <div class="wd"><div class="sub">${esc(setName)} \u00b7 ${q.length} word${q.length===1?'':'s'}. Pick how you want to practice them.</div>
     <div class="acts">${ACTS.map(a=>`<button class="act" type="button" data-a="${a.id}" ${a.words.length?'':'disabled'}><span class="ai">${a.icon}</span><span class="at"><b>${a.name}</b><span>${a.desc}</span></span><span class="an">${a.words.length}</span>${I.chev}</button>`).join('')}</div></div>`;
     L.querySelector('.ic').onclick=()=>{L.remove();changed()};
     L.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>run(ACTS.find(a=>a.id===b.dataset.a)));
@@ -185,7 +187,7 @@ function startPractice(){
   function run(act){
     const items=act.words.map((w,i)=>act.make(w,i));
     let i=0,picked=null;const results=[];
-    function grade(it,ans,good){const w=it.w;if(good){w.pct=Math.min(100,w.pct+15);if(w.pct>=80)w.state='mastered'}else w.pct=Math.max(0,w.pct-10);w.due=false;w.last=1;results.push({w,ok:good});picked=ans;step()}
+    function grade(it,ans,good){const w=it.w;if(w.state==='seen')w.state='learning';if(good){w.pct=Math.min(100,w.pct+15);if(w.pct>=80)w.state='mastered'}else w.pct=Math.max(0,w.pct-10);w.due=false;w.last=1;results.push({w,ok:good});picked=ans;step()}
     function step(){
       if(i>=items.length){
         const right=results.filter(r=>r.ok).length;
@@ -194,7 +196,7 @@ function startPractice(){
         <div class="list" style="margin:0 -16px">${results.map(r=>`<div class="wrow" style="cursor:default"><span style="color:${r.ok?'var(--ok)':'#d07a55'};display:flex">${r.ok?I.check:I.x}</span><span class="w"><span class="de" lang="de">${esc(r.w.de)}</span><span class="en">${esc(r.w.gloss)}</span><span class="meta">${r.ok?'next review in a few days':'back tomorrow'}</span></span><span class="right"><span class="pct">${r.w.pct}%</span><span class="mbar"><i style="width:${r.w.pct}%;background:${mcolor(r.w.pct)}"></i></span></span></div>`).join('')}</div></div>
         <div class="foot two"><button class="cta ghost again" type="button">Another activity</button><button class="cta done" type="button">Back to words</button></div>`;
         L.querySelector('.ic').onclick=L.querySelector('.done').onclick=()=>{L.remove();changed()};
-        L.querySelector('.again').onclick=()=>{L.remove();changed();startPractice()};
+        L.querySelector('.again').onclick=()=>{L.remove();changed();startPractice({words:q,title:setName})};
         return;
       }
       const it=items[i], done=picked!=null, last=results[results.length-1], ok=done&&last.ok;
@@ -215,7 +217,8 @@ function startPractice(){
     }
     step();
   }
-  chooser();app.appendChild(L);
+  if(opts.act){const a=ACTS.find(x=>x.id===opts.act);if(a&&a.words.length)run(a);else chooser()}else chooser();
+  app.appendChild(L);
 }
 
 function pushLayer(title,build){

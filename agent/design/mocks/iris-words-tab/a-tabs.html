@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-words-tab-mocks~14245520
 kind: design
-summary: Words tab mock A (four sub-tabs) for the Iris Progress page. Sub-tabs Practice, Study list, Seen and By level replace today's Weakest / Strongest / Due / Study list. Practice shows today's capped queue with a Start button and a sort; Study list shows chosen words with a bookmark toggle; Seen reframes every word met as progress with search and heard/said counts; By level drills from A1/A2/B1 coverage into themed chapters and their words. Every word opens Word details with Add to study list; Practice runs a short reveal-and-grade session. One of four layout variants (A tabs, B filters, C hub, D curriculum) sharing shared.js data. Also: words tab, vocabulary list, study list, words seen, practice queue, CEFR level browser, chapters, word mastery, progress page words
+summary: Words tab mock A (four sub-tabs) for the Iris Progress page. Sub-tabs Practice, Study list, Seen and By level replace today's Weakest / Strongest / Due / Study list. Practice starts a mixed quiz on today's capped due words (with Flashcards, Fill in the blank and der/die/das as alternatives) and offers Practice more for weakest words, study list, recent words or a chapter; Study list shows chosen words with a bookmark toggle; Seen reframes every word met as progress with search and heard/said counts; By level drills from A1/A2/B1 coverage into themed chapters and their words. Every word opens Word details with Add to study list; Practice runs a short reveal-and-grade session. One of four layout variants (A tabs, B filters, C hub, D curriculum) sharing shared.js data. Also: words tab, vocabulary list, study list, words seen, practice queue, CEFR level browser, chapters, word mastery, progress page words
 status: draft
 weight: 0.6
 tags: ["topic:iris", "iris", "mock", "words-tab", "vocabulary", "progress"]
@@ -13,6 +13,11 @@ seeded_questions: ["What does the Iris Words tab mock with four sub-tabs look li
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="shared.css">
 <style>
+.alts{display:flex;flex-direction:column;gap:8px;margin-top:2px}
+.altbtns{display:flex;flex-wrap:wrap;gap:6px}
+.altbtns button{height:36px;padding:0 12px;border:1px solid var(--line2);border-radius:999px;font-size:14px;color:var(--fg)}
+.altbtns button[disabled]{opacity:.45}
+.wrow[disabled]{opacity:.45;cursor:default}
 /* A: the four sub-tabs share the row so all four stay visible on a phone */
 .seg{gap:4px;padding-left:12px;padding-right:12px}
 .seg button{flex:1 0 auto;justify-content:center;padding:0 8px;font-size:14px}
@@ -32,12 +37,16 @@ function render(){
   const keepY=content.scrollTop; let h=seg();
   if(tab==='practice'){
     const qd=practiceQueue();
-    h+=`<div class="pad"><div class="card"><span class="label">Today</span><span class="big">${qd.length} words to practice</span><span class="sub">${dueTotal()>CAP?`${dueTotal()} are due; practice is capped at ${CAP} a day.`:'From your study list and words you’ve practiced.'}</span><button class="cta start" type="button" ${qd.length?'':'disabled'}>${I.play} Start practice</button></div></div>
-    <div class="toolbar"><span class="sub" style="flex:1">Learning</span><label class="sub" for="sp" style="position:absolute;left:-9999px">Sort</label><select id="sp" class="sort"><option value="due">Due first</option><option value="weakest">Weakest</option><option value="strongest">Strongest</option></select></div>
+    h+=`<div class="pad"><div class="card"><span class="label">Today</span><span class="big">${qd.length} words to practice</span><span class="sub">${dueTotal()>CAP?`${dueTotal()} are due; practice is capped at ${CAP} a day.`:'From your study list and words you’ve practiced.'}</span><button class="cta start" type="button" ${qd.length?'':'disabled'}>${I.play} Start quiz</button>
+      <div class="alts"><span class="sub">Or practice with</span><span class="altbtns"><button type="button" data-act="flash" ${qd.length?'':'disabled'}>Flashcards</button><button type="button" data-act="blank" ${qd.length?'':'disabled'}>Fill in the blank</button><button type="button" data-act="gender" ${qd.length?'':'disabled'}>der, die, das</button></span></div></div></div>
+    <div class="sectionh"><h2>Practice more</h2></div>
+    <div class="list">${MORE().map((m,i)=>`<button class="wrow" type="button" data-more="${i}" ${m.words&&!m.words.length?'disabled':''}><span class="w"><span class="de">${m.name}</span><span class="en">${m.desc}</span></span><span class="right">${m.words?`<span class="meta">${Math.min(m.words.length,CAP)} words</span>`:''}${I.chev}</span></button>`).join('')}</div>
+    <div class="sectionh"><h2>Learning</h2></div>
+    <div class="toolbar" style="padding-top:0"><span class="sub" style="flex:1">Sorted by</span><label class="sub" for="sp" style="position:absolute;left:-9999px">Sort</label><select id="sp" class="sort"><option value="due">Due first</option><option value="weakest">Weakest</option><option value="strongest">Strongest</option></select></div>
     <div class="list">${sortWords(WORDS.filter(w=>w.state!=='seen'||w.study),sortP).map(w=>wordRow(w)).join('')}</div>`;
   }else if(tab==='study'){
     const s=WORDS.filter(w=>w.study);
-    h+=s.length?`<div class="list">${s.map(w=>`<div style="display:flex;align-items:center">${wordRow(w).replace('class="wrow"','class="wrow" style="flex:1"')}<button class="bm" type="button" aria-pressed="true" aria-label="Remove ${esc(w.de)} from study list" data-bm="${w.id}">${I.bmOn}</button></div>`).join('')}</div>`
+    h+=s.length?`<div class="pad" style="padding-bottom:4px"><button class="cta ghost pstudy" type="button">${I.play} Practice study list</button></div><div class="list">${s.map(w=>`<div style="display:flex;align-items:center">${wordRow(w).replace('class="wrow"','class="wrow" style="flex:1"')}<button class="bm" type="button" aria-pressed="true" aria-label="Remove ${esc(w.de)} from study list" data-bm="${w.id}">${I.bmOn}</button></div>`).join('')}</div>`
       :`<p class="empty">Your study list is empty. Tap any word, then Add to study list.</p>`;
   }else if(tab==='seen'){
     const list=sortWords(WORDS.filter(w=>!q||w.de.toLowerCase().includes(q)||w.gloss.toLowerCase().includes(q)),sortS);
@@ -54,12 +63,24 @@ function render(){
   content.innerHTML=h; content.scrollTop=keepY;
   content.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;content.scrollTop=0;render()});
   bindRows(content);
-  const st=content.querySelector('.start'); if(st)st.onclick=startPractice;
+  const st=content.querySelector('.start'); if(st)st.onclick=()=>startPractice({act:'quiz'});
+  content.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>startPractice({act:b.dataset.act}));
+  content.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{const m=MORE()[+b.dataset.more];if(m.go)m.go();else startPractice({words:m.words,title:m.name})});
+  const ps=content.querySelector('.pstudy'); if(ps)ps.onclick=()=>startPractice({words:WORDS.filter(w=>w.study),title:'Study list'});
   const sp=content.querySelector('#sp'); if(sp){sp.value=sortP;sp.onchange=()=>{sortP=sp.value;render()}}
   const ss=content.querySelector('#ss'); if(ss){ss.value=sortS;ss.onchange=()=>{sortS=ss.value;render()}}
   const qi=content.querySelector('#q'); if(qi){qi.oninput=()=>{q=qi.value.toLowerCase();const pos=qi.selectionStart;render();const n=content.querySelector('#q');n.focus();n.setSelectionRange(pos,pos)}}
   content.querySelectorAll('[data-bm]').forEach(b=>b.onclick=()=>{toggleStudy(WORDS[+b.dataset.bm]);});
   content.querySelectorAll('.lvlcard').forEach(b=>b.onclick=()=>openLevel(b.dataset.l));
+}
+function MORE(){
+  const learning=WORDS.filter(w=>w.state!=='seen');
+  return [
+    {name:'Weakest words',desc:'Your lowest mastery, due or not',words:sortWords(learning,'weakest')},
+    {name:'Study list',desc:'Every word you chose to learn',words:WORDS.filter(w=>w.study)},
+    {name:'Recently seen',desc:'Words from your last few conversations',words:sortWords(WORDS,'recent')},
+    {name:'A chapter or level',desc:'Pick one in By level',go:()=>{tab='level';content.scrollTop=0;render()}}
+  ];
 }
 function openLevel(k){
   pushLayer(k,el=>{
@@ -73,8 +94,9 @@ function openLevel(k){
 function openChapter(k,c){
   pushLayer(c.name,el=>{
     const ws=WORDS.filter(w=>w.lvl===k&&w.ch===c.name);
-    el.innerHTML=`<div class="list">${ws.map(w=>wordRow(w,{right:'dot',meta:false})).join('')}</div><div class="more">${c.total-c.seen} more words in this chapter you haven’t seen yet</div>`;
+    el.innerHTML=`<div class="pad" style="padding-bottom:4px"><button class="cta ghost pch" type="button" ${ws.length?'':'disabled'}>${I.play} Practice this chapter</button></div><div class="list">${ws.map(w=>wordRow(w,{right:'dot',meta:false})).join('')}</div><div class="more">${c.total-c.seen} more words in this chapter you haven’t seen yet</div>`;
     bindRows(el);
+    const pc=el.querySelector('.pch'); if(pc)pc.onclick=()=>startPractice({words:ws,title:c.name});
   });
 }
 W.onChange(render); render();
