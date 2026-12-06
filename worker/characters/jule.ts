@@ -21,10 +21,9 @@ export const jule: Character = {
     'Technical Vocabulary & Workflow - Teaches stage German, event Denglisch, and workplace communication under real conditions',
   language_style: 'fast_colloquial',
 
-  // TODO: replace with final ElevenLabs voice_id after originator picks a candidate.
-  // See: agent/design/jule-voice-samples/ for 3 generated preview MP3s.
-  // Candidates: SlDyyknB4iwsUxTXJNqW, nwwmzFNjjeFZuzOF74MO, GZ4Drf4xrXoZUqMkEBj3
-  voice_id: 'PENDING',
+  // Saved permanently 2026-12-06. Originator picked candidate 3 as best so far.
+  // Additional candidates 4–6 generated for comparison; see agent/design/jule-voice-samples/.
+  voice_id: 'GZ4Drf4xrXoZUqMkEBj3',
   voice_characteristics: [
     'female',
     'fast',
