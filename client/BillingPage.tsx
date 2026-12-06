@@ -614,8 +614,8 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                       onClick={() => setSelectedPack(pack.id as PackId)}
                       style={{
                         height: 64, borderRadius: 10, cursor: 'pointer',
-                        border: checked ? '2px solid #b8613f' : '1px solid #3a3631',
-                        background: checked ? 'rgba(184,97,63,.16)' : 'transparent',
+                        border: checked ? '2px solid var(--accent)' : '1px solid #3a3631',
+                        background: checked ? 'rgba(199,93,58,.16)' : 'transparent',
                         color: '#f0ebe1',
                         fontFamily: "Georgia, 'Iowan Old Style', Palatino, serif",
                         display: 'flex', flexDirection: 'column',
@@ -643,7 +643,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                     minWidth: 0, boxSizing: 'border-box',
                     display: 'flex', alignItems: 'center', gap: 6,
                     height: 48, padding: '0 12px',
-                    border: selectedPack === 'custom' ? '2px solid #b8613f' : '1px solid #4a453e',
+                    border: selectedPack === 'custom' ? '2px solid var(--accent)' : '1px solid #4a453e',
                     borderRadius: 10, background: '#211f1c', cursor: 'text',
                   }}
                 >
@@ -678,7 +678,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                 disabled={buyLoading}
                 style={{
                   height: 56, border: 0, borderRadius: 999,
-                  background: buyLoading ? '#7a4a30' : '#b8613f',
+                  background: buyLoading ? '#7a4a30' : 'var(--accent)',
                   color: '#fbf6ee',
                   fontFamily: "Georgia, 'Iowan Old Style', Palatino, serif",
                   fontSize: 20, fontStyle: 'italic', cursor: buyLoading ? 'default' : 'pointer',
@@ -705,13 +705,13 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                 {usageBar && (
                   <>
                     <div style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', background: '#2a2722' }}>
-                      {usageBar.tts > 0 && <span style={{ width: `${usageBar.tts}%`, background: '#b8613f' }} />}
+                      {usageBar.tts > 0 && <span style={{ width: `${usageBar.tts}%`, background: 'var(--brand-mark)' }} />}
                       {usageBar.ai  > 0 && <span style={{ width: `${usageBar.ai}%`,  background: '#d9b26a' }} />}
                       {usageBar.stt > 0 && <span style={{ width: `${usageBar.stt}%`, background: '#7fb08a' }} />}
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 13, color: '#d7d0c5' }}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ width: 10, height: 10, borderRadius: 2, background: '#b8613f', flexShrink: 0 }} />
+                        <span style={{ width: 10, height: 10, borderRadius: 2, background: 'var(--brand-mark)', flexShrink: 0 }} />
                         Voice {billingHeader.month_usage.tts_credits.toLocaleString()}
                       </span>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

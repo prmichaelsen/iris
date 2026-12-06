@@ -354,7 +354,7 @@ function FailedBadgeChip({
                 background: 'none',
                 border: 'none',
                 padding: 0,
-                color: 'var(--accent, #b8613f)',
+                color: 'var(--accent)',
                 fontSize: '13px',
                 fontFamily: 'Georgia, serif',
                 textDecoration: 'underline',
@@ -484,8 +484,17 @@ export default function App({ user, signOut }: AppProps) {
   // Balance (credits) + letters unread count — fetched on mount for menu display
   const [balance, setBalance] = useState<number | null>(null)
   const [lettersUnread, setLettersUnread] = useState(0)
-  // Quest notices visible in chat
-  const [questNotice, setQuestNotice] = useState<{ type: 'failed' | 'completed'; text: string } | null>(null)
+
+  // Quest notices — stored in localStorage so they survive reload/reconnect.
+  // Each record names the history length at the time the notice fired, so it
+  // can be re-injected at the same position when history is replayed.
+  const QUEST_NOTICE_KEY = 'iris-quest-notices'
+  type QuestNoticeRecord = { afterHistoryLen: number; type: 'failed' | 'completed'; text: string }
+  const [questNoticesInline, setQuestNoticesInline] = useState<QuestNoticeRecord[]>(() => {
+    try { return JSON.parse(localStorage.getItem(QUEST_NOTICE_KEY) ?? '[]') as QuestNoticeRecord[] } catch { return [] }
+  })
+  // Ref so the WS event handler can read current history length without a stale closure.
+  const historyLenRef = useRef(0)
 
   // Timer state for Karl's time pressure
   const [timerEnabled, setTimerEnabled] = useState(false)
@@ -999,11 +1008,19 @@ export default function App({ user, signOut }: AppProps) {
           setMaxStrikes(msg.max_strikes)
         } else if (msg.type === 'quest_failed') {
           setTimerActive(false)
-          setQuestNotice({ type: 'failed', text: msg.reason ?? 'Quest failed.' })
-          setTimeout(() => setQuestNotice(null), 6000)
+          setQuestNoticesInline((prev) => {
+            const notice: QuestNoticeRecord = { afterHistoryLen: historyLenRef.current, type: 'failed', text: msg.reason ?? '' }
+            const updated = [...prev, notice]
+            localStorage.setItem(QUEST_NOTICE_KEY, JSON.stringify(updated))
+            return updated
+          })
         } else if (msg.type === 'quest_completion') {
-          setQuestNotice({ type: 'completed', text: msg.quest_name ?? 'Quest complete!' })
-          setTimeout(() => setQuestNotice(null), 6000)
+          setQuestNoticesInline((prev) => {
+            const notice: QuestNoticeRecord = { afterHistoryLen: historyLenRef.current, type: 'completed', text: msg.quest_name ?? '' }
+            const updated = [...prev, notice]
+            localStorage.setItem(QUEST_NOTICE_KEY, JSON.stringify(updated))
+            return updated
+          })
         } else if (msg.type === 'transcript_partial') {
           // Live-mode interim transcript. When T1, stop active playback so
           // the user's speech interrupts Iris. Control: let Iris finish —
@@ -1283,13 +1300,28 @@ export default function App({ user, signOut }: AppProps) {
   type DisplayItem =
     | { type: 'turn'; turn: Turn; key: string }
     | { type: 'partial'; text: string; segments?: TurnSegment[] }
+    | { type: 'quest-notice'; noticeType: 'failed' | 'completed'; text: string; key: string }
 
   const displayItems = useMemo<DisplayItem[]>(() => {
-    const items: DisplayItem[] = history.map((turn, i) => ({
-      type: 'turn',
-      turn,
-      key: `t:${i}`,
-    }))
+    // Index quest notices by afterHistoryLen so they can be injected after the
+    // correct turn. Multiple notices at the same position are ordered by insertion.
+    const noticesByAfter = new Map<number, Array<{ type: 'failed' | 'completed'; text: string }>>()
+    for (const n of questNoticesInline) {
+      const existing = noticesByAfter.get(n.afterHistoryLen) ?? []
+      existing.push({ type: n.type, text: n.text })
+      noticesByAfter.set(n.afterHistoryLen, existing)
+    }
+
+    const items: DisplayItem[] = []
+    history.forEach((turn, i) => {
+      items.push({ type: 'turn', turn, key: `t:${i}` })
+      // Inject any quest notices that fired after this turn.
+      const notices = noticesByAfter.get(i + 1) ?? []
+      notices.forEach((n, ni) => {
+        items.push({ type: 'quest-notice', noticeType: n.type, text: n.text, key: `qn:${i + 1}:${ni}` })
+      })
+    })
+
     if (partial) {
       // Pass a snapshot of partialSegmentsRef when it has badges so the
       // streaming partial item renders badge chips between text runs.
@@ -1309,7 +1341,7 @@ export default function App({ user, signOut }: AppProps) {
     return items
   // partialSegmentsVersion ensures the memo recalculates when a badge arrives
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [history, partial, partialSegmentsVersion])
+  }, [history, partial, partialSegmentsVersion, questNoticesInline])
 
   const reset = () => {
     setHistory([])
@@ -1319,6 +1351,8 @@ export default function App({ user, signOut }: AppProps) {
     setPartialSegmentsVersion(0)
     setTimerActive(false)
     setStrikes(0)
+    setQuestNoticesInline([])
+    localStorage.removeItem(QUEST_NOTICE_KEY)
     wsRef.current?.send(JSON.stringify({ type: 'reset' }))
   }
 
@@ -1335,6 +1369,8 @@ export default function App({ user, signOut }: AppProps) {
     partialRef.current = ''
     setPartial('')
     setPartialSegmentsVersion(0)
+    setQuestNoticesInline([])
+    localStorage.removeItem(QUEST_NOTICE_KEY)
     if (next === 'auto') {
       wsRef.current?.send(JSON.stringify({ type: 'language', code: 'auto' }))
     } else {
@@ -1364,6 +1400,9 @@ export default function App({ user, signOut }: AppProps) {
       })
       .catch(() => {/* silent */})
   }, [])
+
+  // Keep historyLenRef in sync so WS quest-notice handlers see current length.
+  useEffect(() => { historyLenRef.current = history.length }, [history])
 
   // Close the "..." menu when clicking outside it
   useEffect(() => {
@@ -1563,13 +1602,44 @@ export default function App({ user, signOut }: AppProps) {
             // scrollToIndex('LAST', 'end') lands at the absolute scroll end and
             // cannot snap the user back up.
           }}
-          computeItemKey={(_index, item) => (item.type === 'turn' ? item.key : '__partial__')}
+          computeItemKey={(_index, item) =>
+            item.type === 'turn' ? item.key
+            : item.type === 'quest-notice' ? item.key
+            : '__partial__'
+          }
           itemContent={(_index, item) => {
             // Extra paddingBottom on the last item replaces the removed Footer and
             // ensures there is breathing room below the last turn without creating
             // a gap between the scrollToIndex target and the absolute scroll end.
             const isLast = _index === displayItems.length - 1
             const pb = isLast ? '1.5rem' : '0.75rem'
+            if (item.type === 'quest-notice') {
+              return (
+                <div style={{ paddingBottom: pb }}>
+                  <div
+                    className={`quest-notice-inline${item.noticeType === 'completed' ? ' quest-notice-inline-complete' : ''}`}
+                    role="status"
+                    aria-live="polite"
+                  >
+                    {item.noticeType === 'completed' ? (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                        <path d="M22 4L12 14.01l-3-3"/>
+                      </svg>
+                    ) : (
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M12 8v4M12 16h.01"/>
+                      </svg>
+                    )}
+                    <span>
+                      {item.noticeType === 'completed' ? 'Quest complete' : 'Quest failed'}
+                      {item.text ? ` — ${item.text}` : ''}
+                    </span>
+                  </div>
+                </div>
+              )
+            }
             if (item.type === 'partial') {
               return (
                 <div style={{ paddingBottom: pb }}>
@@ -2198,27 +2268,6 @@ export default function App({ user, signOut }: AppProps) {
         </div>
       )}
 
-      {/* Quest notice — appears above input bar when quest fails or completes */}
-      {questNotice && (
-        <div className={`quest-notice quest-notice-${questNotice.type}`} role="alert">
-          {questNotice.type === 'failed' ? (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 8v4M12 16h.01" />
-            </svg>
-          ) : (
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-              <path d="M22 4L12 14.01l-3-3" />
-            </svg>
-          )}
-          <span>
-            {questNotice.type === 'failed' ? 'Quest failed' : 'Quest complete'}{questNotice.text ? ` — ${questNotice.text}` : ''}
-          </span>
-        </div>
-      )}
 
       {billingOpen && (
         <BillingPage onClose={() => setBillingOpen(false)} />

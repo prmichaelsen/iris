@@ -239,7 +239,7 @@ function HomeChatPreview() {
 function IrisLogo({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#b8613f"/>
+      <rect width="64" height="64" rx="14" fill="var(--brand-mark)"/>
       <path d="M27 15 H45 L44 19 H39 L32 45 H37 L36 49 H18 L19 45 H24 L31 19 H26 Z" fill="#f0ebe1"/>
     </svg>
   )

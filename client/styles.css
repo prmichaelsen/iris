@@ -3,7 +3,13 @@
   --bg: #fafaf7;
   --fg: #1a1a1a;
   --muted: #666;
+  /* Brand semantic tokens — see client/theme-tokens.ts for the role table.
+     --accent     #c75d3a  primary actions, selection, focus, progress
+     --accent-alt #b94a3a  errors, wrong answers, pressed mic, quest failed
+     --brand-mark #b8613f  logo/app icon only; billing usage bar data color */
   --accent: #c75d3a;
+  --accent-alt: #b94a3a;
+  --brand-mark: #b8613f;
   --user-bg: #efebe3;
   --assistant-bg: #f7f3ea;
   --border: #e5e0d4;
@@ -411,7 +417,7 @@ header.app-header {
 }
 
 .error {
-  background: #b94a3a;
+  background: var(--accent-alt);
   color: white;
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
@@ -2694,41 +2700,22 @@ footer {
   font-family: system-ui, sans-serif;
 }
 
-/* ---- Quest notice ---- */
+/* ---- Quest notice inline (in-chat full-width alert, mock B) ---- */
 
-.quest-notice {
-  position: fixed;
-  bottom: 96px;
-  left: 50%;
-  transform: translateX(-50%);
+.quest-notice-inline {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.6rem 1rem;
-  border-radius: 2rem;
+  gap: 0.6rem;
+  background: var(--accent-alt);
+  color: white;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
   font-size: 0.9rem;
   font-family: system-ui, sans-serif;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.2);
-  z-index: 300;
-  max-width: calc(100vw - 2rem);
-  animation: quest-notice-in 0.2s ease;
 }
 
-@keyframes quest-notice-in {
-  from { opacity: 0; transform: translateX(-50%) translateY(8px); }
-  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
-}
-
-.quest-notice-failed {
-  background: #3a1c1c;
-  color: #f0ebe1;
-  border: 1px solid #7a3030;
-}
-
-.quest-notice-completed {
-  background: #1a3a2a;
-  color: #f0ebe1;
-  border: 1px solid #2d6a4a;
+.quest-notice-inline-complete {
+  background: var(--accent);
 }
 
 /* ---- Progress page overlay ---- */
@@ -4960,8 +4947,8 @@ footer {
 }
 
 .billing-filter-chip-on {
-  border-color: #b8613f;
-  background: rgba(184, 97, 63, 0.18);
+  border-color: var(--accent);
+  background: rgba(199, 93, 58, 0.18);
 }
 
 .billing-filter-count {

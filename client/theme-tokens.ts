@@ -51,6 +51,15 @@ export interface ThemeToken {
 export const THEME_TOKENS: ThemeToken[] = [
   // ---------------------------------------------------------------------
   // BRAND
+  //
+  // Role table (CSS shorthand tokens in styles.css :root):
+  //   --accent      #c75d3a  primary actions, selection, focus, progress
+  //                          (talk button, Buy button, selected borders,
+  //                           InlineSpinner arc, billing filter chip border)
+  //   --accent-alt  #b94a3a  errors, wrong answers, pressed mic, quest failed
+  //                          (.error banner, widget-incorrect mark)
+  //   --brand-mark  #b8613f  logo/app icon ONLY (IrisLogo rect in HomePage);
+  //                          billing usage bar data color (TTS segment)
   // ---------------------------------------------------------------------
   {
     key: '--color-brand-accent',
@@ -58,7 +67,7 @@ export const THEME_TOKENS: ThemeToken[] = [
     label: 'Accent',
     group: 'brand',
     default: { dark: '#c75d3a', light: '#c75d3a' },
-    usedFor: 'Iris signature — mic ring, focus outlines, lang-picker border',
+    usedFor: 'Iris signature — primary actions (talk button, Buy button), selection borders, InlineSpinner arc, billing filter chip, focus outlines. CSS alias: --accent.',
   },
   {
     key: '--color-brand-accent-alt',
@@ -66,7 +75,15 @@ export const THEME_TOKENS: ThemeToken[] = [
     label: 'Accent Alternate',
     group: 'brand',
     default: { dark: '#b94a3a', light: '#b94a3a' },
-    usedFor: 'Mic pressed state, error surfaces, widget-incorrect mark',
+    usedFor: 'Errors, wrong answers, pressed mic, quest failed. .error banner background, quest-notice-inline failed. CSS alias: --accent-alt.',
+  },
+  {
+    key: '--color-brand-mark',
+    shortKey: 'brand-mark',
+    label: 'Brand Mark',
+    group: 'brand',
+    default: { dark: '#b8613f', light: '#b8613f' },
+    usedFor: 'Logo/app icon only (IrisLogo rect in HomePage.tsx). Also used as a data color for the TTS (Voice) segment in the billing usage bar. CSS alias: --brand-mark.',
   },
 
   // ---------------------------------------------------------------------
@@ -435,6 +452,8 @@ export const LEGACY_ALIASES: Record<string, string> = {
   '--fg': '--color-text-primary',
   '--muted': '--color-text-muted',
   '--accent': '--color-brand-accent',
+  '--accent-alt': '--color-brand-accent-alt',
+  '--brand-mark': '--color-brand-mark',
   '--user-bg': '--color-bg-user-bubble',
   '--assistant-bg': '--color-bg-assistant-bubble',
   '--border': '--color-border-default',
