@@ -47,7 +47,7 @@ function render(){
   if(mode==='words'){
     const chips=[['all','All',null],['practice','Due',dueTotal()],['study','Study list',WORDS.filter(w=>w.study).length],['seen','Seen only',WORDS.filter(w=>w.state==='seen'&&!w.study).length]];
     const list=sortWords(WORDS.filter(w=>inFilter(w)&&(!q||w.de.toLowerCase().includes(q)||w.gloss.toLowerCase().includes(q))),sort);
-    h+=`<div class="toolbar" style="padding-top:12px"><label class="search">${I.search}<input id="q" type="search" placeholder="Search 1,493 words" value="${esc(q)}" aria-label="Search words"></label><select id="so" class="sort" aria-label="Sort"><option value="recent">Recent</option><option value="weakest">Weakest</option><option value="strongest">Strongest</option><option value="heard">Most heard</option><option value="az">A–Z</option></select></div>
+    h+=`<div class="toolbar" style="padding-top:12px"><label class="search">${I.search}<input id="q" type="search" placeholder="Search 1,493 words" value="${esc(q)}" aria-label="Search words"></label><select id="so" class="sort" aria-label="Sort"><option value="recent">Recent</option><option value="weakest">Weakest</option><option value="strongest">Strongest</option><option value="heard">Most seen</option><option value="az">A–Z</option></select></div>
     <div class="seg" role="group" aria-label="Filter" style="padding-top:2px">${chips.map(([id,l,n])=>`<button type="button" aria-pressed="${filter===id}" data-f="${id}">${l}${n!=null?` <span class="n">${n}</span>`:''}</button>`).join('')}</div>
     <div class="list">${list.map(w=>wordRow(w)).join('')||'<p class="empty">No words here yet.</p>'}</div>`;
   }else{

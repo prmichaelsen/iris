@@ -128,7 +128,7 @@ function wordRow(w,opts={}){
   let r='';
   if(right==='mastery'&&w.state!=='seen')r=`<span class="pct">${w.pct}%</span><span class="mbar"><i style="width:${w.pct}%;background:${mcolor(w.pct)}"></i></span>`;
   else if(right==='mastery')r=`<span class="meta">seen</span>`;
-  else if(right==='heard')r=`<span class="meta">heard ${w.heard}× · said ${w.said}×</span>`;
+  else if(right==='heard')r=`<span class="meta">seen ${w.heard}× · used ${w.said}×</span>`;
   else if(right==='dot')r=`<span class="dot st-${w.state}" title="${stateLabel[w.state]}"></span>`;
   const meta=opts.meta===false?'':`<span class="meta">${w.lvl} · ${esc(w.ch)}${w.due&&(w.state!=='seen'||w.study)?' · due today':''}</span>`;
   return `<button class="wrow" type="button" data-id="${w.id}"><span class="w"><span class="de" lang="de">${esc(w.de)}</span><span class="en">${esc(w.gloss)}</span>${meta}</span><span class="right">${r}${I.chev}</span></button>`;
@@ -142,7 +142,7 @@ function openWord(w){
     const on=w.study;
     L.innerHTML=`<div class="lt"><span class="t">Word details</span><button class="ic" type="button" aria-label="Close">${I.x}</button></div>
     <div class="wd"><h2 lang="de">${esc(w.de)} ${w.lvl!=='—'?`<span class="lvl">${w.lvl}</span>`:''}</h2><div class="gl">${esc(w.gloss)}</div>
-    <div class="stats"><div class="stat"><b>${w.heard}×</b><span>heard from Iris</span></div><div class="stat"><b>${w.said}×</b><span>said by you</span></div><div class="stat"><b>${w.state==='seen'?'—':w.pct+'%'}</b><span>${stateLabel[w.state]}</span></div></div>
+    <div class="stats"><div class="stat"><b>${w.heard}×</b><span>times seen</span></div><div class="stat"><b>${w.said}×</b><span>times you used it</span></div><div class="stat"><b>${w.state==='seen'?'—':w.pct+'%'}</b><span>${stateLabel[w.state]}</span></div></div>
     <div class="sub">${esc(w.ch)} · last seen ${ago(w.last)}${w.due&&(w.state!=='seen'||w.study)?' · due today':''}</div>
     <div class="ex"><i lang="de">${esc(w.exde)}</i><span>${esc(w.exen)}</span></div>
     ${alert&&on?`<div class="alert" role="status">${I.circleCheck}<span>Added "${esc(w.de)}" to your study list. Iris will work it into your conversations.</span></div>`:''}</div>
