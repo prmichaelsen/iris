@@ -1781,6 +1781,14 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
   // rows exist before any tool call that FKs to user_progress.
   await ensureUserProgress(env.DB, userId)
 
+  // Idempotent welcome-credits retry: grantWelcomeCredits uses
+  // INSERT OR IGNORE, so calling on every connect is safe. Guards
+  // against the race where the signup-time call failed silently and
+  // the user ended up with 0 credits and no way to get the grant again.
+  grantWelcomeCredits(env.DB, userId).catch((err) =>
+    console.warn('[iris billing] welcome-credits retry failed:', err),
+  )
+
   const pair = new WebSocketPair()
   const client = pair[0]
   const server = pair[1]

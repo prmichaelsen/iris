@@ -51,7 +51,7 @@ export default function TermsPage() {
             You register with an email address and password. You are
             responsible for keeping your credentials confidential and for all
             activity that occurs under your account. Tell us immediately at{' '}
-            <a href="mailto:hello@askiris.site">hello@askiris.site</a> if you
+            <a href="mailto:support@askiris.site">support@askiris.site</a> if you
             believe your account has been compromised.
           </p>
           <p>
@@ -89,9 +89,10 @@ export default function TermsPage() {
             transferable.
           </p>
           <p>
-            <strong>Credit spend order:</strong> Promotional and welcome credits
-            are spent first (FIFO). Purchased credits are spent after promotional
-            credits are exhausted.
+            <strong>Which credits are used first:</strong> We use your free
+            credits (the welcome grant and any promotional credits) before
+            credits you bought. Credits you bought are used in the order you
+            bought them, oldest first.
           </p>
           <p>
             <strong>Credit expiry and refunds:</strong> Credits do not expire.
@@ -101,7 +102,7 @@ export default function TermsPage() {
             be refunded (e.g., the card is closed), we will work with you to
             arrange an alternative refund method. To request a refund of eligible
             unused credits, email{' '}
-            <a href="mailto:hello@askiris.site">hello@askiris.site</a>.
+            <a href="mailto:support@askiris.site">support@askiris.site</a>.
           </p>
           <p>
             Prices are displayed in US dollars and may change with reasonable
@@ -149,11 +150,10 @@ export default function TermsPage() {
           </p>
           <ul>
             <li>
-              <strong>ElevenLabs</strong> — speech-to-text and
-              text-to-speech. Your voice audio is transmitted to ElevenLabs for
-              processing. ElevenLabs may use API data to improve their models
-              by default; account holders can opt out in ElevenLabs account
-              settings (Terms and Privacy → Data use).
+              <strong>ElevenLabs</strong> (speech-to-text and
+              text-to-speech). Your voice audio is sent to ElevenLabs to turn
+              speech into text and text into speech. We have opted out of
+              ElevenLabs using our data to train or improve its models.
             </li>
             <li>
               <strong>Anthropic</strong> — AI language model (Claude).
@@ -165,13 +165,14 @@ export default function TermsPage() {
               Stripe's own privacy policy and terms.
             </li>
             <li>
-              <strong>Cloudflare</strong> — hosting, CDN, and DNS. All
-              traffic passes through Cloudflare's infrastructure.
+              <strong>Cloudflare</strong> — hosting and network
+              infrastructure. All traffic passes through Cloudflare's
+              servers.
             </li>
             <li>
-              <strong>Mandrill (Mailchimp)</strong> — transactional email.
-              Your email address is transmitted to Mandrill to send
-              account-related messages.
+              <strong>Mandrill (Mailchimp)</strong> — email delivery.
+              Your email address is shared with Mandrill to send
+              account-related messages such as password resets.
             </li>
           </ul>
         </section>
@@ -204,7 +205,7 @@ export default function TermsPage() {
           <p>
             You may stop using Iris at any time. To request deletion of your
             account and associated data, email{' '}
-            <a href="mailto:hello@askiris.site">hello@askiris.site</a>. We
+            <a href="mailto:support@askiris.site">support@askiris.site</a>. We
             will process deletion requests within 30 days. Note that some data
             may be retained for legal or fraud-prevention purposes as permitted
             by law.
@@ -242,7 +243,7 @@ export default function TermsPage() {
           <h2>14. Contact</h2>
           <p>
             Questions about these terms:{' '}
-            <a href="mailto:hello@askiris.site">hello@askiris.site</a>
+            <a href="mailto:support@askiris.site">support@askiris.site</a>
           </p>
         </section>
 

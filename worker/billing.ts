@@ -297,37 +297,46 @@ export async function debitTurn(
   return credits
 }
 
-/** Reduce remaining_credits across purchased lots FIFO (oldest first). */
+/**
+ * Reduce remaining_credits across purchased lots FIFO (oldest first).
+ *
+ * Credit spend order: free (welcome + promo) credits are consumed first.
+ * Purchased lots are only drawn down after the free balance is exhausted.
+ *
+ * How it works:
+ *   total_debits (including this turn) are already in the ledger when this
+ *   runs. We compute remaining_free = MAX(0, free_grants - prior_debits)
+ *   where prior_debits = total_debits - creditsToDebit. Any amount of this
+ *   turn that exceeds remaining_free is drawn from purchased lots FIFO.
+ */
 async function reduceLotBalance(
   db: D1Database,
   userId: string,
   creditsToDebit: number,
 ): Promise<void> {
-  // First consume non-refundable balance (welcome + promo grants)
-  const nonRefundRow = await db
+  // Single query: free grants and total debits (including this turn)
+  const row = await db
     .prepare(
-      `SELECT SUM(CASE WHEN source IN ('welcome','promo') THEN credits ELSE 0 END) AS nr_total
+      `SELECT
+         SUM(CASE WHEN source IN ('welcome','promo') THEN credits ELSE 0 END) AS free_grants,
+         ABS(SUM(CASE WHEN credits < 0 THEN credits ELSE 0 END)) AS total_debits
        FROM credit_ledger WHERE user_id = ?`,
     )
     .bind(userId)
-    .first<{ nr_total: number | null }>()
-  const nonRefundableTotal = nonRefundRow?.nr_total ?? 0
+    .first<{ free_grants: number | null; total_debits: number | null }>()
 
-  const lotRow = await db
-    .prepare('SELECT SUM(remaining_credits) AS lot_total FROM credit_lots WHERE user_id = ? AND refunded_at IS NULL')
-    .bind(userId)
-    .first<{ lot_total: number | null }>()
-  const lotTotal = lotRow?.lot_total ?? 0
+  const freeGrants   = row?.free_grants  ?? 0
+  const totalDebits  = row?.total_debits ?? 0
 
-  // Approximate how much to draw from lots
-  const totalBalance = nonRefundableTotal + lotTotal
-  if (totalBalance <= 0) return
+  // Debits before this turn. Remaining free = what wasn't yet spent.
+  const priorDebits   = totalDebits - creditsToDebit
+  const remainingFree = Math.max(0, freeGrants - priorDebits)
 
-  const lotFraction = lotTotal / totalBalance
-  let lotDebit = Math.round(creditsToDebit * lotFraction)
+  // Only the portion of this turn that exceeds free credits touches lots.
+  let lotDebit = Math.max(0, creditsToDebit - remainingFree)
   if (lotDebit <= 0) return
 
-  // Reduce across lots FIFO
+  // Reduce across lots FIFO (oldest purchase first)
   const lots = await db
     .prepare(
       `SELECT id, remaining_credits FROM credit_lots

@@ -32,8 +32,10 @@ export default function PrivacyPage() {
 
           <h3>Account data</h3>
           <p>
-            When you create an account: your email address and a salted hash
-            of your password. We never store your password in readable form.
+            When you create an account, we store your email address and a
+            scrambled version of your password that cannot be turned back into
+            the original. We never store your password itself, and we cannot
+            see it.
           </p>
 
           <h3>Conversation data</h3>
@@ -115,7 +117,7 @@ export default function PrivacyPage() {
                 <td>ElevenLabs</td>
                 <td>Voice audio (STT), response text (TTS)</td>
                 <td><a href="https://elevenlabs.io/privacy" target="_blank" rel="noopener">elevenlabs.io/privacy</a></td>
-                <td>Trains on API audio by default (verified against <a href="https://elevenlabs.io/privacy" target="_blank" rel="noopener">elevenlabs.io/privacy</a> and <a href="https://elevenlabs.io/docs/help-center/legal/is-my-data-used-to-improve-eleven-labs-ai-models" target="_blank" rel="noopener">ElevenLabs data-use help page</a>, 2026-12-03). Account holders can opt out in ElevenLabs account settings (profile → Terms and Privacy → Data use → "Improve the models for everyone"). The opt-out is forward-looking only.</td>
+                <td>We have opted out of ElevenLabs using our data to train or improve its models.</td>
               </tr>
               <tr>
                 <td>Anthropic</td>
@@ -139,7 +141,7 @@ export default function PrivacyPage() {
                 <td>Mandrill (Mailchimp)</td>
                 <td>Email address, transactional email content</td>
                 <td><a href="https://mailchimp.com/legal/privacy/" target="_blank" rel="noopener">mailchimp.com/legal/privacy</a></td>
-                <td>DPA auto-incorporated. Used for transactional email only.</td>
+                <td>Used for transactional email only (password resets, receipts, security notices).</td>
               </tr>
             </tbody>
           </table>
@@ -152,7 +154,7 @@ export default function PrivacyPage() {
             progress, and billing records for as long as your account is
             active. We do not currently have an in-app account deletion
             feature. To request deletion of your data, email us at{' '}
-            <a href="mailto:hello@askiris.site">hello@askiris.site</a>; we
+            <a href="mailto:support@askiris.site">support@askiris.site</a>; we
             will process requests within 30 days.
           </p>
           <p>
@@ -172,7 +174,7 @@ export default function PrivacyPage() {
             Depending on where you live, you may have rights to access, correct,
             or delete the personal data we hold about you, or to object to
             certain uses. To exercise these rights, email{' '}
-            <a href="mailto:hello@askiris.site">hello@askiris.site</a>. We
+            <a href="mailto:support@askiris.site">support@askiris.site</a>. We
             will respond within 30 days.
           </p>
           <p>
@@ -206,7 +208,7 @@ export default function PrivacyPage() {
             Iris is not directed at children under 18. We do not knowingly
             collect data from minors. If you believe a minor has created an
             account, contact us at{' '}
-            <a href="mailto:hello@askiris.site">hello@askiris.site</a> and we
+            <a href="mailto:support@askiris.site">support@askiris.site</a> and we
             will delete the account.
           </p>
         </section>
@@ -225,7 +227,7 @@ export default function PrivacyPage() {
           <h2>10. Contact</h2>
           <p>
             Questions, data requests, or concerns:{' '}
-            <a href="mailto:hello@askiris.site">hello@askiris.site</a>
+            <a href="mailto:support@askiris.site">support@askiris.site</a>
           </p>
         </section>
 
