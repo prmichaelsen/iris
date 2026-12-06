@@ -19,8 +19,13 @@ seeded_questions: ["What does the Iris Words tab mock with four sub-tabs look li
 .altbtns button[disabled]{opacity:.45}
 .wrow[disabled]{opacity:.45;cursor:default}
 /* A: the four sub-tabs share the row so all four stay visible on a phone */
-.seg{gap:3px;padding-left:10px;padding-right:10px}
-.seg button{flex:1 0 auto;justify-content:center;padding:0 5px;font-size:14px}
+.segwrap{position:relative}
+.seg{gap:4px;padding-left:12px;padding-right:12px}
+.seg button{flex:1 0 auto;justify-content:center;padding:0 8px;font-size:14px}
+.sf{position:absolute;top:12px;bottom:4px;width:48px;display:flex;align-items:center;color:var(--accent);z-index:1}
+.sf[hidden]{display:none}
+.sf.r{right:0;justify-content:flex-end;padding-right:6px;background:linear-gradient(to right,rgba(27,26,24,0),var(--bg) 60%)}
+.sf.l{left:0;justify-content:flex-start;padding-left:6px;background:linear-gradient(to left,rgba(27,26,24,0),var(--bg) 60%)}
 </style>
 <div class="app" id="app"></div>
 <script src="shared.js"></script>
@@ -31,7 +36,9 @@ const content=chrome(document.getElementById('app'));
 let tab='practice', sortP='due', sortS='recent', q='';
 function seg(){
   const tabs=[['practice','Practice',dueTotal()],['learning','Learning',null],['study','Study list',null],['seen','Seen',null],['level','By level',null]];
-  return `<div class="seg" role="tablist">${tabs.map(([id,l,n])=>`<button type="button" role="tab" aria-pressed="${tab===id}" data-t="${id}">${l}${n!=null?` <span class="n">${n}</span>`:''}</button>`).join('')}</div>`;
+  const L='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
+  const R='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+  return `<div class="segwrap"><div class="seg" role="tablist">${tabs.map(([id,l,n])=>`<button type="button" role="tab" aria-pressed="${tab===id}" data-t="${id}">${l}${n!=null?` <span class="n">${n}</span>`:''}</button>`).join('')}</div><button class="sf l" type="button" aria-label="Scroll tabs left" hidden>${L}</button><button class="sf r" type="button" aria-label="Scroll tabs right" hidden>${R}</button></div>`;
 }
 function render(){
   const keepY=content.scrollTop; let h=seg();
@@ -62,7 +69,9 @@ function render(){
       <span class="sub">${seen} of ${L.total.toLocaleString('en-US')} seen · ${m} mastered · ${L.chapters.length} chapters</span></button>`}).join('')}
       <div class="legend"><span><i class="dot st-mastered"></i>Mastered</span><span><i class="dot st-seen"></i>Seen</span><span><i class="dot st-new"></i>Not yet seen</span></div></div>`;
   }
+  const prevSeg=content.querySelector('.seg'); const segX=prevSeg?prevSeg.scrollLeft:0;
   content.innerHTML=h; content.scrollTop=keepY;
+  setupSeg(segX);
   content.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;content.scrollTop=0;render()});
   bindRows(content);
   const st=content.querySelector('.start'); if(st)st.onclick=()=>startPractice({act:'quiz'});
@@ -74,6 +83,20 @@ function render(){
   const qi=content.querySelector('#q'); if(qi){qi.oninput=()=>{q=qi.value.toLowerCase();const pos=qi.selectionStart;render();const n=content.querySelector('#q');n.focus();n.setSelectionRange(pos,pos)}}
   content.querySelectorAll('[data-bm]').forEach(b=>b.onclick=()=>{toggleStudy(WORDS[+b.dataset.bm]);});
   content.querySelectorAll('.lvlcard').forEach(b=>b.onclick=()=>openLevel(b.dataset.l));
+}
+// Pill row: scrolls sideways when it doesn't fit; a background-colored fade with an
+// orange caret marks each side that has more pills, and tapping the caret scrolls.
+function setupSeg(x){
+  const seg=content.querySelector('.seg'), l=content.querySelector('.sf.l'), r=content.querySelector('.sf.r');
+  if(!seg)return;
+  seg.scrollLeft=x;
+  const upd=()=>{const max=seg.scrollWidth-seg.clientWidth;l.hidden=seg.scrollLeft<=2;r.hidden=seg.scrollLeft>=max-2};
+  seg.addEventListener('scroll',upd,{passive:true});
+  l.onclick=()=>seg.scrollBy({left:-140,behavior:'smooth'});
+  r.onclick=()=>seg.scrollBy({left:140,behavior:'smooth'});
+  const act=seg.querySelector('[aria-pressed="true"]');
+  if(act&&x===0){const a=act.getBoundingClientRect(),b=seg.getBoundingClientRect();if(a.right>b.right-36)seg.scrollLeft+=a.right-b.right+44}
+  upd();
 }
 function MORE(){
   const learning=WORDS.filter(w=>w.state!=='seen');
