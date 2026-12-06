@@ -35,6 +35,7 @@ import {
 import { updateSessionCharacterState } from './session-state'
 import { buildSystemPrompt as injectorsBuildSystemPrompt } from './prompt-injectors'
 import { lookupWord } from './word-lookup'
+import { getWordForms } from './word-forms'
 import { openRealtimeSTT, type RealtimeSTTHandle } from './realtime-stt'
 import { openStreamingTTS, type StreamingTTSHandle } from './streaming-tts'
 import {
@@ -246,6 +247,20 @@ export default {
 
     if (url.pathname === '/api/word' && request.method === 'GET') {
       return handleWordLookup(request, env)
+    }
+
+    if (url.pathname === '/api/word-forms' && request.method === 'GET') {
+      return handleWordForms(request, env)
+    }
+
+    if (url.pathname === '/api/study-list' && request.method === 'GET') {
+      return handleStudyListGet(request, env)
+    }
+    if (url.pathname === '/api/study-list' && request.method === 'POST') {
+      return handleStudyListAdd(request, env)
+    }
+    if (url.pathname === '/api/study-list' && request.method === 'DELETE') {
+      return handleStudyListRemove(request, env)
     }
 
     if (url.pathname === '/api/translate-swap/word-map' && request.method === 'GET') {
@@ -782,6 +797,94 @@ async function handleWordLookup(request: Request, env: Env): Promise<Response> {
 
   const result = await lookupWord(env.DB, env.ANTHROPIC_API_KEY, q, lang)
   return Response.json(result)
+}
+
+async function handleWordForms(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  const url = new URL(request.url)
+  const q = url.searchParams.get('q')
+  const lang = url.searchParams.get('lang') || 'de'
+  if (!q) return jsonError('missing q', 400)
+
+  const forms = await getWordForms(env.DB, env.ANTHROPIC_API_KEY, q, lang)
+  return Response.json(forms ?? null)
+}
+
+/** GET /api/study-list — returns [{lemma, gloss}] for the authenticated user. */
+async function handleStudyListGet(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  const { results } = await env.DB
+    .prepare(
+      `SELECT lemma, gloss FROM user_study_list WHERE user_id = ? ORDER BY added_at DESC`,
+    )
+    .bind(session.userId)
+    .all<{ lemma: string; gloss: string | null }>()
+
+  return Response.json({ success: true, words: results ?? [] })
+}
+
+/** POST /api/study-list — body { lemma, gloss } */
+async function handleStudyListAdd(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  let body: { lemma?: string; gloss?: string }
+  try { body = await request.json() as { lemma?: string; gloss?: string } } catch { return jsonError('invalid JSON', 400) }
+
+  const { lemma, gloss } = body
+  if (!lemma) return jsonError('lemma required', 400)
+  if (!gloss) return jsonError('gloss required', 400)
+
+  const normalized = lemma.trim().toLowerCase().replace(/[.,!?;:"'()\[\]]/g, '')
+  if (!normalized) return jsonError('lemma empty after normalization', 400)
+
+  const now = Math.floor(Date.now() / 1000)
+  const INSERT_PRIORITY = 0.65
+
+  await env.DB
+    .prepare(
+      `INSERT INTO user_study_list
+        (user_id, lemma, gloss, notes, base_priority, last_touched_at, added_at,
+         uses_by_iris, uses_by_user, clarifications_requested)
+       VALUES (?, ?, ?, NULL, ?, ?, ?, 0, 0, 0)
+       ON CONFLICT (user_id, lemma) DO UPDATE SET
+         gloss = excluded.gloss,
+         base_priority = MAX(user_study_list.base_priority, ?),
+         last_touched_at = ?`,
+    )
+    .bind(session.userId, normalized, gloss, INSERT_PRIORITY, now, now, INSERT_PRIORITY, now)
+    .run()
+
+  return Response.json({ success: true, action: 'added', lemma: normalized, gloss })
+}
+
+/** DELETE /api/study-list — body { lemma } */
+async function handleStudyListRemove(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  let body: { lemma?: string }
+  try { body = await request.json() as { lemma?: string } } catch { return jsonError('invalid JSON', 400) }
+
+  const { lemma } = body
+  if (!lemma) return jsonError('lemma required', 400)
+
+  const normalized = lemma.trim().toLowerCase().replace(/[.,!?;:"'()\[\]]/g, '')
+
+  const { meta } = await env.DB
+    .prepare(`DELETE FROM user_study_list WHERE user_id = ? AND lemma = ?`)
+    .bind(session.userId, normalized)
+    .run()
+
+  return Response.json({
+    success: meta.changes > 0,
+    action: 'removed',
+    lemma: normalized,
+  })
 }
 
 // ---- Translate-swap endpoint ----

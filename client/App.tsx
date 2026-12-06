@@ -10,7 +10,8 @@ import { DefinitionActive, DefinitionResult } from './widgets/Definition'
 import { FillBlankActive, FillBlankResult } from './widgets/FillBlank'
 import { QuizChatEntry, QuizFullScreen, QuizResultsScreen, QuizResultsSkeleton, buildClientResults, computeQuizScore, loadProgress } from './widgets/GeneratedQuiz'
 import TimerCountdown from './TimerCountdown'
-import { WordHoverText, claimPopover, usePopoverPosition } from './WordHoverText'
+import { WordHoverText, claimPopover, usePopoverPosition, registerWordStudyCallback, type WordDefinition } from './WordHoverText'
+import { WordStudyView } from './WordStudyView'
 import { InlineSpinner } from './InlineSpinner'
 import { TranslateSwapBlock } from './TranslateSwap'
 import BillingPage from './BillingPage'
@@ -432,6 +433,8 @@ export default function App({ user, signOut }: AppProps) {
   const [playingTurnIndex, setPlayingTurnIndex] = useState<number | null>(null)
   // Full-screen quiz: which widget_id is open (null = closed)
   const [quizOpenId, setQuizOpenId] = useState<string | null>(null)
+  // Full-screen word study: which word is open (null = closed)
+  const [wordStudyDef, setWordStudyDef] = useState<WordDefinition | null>(null)
   // Client-side results built the moment the user taps "fertig" (before server responds).
   const [quizClientResults, setQuizClientResults] = useState<Map<string, GeneratedQuizItemResult[]>>(new Map())
   // Last submitted answers per widget — used for retry on save failure.
@@ -1399,6 +1402,11 @@ export default function App({ user, signOut }: AppProps) {
         if (typeof data.count === 'number') setLettersUnread(data.count)
       })
       .catch(() => {/* silent */})
+  }, [])
+
+  // Register word study callback so popover "Learn more" can open the full-screen view.
+  useEffect(() => {
+    registerWordStudyCallback((def) => setWordStudyDef(def))
   }, [])
 
   // Keep historyLenRef in sync so WS quest-notice handlers see current length.
@@ -2504,6 +2512,14 @@ export default function App({ user, signOut }: AppProps) {
         }
         return null
       })()}
+
+      {/* Full-screen word study overlay */}
+      {wordStudyDef && (
+        <WordStudyView
+          def={wordStudyDef}
+          onClose={() => setWordStudyDef(null)}
+        />
+      )}
     </main>
   )
 }

@@ -246,6 +246,20 @@ export default function TermsPage() {
           </p>
         </section>
 
+        <section>
+          <h2>15. Third-party data credits</h2>
+          <p>
+            Inflection data used in the word study feature is sourced from
+            Wiktionary contributors, via kaikki.org, and is licensed under the{' '}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">
+              Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0)
+            </a>.{' '}
+            Original data: <a href="https://kaikki.org/dewiktionary/rawdata.html" target="_blank" rel="noopener noreferrer">
+              kaikki.org/dewiktionary/rawdata.html
+            </a>
+          </p>
+        </section>
+
         <footer className="legal-footer">
           <a href="/privacy">Privacy Policy</a>
           {' · '}

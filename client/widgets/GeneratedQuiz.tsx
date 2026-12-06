@@ -7,17 +7,7 @@ import type {
   GeneratedQuizItemResult,
 } from '../../shared/types/widgets'
 import { InlineSpinner } from '../InlineSpinner'
-
-// ---- Icons ----
-
-function IconClose() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      <path d="M18 6 6 18M6 6l12 12"/>
-    </svg>
-  )
-}
+import { FullScreenTopBar } from '../FullScreenTopBar'
 
 function IconListChecks() {
   return (
@@ -427,19 +417,12 @@ export function QuizFullScreen({
       tabIndex={-1}
     >
       {/* Top bar: title + counter on the left, X on the right */}
-      <div className="quiz-topbar">
-        <div className="quiz-topbar-inner">
-          <span className="quiz-topbar-title" title={widget.title}>{shortTitle(widget.title)}</span>
-          <span className="quiz-topbar-counter">{index + 1}&thinsp;/&thinsp;{total}</span>
-          <button
-            className="quiz-close-btn"
-            onClick={handleClose}
-            aria-label="Close quiz"
-          >
-            <IconClose />
-          </button>
-        </div>
-      </div>
+      <FullScreenTopBar
+        title={shortTitle(widget.title)}
+        counter={<>{index + 1}&thinsp;/&thinsp;{total}</>}
+        onClose={handleClose}
+        closeLabel="Close quiz"
+      />
 
       {/* Progress bar: fill constrained to column width */}
       <div className="quiz-progress-bar" role="progressbar" aria-valuenow={index + 1} aria-valuemax={total} aria-label={`Question ${index + 1} of ${total}`}>
@@ -547,15 +530,12 @@ export function QuizResultsScreen({
     <div ref={overlayRef} className="quiz-overlay" role="dialog" aria-modal="true"
       aria-label={`Results: ${widget.title}`} onKeyDown={handleKeyDown} tabIndex={-1}>
       {/* Top bar: title + counter on the left, X on the right */}
-      <div className="quiz-topbar">
-        <div className="quiz-topbar-inner">
-          <span className="quiz-topbar-title" title={widget.title}>{shortTitle(widget.title)}</span>
-          <span className="quiz-topbar-counter">done</span>
-          <button className="quiz-close-btn" onClick={onClose} aria-label="Close quiz">
-            <IconClose />
-          </button>
-        </div>
-      </div>
+      <FullScreenTopBar
+        title={shortTitle(widget.title)}
+        counter="done"
+        onClose={onClose}
+        closeLabel="Close quiz"
+      />
       <div className="quiz-progress-bar">
         <div className="quiz-progress-bar-inner">
           <div className="quiz-progress-fill" style={{ width: '100%' }} />
@@ -928,15 +908,12 @@ export function QuizResultsSkeleton({
       onKeyDown={handleKeyDown}
       tabIndex={-1}
     >
-      <div className="quiz-topbar">
-        <div className="quiz-topbar-inner">
-          <span className="quiz-topbar-title" title={widget.title}>{shortTitle(widget.title)}</span>
-          <span className="quiz-topbar-counter">done</span>
-          <button className="quiz-close-btn" onClick={onClose} aria-label="Close quiz">
-            <IconClose />
-          </button>
-        </div>
-      </div>
+      <FullScreenTopBar
+        title={shortTitle(widget.title)}
+        counter="done"
+        onClose={onClose}
+        closeLabel="Close quiz"
+      />
       <div className="quiz-progress-bar">
         <div className="quiz-progress-bar-inner">
           <div className="quiz-progress-fill" style={{ width: '100%' }} />

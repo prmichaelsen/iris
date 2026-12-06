@@ -41,6 +41,25 @@ export function resetPopoverSingleton(): void {
   _activeClose = null
 }
 
+// ---- Word study callback singleton ----
+// Registered by App.tsx so the popover can open the full-screen study view
+// without creating a hard import cycle (App imports WordHoverText, not vice versa).
+
+let _openWordStudy: ((def: WordDefinition) => void) | null = null
+
+/**
+ * Register the callback that opens the word study view.
+ * Called once from App.tsx on mount.
+ */
+export function registerWordStudyCallback(cb: (def: WordDefinition) => void): void {
+  _openWordStudy = cb
+}
+
+/** For test isolation. */
+export function resetWordStudyCallback(): void {
+  _openWordStudy = null
+}
+
 // Global Escape key listener — set up once per module load.
 // Uses capture so it fires even when a child called stopPropagation.
 if (typeof window !== 'undefined') {
@@ -178,7 +197,7 @@ export function useWordPopoverTrigger(
   }
 }
 
-interface WordDefinition {
+export interface WordDefinition {
   lemma: string
   article: string | null
   gloss: string
@@ -477,6 +496,31 @@ function WordToken({ word, lang }: { word: string; lang: string }) {
                 <div className="word-popover-example">
                   <div className="example-de">{def.example_de}</div>
                   {def.example_en && <div className="example-en">{def.example_en}</div>}
+                </div>
+              )}
+              {!def.error && (
+                <div className="word-popover-footer">
+                  <button
+                    type="button"
+                    className="word-popover-learn-more"
+                    onClick={() => { _openWordStudy?.(def); _activeClose?.() }}
+                    tabIndex={0}
+                  >
+                    Learn more
+                  </button>
+                  <button
+                    type="button"
+                    className="word-popover-add-icon"
+                    aria-label={`Study ${def.lemma}`}
+                    onClick={() => { _openWordStudy?.(def); _activeClose?.() }}
+                    tabIndex={0}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+                      aria-hidden="true">
+                      <path d="M12 5v14M5 12h14"/>
+                    </svg>
+                  </button>
                 </div>
               )}
             </>

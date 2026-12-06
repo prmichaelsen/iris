@@ -2092,6 +2092,37 @@ footer {
   gap: 4px;
 }
 
+.word-popover-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--popover-divider);
+  gap: 6px;
+}
+.word-popover-learn-more {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.82rem;
+  color: var(--accent);
+  cursor: pointer;
+  font-style: italic;
+}
+.word-popover-learn-more:hover { text-decoration: underline; }
+.word-popover-add-icon {
+  background: none;
+  border: none;
+  padding: 2px;
+  color: var(--accent);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.word-popover-add-icon:hover { opacity: 0.75; }
+
 /* ---- Inline quarter-arc spinner (iris-spinner / InlineSpinner.tsx) ---- */
 @keyframes iris-spin {
   from { transform: rotate(0deg); }
@@ -5148,4 +5179,196 @@ footer {
 .billing-time-pop-sub {
   font-size: 13px;
   color: #a39b8e;
+}
+
+/* ============================================================
+   Word study view
+   ============================================================ */
+
+/* Semantic color tokens for word forms */
+:root {
+  --word-ok:  #7fa86a;   /* green: "added" state                    */
+  --word-alm: #d1a24a;   /* amber: irregular form text               */
+  --word-hl:  #3a2e22;   /* dark brown: irregular form background    */
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --word-ok:  #3d7a2e;
+    --word-alm: #a06818;
+    --word-hl:  #fdf3dc;
+  }
+}
+
+/* The overlay itself inherits .quiz-overlay layout; nothing additional needed. */
+
+.word-study-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Title row: lemma heading + CEFR badge */
+.word-study-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.word-study-lemma {
+  font-size: 20px;
+  font-style: italic;
+  font-weight: 400;
+  margin: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.word-study-gloss {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+/* Tags */
+.word-study-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.word-study-tag {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.word-study-tag-warn {
+  border-color: var(--word-alm);
+  color: var(--word-alm);
+}
+
+/* Loading state */
+.word-study-forms-loading {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Tabs */
+.word-study-tabs {
+  display: flex;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.word-study-tab {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+.word-study-tab:hover { color: var(--fg); }
+.word-study-tab-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+@media (prefers-color-scheme: light) {
+  .word-study-tab-active { color: #fff; }
+}
+
+/* Inflection table */
+.word-study-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16.5px;
+}
+.word-study-label {
+  width: 40%;
+  white-space: nowrap;
+  color: var(--muted);
+  padding: 4px 8px 4px 0;
+  vertical-align: top;
+  font-size: 16.5px;
+}
+.word-study-form {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  padding: 4px 0;
+  vertical-align: top;
+  font-size: 16.5px;
+}
+
+/* Irregular-form highlight span (amber on dark background) */
+.word-study-irr {
+  background: var(--word-hl);
+  color: var(--word-alm);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-style: italic;
+}
+
+/* Tip line under table */
+.word-study-tip {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Examples */
+.word-study-examples {
+  font-size: 14px;
+}
+.word-study-example-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.word-study-example-en {
+  color: var(--muted);
+  font-style: normal;
+  font-size: 13px;
+}
+
+/* Added-to-list alert */
+.word-study-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--word-ok);
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--word-ok);
+  background: rgba(127, 168, 106, 0.08);
+}
+.word-study-alert svg { flex-shrink: 0; margin-top: 1px; }
+
+/* Add / remove button */
+.word-study-add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 50px;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent);
+  background: none;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 17px;
+  font-style: italic;
+  cursor: pointer;
+  margin-top: auto;
+}
+.word-study-add-btn:hover { opacity: 0.85; }
+.word-study-add-btn:disabled { opacity: 0.5; cursor: default; }
+.word-study-add-btn-done {
+  border-color: var(--word-ok);
+  color: var(--word-ok);
 }

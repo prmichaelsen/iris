@@ -1,0 +1,196 @@
+/**
+ * Word inflection forms — Claude-generated, D1-cached.
+ *
+ * Data table: word_forms_wikt (CC BY-SA 4.0 — kept separate from Claude-generated content).
+ * Sources: claude_generated (all production traffic); kaikki_import (future background job).
+ *
+ * Form-string conventions (matches preview.html mock):
+ *   *word          → irregular highlight (amber .irr class)
+ *   **word** rest  → bold auxiliary (sein/haben)
+ *   plain text     → regular form
+ *
+ * Tip may contain <b>…</b> and <i>…</i> HTML.
+ */
+
+import Anthropic from '@anthropic-ai/sdk'
+
+// ---- Types ----
+
+export interface WordFormRow {
+  label: string   // "ich" / "du" / "Nominative" etc.
+  form:  string   // raw form; may start with * or **…** – see conventions above
+}
+
+export interface WordFormTab {
+  name: string        // "Present" | "Simple past" | "Perfect" | "Singular" | "Plural"
+  rows: WordFormRow[]
+  tip:  string        // may contain <b> / <i> HTML
+}
+
+export interface WordFormTag {
+  text: string
+  warn: boolean       // true → amber warning style (irregular / noteworthy)
+}
+
+export interface WordForms {
+  pos:  'verb' | 'noun' | 'adj'
+  tabs: WordFormTab[]
+  tags: WordFormTag[]
+}
+
+// ---- Public API ----
+
+/**
+ * Get inflection forms for a German word.
+ * Returns null when the word has no known inflection (particles, conjunctions, etc.)
+ * or when Claude cannot determine the POS reliably.
+ */
+export async function getWordForms(
+  db: D1Database,
+  anthropicApiKey: string | undefined,
+  lemma: string,
+  langCode = 'de',
+): Promise<WordForms | null> {
+  if (!lemma) return null
+
+  // 1. Cache hit
+  const cached = await db
+    .prepare(`SELECT forms_json FROM word_forms_wikt WHERE lemma = ? AND lang_code = ?`)
+    .bind(lemma, langCode)
+    .first<{ forms_json: string }>()
+
+  if (cached) {
+    try {
+      return JSON.parse(cached.forms_json) as WordForms
+    } catch {
+      // Corrupt cache row — fall through and re-generate
+    }
+  }
+
+  // 2. Claude generation
+  if (!anthropicApiKey) return null
+  try {
+    const forms = await generateWordFormsViaClaude(anthropicApiKey, lemma, langCode)
+    if (forms) await cacheWordForms(db, lemma, langCode, forms, 'claude_generated')
+    return forms
+  } catch (err) {
+    console.error('word-forms generation failed:', err)
+    return null
+  }
+}
+
+// ---- Cache write ----
+
+async function cacheWordForms(
+  db: D1Database,
+  lemma: string,
+  langCode: string,
+  forms: WordForms,
+  source: 'claude_generated' | 'kaikki',
+): Promise<void> {
+  const now = Math.floor(Date.now() / 1000)
+  try {
+    await db
+      .prepare(
+        `INSERT INTO word_forms_wikt (lemma, lang_code, pos, forms_json, source, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (lemma, lang_code) DO UPDATE SET
+           pos = excluded.pos,
+           forms_json = excluded.forms_json,
+           source = excluded.source`,
+      )
+      .bind(lemma, langCode, forms.pos, JSON.stringify(forms), source, now)
+      .run()
+  } catch (err) {
+    console.error('Failed to cache word forms:', err)
+  }
+}
+
+// ---- Claude generation ----
+
+const FORMS_PROMPT = `You are a German grammar reference. Given a German lemma, return its inflection table in JSON.
+
+Rules:
+- Verbs: return Present / Simple past / Perfect tabs, 6 persons each.
+- Nouns: return Singular / Plural tabs, 4 cases each (with the full article: "die Tüte", "der Tüte"…).
+- Adjectives: skip — return null.
+- Particles, conjunctions, prepositions, pronouns, adverbs: return null.
+
+Form-string conventions:
+  - Regular form: plain text, e.g. "fahre"
+  - Irregular form: prefix with *, e.g. "*fährt"  (shown as amber highlight)
+  - Bold auxiliary: wrap with **, e.g. "**bin** gefahren"  (shown bold)
+  - Multiple bold/irr markers can appear in one cell.
+
+Tip may include <b>…</b> and <i>…</i>.
+
+Tag with warn:true if it describes an irregularity (stem change, strong verb, etc.).
+Always include a "verb" or "noun" tag with warn:false at the end.
+
+Return ONLY valid JSON matching this schema (no markdown, no commentary):
+{
+  "pos": "verb" | "noun",
+  "tabs": [
+    {
+      "name": "Present",
+      "rows": [
+        {"label": "ich",           "form": "fahre"},
+        {"label": "du",            "form": "*fährst"},
+        {"label": "er / sie / es", "form": "*fährt"},
+        {"label": "wir",           "form": "fahren"},
+        {"label": "ihr",           "form": "fahrt"},
+        {"label": "sie / Sie",     "form": "fahren"}
+      ],
+      "tip": "Highlighted: forms that don't follow the regular pattern. The stem vowel changes a → ä for du and er/sie/es."
+    }
+  ],
+  "tags": [
+    {"text": "irregular (a → ä)", "warn": true},
+    {"text": "Perfect with sein",  "warn": false},
+    {"text": "verb",               "warn": false}
+  ]
+}
+
+Return null (the JSON literal null) if the word is not a verb or noun, or cannot be determined.`
+
+async function generateWordFormsViaClaude(
+  apiKey: string,
+  lemma: string,
+  langCode: string,
+): Promise<WordForms | null> {
+  const languageName = langCode === 'de' ? 'German' : langCode
+
+  const client = new Anthropic({ apiKey })
+  const message = await client.messages.create({
+    model: 'claude-haiku-4-5',
+    max_tokens: 1024,
+    messages: [
+      {
+        role: 'user',
+        content: `${FORMS_PROMPT}\n\nWord: "${lemma}" (${languageName})`,
+      },
+    ],
+  })
+
+  const text = message.content.find((b) => b.type === 'text')?.text?.trim()
+  if (!text || text === 'null') return null
+
+  try {
+    const parsed = JSON.parse(text) as WordForms | null
+    if (!parsed || !parsed.pos || !Array.isArray(parsed.tabs)) return null
+    return parsed
+  } catch {
+    // Try extracting JSON block if Claude wrapped it in backticks despite instruction
+    const match = text.match(/```(?:json)?\s*([\s\S]+?)\s*```/)
+    if (match) {
+      try {
+        const parsed = JSON.parse(match[1]) as WordForms | null
+        if (!parsed || !parsed.pos || !Array.isArray(parsed.tabs)) return null
+        return parsed
+      } catch {
+        return null
+      }
+    }
+    return null
+  }
+}
