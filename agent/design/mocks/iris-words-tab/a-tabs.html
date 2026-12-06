@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-words-tab-mocks~14245520
 kind: design
-summary: Words tab mock A (four sub-tabs) for the Iris Progress page. Sub-tabs Practice, Study list, Seen and By level replace today's Weakest / Strongest / Due / Study list. Practice starts a mixed quiz on today's capped due words (with Flashcards, Fill in the blank and der/die/das as alternatives) and offers Practice more for weakest words, study list, recent words or a chapter; Study list shows chosen words with a bookmark toggle; Seen reframes every word met as progress with search and heard/said counts; By level drills from A1/A2/B1 coverage into themed chapters and their words. Every word opens Word details with Add to study list; Practice runs a short reveal-and-grade session. One of four layout variants (A tabs, B filters, C hub, D curriculum) sharing shared.js data. Also: words tab, vocabulary list, study list, words seen, practice queue, CEFR level browser, chapters, word mastery, progress page words
+summary: Words tab mock A (four sub-tabs) for the Iris Progress page. Sub-tabs Practice, Study list, Seen and By level replace today's Weakest / Strongest / Due / Study list. Practice starts a mixed quiz on today's due words (no daily cap; rounds of 12 with Keep going) (with Flashcards, Fill in the blank and der/die/das as alternatives) and offers Practice more for weakest words, study list, recent words or a chapter; Study list shows chosen words with a bookmark toggle; Seen reframes every word met as progress with search and seen/used counts; By level drills from A1/A2/B1 coverage into themed chapters and their words. Every word opens Word details with Add to study list; practice activities are generated from the chosen words and auto-graded. One of four layout variants (A tabs, B filters, C hub, D curriculum) sharing shared.js data. Also: words tab, vocabulary list, study list, words seen, practice queue, CEFR level browser, chapters, word mastery, progress page words
 status: draft
 weight: 0.6
 tags: ["topic:iris", "iris", "mock", "words-tab", "vocabulary", "progress"]
@@ -30,14 +30,14 @@ const {WORDS,LEVELS,SEEN_TOTAL,SEEN_WEEK,CAP,I,esc,practiceQueue,dueTotal,sortWo
 const content=chrome(document.getElementById('app'));
 let tab='practice', sortP='due', sortS='recent', q='';
 function seg(){
-  const tabs=[['practice','Practice',practiceQueue().length],['study','Study list',WORDS.filter(w=>w.study).length],['seen','Seen',null],['level','By level',null]];
+  const tabs=[['practice','Practice',dueTotal()],['study','Study list',WORDS.filter(w=>w.study).length],['seen','Seen',null],['level','By level',null]];
   return `<div class="seg" role="tablist">${tabs.map(([id,l,n])=>`<button type="button" role="tab" aria-pressed="${tab===id}" data-t="${id}">${l}${n!=null?` <span class="n">${n}</span>`:''}</button>`).join('')}</div>`;
 }
 function render(){
   const keepY=content.scrollTop; let h=seg();
   if(tab==='practice'){
     const qd=practiceQueue();
-    h+=`<div class="pad"><div class="card"><span class="label">Today</span><span class="big">${dueTotal()} words due</span><span class="sub">${dueTotal()>CAP?`${dueTotal()} due \u00b7 practiced in rounds of ${CAP}`:'From your study list and words you’ve practiced.'}</span><button class="cta start" type="button" ${qd.length?'':'disabled'}>${I.play} Start quiz</button>
+    h+=`<div class="pad"><div class="card"><span class="label">Today</span><span class="big">${dueTotal()} words due</span><button class="cta start" type="button" ${qd.length?'':'disabled'}>${I.play} Start quiz</button>
       <div class="alts"><span class="sub">Or practice with</span><span class="altbtns"><button type="button" data-act="flash" ${qd.length?'':'disabled'}>Flashcards</button><button type="button" data-act="typed" ${qd.length?'':'disabled'}>Type the meaning</button><button type="button" data-act="blank" ${qd.length?'':'disabled'}>Fill in the blank</button><button type="button" data-act="gender" ${qd.length?'':'disabled'}>der, die, das</button></span></div></div></div>
     <div class="sectionh"><h2>Practice more</h2></div>
     <div class="list">${MORE().map((m,i)=>`<button class="wrow" type="button" data-more="${i}" ${m.words&&!m.words.length?'disabled':''}><span class="w"><span class="de">${m.name}</span><span class="en">${m.desc}</span></span><span class="right">${m.words?`<span class="meta">${Math.min(m.words.length,CAP)} words</span>`:''}${I.chev}</span></button>`).join('')}</div>
