@@ -2322,7 +2322,9 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
           } else {
             // Buffer until WS opens; open lazily on first text.
             streamingTTSBuffer += delta
-            openSTTS(activeVoiceId)
+            // widget_finish debrief is always Iris speaking (results recap),
+            // even when an NPC character is currently active.
+            openSTTS(opts.msgCharacter === '__widget_finish__' ? DEFAULT_VOICE_ID : activeVoiceId)
           }
         }
       })
@@ -2596,8 +2598,9 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
     flushTextBlock()
 
     // Push the final voice segment (covers no-tool case and the last character's text).
+    // widget_finish debrief always uses Iris's voice for the results recap.
     if (voiceSegmentText.trim()) {
-      voiceSegments.push({ text: voiceSegmentText, voiceId: activeVoiceId })
+      voiceSegments.push({ text: voiceSegmentText, voiceId: opts.msgCharacter === '__widget_finish__' ? DEFAULT_VOICE_ID : activeVoiceId })
     }
 
     stopHeartbeat()
