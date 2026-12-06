@@ -8,6 +8,7 @@ import type {
 } from '../../shared/types/widgets'
 import { InlineSpinner } from '../InlineSpinner'
 import { FullScreenTopBar } from '../FullScreenTopBar'
+import { GermanText } from '../GermanText'
 
 function IconListChecks() {
   return (
@@ -109,7 +110,7 @@ function InlineHighlight({
       <span>
         {before}
         <span className="quiz-inline-wrong">{wrong}</span>
-        <span className="quiz-inline-replacement"> {replacement}</span>
+        <span className="quiz-inline-replacement"> <GermanText text={replacement} /></span>
         {after}
       </span>
       {reason && <div className="quiz-inline-reason">{reason}</div>}
@@ -710,16 +711,19 @@ export function QuizResultsScreen({
                       />
                     ) : needsCorrection ? (
                       <div className="quiz-result-correction-row">
+                        {/* Wrong/almost answer — no gloss: directive says no lookups on mistakes */}
                         <span className={`quiz-result-wrong${isAlmost ? ' quiz-result-wrong-almost' : ''}`}>
                           {userAns}
                         </span>
                         <span className="quiz-result-arrow" aria-hidden="true">
                           <IconArrowRight />
                         </span>
-                        <span className="quiz-result-right">{correctAns}</span>
+                        {/* Correct answer — gloss ON so the learner can look it up */}
+                        <span className="quiz-result-right"><GermanText text={correctAns} /></span>
                       </div>
                     ) : (
-                      <span className="quiz-result-answer-given">{userAns}</span>
+                      // User's correct answer — gloss ON for review
+                      <span className="quiz-result-answer-given"><GermanText text={userAns} /></span>
                     )}
                     {feedback && !isAlmost && (
                       <div className="quiz-result-feedback">{feedback}</div>

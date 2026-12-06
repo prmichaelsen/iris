@@ -21,6 +21,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { FullScreenTopBar } from './FullScreenTopBar'
+import { GermanText } from './GermanText'
 import type { WordDefinition } from './WordHoverText'
 import type { WordForms, WordFormTab } from '../worker/word-forms'
 
@@ -321,12 +322,12 @@ export function WordStudyView({ def, onClose }: WordStudyViewProps) {
           </>
         )}
 
-        {/* Examples (up to two) */}
+        {/* Examples (up to two) — German text uses tap-to-gloss */}
         {(def.example_de || def.example_de_2) && (
           <div className="word-study-examples">
             {def.example_de && (
               <div className="word-study-example-block">
-                <i lang="de">{def.example_de}</i>
+                <i lang="de"><GermanText text={def.example_de} /></i>
                 {def.example_en && (
                   <span className="word-study-example-en">{def.example_en}</span>
                 )}
@@ -334,7 +335,7 @@ export function WordStudyView({ def, onClose }: WordStudyViewProps) {
             )}
             {def.example_de_2 && (
               <div className="word-study-example-block word-study-example-block-2">
-                <i lang="de">{def.example_de_2}</i>
+                <i lang="de"><GermanText text={def.example_de_2} /></i>
                 {def.example_en_2 && (
                   <span className="word-study-example-en">{def.example_en_2}</span>
                 )}

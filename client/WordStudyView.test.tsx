@@ -233,11 +233,13 @@ describe('WordStudyView', () => {
   it('switches tab on click', async () => {
     render(<WordStudyView def={DEF} onClose={() => {}} />)
     await waitFor(() => expect(screen.getByText('Present')).toBeTruthy())
-    // "ich" row appears in Present tab
-    expect(screen.getByText('fahre')).toBeTruthy()
+    // "fahre" appears in the Present tab table (and potentially in example text via GermanText).
+    // Check it's present somewhere in the table.
+    const table = document.querySelector('.word-study-table')
+    expect(table?.textContent).toContain('fahre')
     // Click Simple past
     fireEvent.click(screen.getByText('Simple past'))
-    // fuhrst is unique in Simple past tab
+    // fuhrst is unique to Simple past — not in example sentence
     await waitFor(() => expect(screen.getByText('fuhrst')).toBeTruthy())
   })
 
@@ -361,6 +363,8 @@ describe('WordStudyView', () => {
   // ---- Two examples ----
 
   it('renders both examples when example_de_2 is present', async () => {
+    // GermanText tokenizes German sentences into individual word spans,
+    // so we cannot match the full sentence string. Check structure instead.
     const def: WordDefinition = {
       ...DEF,
       example_de: 'Ich fahre nach Berlin.',
@@ -369,8 +373,14 @@ describe('WordStudyView', () => {
       example_en_2: 'We drive to work every day.',
     }
     render(<WordStudyView def={def} onClose={() => {}} />)
-    expect(screen.getByText('Ich fahre nach Berlin.')).toBeTruthy()
-    expect(screen.getByText('Wir fahren jeden Tag zur Arbeit.')).toBeTruthy()
+    // Two example blocks should be present
+    const blocks = document.querySelectorAll('.word-study-example-block')
+    expect(blocks.length).toBe(2)
+    // German words are rendered as tokens — check for key words
+    expect(document.body.textContent).toContain('Berlin')
+    expect(document.body.textContent).toContain('Arbeit')
+    // English translations remain as plain text
+    expect(screen.getByText('I am driving to Berlin.')).toBeTruthy()
     expect(screen.getByText('We drive to work every day.')).toBeTruthy()
   })
 
@@ -383,8 +393,11 @@ describe('WordStudyView', () => {
       example_en_2: null,
     }
     render(<WordStudyView def={def} onClose={() => {}} />)
-    expect(screen.getByText('Ich fahre nach Berlin.')).toBeTruthy()
-    expect(screen.queryByText('Wir fahren jeden Tag zur Arbeit.')).toBeNull()
+    // One example block; Berlin appears (tokenized German), second example absent
+    const blocks = document.querySelectorAll('.word-study-example-block')
+    expect(blocks.length).toBe(1)
+    expect(document.body.textContent).toContain('Berlin')
+    expect(screen.queryByText('Arbeit')).toBeNull()
   })
 
   it('renders no examples section when both examples are absent', async () => {
