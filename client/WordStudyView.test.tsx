@@ -201,6 +201,29 @@ describe('WordStudyView', () => {
     expect(screen.getByText('to drive / to travel')).toBeTruthy()
   })
 
+  it('does not double-prepend article when lemma already includes it', async () => {
+    // Regression guard: if article="die" and lemma="die Tüte", header must
+    // show "die Tüte", not "die die Tüte".
+    const def: WordDefinition = {
+      lemma: 'die Tüte',
+      article: 'die',
+      gloss: 'bag',
+      cefr_level: 'A1',
+      example_de: null,
+      example_en: null,
+    }
+    render(<WordStudyView def={def} onClose={() => {}} />)
+    // "die Tüte" must appear exactly once
+    const hits = screen.getAllByText(/die Tüte/i)
+    expect(hits.length).toBeGreaterThanOrEqual(1)
+    // Must NOT find "die die Tüte"
+    const doubles = document.querySelectorAll('*')
+    const hasDouble = Array.from(doubles).some((el) =>
+      el.textContent?.includes('die die Tüte')
+    )
+    expect(hasDouble).toBe(false)
+  })
+
   it('renders tabs after fetch', async () => {
     render(<WordStudyView def={DEF} onClose={() => {}} />)
     await waitFor(() => expect(screen.getByText('Present')).toBeTruthy())

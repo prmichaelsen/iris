@@ -217,7 +217,17 @@ export function WordStudyView({ def, onClose }: WordStudyViewProps) {
   const tabs = forms !== 'loading' && forms !== null ? forms.tabs : []
   const activeTab = tabs[activeTabIdx] ?? null
 
-  const displayTitle = def.article ? `${def.article} ${def.lemma}` : def.lemma
+  // Guard: if lemma already starts with the article (e.g. "die Tüte"), don't
+  // prepend it again to avoid "die die Tüte".
+  const lemmaNormalized = def.lemma.trim()
+  const articlePrefix = def.article ? def.article.trim().toLowerCase() : null
+  const lemmaAlreadyHasArticle =
+    articlePrefix !== null &&
+    lemmaNormalized.toLowerCase().startsWith(articlePrefix + ' ')
+  const displayTitle =
+    def.article && !lemmaAlreadyHasArticle
+      ? `${def.article} ${lemmaNormalized}`
+      : lemmaNormalized
 
   const overlay = (
     <div
