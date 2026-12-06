@@ -22,6 +22,8 @@ seeded_questions: ["What does the Iris Words tab mock with four sub-tabs look li
 .segwrap{position:relative}
 .seg{gap:4px;padding-left:12px;padding-right:12px}
 .seg button{flex:1 0 auto;justify-content:center;padding:0 8px;font-size:14px}
+/* selected pill: accent text and border, no fill */
+.seg button[aria-pressed="true"]{background:none;color:var(--accent);border-color:var(--accent)}
 .sf{position:absolute;top:12px;bottom:4px;width:48px;display:flex;align-items:center;color:var(--accent);z-index:1}
 .sf[hidden]{display:none}
 .sf.r{right:0;justify-content:flex-end;padding-right:6px;background:linear-gradient(to right,rgba(27,26,24,0),var(--bg) 60%)}
