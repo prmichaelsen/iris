@@ -3132,6 +3132,16 @@ footer {
   gap: 0.5rem;
   padding: 0.5rem 0;
   border-bottom: 1px solid var(--border);
+  width: 100%;
+  background: none;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  cursor: pointer;
+  text-align: left;
+}
+.progress-quiz-row:hover {
+  background: var(--hover, rgba(255,255,255,0.04));
 }
 
 .progress-quiz-info {

@@ -403,8 +403,9 @@ async function validateOne(
     return true
   }
   if (spec.kind === 'fill-blank') {
-    // Sentence must literally contain '___' so the client can split on it.
-    if (!spec.sentence.includes('___')) return false
+    // Sentence must contain exactly one '___' so the client can split on it.
+    const blankCount = (spec.sentence.match(/___/g) ?? []).length
+    if (blankCount !== 1) return false
     if (!spec.expected || spec.expected.length > 40) return false
     return true
   }
@@ -809,7 +810,7 @@ export function extractUserAnswer(r: GeneratedQuizItemResult): string | null {
   return r.typed_answer || null
 }
 
-async function storeQuizAttempt(
+export async function storeQuizAttempt(
   db: D1Database,
   userId: string,
   language: string,
@@ -818,6 +819,7 @@ async function storeQuizAttempt(
   startedAt: number,
   specs: QuizItemSpec[],
   results: GeneratedQuizItemResult[],
+  title?: string,
 ): Promise<string> {
   const attemptId = newId()
   const now = nowSec()
@@ -827,8 +829,9 @@ async function storeQuizAttempt(
     .prepare(
       `INSERT INTO quiz_attempts
          (id, user_id, language, source, topic, cefr_level,
-          started_at, completed_at, score_correct, score_total, created_at)
-       VALUES (?, ?, ?, 'generate_quiz', ?, ?, ?, ?, ?, ?, ?)`,
+          started_at, completed_at, score_correct, score_total, created_at,
+          title, items_json)
+       VALUES (?, ?, ?, 'generate_quiz', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       attemptId,
@@ -841,6 +844,8 @@ async function storeQuizAttempt(
       correctCount,
       results.length,
       now,
+      title ?? null,
+      results.length > 0 ? JSON.stringify(results) : null,
     )
     .run()
 

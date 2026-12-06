@@ -814,7 +814,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
     return (
       <div className="quiz-fill">
         <div ref={args.questionHeadingRef as React.RefObject<HTMLDivElement>} className="quiz-sentence" tabIndex={-1}>
-          {parts[0]}<span className="quiz-blank">___</span>{parts[1]}
+          {parts[0]}<span className="quiz-blank">___</span>{parts[1] ?? ''}
         </div>
         {item.hint && <div className="quiz-hint">{item.hint}</div>}
         <div className="quiz-input-row">

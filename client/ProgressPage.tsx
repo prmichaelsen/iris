@@ -1,4 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import type { GeneratedQuizItemResult } from '../shared/types/widgets'
+import { QuizResultsScreen } from './widgets/GeneratedQuiz'
+import { FullScreenTopBar } from './FullScreenTopBar'
 
 // ---- Types ----
 
@@ -25,6 +29,7 @@ interface CefrRow {
 interface QuizRow {
   id: string
   topic: string | null
+  title: string | null
   score_correct: number
   score_total: number
   completed_at: number
@@ -342,6 +347,119 @@ function WordsTab({
   )
 }
 
+// ---- Past Quiz Results View ----
+
+interface PastQuizData {
+  attempt: {
+    id: string
+    language: string
+    topic: string | null
+    title: string | null
+    cefr_level: string | null
+    score_correct: number
+    score_total: number
+    completed_at: number
+  }
+  items: GeneratedQuizItemResult[] | null
+}
+
+function PastQuizResultsView({
+  quizId,
+  displayTitle,
+  score,
+  total,
+  onClose,
+}: {
+  quizId: string
+  displayTitle: string
+  score: number
+  total: number
+  onClose: () => void
+}) {
+  const [data, setData] = useState<PastQuizData | null>(null)
+  const [loading, setLoading] = useState(true)
+  const overlayRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    setLoading(true)
+    fetch(`/api/quizzes/${encodeURIComponent(quizId)}`)
+      .then((r) => r.json())
+      .then((d: unknown) => { setData(d as PastQuizData); setLoading(false) })
+      .catch(() => setLoading(false))
+  }, [quizId])
+
+  // Escape key
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  // Lock body scroll
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [])
+
+  // If we have items, delegate to the full QuizResultsScreen.
+  if (!loading && data?.items && data.items.length > 0) {
+    const widget = {
+      type: 'generated-quiz' as const,
+      widget_id: quizId,
+      title: data.attempt.title ?? data.attempt.topic ?? displayTitle,
+      cefr_level: data.attempt.cefr_level ?? 'A2',
+      items: [],  // not needed for results view
+    }
+    return (
+      <QuizResultsScreen
+        widget={widget}
+        items={data.items}
+        score={data.attempt.score_correct}
+        total={data.attempt.score_total}
+        onRetake={onClose}
+        onClose={onClose}
+      />
+    )
+  }
+
+  // Fallback: score-only overlay for old quizzes (no items_json).
+  const overlay = (
+    <div
+      ref={overlayRef}
+      className="quiz-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Past quiz: ${displayTitle}`}
+      tabIndex={-1}
+    >
+      <FullScreenTopBar title={displayTitle} onClose={onClose} closeLabel="Close quiz" />
+      <div className="quiz-body quiz-body-results">
+        {loading ? (
+          <div className="quiz-score-wrap">
+            <div className="quiz-score-big" aria-label="Loading">&nbsp;</div>
+          </div>
+        ) : (
+          <div className="quiz-score-wrap">
+            <div
+              className="quiz-score-big"
+              tabIndex={-1}
+              aria-label={`Score: ${score} out of ${total}`}
+            >
+              {score}&thinsp;/&thinsp;{total}
+            </div>
+            <div className="quiz-score-sub">No detailed breakdown available</div>
+          </div>
+        )}
+        <div className="quiz-result-actions">
+          <button className="quiz-action-primary" onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </div>
+  )
+  return createPortal(overlay, document.body)
+}
+
 // ---- Lessons Tab ----
 
 function LessonsTab({
@@ -349,8 +467,21 @@ function LessonsTab({
 }: {
   lessons: { cefr_progress: CefrRow[]; recent_quizzes: QuizRow[] }
 }) {
+  const [openQuizId, setOpenQuizId] = useState<string | null>(null)
+  const openQuiz = openQuizId ? lessons.recent_quizzes.find((q) => q.id === openQuizId) : null
+
   return (
     <div className="progress-section-list">
+      {openQuiz && (
+        <PastQuizResultsView
+          quizId={openQuiz.id}
+          displayTitle={openQuiz.title ?? openQuiz.topic ?? 'Quiz'}
+          score={openQuiz.score_correct}
+          total={openQuiz.score_total}
+          onClose={() => setOpenQuizId(null)}
+        />
+      )}
+
       {lessons.cefr_progress.length === 0 ? (
         <p className="progress-empty-hint">
           Complete lessons with Iris to track your CEFR progress.
@@ -386,9 +517,14 @@ function LessonsTab({
             RECENT QUIZZES
           </span>
           {lessons.recent_quizzes.map((q) => (
-            <div key={q.id} className="progress-quiz-row">
+            <button
+              key={q.id}
+              className="progress-quiz-row"
+              onClick={() => setOpenQuizId(q.id)}
+              aria-label={`View results: ${q.title ?? q.topic ?? 'Quiz'}`}
+            >
               <div className="progress-quiz-info">
-                <div className="progress-quiz-title">{q.topic ?? 'Quiz'}</div>
+                <div className="progress-quiz-title">{q.title ?? q.topic ?? 'Quiz'}</div>
                 <div className="progress-quiz-when">{relativeTime(q.completed_at)}</div>
               </div>
               <span className="progress-quiz-score">
@@ -398,7 +534,7 @@ function LessonsTab({
                 strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                 <path d="M9 6l6 6-6 6" />
               </svg>
-            </div>
+            </button>
           ))}
         </>
       )}

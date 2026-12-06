@@ -5,6 +5,7 @@ import type {
   ToolBadgeContentBlock,
   ContentBlock,
   GeneratedQuizItemAnswer,
+  GeneratedQuizItemResult,
 } from '../shared/types/widgets'
 import { isJson } from '../shared/utils'
 import {
@@ -18,7 +19,7 @@ import {
   validatePassword,
   verifyPassword,
 } from './auth'
-import { getTools, executeToolCall, pickVocab, newId, nowSec, ensureUserProgress, gradeItemAsync, normalizeGerman, type Env, type QuizItemSpec } from './tools'
+import { getTools, executeToolCall, pickVocab, newId, nowSec, ensureUserProgress, gradeItemAsync, normalizeGerman, storeQuizAttempt, type Env, type QuizItemSpec } from './tools'
 import { emailServiceFromEnv } from './email'
 import { normalizeLocale } from './email-i18n'
 import { sanitizeToolMessages } from './sanitize-tool-messages'
@@ -1272,8 +1273,8 @@ async function handleGetQuiz(
 
   const attempt = await env.DB
     .prepare(
-      `SELECT id, language, topic, cefr_level, started_at, completed_at,
-              score_correct, score_total, created_at
+      `SELECT id, language, topic, title, cefr_level, started_at, completed_at,
+              score_correct, score_total, created_at, items_json
        FROM quiz_attempts
        WHERE id = ? AND user_id = ?`,
     )
@@ -1282,12 +1283,14 @@ async function handleGetQuiz(
       id: string
       language: string
       topic: string | null
+      title: string | null
       cefr_level: string | null
       started_at: number
       completed_at: number
       score_correct: number
       score_total: number
       created_at: number
+      items_json: string | null
     }>()
 
   if (!attempt) return jsonError('not found', 404)
@@ -1312,7 +1315,13 @@ async function handleGetQuiz(
       answered_at: number
     }>()
 
-  return Response.json({ attempt, answers: answers.results ?? [] })
+  // Parse items_json into typed results for the UI; strip the raw column.
+  let items: GeneratedQuizItemResult[] | null = null
+  if (attempt.items_json) {
+    try { items = JSON.parse(attempt.items_json) as GeneratedQuizItemResult[] } catch { /* ignore */ }
+  }
+  const { items_json: _stripped, ...attemptOut } = attempt
+  return Response.json({ attempt: attemptOut, answers: answers.results ?? [], items })
 }
 
 // ---- Billing routes ----
@@ -3080,6 +3089,37 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
             }
           }
           send(widgetResult)
+          // Persist quiz attempt to quiz_attempts for Progress page history.
+          if (session.type === 'generated-quiz' && targetLang) {
+            try {
+              const quizContent = JSON.parse(session.content) as {
+                title?: string
+                topic_hint?: string
+                cefr_level?: string
+                specs?: QuizItemSpec[]
+              }
+              const quizItems = widgetResult.items as GeneratedQuizItemResult[] | undefined
+              if (quizContent.specs && quizItems && quizItems.length > 0) {
+                ctx.waitUntil(
+                  storeQuizAttempt(
+                    env.DB,
+                    userId,
+                    targetLang.code,
+                    quizContent.topic_hint,
+                    quizContent.cefr_level ?? 'A2',
+                    session.created_at,
+                    quizContent.specs,
+                    quizItems,
+                    quizContent.title,
+                  ).catch((err) => {
+                    console.warn('[iris] widget_finish: storeQuizAttempt failed:', err)
+                  })
+                )
+              }
+            } catch (err) {
+              console.warn('[iris] widget_finish: failed to parse session content for quiz storage:', err)
+            }
+          }
           // Persist result into the message's content_blocks so it survives reload.
           // The WidgetContentBlock.response field drives the result vs. active state.
           try {
@@ -4055,11 +4095,11 @@ async function handleProgress(request: Request, env: Env): Promise<Response> {
            WHEN 'B2' THEN 4 WHEN 'C1' THEN 5 WHEN 'C2' THEN 6 ELSE 7 END`,
       ).bind(userId, language).all<{ cefr_level: string; total: number; done: number; avg_accuracy: number | null }>(),
       env.DB.prepare(
-        `SELECT id, topic, score_correct, score_total, completed_at
+        `SELECT id, topic, title, score_correct, score_total, completed_at
          FROM quiz_attempts
          WHERE user_id = ? AND language = ? AND completed_at IS NOT NULL
          ORDER BY completed_at DESC LIMIT 5`,
-      ).bind(userId, language).all<{ id: string; topic: string | null; score_correct: number; score_total: number; completed_at: number }>(),
+      ).bind(userId, language).all<{ id: string; topic: string | null; title: string | null; score_correct: number; score_total: number; completed_at: number }>(),
     ])
 
     // World queries in parallel

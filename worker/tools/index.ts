@@ -56,4 +56,4 @@ export async function executeToolCall(
 
 export type { ToolContext, ToolRegistration } from './shared'
 export { pickVocab, updateSm2, newId, nowSec, ensureUserProgress, type Env, type VocabCard } from './shared'
-export { gradeItemAsync, normalizeGerman, type QuizItemSpec } from './generate-quiz'
+export { gradeItemAsync, normalizeGerman, storeQuizAttempt, type QuizItemSpec } from './generate-quiz'
