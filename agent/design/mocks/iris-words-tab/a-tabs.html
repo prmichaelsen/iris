@@ -37,7 +37,7 @@ function render(){
   const keepY=content.scrollTop; let h=seg();
   if(tab==='practice'){
     const qd=practiceQueue();
-    h+=`<div class="pad"><div class="card"><span class="label">Today</span><span class="big">${qd.length} words to practice</span><span class="sub">${dueTotal()>CAP?`${dueTotal()} are due; practice is capped at ${CAP} a day.`:'From your study list and words you’ve practiced.'}</span><button class="cta start" type="button" ${qd.length?'':'disabled'}>${I.play} Start quiz</button>
+    h+=`<div class="pad"><div class="card"><span class="label">Today</span><span class="big">${dueTotal()} words due</span><span class="sub">${dueTotal()>CAP?`${dueTotal()} due \u00b7 practiced in rounds of ${CAP}`:'From your study list and words you’ve practiced.'}</span><button class="cta start" type="button" ${qd.length?'':'disabled'}>${I.play} Start quiz</button>
       <div class="alts"><span class="sub">Or practice with</span><span class="altbtns"><button type="button" data-act="flash" ${qd.length?'':'disabled'}>Flashcards</button><button type="button" data-act="typed" ${qd.length?'':'disabled'}>Type the meaning</button><button type="button" data-act="blank" ${qd.length?'':'disabled'}>Fill in the blank</button><button type="button" data-act="gender" ${qd.length?'':'disabled'}>der, die, das</button></span></div></div></div>
     <div class="sectionh"><h2>Practice more</h2></div>
     <div class="list">${MORE().map((m,i)=>`<button class="wrow" type="button" data-more="${i}" ${m.words&&!m.words.length?'disabled':''}><span class="w"><span class="de">${m.name}</span><span class="en">${m.desc}</span></span><span class="right">${m.words?`<span class="meta">${Math.min(m.words.length,CAP)} words</span>`:''}${I.chev}</span></button>`).join('')}</div>

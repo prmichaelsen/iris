@@ -196,9 +196,10 @@ function startPractice(opts={}){
         L.innerHTML=`<div class="lt"><span class="t">${esc(act.name)}</span><button class="ic" type="button" aria-label="Close">${I.x}</button></div><div class="pbar"><i style="width:100%"></i></div>
         <div class="wd"><div style="text-align:center;padding:8px 0"><div class="big">${right} / ${items.length}</div><div class="sub">correct · mastery updated</div></div>
         <div class="list" style="margin:0 -16px">${results.map(r=>`<div class="wrow" style="cursor:default"><span style="color:${r.ok?'var(--ok)':'#d07a55'};display:flex">${r.ok?I.check:I.x}</span><span class="w"><span class="de" lang="de">${esc(r.w.de)}</span><span class="en">${esc(r.w.gloss)}</span><span class="meta">${r.ok?'next review in a few days':'back tomorrow'}</span></span><span class="right"><span class="pct">${r.w.pct}%</span><span class="mbar"><i style="width:${r.w.pct}%;background:${mcolor(r.w.pct)}"></i></span></span></div>`).join('')}</div></div>
-        <div class="foot two"><button class="cta ghost again" type="button">Another activity</button><button class="cta done" type="button">Back to words</button></div>`;
+        ${!opts.words&&practiceQueue().length?`<div class="foot"><button class="cta keep" type="button" style="margin-bottom:10px">${I.play} Keep going \u00b7 ${practiceQueue().length} more due</button><div class="two"><button class="cta ghost again" type="button">Another activity</button><button class="cta ghost done" type="button">Back to words</button></div></div>`:`<div class="foot two"><button class="cta ghost again" type="button">Another activity</button><button class="cta done" type="button">Back to words</button></div>`}`;
         L.querySelector('.ic').onclick=L.querySelector('.done').onclick=()=>{L.remove();changed()};
         L.querySelector('.again').onclick=()=>{L.remove();changed();startPractice({words:q,title:setName})};
+        const kg=L.querySelector('.keep');if(kg)kg.onclick=()=>{L.remove();changed();startPractice({act:act.id})};
         return;
       }
       const it=items[i], done=picked!=null, last=results[results.length-1], ok=done&&last.ok;
