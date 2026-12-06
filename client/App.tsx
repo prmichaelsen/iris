@@ -8,7 +8,7 @@ import { FlashcardFreeformActive, FlashcardFreeformResult } from './widgets/Flas
 import { GenderPickActive, GenderPickResult } from './widgets/GenderPick'
 import { DefinitionActive, DefinitionResult } from './widgets/Definition'
 import { FillBlankActive, FillBlankResult } from './widgets/FillBlank'
-import { QuizChatEntry, QuizFullScreen, QuizResultsScreen, QuizResultsSkeleton, buildClientResults, computeQuizScore, loadProgress } from './widgets/GeneratedQuiz'
+import { QuizChatEntry, QuizFullScreen, QuizResultsScreen, QuizResultsSkeleton, buildClientResults, computeQuizScore, loadProgress, type PerItemServerResult } from './widgets/GeneratedQuiz'
 import TimerCountdown from './TimerCountdown'
 import { WordHoverText, claimPopover, usePopoverPosition, registerWordStudyCallback, type WordDefinition } from './WordHoverText'
 import { WordStudyView } from './WordStudyView'
@@ -445,6 +445,8 @@ export default function App({ user, signOut }: AppProps) {
   const quizSaveTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
   // Per-quiz progress (current question index), tracked for the compact entry display
   const [quizProgress, setQuizProgress] = useState<Map<string, number>>(new Map())
+  // Per-item server grading results (widget_item_graded). Keyed widget_id → item_id → result.
+  const [quizPerItemResults, setQuizPerItemResults] = useState<Map<string, Map<string, PerItemServerResult>>>(new Map())
   // IDs of quizzes that have been submitted (answers sent). Used to show the
   // skeleton loading screen if the user closes and reopens before widget_result arrives.
   const [quizSubmittedIds, setQuizSubmittedIds] = useState<Set<string>>(new Set())
@@ -894,6 +896,90 @@ export default function App({ user, signOut }: AppProps) {
                 return [...h.slice(0, -1), { ...last, widgets: [...(last.widgets || []), { widget: w }] }]
               }
               return [...h, { role: 'assistant', text: '', widgets: [{ widget: w }] }]
+            })
+          }
+        } else if (msg.type === 'widget_item_graded') {
+          // Per-answer grading result from server: merge into quizPerItemResults.
+          const graded = msg as {
+            type: 'widget_item_graded'
+            widget_id: string
+            item_index: number
+            client_answer_id: string
+            is_correct: boolean | null
+            grading_data: {
+              verdict?: string
+              wrong_token_start?: number
+              wrong_token_end?: number
+              replacement?: string
+              reason?: string
+            } | null
+          }
+          if (graded.grading_data?.verdict) {
+            // Resolve item_id: find the widget in history and look up by index.
+            setHistory((h) => {
+              for (let i = h.length - 1; i >= 0; i--) {
+                const turn = h[i]
+                if (turn.role !== 'assistant') continue
+                const wt = (turn.widgets || []).find((w) => w.widget.widget_id === graded.widget_id)
+                if (!wt) continue
+                const quiz = wt.widget as import('../shared/types/widgets').GeneratedQuizWidget
+                const item = quiz.items[graded.item_index]
+                if (!item) continue
+                const itemId = item.item_id
+                const verdict = graded.grading_data!.verdict as 'correct' | 'almost' | 'wrong'
+                const perItem: PerItemServerResult = {
+                  verdict,
+                  wrong_token_start: graded.grading_data!.wrong_token_start,
+                  wrong_token_end: graded.grading_data!.wrong_token_end,
+                  replacement: graded.grading_data!.replacement,
+                  reason: graded.grading_data!.reason,
+                }
+                setQuizPerItemResults((m) => {
+                  const n = new Map(m)
+                  const inner = new Map(n.get(graded.widget_id) || [])
+                  inner.set(itemId, perItem)
+                  n.set(graded.widget_id, inner)
+                  return n
+                })
+                // Also merge almost/token fields into the history result items
+                // so the results screen shows highlights immediately.
+                if (verdict === 'almost') {
+                  setHistory((h2) => {
+                    for (let j = h2.length - 1; j >= 0; j--) {
+                      const t2 = h2[j]
+                      if (t2.role !== 'assistant') continue
+                      const wts = t2.widgets || []
+                      const wtIdx = wts.findIndex((w) => w.widget.widget_id === graded.widget_id)
+                      if (wtIdx === -1) continue
+                      const wt2 = wts[wtIdx]
+                      if (!wt2.result) continue
+                      const result = wt2.result as import('../shared/types/widgets').GeneratedQuizResult
+                      const updatedItems = result.items.map((it) => {
+                        if (it.item_id !== itemId) return it
+                        if (it.kind !== 'fill-blank' && it.kind !== 'freeform') return it
+                        return {
+                          ...it,
+                          almost: true,
+                          correct: false,
+                          wrong_token_start: graded.grading_data!.wrong_token_start,
+                          wrong_token_end: graded.grading_data!.wrong_token_end,
+                          replacement: graded.grading_data!.replacement,
+                          reason: graded.grading_data!.reason,
+                        }
+                      })
+                      const updatedResult = { ...result, items: updatedItems }
+                      const updatedWts = [...wts]
+                      updatedWts[wtIdx] = { ...wt2, result: updatedResult }
+                      const newH = [...h2]
+                      newH[j] = { ...t2, widgets: updatedWts }
+                      return newH
+                    }
+                    return h2
+                  })
+                }
+                break
+              }
+              return h
             })
           }
         } else if (msg.type === 'widget_result') {
@@ -2401,6 +2487,7 @@ export default function App({ user, signOut }: AppProps) {
                   total={displayItems.length}
                   saveState={saveState}
                   onRetrySave={saveState === 'error' ? handleRetakeSave : undefined}
+                  work_on={(qResult as import('../shared/types/widgets').GeneratedQuizResult)?.work_on}
                   onRetake={() => {
                     wsRef.current?.send(JSON.stringify({
                       type: 'widget_retake',
@@ -2423,6 +2510,7 @@ export default function App({ user, signOut }: AppProps) {
                   items={qResult.items as GeneratedQuizItemResult[]}
                   score={qResult.score}
                   total={qResult.total}
+                  work_on={(qResult as import('../shared/types/widgets').GeneratedQuizResult)?.work_on}
                   onRetake={() => {
                     wsRef.current?.send(JSON.stringify({
                       type: 'widget_retake',
@@ -2453,6 +2541,21 @@ export default function App({ user, signOut }: AppProps) {
                 key={qWidget.widget_id}
                 widget={qWidget}
                 initialIndex={quizProgress.get(qWidget.widget_id) ?? 0}
+                perItemResults={quizPerItemResults.get(qWidget.widget_id)}
+                onAnswer={(answer, itemIndex) => {
+                  // Send widget_answer immediately on each answer so the server
+                  // can grade it and reply with widget_item_graded.
+                  const ws = wsRef.current
+                  if (ws) {
+                    ws.send(JSON.stringify({
+                      type: 'widget_answer',
+                      widget_id: qWidget.widget_id,
+                      item_index: itemIndex,
+                      client_answer_id: `${qWidget.widget_id}-${itemIndex}`,
+                      answer,
+                    }))
+                  }
+                }}
                 onComplete={(answers) => {
                   // Build client-side results immediately so the results screen
                   // appears without waiting for the server.
@@ -2477,18 +2580,10 @@ export default function App({ user, signOut }: AppProps) {
                     quizSaveTimers.current.delete(qWidget.widget_id)
                   }, 12000)
                   quizSaveTimers.current.set(qWidget.widget_id, saveTimer)
-                  // Fire background save — no blocking on the response.
+                  // widget_answer messages were already sent per-answer via onAnswer.
+                  // Only widget_finish remains.
                   const ws = wsRef.current
                   if (ws) {
-                    answers.forEach((a, i) => {
-                      ws.send(JSON.stringify({
-                        type: 'widget_answer',
-                        widget_id: qWidget.widget_id,
-                        item_index: i,
-                        client_answer_id: `${qWidget.widget_id}-${i}`,
-                        answer: a,
-                      }))
-                    })
                     ws.send(JSON.stringify({ type: 'widget_finish', widget_id: qWidget.widget_id }))
                   }
                 }}

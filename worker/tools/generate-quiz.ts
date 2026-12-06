@@ -492,12 +492,16 @@ function gradeItem(
 // Async grading: Haiku for freeform + near-miss fill-blank
 // ---------------------------------------------------------------------------
 
-/** "Almost" answers count toward the score but show a feedback note. */
-const ALMOST_COUNTS_AS_CORRECT = true
+/** "Almost" answers do NOT count toward the correct score. */
+const ALMOST_COUNTS_AS_CORRECT = false
 
 interface HaikuGraderVerdict {
   verdict: 'correct' | 'almost' | 'wrong'
   feedback: string
+  wrong_token_start?: number  // char index of the wrong token in the learner's answer
+  wrong_token_end?: number    // exclusive end of the wrong token
+  replacement?: string        // correct replacement token
+  reason?: string             // one-line grammatical reason (e.g. "Dativ nach mit")
 }
 
 async function callHaikuGrader(
@@ -529,13 +533,17 @@ Feedback rules (apply all):
 - For "almost": name the EXACT surface error (e.g. "Umlaut missing: should be 'Brötchen', not 'Brotchen'").
 - For "correct" with an alternate phrasing: briefly confirm acceptance (e.g. "'erzählen' means to tell/narrate — correct").
 
-Return JSON only: {"verdict":"correct"|"almost"|"wrong","feedback":"..."}
-No prose, no markdown fences.`
+For "almost" answers ONLY: also identify the wrong token span in the learner's answer string (0-based character offsets), the correct replacement, and a short grammatical reason (e.g. "Dativ nach mit", "Akkusativ", "Pluralform").
+For "correct" and "wrong" answers: omit wrong_token_start, wrong_token_end, replacement, reason.
+
+Return JSON only:
+{"verdict":"correct"|"almost"|"wrong","feedback":"...","wrong_token_start":N,"wrong_token_end":N,"replacement":"...","reason":"..."}
+No prose, no markdown fences. Omit token fields when verdict is "correct" or "wrong".`
 
   try {
     const response = await anthropic.messages.create({
       model: 'claude-haiku-4-5',
-      max_tokens: 150,
+      max_tokens: 200,
       messages: [{ role: 'user', content: prompt }],
     })
 
@@ -548,12 +556,30 @@ No prose, no markdown fences.`
       .replace(/```\s*$/i, '')
       .trim()
 
-    const parsed = JSON.parse(text) as { verdict: string; feedback: string }
+    const parsed = JSON.parse(text) as {
+      verdict: string
+      feedback: string
+      wrong_token_start?: unknown
+      wrong_token_end?: unknown
+      replacement?: unknown
+      reason?: unknown
+    }
     const verdict =
       parsed.verdict === 'correct' || parsed.verdict === 'almost' || parsed.verdict === 'wrong'
         ? (parsed.verdict as 'correct' | 'almost' | 'wrong')
         : 'wrong'
-    return { verdict, feedback: typeof parsed.feedback === 'string' ? parsed.feedback : '' }
+    const result: HaikuGraderVerdict = {
+      verdict,
+      feedback: typeof parsed.feedback === 'string' ? parsed.feedback : '',
+    }
+    // Only include token fields for "almost"
+    if (verdict === 'almost') {
+      if (typeof parsed.wrong_token_start === 'number') result.wrong_token_start = parsed.wrong_token_start
+      if (typeof parsed.wrong_token_end === 'number') result.wrong_token_end = parsed.wrong_token_end
+      if (typeof parsed.replacement === 'string' && parsed.replacement) result.replacement = parsed.replacement
+      if (typeof parsed.reason === 'string' && parsed.reason) result.reason = parsed.reason
+    }
+    return result
   } catch (err) {
     console.warn('[iris] grader Haiku failed, falling back to sync:', err)
     // Fallback: use the existing substring heuristic
@@ -598,9 +624,13 @@ export async function gradeItemAsync(
       sentence: spec.sentence,
       expected: spec.expected,
       typed_answer: typed,
-      correct: verdict.verdict === 'correct' || (ALMOST_COUNTS_AS_CORRECT && verdict.verdict === 'almost'),
+      correct: verdict.verdict === 'correct',
       almost: verdict.verdict === 'almost' || undefined,
       feedback: verdict.feedback || undefined,
+      wrong_token_start: verdict.wrong_token_start,
+      wrong_token_end: verdict.wrong_token_end,
+      replacement: verdict.replacement,
+      reason: verdict.reason,
     }
   }
 
@@ -621,9 +651,13 @@ export async function gradeItemAsync(
       prompt: spec.prompt,
       expected: spec.expected,
       typed_answer: typed,
-      correct: verdict.verdict === 'correct' || (ALMOST_COUNTS_AS_CORRECT && verdict.verdict === 'almost'),
+      correct: verdict.verdict === 'correct',
       almost: verdict.verdict === 'almost' || undefined,
       feedback: verdict.feedback || undefined,
+      wrong_token_start: verdict.wrong_token_start,
+      wrong_token_end: verdict.wrong_token_end,
+      replacement: verdict.replacement,
+      reason: verdict.reason,
     }
   }
 

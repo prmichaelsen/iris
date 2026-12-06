@@ -1446,7 +1446,7 @@ async function gradeWidgetItem(
   itemIndex: number,
   answer: unknown,
   anthropic: Anthropic,
-): Promise<boolean | null> {
+): Promise<{ isCorrect: boolean | null; gradingData: Record<string, unknown> | null }> {
   try {
     if (sessionType === 'flashcard-matching') {
       const cards = content.cards as Array<{ card_id: string; options?: string[] }>
@@ -1455,13 +1455,13 @@ async function gradeWidgetItem(
         { correct_index: number; correct_answer?: string; valid_answers?: string[] }
       >
       const card = cards?.[itemIndex]
-      if (!card) return null
+      if (!card) return { isCorrect: null, gradingData: null }
       const ans = answer as { selected_index?: number }
-      if (typeof ans?.selected_index !== 'number') return null
+      if (typeof ans?.selected_index !== 'number') return { isCorrect: null, gradingData: null }
       const info = correctMap[card.card_id]
-      if (!info) return null
+      if (!info) return { isCorrect: null, gradingData: null }
       // Fast path: exact index match (most common).
-      if (ans.selected_index === (info.correct_index ?? -2)) return true
+      if (ans.selected_index === (info.correct_index ?? -2)) return { isCorrect: true, gradingData: null }
       // Synonym path: check if the selected option text is in valid_answers.
       // This catches cases where a distractor was also a valid translation
       // (e.g. wenig → "few" vs "little", falsch → "false" vs "wrong").
@@ -1469,55 +1469,67 @@ async function gradeWidgetItem(
       if (validAnswers && validAnswers.length > 1) {
         const selectedOption = card.options?.[ans.selected_index]
         if (selectedOption) {
-          return validAnswers.some(
+          const isCorrect = validAnswers.some(
             (va) => va.toLowerCase().trim() === selectedOption.toLowerCase().trim()
           )
+          return { isCorrect, gradingData: null }
         }
       }
-      return false
+      return { isCorrect: false, gradingData: null }
     }
     if (sessionType === 'gender-pick') {
       const cards = content.cards as Array<{ card_id: string }>
       const correctMap = content.correct_map as Record<string, { article: string }>
       const card = cards?.[itemIndex]
-      if (!card) return null
+      if (!card) return { isCorrect: null, gradingData: null }
       const ans = answer as { selected_article?: string }
-      if (!ans?.selected_article) return null
-      return ans.selected_article === correctMap[card.card_id]?.article
+      if (!ans?.selected_article) return { isCorrect: null, gradingData: null }
+      return { isCorrect: ans.selected_article === correctMap[card.card_id]?.article, gradingData: null }
     }
     if (sessionType === 'fill-blank') {
       const cards = content.cards as Array<{ card_id: string }>
       const serverState = content.server_state as Record<string, { expected: string }>
       const card = cards?.[itemIndex]
-      if (!card) return null
+      if (!card) return { isCorrect: null, gradingData: null }
       const expected = serverState?.[card.card_id]?.expected
-      if (!expected) return null
+      if (!expected) return { isCorrect: null, gradingData: null }
       const typed = (answer as { typed_answer?: string })?.typed_answer ?? ''
-      return normalizeGerman(typed) === normalizeGerman(expected)
+      return { isCorrect: normalizeGerman(typed) === normalizeGerman(expected), gradingData: null }
     }
     if (sessionType === 'generated-quiz') {
       const specs = content.specs as QuizItemSpec[]
       const spec = specs?.[itemIndex]
-      if (!spec) return null
+      if (!spec) return { isCorrect: null, gradingData: null }
       const result = await gradeItemAsync(
         spec,
         answer as GeneratedQuizItemAnswer | undefined,
         anthropic,
       )
-      return result.correct
+      // Persist the full grading result so buildWidgetResult can reconstruct it
+      const gradingData: Record<string, unknown> = {
+        verdict: result.correct ? 'correct' : (result as { almost?: boolean }).almost ? 'almost' : 'wrong',
+        feedback: (result as { feedback?: string }).feedback ?? null,
+      }
+      if (result.kind === 'fill-blank' || result.kind === 'freeform') {
+        if (result.wrong_token_start !== undefined) gradingData.wrong_token_start = result.wrong_token_start
+        if (result.wrong_token_end !== undefined) gradingData.wrong_token_end = result.wrong_token_end
+        if (result.replacement) gradingData.replacement = result.replacement
+        if (result.reason) gradingData.reason = result.reason
+      }
+      return { isCorrect: result.correct, gradingData }
     }
     if (sessionType === 'flashcard-freeform') {
       const correctAnswer = content.correct_answer as string
-      if (!correctAnswer) return null
+      if (!correctAnswer) return { isCorrect: null, gradingData: null }
       const typed = (answer as { typed_answer?: string })?.typed_answer ?? ''
       const u = typed.toLowerCase().trim()
       const e = correctAnswer.toLowerCase().trim()
-      return u === e || u.includes(e) || e.includes(u)
+      return { isCorrect: u === e || u.includes(e) || e.includes(u), gradingData: null }
     }
     // definition: no programmatic grading
-    return null
+    return { isCorrect: null, gradingData: null }
   } catch {
-    return null
+    return { isCorrect: null, gradingData: null }
   }
 }
 
@@ -1546,15 +1558,16 @@ async function buildWidgetResult(
   const content = JSON.parse(session.content) as Record<string, unknown>
   const answersRes = await db
     .prepare(
-      `SELECT item_index, answer, is_correct
+      `SELECT item_index, answer, is_correct, grading_data
        FROM widget_answers WHERE widget_session_id = ? ORDER BY item_index ASC`,
     )
     .bind(session.id)
-    .all<{ item_index: number; answer: string; is_correct: number | null }>()
+    .all<{ item_index: number; answer: string; is_correct: number | null; grading_data: string | null }>()
   const savedAnswers = (answersRes.results || []).map((a) => ({
     item_index: a.item_index,
     answer: JSON.parse(a.answer) as unknown,
     is_correct: a.is_correct === null ? null : a.is_correct === 1,
+    grading_data: a.grading_data ? JSON.parse(a.grading_data) as Record<string, unknown> : null,
   }))
 
   // base omits score intentionally — each branch computes correctCount (integer)
@@ -1675,6 +1688,9 @@ async function buildWidgetResult(
       const saved = savedAnswers.find((a) => a.item_index === i)
       const ans = saved?.answer as GeneratedQuizItemAnswer | undefined
       const isCorrect = saved?.is_correct ?? false
+      const gd = saved?.grading_data ?? null
+      const verdict = gd?.verdict as string | undefined
+      const isAlmost = verdict === 'almost'
       if (spec.kind === 'multiple-choice') {
         const selectedIndex =
           ans && ans.kind === 'multiple-choice' ? ans.selected_index : -1
@@ -1698,6 +1714,12 @@ async function buildWidgetResult(
           expected: spec.expected,
           typed_answer: typedAnswer,
           correct: isCorrect,
+          almost: isAlmost || undefined,
+          feedback: (gd?.feedback as string | undefined) || undefined,
+          wrong_token_start: gd?.wrong_token_start as number | undefined,
+          wrong_token_end: gd?.wrong_token_end as number | undefined,
+          replacement: gd?.replacement as string | undefined,
+          reason: gd?.reason as string | undefined,
         }
       }
       if (spec.kind === 'gender-pick') {
@@ -1721,6 +1743,12 @@ async function buildWidgetResult(
         expected: spec.expected,
         typed_answer: typedAnswer,
         correct: isCorrect,
+        almost: isAlmost || undefined,
+        feedback: (gd?.feedback as string | undefined) || undefined,
+        wrong_token_start: gd?.wrong_token_start as number | undefined,
+        wrong_token_end: gd?.wrong_token_end as number | undefined,
+        replacement: gd?.replacement as string | undefined,
+        reason: gd?.reason as string | undefined,
       }
     })
     const correctCount = items.filter((it) => it.correct).length
@@ -2904,7 +2932,7 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
           let content: Record<string, unknown>
           try { content = JSON.parse(session.content) as Record<string, unknown> }
           catch { content = {} }
-          const isCorrect = await gradeWidgetItem(
+          const { isCorrect, gradingData } = await gradeWidgetItem(
             session.type, content, itemIndex, msg.answer, anthropic,
           )
           // Track this write so widget_finish can wait for it to settle.
@@ -2912,8 +2940,8 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
             env.DB
               .prepare(
                 `INSERT INTO widget_answers
-                 (id, widget_session_id, item_index, client_answer_id, answer, is_correct, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?)
+                 (id, widget_session_id, item_index, client_answer_id, answer, is_correct, grading_data, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT DO NOTHING`,
               )
               .bind(
@@ -2923,6 +2951,7 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
                 clientAnswerId,
                 JSON.stringify(msg.answer),
                 isCorrect === null ? null : isCorrect ? 1 : 0,
+                gradingData ? JSON.stringify(gradingData) : null,
                 nowSec(),
               ),
             env.DB
@@ -2942,6 +2971,18 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
           if (!pendingAnswerWrites.has(widgetId)) pendingAnswerWrites.set(widgetId, [])
           pendingAnswerWrites.get(widgetId)!.push(writeP)
           await writeP
+          // For generated-quiz: send grading result back immediately so the client
+          // can show inline highlights right after answering (phone 1).
+          if (session.type === 'generated-quiz' && gradingData) {
+            send({
+              type: 'widget_item_graded',
+              widget_id: widgetId,
+              item_index: itemIndex,
+              client_answer_id: clientAnswerId,
+              is_correct: isCorrect,
+              grading_data: gradingData,
+            })
+          }
         } else if (msg.type === 'widget_finish') {
           // Status guard: exactly one debrief turn, idempotent on duplicate finish.
           const widgetId = typeof msg.widget_id === 'string' ? msg.widget_id : null
@@ -2972,6 +3013,46 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
             .run()
           // Send results to client immediately (before debrief turn).
           const widgetResult = await buildWidgetResult(env.DB, session, finalScore)
+          // For generated-quiz: generate "To work on" note from almost+wrong items.
+          if (session.type === 'generated-quiz' && widgetResult.items) {
+            type ItemLike = { kind: string; correct: boolean; almost?: boolean; typed_answer?: string; expected?: string; reason?: string; replacement?: string; feedback?: string }
+            const items = widgetResult.items as ItemLike[]
+            const imperfect = items.filter((it) =>
+              (it.kind === 'fill-blank' || it.kind === 'freeform') && (!it.correct || it.almost)
+            )
+            if (imperfect.length > 0) {
+              try {
+                const mistakeLines = imperfect.map((it) => {
+                  const verdict = it.almost ? 'almost' : 'wrong'
+                  const detail = it.reason
+                    ? `reason: "${it.reason}"`
+                    : it.feedback
+                      ? `feedback: "${it.feedback}"`
+                      : ''
+                  const correction = it.replacement
+                    ? `typed "${it.typed_answer}", correct "${it.replacement}"`
+                    : `typed "${it.typed_answer}", expected "${it.expected}"`
+                  return `- ${verdict}: ${correction}${detail ? '; ' + detail : ''}`
+                }).join('\n')
+                const workOnPrompt = `A German learner just finished a quiz with these mistakes:\n\n${mistakeLines}\n\nWrite a short "to work on" note for the learner.\nRules:\n- If there are 2+ distinct error types: use a bulleted list (max 3 bullets, start each with "- ").\n- If only one error type or one item: write a single plain sentence (no bullet).\n- Each point is concrete with the corrected example in quotes.\n- Write in English.\n- Be brief and actionable. No praise. No "you should".\n\nReturn JSON only: {"work_on": "..."}\nNo prose, no markdown fences.`
+                const workOnResp = await anthropic.messages.create({
+                  model: 'claude-haiku-4-5',
+                  max_tokens: 300,
+                  messages: [{ role: 'user', content: workOnPrompt }],
+                })
+                const workOnText = workOnResp.content
+                  .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+                  .map((b) => b.text).join('').trim()
+                  .replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim()
+                const parsed = JSON.parse(workOnText) as { work_on?: string }
+                if (typeof parsed.work_on === 'string' && parsed.work_on.trim()) {
+                  widgetResult.work_on = parsed.work_on.trim()
+                }
+              } catch (err) {
+                console.warn('[iris] work_on generation failed:', err)
+              }
+            }
+          }
           send(widgetResult)
           // Persist result into the message's content_blocks so it survives reload.
           // The WidgetContentBlock.response field drives the result vs. active state.

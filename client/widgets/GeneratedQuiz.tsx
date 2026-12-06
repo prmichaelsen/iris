@@ -84,6 +84,39 @@ function IconArrowRight() {
   )
 }
 
+// ---- Inline highlight (almost answer with token-level correction) ----
+
+/** Shows the user's answer with the wrong token struck through in amber and
+ *  the replacement in green, plus a one-line grammatical reason below. */
+function InlineHighlight({
+  typedAnswer,
+  wrongStart,
+  wrongEnd,
+  replacement,
+  reason,
+}: {
+  typedAnswer: string
+  wrongStart: number
+  wrongEnd: number
+  replacement: string
+  reason?: string
+}) {
+  const before = typedAnswer.slice(0, wrongStart)
+  const wrong = typedAnswer.slice(wrongStart, wrongEnd)
+  const after = typedAnswer.slice(wrongEnd)
+  return (
+    <div className="quiz-inline-highlight">
+      <span>
+        {before}
+        <span className="quiz-inline-wrong">{wrong}</span>
+        <span className="quiz-inline-replacement"> {replacement}</span>
+        {after}
+      </span>
+      {reason && <div className="quiz-inline-reason">{reason}</div>}
+    </div>
+  )
+}
+
 // ---- Client-side result computation ----
 
 /** Build GeneratedQuizItemResult[] from widget specs + submitted answers.
@@ -163,12 +196,18 @@ export function buildClientResults(
   })
 }
 
-/** Count correct (+ almost) items from a result set. */
+/** Count correct items from a result set (almost does not count as correct). */
 export function computeQuizScore(results: GeneratedQuizItemResult[]): number {
-  return results.filter((r) => {
-    if (r.kind === 'fill-blank' || r.kind === 'freeform') return r.correct || !!r.almost
-    return r.correct
-  }).length
+  return results.filter((r) => r.correct).length
+}
+
+/** Per-answer server grading data delivered via widget_item_graded. */
+export interface PerItemServerResult {
+  verdict: 'correct' | 'almost' | 'wrong'
+  wrong_token_start?: number
+  wrong_token_end?: number
+  replacement?: string
+  reason?: string
 }
 
 // ---- Short title ----
@@ -275,6 +314,10 @@ interface QuizFullScreenProps {
   initialIndex: number
   onComplete: (answers: GeneratedQuizItemAnswer[]) => void
   onClose: (currentIndex: number) => void
+  /** Called immediately when the user submits each answer (before onComplete). */
+  onAnswer?: (answer: GeneratedQuizItemAnswer, itemIndex: number) => void
+  /** Server grading results keyed by item_id. Used to show inline highlights. */
+  perItemResults?: Map<string, PerItemServerResult>
 }
 
 export function QuizFullScreen({
@@ -282,6 +325,8 @@ export function QuizFullScreen({
   initialIndex,
   onComplete,
   onClose,
+  onAnswer,
+  perItemResults,
 }: QuizFullScreenProps) {
   const [index, setIndex] = useState(initialIndex)
   const [answers, setAnswers] = useState<Map<string, GeneratedQuizItemAnswer>>(new Map())
@@ -365,6 +410,8 @@ export function QuizFullScreen({
     next.set(a.item_id, a)
     setAnswers(next)
     setPicked(a)
+    // Notify parent immediately so it can send widget_answer to the server.
+    onAnswer?.(a, index)
     // Auto-advance is triggered by the "weiter" button (or for text, the submit button)
     // so we just set the picked state here and wait for the user to tap weiter.
   }
@@ -436,14 +483,42 @@ export function QuizFullScreen({
         {renderItem(item, { picked, draft, setDraft, onPick: recordAndAdvance, onKeyDown, questionHeadingRef })}
         {/* aria-live region: announces feedback to screen readers as it appears */}
         <div aria-live="polite" aria-atomic="true" className="quiz-feedback-live">
-          {picked && (
-            <div className="quiz-feedback-row">
-              <p className="quiz-feedback">{getFeedback(item, picked)}</p>
-              <button className="quiz-weiter" onClick={advance}>
-                {isLast ? 'fertig' : 'weiter'}
-              </button>
-            </div>
-          )}
+          {picked && (() => {
+            const serverResult = perItemResults?.get(item.item_id)
+            const isAlmost = serverResult?.verdict === 'almost'
+            const hasHighlight =
+              isAlmost &&
+              serverResult?.wrong_token_start !== undefined &&
+              serverResult?.wrong_token_end !== undefined &&
+              serverResult?.replacement !== undefined &&
+              (picked.kind === 'fill-blank' || picked.kind === 'freeform')
+
+            const feedbackText = serverResult
+              ? serverResult.verdict === 'correct'
+                ? 'Richtig!'
+                : serverResult.verdict === 'almost'
+                ? 'Fast! Alles andere stimmt.'
+                : getFeedback(item, picked)
+              : getFeedback(item, picked)
+
+            return (
+              <div className="quiz-feedback-row">
+                <p className="quiz-feedback">{feedbackText}</p>
+                {hasHighlight && (picked.kind === 'fill-blank' || picked.kind === 'freeform') && (
+                  <InlineHighlight
+                    typedAnswer={picked.typed_answer}
+                    wrongStart={serverResult!.wrong_token_start!}
+                    wrongEnd={serverResult!.wrong_token_end!}
+                    replacement={serverResult!.replacement!}
+                    reason={serverResult!.reason}
+                  />
+                )}
+                <button className="quiz-weiter" onClick={advance}>
+                  {isLast ? 'fertig' : 'weiter'}
+                </button>
+              </div>
+            )
+          })()}
         </div>
       </div>
     </div>
@@ -464,6 +539,8 @@ interface QuizResultsProps {
   /** 'saving' = server call in flight; 'saved' = persisted; 'error' = failed */
   saveState?: 'saving' | 'saved' | 'error'
   onRetrySave?: () => void
+  /** Claude-generated note from almost+wrong answers. Hidden when undefined. */
+  work_on?: string
 }
 
 export function QuizResultsScreen({
@@ -475,6 +552,7 @@ export function QuizResultsScreen({
   onClose,
   saveState,
   onRetrySave,
+  work_on,
 }: QuizResultsProps) {
   const overlayRef = useRef<HTMLDivElement>(null)
   const scoreRef = useRef<HTMLDivElement>(null)
@@ -522,9 +600,16 @@ export function QuizResultsScreen({
     if (e.key === 'Escape') { e.stopPropagation(); onClose() }
   }
 
+  const correctCount = score
   const almostCount = items.filter(
     (r) => (r.kind === 'fill-blank' || r.kind === 'freeform') && !!r.almost
   ).length
+  const wrongCount = total - correctCount - almostCount
+  const breakdownParts: string[] = []
+  if (correctCount > 0) breakdownParts.push(`${correctCount} correct`)
+  if (almostCount > 0) breakdownParts.push(`${almostCount} almost`)
+  if (wrongCount > 0) breakdownParts.push(`${wrongCount} wrong`)
+  const breakdown = breakdownParts.join(' · ')
 
   const overlay = (
     <div ref={overlayRef} className="quiz-overlay" role="dialog" aria-modal="true"
@@ -548,9 +633,7 @@ export function QuizResultsScreen({
             aria-label={`Score: ${score} out of ${total}`}>
             {score}&thinsp;/&thinsp;{total}
           </div>
-          <div className="quiz-score-sub">
-            correct{almostCount > 0 ? ` · ${almostCount} almost` : ''}
-          </div>
+          <div className="quiz-score-sub">{breakdown}</div>
           {/* Inline save status — spinner, saved confirmation, or error+retry */}
           {saveState && !savedFaded && (
             <div
@@ -613,7 +696,19 @@ export function QuizResultsScreen({
                 <div className="quiz-result-content">
                   <div className="quiz-result-prompt">{getPromptText(r)}</div>
                   <div className="quiz-result-correction">
-                    {needsCorrection ? (
+                    {needsCorrection && isAlmost &&
+                      (r.kind === 'fill-blank' || r.kind === 'freeform') &&
+                      r.wrong_token_start !== undefined &&
+                      r.wrong_token_end !== undefined &&
+                      r.replacement ? (
+                      <InlineHighlight
+                        typedAnswer={r.typed_answer}
+                        wrongStart={r.wrong_token_start}
+                        wrongEnd={r.wrong_token_end}
+                        replacement={r.replacement}
+                        reason={r.reason}
+                      />
+                    ) : needsCorrection ? (
                       <div className="quiz-result-correction-row">
                         <span className={`quiz-result-wrong${isAlmost ? ' quiz-result-wrong-almost' : ''}`}>
                           {userAns}
@@ -626,7 +721,7 @@ export function QuizResultsScreen({
                     ) : (
                       <span className="quiz-result-answer-given">{userAns}</span>
                     )}
-                    {feedback && (
+                    {feedback && !isAlmost && (
                       <div className="quiz-result-feedback">{feedback}</div>
                     )}
                     {isUnconfirmed && (
@@ -640,6 +735,14 @@ export function QuizResultsScreen({
             )
           })}
         </div>
+
+        {/* To work on */}
+        {work_on && (
+          <div className="quiz-work-on">
+            <div className="quiz-work-on-label">To work on</div>
+            <div className="quiz-work-on-body">{work_on}</div>
+          </div>
+        )}
 
         {/* Actions */}
         <div className="quiz-result-actions">

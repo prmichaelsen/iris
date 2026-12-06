@@ -337,8 +337,12 @@ export type GeneratedQuizItemResult =
       expected: string
       typed_answer: string
       correct: boolean
-      almost?: boolean    // true = Haiku said "almost" (counts as correct if ALMOST_COUNTS_AS_CORRECT)
-      feedback?: string   // short feedback line from Haiku grader, shown in results screen
+      almost?: boolean           // true = Haiku said "almost"
+      feedback?: string          // short feedback line from Haiku grader
+      wrong_token_start?: number // char index of wrong token in typed_answer
+      wrong_token_end?: number   // exclusive end of wrong token
+      replacement?: string       // correct replacement token
+      reason?: string            // one-line grammatical reason (e.g. "Dativ nach mit")
     }
   | {
       item_id: string
@@ -355,8 +359,12 @@ export type GeneratedQuizItemResult =
       expected: string
       typed_answer: string
       correct: boolean
-      almost?: boolean    // true = Haiku said "almost" (counts as correct if ALMOST_COUNTS_AS_CORRECT)
-      feedback?: string   // short feedback line from Haiku grader, shown in results screen
+      almost?: boolean           // true = Haiku said "almost"
+      feedback?: string          // short feedback line from Haiku grader
+      wrong_token_start?: number // char index of wrong token in typed_answer
+      wrong_token_end?: number   // exclusive end of wrong token
+      replacement?: string       // correct replacement token
+      reason?: string            // one-line grammatical reason (e.g. "Dativ nach mit")
     }
 
 export interface GeneratedQuizResult {
@@ -366,6 +374,7 @@ export interface GeneratedQuizResult {
   score: number
   total: number
   items: GeneratedQuizItemResult[]
+  work_on?: string  // Claude-generated "to work on" note from almost+wrong answers
 }
 
 // ---- Discriminated Union ----
