@@ -144,8 +144,12 @@ async function executeGenerateQuiz(
     return 'Quiz items all failed validation (likely bad articles or empty answers). Tell the user we tried but the generator was hallucinating — try again.'
   }
 
+  // Quality pass: drop fill-blank items whose hint contradicts the answer.
+  const qualityPassed = await qualityFilter(validated, anthropic)
+  const finalSpecs = qualityPassed.length > 0 ? qualityPassed : validated
+
   const widgetId = newId()
-  const items: GeneratedQuizItem[] = validated.map(redactItem)
+  const items: GeneratedQuizItem[] = finalSpecs.map(redactItem)
   // Sanitize model-generated title: strip accidental "Quiz:" prefix, truncate.
   let sanitizedTitle = generatedTitle
     ? generatedTitle.replace(/^quiz\s*[:—-]\s*/i, '').trim().slice(0, 40)
@@ -174,7 +178,7 @@ async function executeGenerateQuiz(
     topic_hint: topicHint,
     cefr_level: cefrLevel,
     items,   // client-visible (no correct answers)
-    specs: validated,  // server-side specs with correct answers for grading
+    specs: finalSpecs,  // server-side specs with correct answers for grading
   })
   await env.DB.prepare(
     `INSERT INTO widget_sessions
@@ -182,7 +186,7 @@ async function executeGenerateQuiz(
      VALUES (?, ?, ?, 'generated-quiz', ?, 'in_progress', ?, 0, ?)`
   ).bind(widgetId, conversationId, currentAssistantMsgId, content, t, t).run()
 
-  return `Quiz widget started — ${validated.length} items ready. The quiz is now active.`
+  return `Quiz widget started — ${finalSpecs.length} items ready. The quiz is now active.`
 }
 
 // ---------------------------------------------------------------------------
@@ -367,6 +371,73 @@ function parseItem(raw: unknown): QuizItemSpec | null {
     return { item_id, kind: 'freeform', prompt, expected, accept_close, target_lemma }
   }
   return null
+}
+
+// ---------------------------------------------------------------------------
+// Quality filter: Haiku checks hint/answer coherence for fill-blank items
+// ---------------------------------------------------------------------------
+
+/** Returns the subset of specs that pass a coherence check.
+ *  Fill-blank items whose expected answer doesn't fit the sentence or
+ *  contradicts the hint are dropped. Other item kinds are passed through.
+ *  One Haiku call covers all fill-blank items in the quiz.
+ *  Fails safe: on error, all specs pass (no items dropped). */
+export async function qualityFilter(
+  specs: QuizItemSpec[],
+  anthropic: Anthropic,
+): Promise<QuizItemSpec[]> {
+  const fillBlanks = specs.filter((s): s is Extract<QuizItemSpec, { kind: 'fill-blank' }> =>
+    s.kind === 'fill-blank' && !!s.hint,
+  )
+  if (fillBlanks.length === 0) return specs  // nothing to check
+
+  const rows = fillBlanks.map((s, i) =>
+    `${i + 1}. sentence: "${s.sentence}", expected: "${s.expected}", hint: "${s.hint}"`,
+  ).join('\n')
+
+  const prompt = `You are reviewing German fill-in-the-blank quiz items for coherence.
+For each item below, check two things:
+1. Does the expected answer grammatically fit the blank in the sentence?
+2. If a hint is provided, does the expected answer match what the hint describes?
+
+Report ONLY the item numbers that FAIL either check as a JSON array: {"bad": [1, 3, ...]}
+If all items pass, return {"bad": []}.
+No prose. No markdown fences.
+
+Items:
+${rows}`
+
+  try {
+    const resp = await anthropic.messages.create({
+      model: 'claude-haiku-4-5',
+      max_tokens: 200,
+      messages: [{ role: 'user', content: prompt }],
+    })
+    const text = resp.content
+      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+      .map((b) => b.text).join('').trim()
+      .replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim()
+    const parsed = JSON.parse(text) as { bad?: unknown[] }
+    const badSet = new Set<number>(
+      (parsed.bad ?? [])
+        .filter((n): n is number => typeof n === 'number')
+        .map((n) => n - 1),  // convert 1-indexed to 0-indexed
+    )
+    if (badSet.size === 0) return specs
+    // Build set of item_ids to drop
+    const dropIds = new Set(fillBlanks.filter((_, i) => badSet.has(i)).map((s) => s.item_id))
+    const dropped = fillBlanks.filter((_, i) => badSet.has(i))
+    if (dropped.length > 0) {
+      console.warn(
+        `[iris] quality_filter: dropped ${dropped.length} fill-blank item(s): ` +
+        dropped.map((s) => `"${s.sentence}"`).join(', '),
+      )
+    }
+    return specs.filter((s) => !dropIds.has(s.item_id))
+  } catch (err) {
+    console.warn('[iris] quality_filter: Haiku call failed, skipping:', err)
+    return specs  // fail safe
+  }
 }
 
 // ---------------------------------------------------------------------------

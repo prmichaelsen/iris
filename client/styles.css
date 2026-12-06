@@ -4481,8 +4481,14 @@ footer {
 }
 
 .quiz-blank {
-  color: var(--accent);
-  font-style: italic;
+  /* Render as a single underline-style blank rather than underscore characters.
+     The ___ text is kept for a11y / copy-paste but made transparent; the
+     border-bottom provides the single unbroken visual line. */
+  display: inline-block;
+  min-width: 3em;
+  border-bottom: 2px solid var(--accent);
+  color: transparent;
+  vertical-align: -2px;
 }
 
 .quiz-hint {

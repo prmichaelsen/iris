@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { GeneratedQuizItemResult } from '../shared/types/widgets'
-import { QuizResultsScreen } from './widgets/GeneratedQuiz'
+import type {
+  GeneratedQuizItem,
+  GeneratedQuizItemAnswer,
+  GeneratedQuizItemResult,
+  GeneratedQuizWidget,
+} from '../shared/types/widgets'
+import {
+  buildClientResults,
+  computeQuizScore,
+  QuizFullScreen,
+  QuizResultsScreen,
+} from './widgets/GeneratedQuiz'
 import { FullScreenTopBar } from './FullScreenTopBar'
 
 // ---- Types ----
@@ -26,7 +36,7 @@ interface CefrRow {
   avg_accuracy: number | null
 }
 
-interface QuizRow {
+export interface QuizRow {
   id: string
   topic: string | null
   title: string | null
@@ -363,7 +373,23 @@ interface PastQuizData {
   items: GeneratedQuizItemResult[] | null
 }
 
-function PastQuizResultsView({
+/** Strip user answers from past results to produce fresh retake items. */
+function resultsToItems(results: GeneratedQuizItemResult[]): GeneratedQuizItem[] {
+  return results.map((r): GeneratedQuizItem => {
+    if (r.kind === 'multiple-choice') {
+      return { item_id: r.item_id, kind: 'multiple-choice', prompt: r.prompt, options: r.options, correct_index: r.correct_index }
+    }
+    if (r.kind === 'fill-blank') {
+      return { item_id: r.item_id, kind: 'fill-blank', sentence: r.sentence, expected: r.expected }
+    }
+    if (r.kind === 'gender-pick') {
+      return { item_id: r.item_id, kind: 'gender-pick', noun: r.noun, correct_article: r.correct_article }
+    }
+    return { item_id: r.item_id, kind: 'freeform', prompt: r.prompt, expected: r.expected }
+  })
+}
+
+export function PastQuizResultsView({
   quizId,
   displayTitle,
   score,
@@ -378,6 +404,9 @@ function PastQuizResultsView({
 }) {
   const [data, setData] = useState<PastQuizData | null>(null)
   const [loading, setLoading] = useState(true)
+  // Retake state: null = not retaking; array = retake items loaded
+  const [retakeItems, setRetakeItems] = useState<GeneratedQuizItem[] | null>(null)
+  const [retakeResults, setRetakeResults] = useState<{ items: GeneratedQuizItemResult[]; score: number } | null>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -388,7 +417,7 @@ function PastQuizResultsView({
       .catch(() => setLoading(false))
   }, [quizId])
 
-  // Escape key
+  // Escape key — always close back to Lessons
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', onKey)
@@ -402,22 +431,67 @@ function PastQuizResultsView({
     return () => { document.body.style.overflow = prev }
   }, [])
 
+  // --- Retake in progress ---
+  if (retakeItems) {
+    const retakeTitle = data?.attempt.title ?? data?.attempt.topic ?? displayTitle
+    const retakeCefr = data?.attempt.cefr_level ?? 'A2'
+    const retakeWidget: GeneratedQuizWidget = {
+      type: 'generated-quiz',
+      widget_id: `${quizId}-retake`,
+      title: retakeTitle,
+      cefr_level: retakeCefr,
+      items: retakeItems,
+    }
+
+    // Retake finished — show results screen
+    if (retakeResults) {
+      const startAnotherRetake = () => setRetakeResults(null)
+      return (
+        <QuizResultsScreen
+          widget={retakeWidget}
+          items={retakeResults.items}
+          score={retakeResults.score}
+          total={retakeItems.length}
+          onRetake={startAnotherRetake}
+          onClose={onClose}
+        />
+      )
+    }
+
+    // Retake quiz active
+    const handleRetakeComplete = (answers: GeneratedQuizItemAnswer[]) => {
+      const results = buildClientResults(retakeWidget, answers)
+      setRetakeResults({ items: results, score: computeQuizScore(results) })
+    }
+    return (
+      <QuizFullScreen
+        widget={retakeWidget}
+        initialIndex={0}
+        onComplete={handleRetakeComplete}
+        onClose={() => onClose()}
+      />
+    )
+  }
+
+  // --- Past results view ---
+
   // If we have items, delegate to the full QuizResultsScreen.
   if (!loading && data?.items && data.items.length > 0) {
-    const widget = {
-      type: 'generated-quiz' as const,
+    const widget: GeneratedQuizWidget = {
+      type: 'generated-quiz',
       widget_id: quizId,
       title: data.attempt.title ?? data.attempt.topic ?? displayTitle,
       cefr_level: data.attempt.cefr_level ?? 'A2',
-      items: [],  // not needed for results view
+      items: [],  // not needed for results display
     }
+    const startRetake = () => setRetakeItems(resultsToItems(data.items!))
     return (
       <QuizResultsScreen
         widget={widget}
         items={data.items}
         score={data.attempt.score_correct}
         total={data.attempt.score_total}
-        onRetake={onClose}
+        onRetake={startRetake}
         onClose={onClose}
       />
     )
@@ -462,7 +536,7 @@ function PastQuizResultsView({
 
 // ---- Lessons Tab ----
 
-function LessonsTab({
+export function LessonsTab({
   lessons,
 }: {
   lessons: { cefr_progress: CefrRow[]; recent_quizzes: QuizRow[] }
