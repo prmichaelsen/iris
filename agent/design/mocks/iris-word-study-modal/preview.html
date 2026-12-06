@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-word-study-preview~a7c895a9
 kind: design
-summary: Customer-facing clickable preview of Iris word study, shared with the learner who asked for verb conjugations. Opens straight into the full-screen word study view with working Präsens / Präteritum / Perfekt tabs (Singular / Plural for nouns), irregular forms highlighted, haben/sein notes and examples; Add to study list shows the brand-orange alert; a word picker outside the phone switches between fahren, haben, gehen and die Tüte. Also: interactive prototype, clickable preview, customer preview, word study demo, conjugation demo, study list demo, fahren haben gehen Tüte
+summary: Customer-facing clickable preview of Iris word study, shared with the learner who asked for verb conjugations. Opens straight into the full-screen word study view with working Präsens / Präteritum / Perfekt tabs (Singular / Plural for nouns), irregular forms highlighted, haben/sein notes and examples; Add to study list shows the brand-orange alert; the page is the view only, no surrounding notes. Also: interactive prototype, clickable preview, customer preview, word study demo, conjugation demo, study list demo, fahren haben gehen Tüte
 status: draft
 weight: 0.5
 tags: ["topic:iris", "iris", "topic:ui", "ui", "prototype", "conjugation", "study-list"]
@@ -9,8 +9,7 @@ rationale: The originator wanted to share a tap-through version of the approved 
 applies: demoing word study to customers, gathering feedback on conjugation tables, showing the study list flow
 seeded_questions: ["Is there a clickable preview of Iris word study?", "word study interactive prototype customer", "conjugation preview tap through"]
 @scry.entry.end -->
-<title>Iris Word Study Preview</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<title>Iris Word Study</title>
 <style>
 /* Layout: one centered phone (full width on phones) with a short note beside/above it; everything inside is interactive. */
 :root{
@@ -21,18 +20,10 @@ seeded_questions: ["Is there a clickable preview of Iris word study?", "word stu
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 40px}
-.wrap{max-width:900px;margin:0 auto;display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:flex-start}
-.note{flex:1 1 280px;max-width:380px;font-family:system-ui,-apple-system,sans-serif;color:var(--dim);font-size:15px;line-height:1.55;display:flex;flex-direction:column;gap:12px}
-.note h1{font-family:Georgia,serif;font-style:italic;font-weight:400;color:var(--fg);font-size:30px;margin:0}
-.note b{color:var(--fg)}
-.note ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
-.note .small{font-size:13px}
-.picker{display:flex;flex-wrap:wrap;gap:8px}
-.picker button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);color:var(--fg);font-family:Georgia,serif;font-style:italic;font-size:16px}
-.picker button[aria-pressed="true"]{border-color:var(--accent);background:rgba(199,93,58,.15)}
-.phone{position:relative;width:100%;max-width:380px;height:760px;max-height:calc(100vh - 48px);min-height:600px;background:var(--bg);border:1px solid var(--line);border-radius:28px;overflow:hidden;display:flex;flex-direction:column}
-@media (max-width:440px){.phone{border-radius:18px;height:calc(100vh - 48px)}}
+  padding:0}
+html,body{height:100%}
+.wrap{height:100%}
+.phone{position:relative;width:100%;max-width:430px;height:100vh;height:100dvh;margin:0 auto;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 button:focus-visible,.cefr{font-family:system-ui,sans-serif;font-size:11px;font-weight:600;padding:1px 6px;border-radius:10px;background:rgba(34,197,94,.25);color:#4ade80}
 .cefr.b1{background:rgba(59,130,246,.2);color:#60a5fa}
@@ -69,18 +60,6 @@ td:first-child{color:var(--dim);width:40%}
 </style>
 
 <div class="wrap">
-  <div class="note">
-    <h1>Word study, preview</h1>
-    <p>You told us apps hand you a verb and move on, without the forms. This is the <b>word study view</b> we're building in Iris: tap a word in a conversation and this opens. It's a <b>clickable preview</b>, not the live app yet.</p>
-    <ol>
-      <li>Switch tenses with the <b>tabs</b>. Forms you can't guess are <b>highlighted</b>.</li>
-      <li>Read the tip under each table: haben or sein, and why a form is irregular.</li>
-      <li>Tap <b>Add to study list</b>. Iris will start using that word with you.</li>
-    </ol>
-    <div><p class="small" style="margin:0 0 8px">Preview another word:</p><div class="picker" role="group" aria-label="Preview another word"></div></div>
-    <p class="small">fahren changes its vowel, haben is one of the most irregular verbs, gehen is regular now but not in the past, and die Tüte shows a noun with its cases. We'd love your thoughts.</p>
-  </div>
-
   <div class="phone" id="phone"></div>
 </div>
 
@@ -144,10 +123,6 @@ function openView(key,tabName){
   }
   render(false);phone.appendChild(v);
 }
-const picker=document.querySelector('.picker');
-const order=['fahren','haben','gehen','Tuete'];
-order.forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=W[k].lemma;b.dataset.k=k;b.addEventListener('click',()=>show(k));picker.appendChild(b);});
-function show(k){phone.querySelectorAll('.view').forEach(v=>v.remove());picker.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));openView(k);}
-show('fahren');
+openView('fahren');
 })();
 </script>
