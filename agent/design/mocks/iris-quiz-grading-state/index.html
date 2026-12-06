@@ -12,7 +12,7 @@ seeded_questions: ["What should Iris show while grading a quiz?", "quiz grading 
 <title>Iris Quiz Grading State</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--bg:#1b1a18;--row:#2a2420;--rowok:#242a20;--rowalm:#2b2619;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#b8613f;--wrong:#d07a55;--ok:#7fa86a;--alm:#d1a24a;color-scheme:dark;background:#111}
+:root{--bg:#1b1a18;--row:#2a2420;--rowok:#242a20;--rowalm:#2b2619;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#c75d3a;--wrong:#d07a55;--ok:#7fa86a;--alm:#d1a24a;color-scheme:dark;background:#111}
 *{box-sizing:border-box}
 body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif}
 .page{max-width:1700px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
@@ -54,7 +54,7 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 <div class="col"><span class="cap"><b>D. Minimal, but on-brand.</b> Today's centered state, fixed: quiz top bar kept, the orange quarter-arc spinner, and a specific line ("Checking 2 written answers").</span><div class="phone" id="d"></div></div>
 </div>
 <script>
-const SP=(s=20)=>`<svg class="spin ic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-label="Grading"><circle cx="12" cy="12" r="9" fill="none" stroke="#4a453e" stroke-width="2.4"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="#b8613f" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+const SP=(s=20)=>`<svg class="spin ic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-label="Grading"><circle cx="12" cy="12" r="9" fill="none" stroke="#4a453e" stroke-width="2.4"/><path d="M12 3a9 9 0 0 1 9 9" fill="none" stroke="#c75d3a" stroke-width="2.4" stroke-linecap="round"/></svg>`;
 const ICW='<svg class="ic" width="18" height="18" viewBox="0 0 24 24"><path d="M5.2 5.8c4.6 3.4 8.9 7.6 13.4 13.1-.2.6-.7.9-1.3.8C13.1 14.9 9.3 11 4.6 7c-.2-.6.1-1.1.6-1.2z" fill="#d07a55" stroke="#d07a55" stroke-width="1.3" transform="skewX(-8) translate(1.5 0)"/><path d="M18.6 4.6c-4.1 4.6-8.4 9.4-12.6 14.6-.6 0-1-.4-1-1 3.9-5.4 8-10.4 12.3-14.8.6-.2 1.2.4 1.3 1.2z" fill="#d07a55" stroke="#d07a55" stroke-width="1.3" transform="skewX(-8) translate(1.5 0)"/></svg>';
 const ICOK='<svg class="ic" width="18" height="18" viewBox="0 0 24 24"><path d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z" fill="#7fa86a" stroke="#7fa86a" stroke-width="1.3" transform="skewX(-6) translate(1.5 0)"/></svg>';
 const AR='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a39b8e" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';

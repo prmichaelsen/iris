@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-word-study-modal-mock~fdd40676
 kind: design
-summary: Mock of a full-screen word study view for Iris, opened from the existing word popover ("Learn more"). Verbs show a textbook card: meaning, haben/sein auxiliary, irregular flag, Präsens / Präteritum / Perfekt tables with irregular forms highlighted, and example sentences. Nouns show gender, plural and a case table with articles. Every word has an "Add to study list" button wired to the existing study_list tool (today voice-only), with an added state; the confirmation reuses the existing quest notice pill. Same full-screen shell as the quiz (square outer corners, X top right). Also: verb conjugation table, conjugation card, word details modal, noun declension table, study list button, add to study list, textbook definition, haben or sein, irregular verbs, German grammar card
+summary: Mock of a full-screen word study view for Iris, opened from the existing word popover ("Learn more"). Verbs show a textbook card: meaning, haben/sein auxiliary, irregular flag, Präsens / Präteritum / Perfekt tables with irregular forms highlighted, and example sentences. Nouns show gender, plural and a case table with articles. Every word has an "Add to study list" button wired to the existing study_list tool (today voice-only), with an added state; the confirmation uses the full-width alert style approved for quests. Same full-screen shell as the quiz (square outer corners, X top right). Also: verb conjugation table, conjugation card, word details modal, noun declension table, study list button, add to study list, textbook definition, haben or sein, irregular verbs, German grammar card
 status: draft
 weight: 0.6
 tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "conjugation", "study-list", "vocabulary"]
@@ -12,7 +12,7 @@ seeded_questions: ["How does a learner see a verb's conjugations in Iris?", "wor
 <title>Iris Word Study View</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--bg:#1b1a18;--surface:#211f1c;--row:#2a2420;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#b8613f;--ok:#7fa86a;--alm:#d1a24a;--hl:#3a2e22;--popover-bg:#2b2824;--popover-border:rgba(255,255,255,0.1);color-scheme:dark;background:#111}
+:root{--bg:#1b1a18;--surface:#211f1c;--row:#2a2420;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#c75d3a;--ok:#7fa86a;--alm:#d1a24a;--hl:#3a2e22;--popover-bg:#2b2824;--popover-border:rgba(255,255,255,0.1);color-scheme:dark;background:#111}
 *{box-sizing:border-box}
 body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif}
 .page{max-width:1500px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
@@ -64,15 +64,14 @@ td:first-child{color:var(--dim);width:42%}
 .exs i{display:block}.exs span{color:var(--dim);font-size:13.5px}
 .add{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:999px;border:1px solid var(--accent);color:var(--fg);font-size:16px;font-style:italic;margin-top:auto}
 .add.done{border-color:var(--ok);color:var(--ok)}
-.quest-notice{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.5rem;padding:.6rem 1rem;border-radius:2rem;font-size:.9rem;font-family:system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.2);z-index:300;width:calc(100% - 2rem);max-width:calc(100% - 2rem);animation:qn .2s ease}
-@keyframes qn{from{opacity:0;transform:translateX(-50%) translateY(8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
-.quest-notice-completed{background:#1a3a2a;color:#f0ebe1;border:1px solid #2d6a4a}
+.alert{display:flex;align-items:center;gap:.6rem;background:#c75d3a;color:white;padding:.75rem 1rem;border-radius:.5rem;font-size:.9rem;font-family:system-ui,sans-serif;line-height:1.4}
+.alert svg{flex-shrink:0}
 </style>
 <div class="page">
 <p class="intro">Tap a word in chat as today. The popover gets a <b>Learn more</b> link and an <b>add</b> icon. Learn more opens a <b>full-screen study view</b> in the same shell as the quiz (square outer corners, X top right): verbs show haben/sein, the irregular flag, and Präsens / Präteritum / Perfekt with the forms you can't guess <b>highlighted</b>; nouns show gender, plural and the case table with articles. Every word has <b>Add to study list</b>, wired to the existing study_list tool, which today only works by asking Iris.</p>
 <div class="col"><span class="cap"><b>1. Popover, extended.</b> Same word popover; adds "Learn more" and an add-to-list icon.</span><div class="phone round" id="p1"></div></div>
 <div class="col"><span class="cap"><b>2. Verb: fahren.</b> Irregular forms highlighted; Perfekt with sein called out.</span><div class="phone" id="p2"></div></div>
-<div class="col"><span class="cap"><b>3. Verb, Perfekt tab, after Add.</b> Button turns to "On your study list"; confirmation uses the existing quest notice pill (success variant), shown for 6 seconds.</span><div class="phone" id="p3"></div></div>
+<div class="col"><span class="cap"><b>3. Verb, Perfekt tab, after Add.</b> Button turns to "On your study list"; confirmation uses the new alert style (same as the quest alert: full width, brand orange, check icon), inside the view above the button.</span><div class="phone" id="p3"></div></div>
 <div class="col"><span class="cap"><b>4. Noun: die Tüte.</b> Gender, plural, and the four cases with articles.</span><div class="phone" id="p4"></div></div>
 </div>
 <script>
@@ -80,7 +79,7 @@ td:first-child{color:var(--dim);width:42%}
 const X='<span class="x"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f0ebe1" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>';
 const PLUS='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const CHECK='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
-const BOOK='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b8613f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>';
+const BOOK='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c75d3a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>';
 const appTop='<div class="apptop"><b>Iris</b><span class="pill">Deutsch</span></div>';
 const set=(id,h)=>document.getElementById(id).innerHTML=h;
 set('p1',appTop+`<div class="chat"><div class="b" style="align-self:flex-end"><span class="lab">YOU</span>Ich fahre morgen nach Hamburg.</div>
@@ -101,8 +100,9 @@ set('p3',head('Word')+`<div class="body">${verbTop}
 <div class="tabs"><span>Präsens</span><span>Präteritum</span><span class="on">Perfekt</span></div>
 <table><tr><td>ich</td><td><b>bin</b> gefahren</td></tr><tr><td>du</td><td><b>bist</b> gefahren</td></tr><tr><td>er / sie / es</td><td><b>ist</b> gefahren</td></tr><tr><td>wir</td><td><b>sind</b> gefahren</td></tr><tr><td>ihr</td><td><b>seid</b> gefahren</td></tr><tr><td>sie / Sie</td><td><b>sind</b> gefahren</td></tr></table>
 <div class="note">Motion from A to B takes <b>sein</b>. With a direct object it takes haben: <i>Ich habe das Auto gefahren.</i></div>
-<div class="add done">${CHECK} On your study list</div>
-</div><div class="quest-notice quest-notice-completed" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg><span>Added "fahren" to your study list. Iris will work it into your conversations.</span></div>`);
+<div class="alert" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg><span>Added "fahren" to your study list. Iris will work it into your conversations.</span></div>
+<div class="add done" style="margin-top:0">${CHECK} On your study list</div>
+</div>`);
 set('p4',head('Word')+`<div class="body"><div class="word"><h2>die Tüte</h2><span class="cefr">A2</span></div><div class="gloss">bag (paper or plastic)</div>
 <div class="meta"><span class="tag">feminine</span><span class="tag">plural: die Tüten</span><span class="tag">noun</span></div>
 <div class="tabs"><span class="on">Singular</span><span>Plural</span></div>

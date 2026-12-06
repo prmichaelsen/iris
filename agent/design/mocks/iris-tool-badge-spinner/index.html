@@ -12,7 +12,7 @@ seeded_questions: ["What does Iris show while flashcards are being generated?", 
 <title>Iris Tool Badge Spinner</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--bg:#1b1a18;--surface:#211f1c;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#b8613f;--err:#c8784b;color-scheme:dark;background:#111}
+:root{--bg:#1b1a18;--surface:#211f1c;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#c75d3a;--err:#c8784b;color-scheme:dark;background:#111}
 *{box-sizing:border-box}
 body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif}
 .page{max-width:1700px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
@@ -93,10 +93,10 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 <div class="col"><span class="cap"><span class="tag">5</span> <b>Cancelled.</b> After Cancel on 2b: generation stops, the badge reads "Flashcard · cancelled" in muted text, no cards appear, and the buttons return to hold to talk / go live.</span><div class="phone" id="p5"></div></div>
 </div>
 <script>
-const SP='<svg class="spin" width="12" height="12" viewBox="0 0 24 24" fill="none" aria-label="Loading"><circle cx="12" cy="12" r="10" stroke="#4a453e" stroke-width="2"/><circle class="arc" cx="12" cy="12" r="10" stroke="#b8613f" stroke-width="2" stroke-linecap="round" stroke-dasharray="15.71 47.12"/></svg>';
+const SP='<svg class="spin" width="12" height="12" viewBox="0 0 24 24" fill="none" aria-label="Loading"><circle cx="12" cy="12" r="10" stroke="#4a453e" stroke-width="2"/><circle class="arc" cx="12" cy="12" r="10" stroke="#c75d3a" stroke-width="2" stroke-linecap="round" stroke-dasharray="15.71 47.12"/></svg>';
 const LAYERS='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>';
 const ALERT='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
-const PLAY='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b8613f" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16" fill="#b8613f" stroke="none"/></svg>';
+const PLAY='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c75d3a" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16" fill="#c75d3a" stroke="none"/></svg>';
 const topBar='<div class="top"><b>Iris</b><span class="pill">Deutsch</span></div>';
 const you='<div class="b you"><span class="lab">YOU</span><p class="txt">Lass uns noch mal eine Karteikartenrunde machen.</p></div>';
 const msg=chip=>`<div class="b"><span class="lab">IRIS ${PLAY}</span><p class="txt">Super gesagt! Los geht's!</p>${chip}</div>`;

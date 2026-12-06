@@ -30,7 +30,7 @@ a{color:#f0ebe1}a:hover{color:#ffffff}
       <div style="display: flex; flex-direction: column; gap: 14px;">
         <div style="background: #211f1c; border: 1px solid #3a3631; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px;">
           <div style="display: flex; align-items: baseline; gap: 8px;"><span style="font-size: 13px; letter-spacing: .12em; color: #a39b8e;">LEVEL</span><span style="font-size: 28px; font-weight: 700;">7</span><span style="flex-grow: 1;"></span><span style="font-size: 14px; color: #a39b8e;">340 / 500 XP</span></div>
-          <div style="height: 8px; border-radius: 4px; background: #2a2722; overflow: hidden;"><div style="width: 68%; height: 100%; background: #b8613f;"></div></div>
+          <div style="height: 8px; border-radius: 4px; background: #2a2722; overflow: hidden;"><div style="width: 68%; height: 100%; background: #c75d3a;"></div></div>
         </div>
         <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
           <div style="background: #211f1c; border: 1px solid #3a3631; border-radius: 10px; padding: 12px;"><div style="font-size: 12px; letter-spacing: .12em; color: #a39b8e;">WORDS DUE</div><div style="font-size: 26px; font-weight: 700;">18</div><div style="font-size: 13px; color: #a39b8e;">review today</div></div>
@@ -66,7 +66,7 @@ a{color:#f0ebe1}a:hover{color:#ffffff}
         <sc-for list="{{levels}}" as="l" hint-placeholder-count="3">
           <div style="background: #211f1c; border: 1px solid #3a3631; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;">
             <div style="display: flex; align-items: baseline; gap: 8px;"><span style="font-size: 20px; font-weight: 700;">{{l.level}}</span><span style="font-size: 14px; color: #a39b8e;">{{l.done}} of {{l.total}} lessons</span><span style="flex-grow: 1;"></span><span style="font-size: 14px;">{{l.acc}}</span></div>
-            <div style="height: 6px; border-radius: 3px; background: #2a2722; overflow: hidden;"><div style="height: 100%; width: {{l.w}}%; background: #b8613f;"></div></div>
+            <div style="height: 6px; border-radius: 3px; background: #2a2722; overflow: hidden;"><div style="height: 100%; width: {{l.w}}%; background: #c75d3a;"></div></div>
           </div>
         </sc-for>
         <span style="font-size: 12px; letter-spacing: .12em; color: #a39b8e; padding-top: 4px;">RECENT QUIZZES</span>
@@ -83,7 +83,7 @@ a{color:#f0ebe1}a:hover{color:#ffffff}
             <div style="{{r.style}}"><span style="font-size: 16px; font-weight: 700;">{{r.name}}</span><span style="font-size: 12px; color: #a39b8e;">{{r.state}}</span></div>
           </sc-for>
         </div>
-        <div style="background: #211f1c; border: 1px solid #b8613f; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
+        <div style="background: #211f1c; border: 1px solid #c75d3a; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px;">
           <span style="font-size: 12px; letter-spacing: .12em; color: #a39b8e;">BERLIN · ACTIVE QUEST</span>
           <span style="font-size: 17px;">[Quest title] with Mila</span>
           <span style="font-size: 14px; color: #a39b8e;">Relationship with Mila: level 3 · 12 conversations</span>
@@ -103,9 +103,9 @@ class Component extends DCLogic {
   renderVals() {
     const st = this.state;
     const tab = (id, label) => ({ label, sel: st.tab === id ? 'true' : 'false', pick: () => this.setState({ tab: id }),
-      style: 'flex: 1 1 0; height: 44px; border: 0; background: transparent; font-family: inherit; font-size: 16px; cursor: pointer; color: ' + (st.tab === id ? '#f0ebe1' : '#a39b8e') + '; box-shadow: ' + (st.tab === id ? 'inset 0 -2px 0 #b8613f' : 'none') + ';' });
+      style: 'flex: 1 1 0; height: 44px; border: 0; background: transparent; font-family: inherit; font-size: 16px; cursor: pointer; color: ' + (st.tab === id ? '#f0ebe1' : '#a39b8e') + '; box-shadow: ' + (st.tab === id ? 'inset 0 -2px 0 #c75d3a' : 'none') + ';' });
     const wtab = (id, label) => ({ label, sel: st.words === id ? 'true' : 'false', pick: () => this.setState({ words: id }),
-      style: 'height: 34px; padding: 0 12px; border-radius: 999px; font-family: inherit; font-size: 14px; cursor: pointer; color: #f0ebe1; border: 1px solid ' + (st.words === id ? '#b8613f' : '#3a3631') + '; background: ' + (st.words === id ? 'rgba(184,97,63,.18)' : 'transparent') + ';' });
+      style: 'height: 34px; padding: 0 12px; border-radius: 999px; font-family: inherit; font-size: 14px; cursor: pointer; color: #f0ebe1; border: 1px solid ' + (st.words === id ? '#c75d3a' : '#3a3631') + '; background: ' + (st.words === id ? 'rgba(184,97,63,.18)' : 'transparent') + ';' });
     const lists = {
       weakest: [['der Bahnhof','train station',22],['obwohl','although',31],['die Erfahrung','experience',38],['sich erinnern','to remember',44],['gemütlich','cozy',47]],
       strongest: [['das Wasser','water',97],['heute','today',95],['sprechen','to speak',93],['die Musik','music',91],['gern','gladly',90]],
@@ -122,7 +122,7 @@ class Component extends DCLogic {
       words: lists[st.words].map(w => ({ lemma: w[0], gloss: w[1], pct: w[2], color: color(w[2]) })),
       levels: [{ level: 'A1', done: 12, total: 12, acc: '91%', w: 100 }, { level: 'A2', done: 7, total: 14, acc: '82%', w: 50 }, { level: 'B1', done: 0, total: 16, acc: '', w: 0 }],
       quizzes: [{ title: 'Reisen: Am Bahnhof', when: 'yesterday', score: '8/10' }, { title: 'Perfekt mit sein', when: '3 days ago', score: '6/10' }, { title: 'Essen und Trinken', when: 'last week', score: '9/10' }],
-      regions: regions.map(r => ({ name: r[0], state: r[1], style: 'padding: 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 2px; border: 1px solid ' + (r[1] === 'Active' ? '#b8613f' : '#3a3631') + '; background: ' + (r[1] === 'Locked' ? 'transparent' : '#211f1c') + '; opacity: ' + (r[1] === 'Locked' ? '0.55' : '1') + ';' })),
+      regions: regions.map(r => ({ name: r[0], state: r[1], style: 'padding: 12px; border-radius: 10px; display: flex; flex-direction: column; gap: 2px; border: 1px solid ' + (r[1] === 'Active' ? '#c75d3a' : '#3a3631') + '; background: ' + (r[1] === 'Locked' ? 'transparent' : '#211f1c') + '; opacity: ' + (r[1] === 'Locked' ? '0.55' : '1') + ';' })),
       collect: ['#3a2f26','#2f3a2c','#2c3340','#3a2c35','#2a2722','#2a2722','#2a2722','#2a2722'].map(bg => ({ bg }))
     };
   }
