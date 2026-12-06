@@ -46,14 +46,14 @@ function render(){
   const keepY=content.scrollTop; let h=seg();
   if(tab==='practice'){
     const qd=practiceQueue();
-    h+=`<div class="pad"><div class="card"><span class="label">Today</span><span class="big">${dueTotal()} words due</span><button class="cta start" type="button" ${qd.length?'':'disabled'}>${I.play} Start quiz</button>
+    h+=`<div class="pad"><div class="card"><span class="label">Today</span><span class="big">${dueTotal()} words to revisit</span><button class="cta start" type="button" ${qd.length?'':'disabled'}>${I.play} Start quiz</button>
       <div class="alts"><span class="sub">Or practice with</span><span class="altbtns"><button type="button" data-act="flash" ${qd.length?'':'disabled'}>Flashcards</button><button type="button" data-act="typed" ${qd.length?'':'disabled'}>Type the meaning</button><button type="button" data-act="blank" ${qd.length?'':'disabled'}>Fill in the blank</button><button type="button" data-act="gender" ${qd.length?'':'disabled'}>der, die, das</button></span></div></div></div>
     <div class="sectionh"><h2>Practice more</h2></div>
     <div class="list">${MORE().map((m,i)=>`<button class="wrow" type="button" data-more="${i}" ${m.words&&!m.words.length?'disabled':''}><span class="w"><span class="de">${m.name}</span><span class="en">${m.desc}</span></span><span class="right">${m.words?`<span class="meta">${Math.min(m.words.length,CAP)} words</span>`:''}${I.chev}</span></button>`).join('')}</div>
 `;
   }else if(tab==='learning'){
     const lw=WORDS.filter(w=>w.state!=='seen'||w.study);
-    h+=`<div class="toolbar" style="padding-top:12px"><span class="sub" style="flex:1">${lw.length} words you\u2019re learning</span><label class="sub" for="sp" style="position:absolute;left:-9999px">Sort</label><select id="sp" class="sort"><option value="due">Due first</option><option value="weakest">Weakest</option><option value="strongest">Strongest</option></select></div>
+    h+=`<div class="toolbar" style="padding-top:12px"><span class="sub" style="flex:1">${lw.length} words you\u2019re learning</span><label class="sub" for="sp" style="position:absolute;left:-9999px">Sort</label><select id="sp" class="sort"><option value="due">Revisit first</option><option value="weakest">Weakest</option><option value="strongest">Strongest</option></select></div>
     <div class="list">${sortWords(lw,sortP).map(w=>wordRow(w)).join('')}</div>`;
   }else if(tab==='study'){
     const s=WORDS.filter(w=>w.study);
@@ -103,7 +103,7 @@ function setupSeg(x){
 function MORE(){
   const learning=WORDS.filter(w=>w.state!=='seen');
   return [
-    {name:'Weakest words',desc:'Your lowest mastery, due or not',words:sortWords(learning,'weakest')},
+    {name:'Weakest words',desc:'Your lowest mastery, whether or not it\u2019s time to revisit',words:sortWords(learning,'weakest')},
     {name:'Study list',desc:'Every word you chose to learn',words:WORDS.filter(w=>w.study)},
     {name:'Recently seen',desc:'Words from your last few conversations',words:sortWords(WORDS,'recent')},
     {name:'A chapter or level',desc:'Pick one in By level',go:()=>{tab='level';content.scrollTop=0;render()}}

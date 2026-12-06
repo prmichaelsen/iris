@@ -130,7 +130,7 @@ function wordRow(w,opts={}){
   else if(right==='mastery')r=`<span class="meta">seen</span>`;
   else if(right==='heard')r=`<span class="meta">seen ${w.heard}× · used ${w.said}×</span>`;
   else if(right==='dot')r=`<span class="dot st-${w.state}" title="${stateLabel[w.state]}"></span>`;
-  const meta=opts.meta===false?'':`<span class="meta">${w.lvl} · ${esc(w.ch)}${w.due&&(w.state!=='seen'||w.study)?' · due today':''}</span>`;
+  const meta=opts.meta===false?'':`<span class="meta">${w.lvl} · ${esc(w.ch)}${w.due&&(w.state!=='seen'||w.study)?' · revisit today':''}</span>`;
   return `<button class="wrow" type="button" data-id="${w.id}"><span class="w"><span class="de" lang="de">${esc(w.de)}</span><span class="en">${esc(w.gloss)}</span>${meta}</span><span class="right">${r}${I.chev}</span></button>`;
 }
 function bindRows(scope){scope.querySelectorAll('.wrow[data-id]').forEach(b=>b.addEventListener('click',()=>openWord(WORDS[+b.dataset.id])))}
@@ -143,7 +143,7 @@ function openWord(w){
     L.innerHTML=`<div class="lt"><span class="t">Word details</span><button class="ic" type="button" aria-label="Close">${I.x}</button></div>
     <div class="wd"><h2 lang="de">${esc(w.de)} ${w.lvl!=='—'?`<span class="lvl">${w.lvl}</span>`:''}</h2><div class="gl">${esc(w.gloss)}</div>
     <div class="stats"><div class="stat"><b>${w.heard}×</b><span>times seen</span></div><div class="stat"><b>${w.said}×</b><span>times you used it</span></div><div class="stat"><b>${w.state==='seen'?'—':w.pct+'%'}</b><span>${stateLabel[w.state]}</span></div></div>
-    <div class="sub">${esc(w.ch)} · last seen ${ago(w.last)}${w.due&&(w.state!=='seen'||w.study)?' · due today':''}</div>
+    <div class="sub">${esc(w.ch)} · last seen ${ago(w.last)}${w.due&&(w.state!=='seen'||w.study)?' · revisit today':''}</div>
     <div class="ex"><i lang="de">${esc(w.exde)}</i><span>${esc(w.exen)}</span></div>
     ${alert&&on?`<div class="alert" role="status">${I.circleCheck}<span>Added "${esc(w.de)}" to your study list. Iris will work it into your conversations.</span></div>`:''}</div>
     <div class="foot"><button class="cta ghost add" type="button" aria-pressed="${on}">${on?I.check+' On your study list':I.plus+' Add to study list'}</button></div>`;
@@ -156,7 +156,7 @@ function startPractice(opts={}){
   // Practice opens a choice of activities, each generated from the due words. In the app these are the
   // existing widgets (flashcards, generated quiz, fill-in-the-blank, gender pick) that Iris can also start by voice.
   const q=(opts.words||practiceQueue()).slice(0,CAP);if(!q.length)return;
-  const setName=opts.title||'Due words';
+  const setName=opts.title||'Words to revisit';
   const app=document.querySelector('.app');
   const L=document.createElement('div');L.className='layer';L.setAttribute('role','dialog');L.setAttribute('aria-label','Practice');
   const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,r)=>p[0]-r[0]).map(x=>x[1]);
@@ -195,8 +195,8 @@ function startPractice(opts={}){
         const right=results.filter(r=>r.ok).length;
         L.innerHTML=`<div class="lt"><span class="t">${esc(act.name)}</span><button class="ic" type="button" aria-label="Close">${I.x}</button></div><div class="pbar"><i style="width:100%"></i></div>
         <div class="wd"><div style="text-align:center;padding:8px 0"><div class="big">${right} / ${items.length}</div><div class="sub">correct · mastery updated</div></div>
-        <div class="list" style="margin:0 -16px">${results.map(r=>`<div class="wrow" style="cursor:default"><span style="color:${r.ok?'var(--ok)':'#d07a55'};display:flex">${r.ok?I.check:I.x}</span><span class="w"><span class="de" lang="de">${esc(r.w.de)}</span><span class="en">${esc(r.w.gloss)}</span><span class="meta">${r.ok?'next review in a few days':'back tomorrow'}</span></span><span class="right"><span class="pct">${r.w.pct}%</span><span class="mbar"><i style="width:${r.w.pct}%;background:${mcolor(r.w.pct)}"></i></span></span></div>`).join('')}</div></div>
-        ${!opts.words&&practiceQueue().length?`<div class="foot"><button class="cta keep" type="button" style="margin-bottom:10px">${I.play} Keep going \u00b7 ${practiceQueue().length} more due</button><div class="two"><button class="cta ghost again" type="button">Another activity</button><button class="cta ghost done" type="button">Back to words</button></div></div>`:`<div class="foot two"><button class="cta ghost again" type="button">Another activity</button><button class="cta done" type="button">Back to words</button></div>`}`;
+        <div class="list" style="margin:0 -16px">${results.map(r=>`<div class="wrow" style="cursor:default"><span style="color:${r.ok?'var(--ok)':'#d07a55'};display:flex">${r.ok?I.check:I.x}</span><span class="w"><span class="de" lang="de">${esc(r.w.de)}</span><span class="en">${esc(r.w.gloss)}</span><span class="meta">${r.ok?'next revisit in a few days':'revisit again tomorrow'}</span></span><span class="right"><span class="pct">${r.w.pct}%</span><span class="mbar"><i style="width:${r.w.pct}%;background:${mcolor(r.w.pct)}"></i></span></span></div>`).join('')}</div></div>
+        ${!opts.words&&practiceQueue().length?`<div class="foot"><button class="cta keep" type="button" style="margin-bottom:10px">${I.play} Keep going \u00b7 ${practiceQueue().length} more to revisit</button><div class="two"><button class="cta ghost again" type="button">Another activity</button><button class="cta ghost done" type="button">Back to words</button></div></div>`:`<div class="foot two"><button class="cta ghost again" type="button">Another activity</button><button class="cta done" type="button">Back to words</button></div>`}`;
         L.querySelector('.ic').onclick=L.querySelector('.done').onclick=()=>{L.remove();changed()};
         L.querySelector('.again').onclick=()=>{L.remove();changed();startPractice({words:q,title:setName})};
         const kg=L.querySelector('.keep');if(kg)kg.onclick=()=>{L.remove();changed();startPractice({act:act.id})};
