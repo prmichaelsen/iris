@@ -70,21 +70,21 @@ td:first-child{color:var(--dim);width:40%}
 (function(){
 const W={
  fahren:{lemma:'fahren',cefr:'A1',gloss:'to drive, to go (by vehicle)',kind:'verb',
-  tags:[['irregular (a → ä)',1],['Perfekt with sein',0],['verb',0]],
+  tags:[['irregular (a → ä)',1],['Perfect with sein',0],['verb',0]],
   ex:[['Fährst du mit dem Zug?','Are you going by train?'],['Ich bin nach Hamburg gefahren.','I went to Hamburg.']],
   tabs:{
    'Present':{rows:[['ich','fahre'],['du','*fährst'],['er / sie / es','*fährt'],['wir','fahren'],['ihr','fahrt'],['sie / Sie','fahren']],tip:'Highlighted: forms that don\'t follow the regular pattern. The stem vowel changes a → ä for du and er/sie/es.'},
-   'Simple past':{rows:[['ich','*fuhr'],['du','*fuhrst'],['er / sie / es','*fuhr'],['wir','*fuhren'],['ihr','*fuhrt'],['sie / Sie','*fuhren']],tip:'Strong verb: the past changes the vowel to <b>u</b> (fuhr). Mostly used in writing; in speech people use the Perfekt.'},
+   'Simple past':{rows:[['ich','*fuhr'],['du','*fuhrst'],['er / sie / es','*fuhr'],['wir','*fuhren'],['ihr','*fuhrt'],['sie / Sie','*fuhren']],tip:'Strong verb: the past changes the vowel to <b>u</b> (fuhr). Mostly used in writing; in speech people use the Perfect.'},
    'Perfect':{rows:[['ich','**bin** gefahren'],['du','**bist** gefahren'],['er / sie / es','**ist** gefahren'],['wir','**sind** gefahren'],['ihr','**seid** gefahren'],['sie / Sie','**sind** gefahren']],tip:'Moving from A to B takes <b>sein</b>. With a direct object it takes haben: <i>Ich habe das Auto gefahren.</i>'}}},
  haben:{lemma:'haben',cefr:'A1',gloss:'to have',kind:'verb',
-  tags:[['irregular',1],['Perfekt with haben',0],['verb',0]],
+  tags:[['irregular',1],['Perfect with haben',0],['verb',0]],
   ex:[['Hast du Zeit?','Do you have time?'],['Ich hatte keine Ahnung.','I had no idea.']],
   tabs:{
    'Present':{rows:[['ich','habe'],['du','*hast'],['er / sie / es','*hat'],['wir','haben'],['ihr','habt'],['sie / Sie','haben']],tip:'habe, <b>hast</b>, <b>hat</b>: the b drops out for du and er/sie/es. There is a pattern, but it isn\'t consistent enough to guess.'},
    'Simple past':{rows:[['ich','*hatte'],['du','*hattest'],['er / sie / es','*hatte'],['wir','*hatten'],['ihr','*hattet'],['sie / Sie','*hatten']],tip:'Unlike most verbs, <b>hatte</b> is common in speech too.'},
    'Perfect':{rows:[['ich','**habe** gehabt'],['du','**hast** gehabt'],['er / sie / es','**hat** gehabt'],['wir','**haben** gehabt'],['ihr','**habt** gehabt'],['sie / Sie','**haben** gehabt']],tip:'In speech, <i>ich hatte</i> is more common than <i>ich habe gehabt</i>.'}}},
  gehen:{lemma:'gehen',cefr:'A1',gloss:'to go, to walk',kind:'verb',
-  tags:[['regular now, irregular past',1],['Perfekt with sein',0],['verb',0]],
+  tags:[['regular now, irregular past',1],['Perfect with sein',0],['verb',0]],
   ex:[['Gehst du heute zum Bäcker?','Are you going to the bakery today?'],['Wir sind ins Kino gegangen.','We went to the cinema.']],
   tabs:{
    'Present':{rows:[['ich','gehe'],['du','gehst'],['er / sie / es','geht'],['wir','gehen'],['ihr','geht'],['sie / Sie','gehen']],tip:'Regular in the present: <b>geh-</b> plus the usual endings.'},
@@ -94,14 +94,14 @@ const W={
   tags:[['feminine',0],['plural: die Geschwindigkeitsbegrenzungen',0],['compound noun',0],['noun',0]],
   ex:[['Hier gilt eine Geschwindigkeitsbegrenzung von 30.','The speed limit here is 30.'],['Auf vielen Autobahnen gibt es keine Geschwindigkeitsbegrenzung.','Many autobahns have no speed limit.']],
   tabs:{
-   'Singular':{rows:[['Nominativ','die Geschwindigkeitsbegrenzung'],['Akkusativ','die Geschwindigkeitsbegrenzung'],['Dativ','*der Geschwindigkeitsbegrenzung'],['Genitiv','*der Geschwindigkeitsbegrenzung']],tip:'Compound: <b>Geschwindigkeit</b> (speed) + <b>Begrenzung</b> (limit). The last part decides the gender: die Begrenzung, so <b>die</b> Geschwindigkeitsbegrenzung.'},
-   'Plural':{rows:[['Nominativ','die Geschwindigkeitsbegrenzungen'],['Akkusativ','die Geschwindigkeitsbegrenzungen'],['Dativ','*den Geschwindigkeitsbegrenzungen'],['Genitiv','*der Geschwindigkeitsbegrenzungen']],tip:'Nouns ending in <b>-ung</b> are always feminine and take <b>-en</b> in the plural.'}}},
+   'Singular':{rows:[['Nominative','die Geschwindigkeitsbegrenzung'],['Accusative','die Geschwindigkeitsbegrenzung'],['Dative','*der Geschwindigkeitsbegrenzung'],['Genitive','*der Geschwindigkeitsbegrenzung']],tip:'Compound: <b>Geschwindigkeit</b> (speed) + <b>Begrenzung</b> (limit). The last part decides the gender: die Begrenzung, so <b>die</b> Geschwindigkeitsbegrenzung.'},
+   'Plural':{rows:[['Nominative','die Geschwindigkeitsbegrenzungen'],['Accusative','die Geschwindigkeitsbegrenzungen'],['Dative','*den Geschwindigkeitsbegrenzungen'],['Genitive','*der Geschwindigkeitsbegrenzungen']],tip:'Nouns ending in <b>-ung</b> are always feminine and take <b>-en</b> in the plural.'}}},
  Tuete:{lemma:'die Tüte',cefr:'A2',gloss:'bag (paper or plastic)',kind:'noun',
   tags:[['feminine',0],['plural: die Tüten',0],['noun',0]],
   ex:[['Brauchen Sie eine Tüte?','Do you need a bag?'],['Ich habe meine eigene Tüte dabei.','I brought my own bag.']],
   tabs:{
-   'Singular':{rows:[['Nominativ','die Tüte'],['Akkusativ','die Tüte'],['Dativ','*der Tüte'],['Genitiv','*der Tüte']],tip:'Feminine nouns keep the same ending in the singular. Only the article changes: <b>der</b> in dative and genitive.'},
-   'Plural':{rows:[['Nominativ','die Tüten'],['Akkusativ','die Tüten'],['Dativ','*den Tüten'],['Genitiv','*der Tüten']],tip:'Plural: <b>-n</b>. Dative plural takes <b>den</b>.'}}}
+   'Singular':{rows:[['Nominative','die Tüte'],['Accusative','die Tüte'],['Dative','*der Tüte'],['Genitive','*der Tüte']],tip:'Feminine nouns keep the same ending in the singular. Only the article changes: <b>der</b> in dative and genitive.'},
+   'Plural':{rows:[['Nominative','die Tüten'],['Accusative','die Tüten'],['Dative','*den Tüten'],['Genitive','*der Tüten']],tip:'Plural: <b>-n</b>. Dative plural takes <b>den</b>.'}}}
 };
 const $=s=>document.querySelector(s);
 const phone=$('#phone');
