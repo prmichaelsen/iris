@@ -1,0 +1,112 @@
+<!-- @scry.entry
+id: design.iris-word-study-modal-mock~fdd40676
+kind: design
+summary: Mock of a full-screen word study view for Iris, opened from the existing word popover ("See forms"). Verbs show a textbook card: meaning, haben/sein auxiliary, irregular flag, Präsens / Präteritum / Perfekt tables with irregular forms highlighted, and example sentences. Nouns show gender, plural and a case table with articles. Every word has an "Add to study list" button wired to the existing study_list tool (today voice-only), with an added state. Same full-screen shell as the quiz (square outer corners, X top right). Also: verb conjugation table, conjugation card, word details modal, noun declension table, study list button, add to study list, textbook definition, haben or sein, irregular verbs, German grammar card
+status: draft
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "conjugation", "study-list", "vocabulary"]
+rationale: Learners get verbs thrown at them without forms; the originator wants to tap a word and see a textbook-style card, full screen like the quiz, with a way to add it to the study list (currently only reachable by asking Iris).
+applies: building the word details view, showing verb conjugations, adding words to the study list from the UI, extending the word popover
+seeded_questions: ["How does a learner see a verb's conjugations in Iris?", "word popover see forms full screen conjugation", "add to study list button UI"]
+@scry.entry.end -->
+<title>Iris Word Study View</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#1b1a18;--surface:#211f1c;--row:#2a2420;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#b8613f;--ok:#7fa86a;--alm:#d1a24a;--hl:#3a2e22;--popover-bg:#2b2824;--popover-border:rgba(255,255,255,0.1);color-scheme:dark;background:#111}
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif}
+.page{max-width:1500px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
+.intro{width:100%;max-width:880px;color:var(--dim);font-size:15px;line-height:1.55;margin:0;font-family:system-ui,sans-serif}
+.intro b{color:var(--fg)}
+.col{display:flex;flex-direction:column;gap:8px;width:100%;max-width:360px}
+.cap{font-size:13px;color:var(--dim);font-family:system-ui,sans-serif;line-height:1.45;min-height:54px}.cap b{color:var(--fg)}
+.phone{width:100%;max-width:360px;height:720px;background:var(--bg);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.phone.round{border-radius:26px}
+.apptop{height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
+.apptop b{font-size:22px;font-style:italic}.pill{border:1px solid var(--line2);border-radius:999px;padding:2px 11px;font-size:14px;font-style:italic;color:#d7d0c5}
+.chat{flex:1;padding:14px;display:flex;flex-direction:column;gap:10px;justify-content:flex-end}
+.b{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:11px 13px;max-width:88%;font-size:16px;line-height:1.5}
+.lab{font-size:11px;letter-spacing:.12em;color:var(--dim);display:block;margin-bottom:4px}
+.tok{border-bottom:1px dotted var(--dim)}.tok.on{background:rgba(96,165,250,.18);border-bottom-color:rgba(96,165,250,.7)}
+.pop{position:absolute;left:58px;bottom:212px;width:232px;background:var(--popover-bg);border:1px solid var(--popover-border);border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.5);padding:10px 12px;font-size:13.6px;line-height:1.35}
+.pop:after{content:"";position:absolute;top:100%;left:40px;border:6px solid transparent;border-top-color:var(--popover-bg)}
+.pop .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
+.cefr{font-size:11px;font-weight:600;padding:1px 6px;border-radius:10px;background:rgba(34,197,94,.25);color:#4ade80}
+.pop .gl{color:#d7d0c5;margin-bottom:6px}
+.pop .ex{border-top:1px solid rgba(255,255,255,.08);padding-top:6px;font-size:12.5px}
+.pop .ex i{display:block}.pop .ex span{color:var(--dim)}
+.more{margin-top:8px;display:flex;justify-content:space-between;align-items:center}
+.more a{color:var(--accent);font-size:13px;text-decoration:underline}
+.bar{display:flex;gap:8px;padding:12px 14px 16px;border-top:1px solid var(--line)}
+.talk{flex:1;height:46px;border-radius:999px;background:var(--accent);color:#fbf6ee;font-style:italic;font-size:17px;display:flex;align-items:center;justify-content:center}
+.live{height:46px;padding:0 15px;border-radius:999px;border:1px solid var(--line2);display:flex;align-items:center;font-size:15px}
+/* full-screen study view: same shell as quiz (square outer corners, X top right) */
+.top{height:54px;display:flex;align-items:center;gap:10px;padding:0 4px 0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
+.tt{flex:1;font-size:16px;font-weight:700}
+.x{width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.body{flex:1;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:12px}
+.word{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.word h2{margin:0;font-size:30px;font-style:italic;font-weight:400}
+.meta{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-family:system-ui,sans-serif;font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line2);color:var(--dim)}
+.tag.warn{border-color:var(--alm);color:var(--alm)}
+.gloss{font-size:17px;color:#d7d0c5}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs span{flex:1;text-align:center;padding:9px 0;font-size:14px;color:var(--dim);font-family:system-ui,sans-serif}
+.tabs span.on{color:var(--fg);border-bottom:2px solid var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:15.5px}
+td{padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.06)}
+td:first-child{color:var(--dim);width:42%}
+.irr{background:var(--hl);color:var(--alm);border-radius:4px;padding:1px 5px;font-style:italic}
+.note{font-size:13px;color:var(--dim);font-family:system-ui,sans-serif;line-height:1.45}
+.exs{display:flex;flex-direction:column;gap:6px}
+.exs div{background:var(--row);border-radius:10px;padding:9px 11px;font-size:15px}
+.exs i{display:block}.exs span{color:var(--dim);font-size:13.5px}
+.add{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:999px;border:1px solid var(--accent);color:var(--fg);font-size:16px;font-style:italic;margin-top:auto}
+.add.done{border-color:var(--ok);color:var(--ok)}
+.toast{position:absolute;left:16px;right:16px;bottom:84px;background:#2a3326;border:1px solid var(--ok);color:#dfe9d6;border-radius:10px;padding:10px 12px;font-size:14px;font-family:system-ui,sans-serif}
+</style>
+<div class="page">
+<p class="intro">Tap a word in chat as today. The popover gets a <b>See forms</b> link and an <b>add</b> icon. See forms opens a <b>full-screen study view</b> in the same shell as the quiz (square outer corners, X top right): verbs show haben/sein, the irregular flag, and Präsens / Präteritum / Perfekt with the forms you can't guess <b>highlighted</b>; nouns show gender, plural and the case table with articles. Every word has <b>Add to study list</b>, wired to the existing study_list tool, which today only works by asking Iris.</p>
+<div class="col"><span class="cap"><b>1. Popover, extended.</b> Same word popover; adds "See forms" and an add-to-list icon.</span><div class="phone round" id="p1"></div></div>
+<div class="col"><span class="cap"><b>2. Verb: fahren.</b> Irregular forms highlighted; Perfekt with sein called out.</span><div class="phone" id="p2"></div></div>
+<div class="col"><span class="cap"><b>3. Verb, Perfekt tab, after Add.</b> Button turns to "On your study list"; a short confirmation shows.</span><div class="phone" id="p3"></div></div>
+<div class="col"><span class="cap"><b>4. Noun: die Tüte.</b> Gender, plural, and the four cases with articles.</span><div class="phone" id="p4"></div></div>
+</div>
+<script>
+(function(){
+const X='<span class="x"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f0ebe1" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>';
+const PLUS='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+const CHECK='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+const BOOK='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b8613f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>';
+const appTop='<div class="apptop"><b>Iris</b><span class="pill">Deutsch</span></div>';
+const set=(id,h)=>document.getElementById(id).innerHTML=h;
+set('p1',appTop+`<div class="chat"><div class="b" style="align-self:flex-end"><span class="lab">YOU</span>Ich fahre morgen nach Hamburg.</div>
+<div class="b"><span class="lab">IRIS</span>Schön! Mit dem Zug? Ich bin letztes Jahr auch nach Hamburg <span class="tok on">gefahren</span>.</div></div>
+<div class="pop"><div class="hd"><b>fahren</b><span class="cefr">A1</span></div><div class="gl">to drive, to go (by vehicle)</div><div class="ex"><i>Ich bin nach Hamburg gefahren.</i><span>I went to Hamburg.</span></div>
+<div class="more"><a>See forms</a><span style="color:var(--accent);display:flex" title="Add to study list">${PLUS}</span></div></div>
+<div class="bar"><div class="talk">hold to talk</div><div class="live">go live</div></div>`);
+const head=t=>`<div class="top"><span class="tt">${t}</span>${X}</div>`;
+const verbTop=`<div class="word"><h2>fahren</h2><span class="cefr">A1</span></div><div class="gloss">to drive, to go (by vehicle)</div>
+<div class="meta"><span class="tag warn">irregular (a → ä)</span><span class="tag">Perfekt with sein</span><span class="tag">verb</span></div>`;
+set('p2',head('Word')+`<div class="body">${verbTop}
+<div class="tabs"><span class="on">Präsens</span><span>Präteritum</span><span>Perfekt</span></div>
+<table><tr><td>ich</td><td>fahre</td></tr><tr><td>du</td><td><span class="irr">fährst</span></td></tr><tr><td>er / sie / es</td><td><span class="irr">fährt</span></td></tr><tr><td>wir</td><td>fahren</td></tr><tr><td>ihr</td><td>fahrt</td></tr><tr><td>sie / Sie</td><td>fahren</td></tr></table>
+<div class="note">Highlighted: forms that don't follow the regular pattern. The stem vowel changes a → ä for du and er/sie/es.</div>
+<div class="exs"><div><i>Fährst du mit dem Rad?</i><span>Are you going by bike?</span></div></div>
+<div class="add">${PLUS} Add to study list</div></div>`);
+set('p3',head('Word')+`<div class="body">${verbTop}
+<div class="tabs"><span>Präsens</span><span>Präteritum</span><span class="on">Perfekt</span></div>
+<table><tr><td>ich</td><td><b>bin</b> gefahren</td></tr><tr><td>du</td><td><b>bist</b> gefahren</td></tr><tr><td>er / sie / es</td><td><b>ist</b> gefahren</td></tr><tr><td>wir</td><td><b>sind</b> gefahren</td></tr><tr><td>ihr</td><td><b>seid</b> gefahren</td></tr><tr><td>sie / Sie</td><td><b>sind</b> gefahren</td></tr></table>
+<div class="note">Motion from A to B takes <b>sein</b>. With a direct object it takes haben: <i>Ich habe das Auto gefahren.</i></div>
+<div class="add done">${CHECK} On your study list</div>
+<div class="toast">Added "fahren" to your study list. Iris will work it into your conversations.</div></div>`);
+set('p4',head('Word')+`<div class="body"><div class="word"><h2>die Tüte</h2><span class="cefr">A2</span></div><div class="gloss">bag (paper or plastic)</div>
+<div class="meta"><span class="tag">feminine</span><span class="tag">plural: die Tüten</span><span class="tag">noun</span></div>
+<div class="tabs"><span class="on">Singular</span><span>Plural</span></div>
+<table><tr><td>Nominativ</td><td>die Tüte</td></tr><tr><td>Akkusativ</td><td>die Tüte</td></tr><tr><td>Dativ</td><td><span class="irr">der</span> Tüte</td></tr><tr><td>Genitiv</td><td><span class="irr">der</span> Tüte</td></tr></table>
+<div class="note">Feminine nouns keep the same ending in the singular; only the article changes in dative and genitive.</div>
+<div class="exs"><div><i>Hier, deine Tüte.</i><span>Here's your bag. (Karl)</span></div><div><i>Ich brauche keine Tüte, danke.</i><span>I don't need a bag, thanks.</span></div></div>
+<div class="add">${PLUS} Add to study list</div></div>`);
+})();
+</script>

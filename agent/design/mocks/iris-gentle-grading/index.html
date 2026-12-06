@@ -1,0 +1,77 @@
+<!-- @scry.entry
+id: design.iris-gentle-grading-mock~18e81806
+kind: design
+summary: Mock of gentler grading for typed answers in Iris quizzes. When a sentence is right except for an article, case ending or gender, it is marked "almost" (half-filled circle) instead of wrong; only the wrong word is highlighted inline (your word struck, the right word next to it) with a one-line reason ("Dativ nach mit"). Shows the in-quiz feedback right after answering, two options for the results row (A inline fix inside your sentence, B your sentence then the fix below), and the score line counting almost separately plus a "grammar to practice" chip. Also: gentle grading, partial credit, article mistake, case ending mistake, almost not wrong, inline correction, grammar to practice, quiz feedback, typed answer grading, der die das errors
+status: draft
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:quiz", "quiz", "mock", "grading"]
+rationale: Learners are put off when a whole correct sentence is marked wrong for one article or ending ("wrong, das"; "meine" vs "meinem"); grading should credit the sentence and teach the slip.
+applies: changing typed-answer grading, showing almost results, highlighting a single wrong word, explaining a grammar slip
+seeded_questions: ["How does Iris grade a sentence with only a wrong article?", "almost instead of wrong article case ending", "inline correction highlight wrong word quiz"]
+@scry.entry.end -->
+<title>Iris Gentle Grading</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#1b1a18;--row:#2a2420;--rowok:#242a20;--rowalm:#2b2619;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#b8613f;--wrong:#d07a55;--ok:#7fa86a;--alm:#d1a24a;color-scheme:dark;background:#111}
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif}
+.page{max-width:1500px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
+.intro{width:100%;max-width:880px;color:var(--dim);font-size:15px;line-height:1.55;margin:0;font-family:system-ui,sans-serif}
+.intro b{color:var(--fg)}
+.col{display:flex;flex-direction:column;gap:8px;width:100%;max-width:360px}
+.cap{font-size:13px;color:var(--dim);font-family:system-ui,sans-serif;line-height:1.45;min-height:54px}.cap b{color:var(--fg)}
+.phone{width:100%;max-width:360px;height:700px;background:var(--bg);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+.top{height:54px;display:flex;align-items:center;gap:10px;padding:0 4px 0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
+.tt{flex:1;font-size:16px;font-weight:700}.qn{font-size:14px;color:var(--dim)}
+.x{width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.bar{height:3px;background:var(--line)}.bar i{display:block;height:100%;background:var(--accent)}
+.body{padding:16px;display:flex;flex-direction:column;gap:10px;flex:1}
+.q{font-size:19px;line-height:1.4}
+.inp{border:1px solid var(--line2);border-radius:10px;padding:12px;font-size:17px;font-style:italic}
+.fbk{border-radius:10px;padding:12px 14px;background:var(--rowalm);display:flex;gap:10px}
+.fbk .t{display:flex;flex-direction:column;gap:5px}
+.fbk b{color:var(--alm);font-family:system-ui,sans-serif;font-size:14px;letter-spacing:.02em}
+.why{font-size:14px;color:var(--dim);font-style:italic}
+.next{margin-top:auto;height:48px;border-radius:999px;background:var(--accent);color:#fbf6ee;display:flex;align-items:center;justify-content:center;font-size:17px;font-style:italic}
+.score{text-align:center;padding:4px 0}.score b{display:block;font-size:34px}.score span{color:var(--dim);font-size:14px}
+.chips{display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
+.chip{font-family:system-ui,sans-serif;font-size:12px;border:1px solid var(--alm);color:var(--alm);border-radius:999px;padding:3px 9px}
+.row{display:flex;gap:10px;padding:12px 14px;border-radius:10px;background:var(--row)}.row.ok{background:var(--rowok)}.row.alm{background:var(--rowalm)}
+.rt{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.qq{font-size:14.5px;color:var(--dim)}
+.ans{font-size:16px;line-height:1.5;font-style:italic}
+.del{text-decoration:line-through;text-decoration-color:var(--alm);color:var(--alm)}
+.ins{color:var(--ok);font-weight:600;font-style:italic}
+.fix{font-size:15px;color:var(--ok);font-style:italic}
+.ic{flex-shrink:0;margin-top:3px}
+</style>
+<div class="page">
+<p class="intro">A sentence that is right except for <b>one article, case ending or gender</b> is marked <b>almost</b> (the half-filled circle already used in quiz results), not wrong. Only the wrong word is highlighted: your word struck through in amber, the right word in green right after it, plus a one-line reason. Content mistakes (wrong word, wrong meaning) are still wrong. Almost answers count separately in the score and feed a <b>grammar to practice</b> list.</p>
+<div class="col"><span class="cap"><b>1. Right after answering.</b> Instant feedback inside the quiz: almost, the one fix, and why.</span><div class="phone" id="p1"></div></div>
+<div class="col"><span class="cap"><b>2. Results, option A: inline fix.</b> The correction sits inside your sentence. Compact; best when there is one slip.</span><div class="phone" id="p2"></div></div>
+<div class="col"><span class="cap"><b>3. Results, option B: fix below.</b> Your sentence as typed, then the corrected word on its own line. Easier to scan with two slips.</span><div class="phone" id="p3"></div></div>
+</div>
+<script>
+(function(){
+const X='<span class="x"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f0ebe1" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>';
+const ALM='<svg class="ic" width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#d1a24a" stroke-width="2.2"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="#d1a24a"/></svg>';
+const OK='<svg class="ic" width="18" height="18" viewBox="0 0 24 24"><path d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z" fill="#7fa86a"/></svg>';
+const WR='<svg class="ic" width="18" height="18" viewBox="0 0 24 24"><path d="M5.2 5.8c4.6 3.4 8.9 7.6 13.4 13.1-.2.6-.7.9-1.3.8C13.1 14.9 9.3 11 4.6 7c-.2-.6.1-1.1.6-1.2z" fill="#d07a55"/><path d="M18.6 4.6c-4.1 4.6-8.4 9.4-12.6 14.6-.6 0-1-.4-1-1 3.9-5.4 8-10.4 12.3-14.8.6-.2 1.2.4 1.3 1.2z" fill="#d07a55"/></svg>';
+const head=(n,w)=>`<div class="top"><span class="tt">Quiz: Alltag</span><span class="qn">${n}</span>${X}</div><div class="bar"><i style="width:${w}%"></i></div>`;
+const set=(id,h)=>document.getElementById(id).innerHTML=h;
+set('p1',head('3 / 5',60)+`<div class="body"><div class="q">How do you say: "I'm going to the cinema with my sister"?</div>
+<div class="inp">Ich gehe mit meine Schwester ins Kino.</div>
+<div class="fbk">${ALM}<div class="t"><b>Almost</b><div class="ans">Ich gehe mit <span class="del">meine</span> <span class="ins">meiner</span> Schwester ins Kino.</div><div class="why">Dativ nach mit: meine → meiner. Everything else is right.</div></div></div>
+<div class="next">Next</div></div>`);
+const scoreBlock=`<div class="score"><b>2 / 5</b><span>correct · 2 almost · 1 wrong</span></div><div class="chips"><span class="chip">Grammar to practice: Dativ nach mit</span><span class="chip">Artikel: die Tasse</span></div>`;
+set('p2',head('done',100)+`<div class="body">${scoreBlock}
+<div class="row ok">${OK}<div class="rt"><div class="qq">"Can I call you tonight?"</div><div class="ans">Kann ich dich heute Abend anrufen?</div></div></div>
+<div class="row alm">${ALM}<div class="rt"><div class="qq">"I'm going to the cinema with my sister."</div><div class="ans">Ich gehe mit <span class="del">meine</span> <span class="ins">meiner</span> Schwester ins Kino.</div><div class="why">Dativ nach mit</div></div></div>
+<div class="row alm">${ALM}<div class="rt"><div class="qq">"The cup is on the table."</div><div class="ans"><span class="del">Das</span> <span class="ins">Die</span> Tasse steht auf dem Tisch.</div><div class="why">die Tasse (feminine)</div></div></div>
+<div class="row">${WR}<div class="rt"><div class="qq">"We're taking the train."</div><div class="ans">Wir gehen mit dem Bus.</div><div class="fix">Wir fahren mit dem Zug.</div><div class="why">Different meaning: bus, not train</div></div></div></div>`);
+set('p3',head('done',100)+`<div class="body">${scoreBlock}
+<div class="row alm">${ALM}<div class="rt"><div class="qq">"I'm going to the cinema with my sister."</div><div class="ans">Ich gehe mit <span class="del">meine</span> Schwester ins Kino.</div><div class="fix">meine → meiner</div><div class="why">Dativ nach mit</div></div></div>
+<div class="row alm">${ALM}<div class="rt"><div class="qq">"The cup is on the table."</div><div class="ans"><span class="del">Das</span> Tasse steht auf dem Tisch.</div><div class="fix">Das → Die</div><div class="why">die Tasse (feminine)</div></div></div>
+<div class="row">${WR}<div class="rt"><div class="qq">"We're taking the train."</div><div class="ans">Wir gehen mit dem Bus.</div><div class="fix">Wir fahren mit dem Zug.</div><div class="why">Different meaning: bus, not train</div></div></div></div>`);
+})();
+</script>
