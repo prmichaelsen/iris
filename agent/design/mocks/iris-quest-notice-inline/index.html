@@ -12,7 +12,7 @@ seeded_questions: ["How does Iris show that a quest is complete?", "quest comple
 <title>Iris Quest Alert</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--bg:#1b1a18;--surface:#211f1c;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#b8613f;color-scheme:dark;background:#111}
+:root{--bg:#1b1a18;--surface:#211f1c;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#c75d3a;--accent-alt:#b94a3a;color-scheme:dark;background:#111}
 *{box-sizing:border-box}
 body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif}
 .page{max-width:1500px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
@@ -32,6 +32,8 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .live{height:46px;padding:0 15px;border-radius:999px;border:1px solid var(--line2);display:flex;align-items:center;font-size:15px}
 /* existing error banner, verbatim from client/styles.css: .error */
 .error{background:#b94a3a;color:white;padding:.75rem 1rem;border-radius:.5rem;margin:.5rem 0;font-size:.9rem}
+/* success variant: same banner shape, Iris brand orange (--accent / --color-brand-accent #c75d3a, the talk button color) */
+.error.success{background:var(--accent)}
 /* A: the floating pill (existing .quest-notice layout) with the error banner colors */
 .quest-notice{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.5rem;padding:.6rem 1rem;border-radius:2rem;font-size:.9rem;font-family:system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.2);z-index:300;max-width:calc(100% - 2rem);white-space:nowrap;background:#b94a3a;color:white;border:0}
 /* B/C: full-width in-chat alert = .error + icon row */
@@ -49,7 +51,7 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .later{font:11px/1 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#d1a24a}
 </style>
 <div class="page">
-<p class="intro">The quest-end message moves out of the floating toast and into the <b>message window</b> as a <b>full-width alert</b>, reusing the existing <b>error banner</b> styling (the orange-red <code>.error</code> block used for "You've run out of credits"). It stays in the chat history. Copy is unchanged from today's quest notice. A is the toast with the error colors, for comparison. B is the proposal for now. C shows the expandable version for later, not built now.</p>
+<p class="intro">The quest-end message moves out of the floating toast and into the <b>message window</b> as a <b>full-width alert</b>, reusing the existing <b>error banner</b> shape (the <code>.error</code> block used for "You've run out of credits"). Quest complete uses the <b>Iris brand orange</b> (<code>--accent</code>, #c75d3a, the talk button color); quest failed keeps the error color (<code>--color-brand-accent-alt</code>, #b94a3a). It stays in the chat history. Copy is unchanged from today's quest notice. A is the toast with the error colors, for comparison. B is the proposal for now. C shows the expandable version for later, not built now.</p>
 <div class="col"><span class="cap"><b>A. Toast with the error styling.</b> Today's floating pill, recolored. For comparison only.</span><div class="phone" id="pa"></div></div>
 <div class="col"><span class="cap"><b>B. Proposed: full-width alert in the chat.</b> Error banner styling, an icon, no expand. Saved with the conversation.</span><div class="phone" id="pb"></div></div>
 <div class="col"><span class="cap"><b>B, quest failed.</b> Same alert, alert icon, the reason after the dash.</span><div class="phone" id="pf"></div></div>
@@ -67,8 +69,8 @@ const karl='<div class="b"><span class="lab">KARL DER BÄCKER</span>Gut. Hier, d
 const iris='<div class="b"><span class="lab">IRIS</span>Super, du hast es geschafft! Willst du nochmal üben?</div>';
 const set=(id,h)=>document.getElementById(id).innerHTML=h;
 set('pa',appTop+`<div class="chat">${you}${karl}</div><div class="quest-notice" role="alert">${OK}<span>Quest complete — Erste Bestellung</span></div>`+bar);
-set('pb',appTop+`<div class="chat">${you}${karl}<div class="error chat-alert" role="status">${OK}<span>Quest complete — Erste Bestellung</span></div>${iris}</div>`+bar);
+set('pb',appTop+`<div class="chat">${you}${karl}<div class="error success chat-alert" role="status">${OK}<span>Quest complete — Erste Bestellung</span></div>${iris}</div>`+bar);
 set('pf',appTop+`<div class="chat"><div class="b"><span class="lab">KARL DER BÄCKER</span>Mensch, so wird det nischt. Komm wieder, wenn de weeßt, wat de willst.</div><div class="error chat-alert" role="status">${BAD}<span>Quest failed — Time ran out</span></div><div class="b"><span class="lab">IRIS</span>Kein Problem, das war schwer. Willst du es nochmal versuchen?</div></div>`+bar);
-set('pc',appTop+`<div class="chat">${karl}<div class="error chat-alert open" role="status"><div class="row">${OK}<span>Quest complete — Erste Bestellung</span>${CHEV(true)}</div><div class="details"><div><i>Ordered</i><span>3 Berliner, 5 Apfeltaschen</span></div><div><i>Paid</i><span>8,50 €</span></div><div><i>New words</i><span>die Tüte, die Apfeltasche</span></div><div><i>Time</i><span>2:41</span></div></div></div>${iris}</div>`+bar);
+set('pc',appTop+`<div class="chat">${karl}<div class="error success chat-alert open" role="status"><div class="row">${OK}<span>Quest complete — Erste Bestellung</span>${CHEV(true)}</div><div class="details"><div><i>Ordered</i><span>3 Berliner, 5 Apfeltaschen</span></div><div><i>Paid</i><span>8,50 €</span></div><div><i>New words</i><span>die Tüte, die Apfeltasche</span></div><div><i>Time</i><span>2:41</span></div></div></div>${iris}</div>`+bar);
 })();
 </script>
