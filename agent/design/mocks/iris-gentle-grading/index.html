@@ -25,7 +25,7 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .tt{flex:1;font-size:16px;font-weight:700}.qn{font-size:14px;color:var(--dim)}
 .x{width:44px;height:44px;display:flex;align-items:center;justify-content:center}
 .bar{height:3px;background:var(--line)}.bar i{display:block;height:100%;background:var(--accent)}
-.body{padding:16px;display:flex;flex-direction:column;gap:10px;flex:1}
+.body{padding:16px;display:flex;flex-direction:column;gap:10px;flex:1;overflow-y:auto}
 .q{font-size:19px;line-height:1.4}
 .inp{border:1px solid var(--line2);border-radius:10px;padding:12px;font-size:17px;font-style:italic}
 .fbk{border-radius:10px;padding:12px 14px;background:var(--rowalm);display:flex;gap:10px}
@@ -44,9 +44,12 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .ins{color:var(--ok);font-weight:600;font-style:italic}
 .fix{font-size:15px;color:var(--ok);font-style:italic}
 .ic{flex-shrink:0;margin-top:3px}
+.work{padding:6px 2px 0;display:flex;flex-direction:column;gap:6px}
+.work b{font-size:16px}
+.work ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.45;color:var(--fg)}
 </style>
 <div class="page">
-<p class="intro">A sentence that is right except for <b>one article, case ending or gender</b> is marked <b>almost</b> (the half-filled circle already used in quiz results), not wrong. Only the wrong word is highlighted: your word struck through in amber, the right word in green right after it, plus a one-line reason. Content mistakes (wrong word, wrong meaning) are still wrong. Almost answers count separately in the score and feed a <b>grammar to practice</b> list.</p>
+<p class="intro">A sentence that is right except for <b>one article, case ending or gender</b> is marked <b>almost</b> (the half-filled circle already used in quiz results), not wrong. Only the wrong word is highlighted: your word struck through in amber, the right word in green right after it, plus a one-line reason. Content mistakes (wrong word, wrong meaning) are still wrong. Almost answers count separately in the score. Below the answers, Iris writes what to <b>work on</b>: a short bulleted list, or one sentence when there is only one thing.</p>
 <div class="col"><span class="cap"><b>1. Right after answering.</b> Instant feedback inside the quiz: almost, the one fix, and why.</span><div class="phone" id="p1"></div></div>
 <div class="col"><span class="cap"><b>2. Results, option A: inline fix.</b> The correction sits inside your sentence. Compact; best when there is one slip.</span><div class="phone" id="p2"></div></div>
 <div class="col"><span class="cap"><b>3. Results, option B: fix below.</b> Your sentence as typed, then the corrected word on its own line. Easier to scan with two slips.</span><div class="phone" id="p3"></div></div>
@@ -63,15 +66,17 @@ set('p1',head('3 / 5',60)+`<div class="body"><div class="q">How do you say: "I'm
 <div class="inp">Ich gehe mit meine Schwester ins Kino.</div>
 <div class="fbk">${ALM}<div class="t"><b>Almost</b><div class="ans">Ich gehe mit <span class="del">meine</span> <span class="ins">meiner</span> Schwester ins Kino.</div><div class="why">Dativ nach mit: meine → meiner. Everything else is right.</div></div></div>
 <div class="next">Next</div></div>`);
-const scoreBlock=`<div class="score"><b>2 / 5</b><span>correct · 2 almost · 1 wrong</span></div><div class="chips"><span class="chip">Grammar to practice: Dativ nach mit</span><span class="chip">Artikel: die Tasse</span></div>`;
+const scoreBlock=`<div class="score"><b>1 / 4</b><span>1 correct · 2 almost · 1 wrong</span></div>`;
+const workOn=`<div class="work"><b>To work on</b><ul><li>Dative after <i>mit</i>: <i>mit meiner Schwester</i>, not <i>meine</i>.</li><li>Gender: <i>die Tasse</i> is feminine.</li><li>Travelling by vehicle takes <i>fahren</i>, not <i>gehen</i>: <i>Wir fahren mit dem Zug.</i></li></ul></div>`;
 set('p2',head('done',100)+`<div class="body">${scoreBlock}
 <div class="row ok">${OK}<div class="rt"><div class="qq">"Can I call you tonight?"</div><div class="ans">Kann ich dich heute Abend anrufen?</div></div></div>
 <div class="row alm">${ALM}<div class="rt"><div class="qq">"I'm going to the cinema with my sister."</div><div class="ans">Ich gehe mit <span class="del">meine</span> <span class="ins">meiner</span> Schwester ins Kino.</div><div class="why">Dativ nach mit</div></div></div>
 <div class="row alm">${ALM}<div class="rt"><div class="qq">"The cup is on the table."</div><div class="ans"><span class="del">Das</span> <span class="ins">Die</span> Tasse steht auf dem Tisch.</div><div class="why">die Tasse (feminine)</div></div></div>
-<div class="row">${WR}<div class="rt"><div class="qq">"We're taking the train."</div><div class="ans">Wir gehen mit dem Bus.</div><div class="fix">Wir fahren mit dem Zug.</div><div class="why">Different meaning: bus, not train</div></div></div></div>`);
+<div class="row">${WR}<div class="rt"><div class="qq">"We're taking the train."</div><div class="ans">Wir gehen mit dem Bus.</div><div class="fix">Wir fahren mit dem Zug.</div><div class="why">Different meaning: bus, not train</div></div></div>${workOn}</div>`);
 set('p3',head('done',100)+`<div class="body">${scoreBlock}
+<div class="row ok">${OK}<div class="rt"><div class="qq">"Can I call you tonight?"</div><div class="ans">Kann ich dich heute Abend anrufen?</div></div></div>
 <div class="row alm">${ALM}<div class="rt"><div class="qq">"I'm going to the cinema with my sister."</div><div class="ans">Ich gehe mit <span class="del">meine</span> Schwester ins Kino.</div><div class="fix">meine → meiner</div><div class="why">Dativ nach mit</div></div></div>
 <div class="row alm">${ALM}<div class="rt"><div class="qq">"The cup is on the table."</div><div class="ans"><span class="del">Das</span> Tasse steht auf dem Tisch.</div><div class="fix">Das → Die</div><div class="why">die Tasse (feminine)</div></div></div>
-<div class="row">${WR}<div class="rt"><div class="qq">"We're taking the train."</div><div class="ans">Wir gehen mit dem Bus.</div><div class="fix">Wir fahren mit dem Zug.</div><div class="why">Different meaning: bus, not train</div></div></div></div>`);
+<div class="row">${WR}<div class="rt"><div class="qq">"We're taking the train."</div><div class="ans">Wir gehen mit dem Bus.</div><div class="fix">Wir fahren mit dem Zug.</div><div class="why">Different meaning: bus, not train</div></div></div>${workOn}</div>`);
 })();
 </script>
