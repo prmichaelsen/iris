@@ -1,5 +1,6 @@
 import type { Character } from './types'
 import { iris } from './iris'
+import { jule } from './jule'
 import { karl } from './karl'
 import { mila } from './mila'
 
@@ -12,6 +13,7 @@ import { mila } from './mila'
 
 const characters = new Map<string, Character>([
   ['iris', iris],
+  ['char_jule_lighting_tech', jule],
   ['char_karl_baker', karl],
   ['mila', mila],
   // Future characters:

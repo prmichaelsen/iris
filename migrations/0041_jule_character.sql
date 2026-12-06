@@ -1,8 +1,10 @@
 -- Migration: Add Jule character and Quest 1
 -- Character: Jule, Beleuchtungstechnikerin, Berlin
 -- Quest: Erster Tag beim Aufbau (first load-in, B1-B2)
--- NOTE: voice_id in worker/characters/jule.ts must be updated after originator
---       picks a voice from agent/design/jule-voice-samples/ before deploying.
+-- NOTE: voice_id in worker/characters/jule.ts has been set (GZ4Drf4xrXoZUqMkEBj3,
+--       saved permanently 2026-12-06). Quest starts hidden (is_hidden=1) so
+--       Iris won't surface it to users until originator approves. Activate
+--       via direct quest ID 'erster_tag_beim_aufbau'. Flip is_hidden=0 to release.
 
 -- ============================================================
 -- CHARACTER: Jule
@@ -40,7 +42,7 @@ VALUES (
   '[1]',
   150,
   0,
-  0,
+  1,
   'char_jule_lighting_tech',
   '{"max_timeouts": 3, "timer_seconds": 8, "success_condition": "Complete load-in without 3 timeouts. Use at least 2 technical stage terms correctly."}'
 );
