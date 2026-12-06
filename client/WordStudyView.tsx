@@ -310,8 +310,8 @@ export function WordStudyView({ def, onClose }: WordStudyViewProps) {
                   </div>
                 )}
 
-                {/* Tab tip */}
-                {activeTab.tip && (
+                {/* Tab tip — guard with trim() so empty strings don't render */}
+                {activeTab.tip?.trim() && (
                   <div
                     className="word-study-tip"
                     dangerouslySetInnerHTML={{ __html: activeTab.tip }}
@@ -322,21 +322,23 @@ export function WordStudyView({ def, onClose }: WordStudyViewProps) {
           </>
         )}
 
-        {/* Examples (up to two) — German text uses tap-to-gloss */}
-        {(def.example_de || def.example_de_2) && (
+        {/* Examples (up to two) — German text uses tap-to-gloss.
+            Use .trim() guards: D1 may store '' (sentinel for "Claude returned
+            no second example") or whitespace. Never render an empty block. */}
+        {(def.example_de?.trim() || def.example_de_2?.trim()) && (
           <div className="word-study-examples">
-            {def.example_de && (
+            {def.example_de?.trim() && (
               <div className="word-study-example-block">
                 <i lang="de"><GermanText text={def.example_de} /></i>
-                {def.example_en && (
+                {def.example_en?.trim() && (
                   <span className="word-study-example-en">{def.example_en}</span>
                 )}
               </div>
             )}
-            {def.example_de_2 && (
+            {def.example_de_2?.trim() && (
               <div className="word-study-example-block word-study-example-block-2">
                 <i lang="de"><GermanText text={def.example_de_2} /></i>
-                {def.example_en_2 && (
+                {def.example_en_2?.trim() && (
                   <span className="word-study-example-en">{def.example_en_2}</span>
                 )}
               </div>

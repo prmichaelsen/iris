@@ -400,6 +400,36 @@ describe('WordStudyView', () => {
     expect(screen.queryByText('Arbeit')).toBeNull()
   })
 
+  it('does not render second block when example_de_2 is empty string (regen sentinel)', async () => {
+    // '' is the sentinel stored when Claude returns no second example after a regen.
+    // The trim() guard must prevent an empty second block from rendering.
+    const def: WordDefinition = {
+      ...DEF,
+      example_de: 'Ich fahre nach Berlin.',
+      example_en: 'I am driving to Berlin.',
+      example_de_2: '',
+      example_en_2: '',
+    }
+    render(<WordStudyView def={def} onClose={() => {}} />)
+    const blocks = document.querySelectorAll('.word-study-example-block')
+    expect(blocks.length).toBe(1)
+    expect(document.querySelector('.word-study-example-block-2')).toBeNull()
+  })
+
+  it('does not render second block when example_de_2 is whitespace-only', async () => {
+    const def: WordDefinition = {
+      ...DEF,
+      example_de: 'Ich fahre nach Berlin.',
+      example_en: 'I am driving to Berlin.',
+      example_de_2: '   ',
+      example_en_2: null,
+    }
+    render(<WordStudyView def={def} onClose={() => {}} />)
+    const blocks = document.querySelectorAll('.word-study-example-block')
+    expect(blocks.length).toBe(1)
+    expect(document.querySelector('.word-study-example-block-2')).toBeNull()
+  })
+
   it('renders no examples section when both examples are absent', async () => {
     const def: WordDefinition = {
       ...DEF,

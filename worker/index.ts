@@ -34,7 +34,7 @@ import {
 } from './conversation-state'
 import { updateSessionCharacterState } from './session-state'
 import { buildSystemPrompt as injectorsBuildSystemPrompt } from './prompt-injectors'
-import { lookupWord } from './word-lookup'
+import { lookupWord, regenStaleWordDefinition } from './word-lookup'
 import { getWordForms } from './word-forms'
 import { openRealtimeSTT, type RealtimeSTTHandle } from './realtime-stt'
 import { openStreamingTTS, type StreamingTTSHandle } from './streaming-tts'
@@ -246,7 +246,7 @@ export default {
     }
 
     if (url.pathname === '/api/word' && request.method === 'GET') {
-      return handleWordLookup(request, env)
+      return handleWordLookup(request, env, ctx)
     }
 
     if (url.pathname === '/api/word-forms' && request.method === 'GET') {
@@ -786,7 +786,7 @@ async function handleTTSReplay(request: Request, env: Env): Promise<Response> {
   })
 }
 
-async function handleWordLookup(request: Request, env: Env): Promise<Response> {
+async function handleWordLookup(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const session = await getCurrentUser(env.DB, request)
   if (!session) return jsonError('unauthorized', 401)
 
@@ -796,6 +796,18 @@ async function handleWordLookup(request: Request, env: Env): Promise<Response> {
   if (!q) return jsonError('missing q', 400)
 
   const result = await lookupWord(env.DB, env.ANTHROPIC_API_KEY, q, lang)
+
+  // Lazy regen: entries cached before migration 0044 (commit e2a1674) have
+  // example_de_2 = NULL because the old prompt never asked for a second example.
+  // Fire-and-forget in the background — user gets the old entry now, fresh one
+  // next open. After regen, example_de_2 is either a real sentence or ''
+  // (sentinel), so this branch won't fire again for the same entry.
+  if (!('error' in result) && result.example_de_2 == null) {
+    ctx.waitUntil(
+      regenStaleWordDefinition(env.DB, env.ANTHROPIC_API_KEY, result.lemma, lang),
+    )
+  }
+
   return Response.json(result)
 }
 
@@ -3945,7 +3957,7 @@ async function handleProgress(request: Request, env: Env): Promise<Response> {
       `SELECT l.cefr_level, l.theme, ulp.accuracy
        FROM user_lesson_progress ulp
        JOIN lessons l ON l.id = ulp.lesson_id
-       WHERE ulp.user_id = ? AND l.language = ?
+       WHERE ulp.user_id = ? AND l.language = ? AND l.is_published = 1
        ORDER BY ulp.started_at DESC LIMIT 1`,
     ).bind(userId, language).first<{ cefr_level: string; theme: string | null; accuracy: number | null }>(),
     env.DB.prepare(
@@ -4036,7 +4048,7 @@ async function handleProgress(request: Request, env: Env): Promise<Response> {
                 AVG(CASE WHEN ulp.status = 'completed' THEN ulp.accuracy ELSE NULL END) as avg_accuracy
          FROM lessons l
          LEFT JOIN user_lesson_progress ulp ON ulp.lesson_id = l.id AND ulp.user_id = ?
-         WHERE l.language = ?
+         WHERE l.language = ? AND l.is_published = 1
          GROUP BY l.cefr_level
          ORDER BY CASE l.cefr_level
            WHEN 'A1' THEN 1 WHEN 'A2' THEN 2 WHEN 'B1' THEN 3

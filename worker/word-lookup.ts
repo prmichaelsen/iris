@@ -180,6 +180,35 @@ async function cacheResult(
   }
 }
 
+/**
+ * Re-ask Claude for a word definition and update the cache.
+ *
+ * Called in the background (via ctx.waitUntil) when a cache hit returns
+ * example_de_2 === null, indicating a pre-migration-0044 entry that was
+ * cached before the prompt asked for a second example. The user gets the
+ * old result immediately; the next open gets the fresh one.
+ *
+ * Not called again after a successful regen because the new Claude prompt
+ * stores '' (empty string) rather than NULL when it finds no second example,
+ * so example_de_2 == null no longer matches.
+ */
+export async function regenStaleWordDefinition(
+  db: D1Database,
+  anthropicApiKey: string | undefined,
+  lemma: string,
+  targetLangCode: string,
+): Promise<void> {
+  if (!anthropicApiKey) return
+  try {
+    const freshResult = await askClaudeForDefinition(anthropicApiKey, lemma, targetLangCode)
+    if (!freshResult) return
+    const result: WordDefinition = { ...freshResult, dialect_note: null, source: 'claude' }
+    await cacheResult(db, lemma, targetLangCode, result)
+  } catch (err) {
+    console.error('regenStaleWordDefinition failed:', err)
+  }
+}
+
 async function askClaudeForDefinition(
   apiKey: string,
   lemma: string,
@@ -238,8 +267,11 @@ If the word is not a real word or can't be identified, still return JSON with gl
       cefr_level: parsed.cefr_level ?? null,
       example_de: parsed.example_de ?? null,
       example_en: parsed.example_en ?? null,
-      example_de_2: parsed.example_de_2 ?? null,
-      example_en_2: parsed.example_en_2 ?? null,
+      // Use '' (empty string) as sentinel meaning "Claude was asked, found no second example".
+      // NULL means "pre-migration 0044 entry, never asked Claude for a second example."
+      // The display guard (example_de_2?.trim()) handles both correctly.
+      example_de_2: parsed.example_de_2 || '',
+      example_en_2: parsed.example_en_2 || '',
     }
   } catch (err) {
     clearTimeout(timeout)
