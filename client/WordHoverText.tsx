@@ -206,6 +206,7 @@ export interface WordDefinition {
   example_en: string | null
   example_de_2?: string | null
   example_en_2?: string | null
+  dialect_note?: string | null
   source?: string
   error?: string
 }
@@ -493,6 +494,9 @@ function WordToken({ word, lang }: { word: string; lang: string }) {
                   </span>
                 )}
               </div>
+              {def.dialect_note && (
+                <div className="word-popover-dialect-note">{def.dialect_note}</div>
+              )}
               <div className="word-popover-gloss">{def.gloss}</div>
               {def.example_de && (
                 <div className="word-popover-example">

@@ -2,6 +2,7 @@
  * Word definition lookup for hover/tap translation popover.
  *
  * Hybrid strategy:
+ *   0. Check dialect_forms (Berlin Vernacular → standard German; instant)
  *   1. Check word_definitions cache (instant)
  *   2. Check vocab_cards (instant for items already in user curriculum)
  *   3. Fall through to Claude (slowest path, result cached for future hits)
@@ -18,7 +19,8 @@ export interface WordDefinition {
   example_en: string | null
   example_de_2: string | null
   example_en_2: string | null
-  source: 'cache' | 'vocab_cards' | 'claude'
+  dialect_note: string | null
+  source: 'cache' | 'vocab_cards' | 'claude' | 'dialect'
 }
 
 const NORMALIZE_RE = /[.,!?;:"'„"()\[\]…—–]/g
@@ -36,6 +38,32 @@ export async function lookupWord(
   const lemma = normalizeWord(word)
   if (!lemma) return { error: 'empty_word', lemma }
 
+  // 0. Dialect form check (Berlin Vernacular → standard German)
+  const dialectRow = await db
+    .prepare(`SELECT standard_lemma, note FROM dialect_forms WHERE form = ? AND region = 'berlin'`)
+    .bind(lemma)
+    .first<{ standard_lemma: string; note: string | null }>()
+
+  if (dialectRow) {
+    const dialectNote = dialectRow.note ?? `${lemma}: Berlinerisch for ${dialectRow.standard_lemma}`
+    const stdResult = await lookupWordCore(db, anthropicApiKey, dialectRow.standard_lemma, targetLangCode)
+    if (!('error' in stdResult)) {
+      return { ...stdResult, dialect_note: dialectNote, source: 'dialect' }
+    }
+  }
+
+  return lookupWordCore(db, anthropicApiKey, lemma, targetLangCode)
+}
+
+async function lookupWordCore(
+  db: D1Database,
+  anthropicApiKey: string | undefined,
+  word: string,
+  targetLangCode: string,
+): Promise<WordDefinition | { error: string; lemma: string }> {
+  const lemma = normalizeWord(word)
+  if (!lemma) return { error: 'empty_word', lemma }
+
   // 1. Cache hit
   const cached = await db
     .prepare(
@@ -44,13 +72,14 @@ export async function lookupWord(
        FROM word_definitions WHERE lemma = ? AND target_lang_code = ?`,
     )
     .bind(lemma, targetLangCode)
-    .first<Omit<WordDefinition, 'source'> & { source: string }>()
+    .first<Omit<WordDefinition, 'source' | 'dialect_note'> & { source: string }>()
 
   if (cached) {
     return {
       ...cached,
       example_de_2: cached.example_de_2 ?? null,
       example_en_2: cached.example_en_2 ?? null,
+      dialect_note: null,
       source: 'cache',
     }
   }
@@ -87,6 +116,7 @@ export async function lookupWord(
       example_en: vocabRow.example_en,
       example_de_2: null,
       example_en_2: null,
+      dialect_note: null,
       source: 'vocab_cards',
     }
     await cacheResult(db, lemma, targetLangCode, result)
@@ -98,7 +128,7 @@ export async function lookupWord(
   try {
     const claudeResult = await askClaudeForDefinition(anthropicApiKey, lemma, targetLangCode)
     if (!claudeResult) return { error: 'lookup_failed', lemma }
-    const result: WordDefinition = { ...claudeResult, source: 'claude' }
+    const result: WordDefinition = { ...claudeResult, dialect_note: null, source: 'claude' }
     await cacheResult(db, lemma, targetLangCode, result)
     return result
   } catch (err) {

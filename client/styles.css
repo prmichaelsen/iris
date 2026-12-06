@@ -2071,6 +2071,13 @@ footer {
   .cefr-c2 { background: rgba(147, 51, 234, 0.22); color: #581c87; }
 }
 
+.word-popover-dialect-note {
+  font-size: 0.72rem;
+  color: var(--accent);
+  font-style: italic;
+  margin-bottom: 4px;
+}
+
 .word-popover-gloss {
   color: var(--popover-gloss);
   margin-bottom: 6px;
