@@ -31,11 +31,11 @@ button:focus-visible,.cefr{font-family:system-ui,sans-serif;font-size:11px;font-
 .view{position:absolute;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;animation:up .22s ease}
 @keyframes up{from{transform:translateY(16px);opacity:.4}to{transform:none;opacity:1}}
 .vtop{height:56px;flex:none;display:flex;align-items:center;padding:0 4px 0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
-.vtop .tt{flex:1;font-size:16px;font-weight:700}
+.vtop .tt{flex:1;min-width:0;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .x{width:44px;height:44px;display:flex;align-items:center;justify-content:center}
 .vbody{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
 .word{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.word h2{margin:0;font-size:32px;font-style:italic;font-weight:400}
+.word h2{margin:0;min-width:0;max-width:100%;font-size:32px;font-style:italic;font-weight:400;overflow-wrap:anywhere;hyphens:auto}
 .gloss{font-size:17px;color:var(--soft)}
 .meta{display:flex;gap:6px;flex-wrap:wrap}
 .tag{font-family:system-ui,sans-serif;font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line2);color:var(--dim)}
@@ -87,6 +87,12 @@ const W={
    'Präsens':{rows:[['ich','gehe'],['du','gehst'],['er / sie / es','geht'],['wir','gehen'],['ihr','geht'],['sie / Sie','gehen']],tip:'Regular in the present: <b>geh-</b> plus the usual endings.'},
    'Präteritum':{rows:[['ich','*ging'],['du','*gingst'],['er / sie / es','*ging'],['wir','*gingen'],['ihr','*gingt'],['sie / Sie','*gingen']],tip:'The past is completely irregular: <b>ging</b>. You just have to learn it.'},
    'Perfekt':{rows:[['ich','**bin** *gegangen'],['du','**bist** *gegangen'],['er / sie / es','**ist** *gegangen'],['wir','**sind** *gegangen'],['ihr','**seid** *gegangen'],['sie / Sie','**sind** *gegangen']],tip:'Movement, so <b>sein</b>. The participle is irregular too: <b>gegangen</b>.'}}},
+ long:{lemma:'die Geschwindigkeitsbegrenzung',cefr:'B1',gloss:'speed limit',kind:'noun',
+  tags:[['feminine',0],['plural: die Geschwindigkeitsbegrenzungen',0],['compound noun',0],['noun',0]],
+  ex:[['Hier gilt eine Geschwindigkeitsbegrenzung von 30.','The speed limit here is 30.'],['Auf vielen Autobahnen gibt es keine Geschwindigkeitsbegrenzung.','Many autobahns have no speed limit.']],
+  tabs:{
+   'Singular':{rows:[['Nominativ','die Geschwindigkeitsbegrenzung'],['Akkusativ','die Geschwindigkeitsbegrenzung'],['Dativ','*der Geschwindigkeitsbegrenzung'],['Genitiv','*der Geschwindigkeitsbegrenzung']],tip:'Compound: <b>Geschwindigkeit</b> (speed) + <b>Begrenzung</b> (limit). The last part decides the gender: die Begrenzung, so <b>die</b> Geschwindigkeitsbegrenzung.'},
+   'Plural':{rows:[['Nominativ','die Geschwindigkeitsbegrenzungen'],['Akkusativ','die Geschwindigkeitsbegrenzungen'],['Dativ','*den Geschwindigkeitsbegrenzungen'],['Genitiv','*der Geschwindigkeitsbegrenzungen']],tip:'Nouns ending in <b>-ung</b> are always feminine and take <b>-en</b> in the plural.'}}},
  Tuete:{lemma:'die Tüte',cefr:'A2',gloss:'bag (paper or plastic)',kind:'noun',
   tags:[['feminine',0],['plural: die Tüten',0],['noun',0]],
   ex:[['Brauchen Sie eine Tüte?','Do you need a bag?'],['Ich habe meine eigene Tüte dabei.','I brought my own bag.']],
@@ -110,7 +116,7 @@ function openView(key,tabName){
     const prevBody=v.querySelector('.vbody'); const keepScroll=prevBody?prevBody.scrollTop:0;
     const t=w.tabs[cur], on=study.has(key);
     v.innerHTML=`<div class="vtop"><span class="tt">${w.lemma}</span><button class="x" type="button" aria-label="Close">${X}</button></div>
-    <div class="vbody"><div class="word"><h2>${w.lemma}</h2><span class="cefr">${w.cefr}</span></div><div class="gloss">${w.gloss}</div>
+    <div class="vbody"><div class="word"><h2 lang="de">${w.lemma}</h2><span class="cefr">${w.cefr}</span></div><div class="gloss">${w.gloss}</div>
     <div class="meta">${w.tags.map(([t,warn])=>`<span class="tag ${warn?'warn':''}">${t}</span>`).join('')}</div>
     <div class="tabs" role="tablist">${names.map(n=>`<button type="button" role="tab" aria-selected="${n===cur}">${n}</button>`).join('')}</div>
     <table>${t.rows.map(([a,b])=>`<tr><td>${a}</td><td>${fmt(b)}</td></tr>`).join('')}</table>
@@ -125,6 +131,7 @@ function openView(key,tabName){
   }
   render(false);phone.appendChild(v);
 }
-openView('fahren');
+function boot(){phone.querySelectorAll('.view').forEach(v=>v.remove());openView(location.hash==='#long'?'long':'fahren');}
+boot();window.addEventListener('hashchange',boot);
 })();
 </script>
