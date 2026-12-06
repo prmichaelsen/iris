@@ -11,12 +11,14 @@
  *     - score display
  *     - correct / incorrect rows
  *     - retake button renders when onRetake provided
+ *     - headword tap-to-gloss (tapping headword opens popover for card's lemma)
  *
  * Requires: jsdom, @testing-library/react
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, act, cleanup, waitFor } from '@testing-library/react'
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
+import { resetPopoverSingleton } from './WordHoverText'
 import type {
   FlashcardMatchingWidget,
   FlashcardMatchingCardResult,
@@ -281,7 +283,7 @@ describe('FlashcardResult', () => {
   it('displays correct word and answer for each result row', () => {
     const widget = makeWidget(2)
     const results = makeResults(widget)
-    render(
+    const { container } = render(
       <FlashcardResult
         widget={widget}
         cards={results}
@@ -289,8 +291,10 @@ describe('FlashcardResult', () => {
         total={2}
       />,
     )
-    expect(screen.getByText('Wort0')).toBeTruthy()
-    expect(screen.getByText('Wort1')).toBeTruthy()
+    // Headwords are now wrapped in WordToken; query the button spans directly.
+    const headwords = container.querySelectorAll<HTMLElement>('.fc-result-word [role="button"]')
+    expect(headwords[0]?.textContent).toBe('Wort0')
+    expect(headwords[1]?.textContent).toBe('Wort1')
   })
 
   it('shows wrong-row class for incorrect answers', () => {
@@ -355,5 +359,118 @@ describe('FlashcardResult', () => {
       />,
     )
     expect(screen.getByText('3 / 4')).toBeTruthy()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Tests — FlashcardResult: headword tap-to-gloss
+// ---------------------------------------------------------------------------
+
+describe('FlashcardResult — headword tap-to-gloss', () => {
+  beforeEach(() => {
+    resetPopoverSingleton()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        lemma: 'wort0',
+        article: null,
+        gloss: 'word zero',
+        cefr_level: 'A1',
+        example_de: null,
+        example_en: null,
+        example_de_2: null,
+        example_en_2: null,
+        source: 'cache',
+      }),
+    }))
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    resetPopoverSingleton()
+  })
+
+  it('headword in results row has role=button', () => {
+    const widget = makeWidget(2)
+    const results = makeResults(widget)
+    const { container } = render(
+      <FlashcardResult widget={widget} cards={results} score={2} total={2} />,
+    )
+    const headword = container.querySelector('.fc-result-word [role="button"]')
+    expect(headword).not.toBeNull()
+    expect(headword?.textContent).toBe('Wort0')
+  })
+
+  it('tapping a headword calls fetch with the card word as lookup key', async () => {
+    const widget = makeWidget(2)
+    const results = makeResults(widget)
+    const { container } = render(
+      <FlashcardResult widget={widget} cards={results} score={2} total={2} />,
+    )
+    const headword = container.querySelector<HTMLElement>('.fc-result-word [role="button"]')
+    expect(headword).not.toBeNull()
+    fireEvent.click(headword!)
+
+    await waitFor(() => {
+      expect(vi.mocked(fetch)).toHaveBeenCalled()
+    })
+    const url = vi.mocked(fetch).mock.calls[0][0] as string
+    expect(url).toMatch(/\/api\/word\?/)
+    // The widget word is 'Wort0'; client sends it verbatim (server normalizes).
+    expect(url).toContain('q=Wort0')
+  })
+
+  it('popover shows the fetched gloss after tapping headword', async () => {
+    const widget = makeWidget(1)
+    const results = makeResults(widget)
+    const { container } = render(
+      <FlashcardResult widget={widget} cards={results} score={1} total={1} />,
+    )
+    const headword = container.querySelector<HTMLElement>('.fc-result-word [role="button"]')
+    fireEvent.click(headword!)
+
+    await waitFor(() => {
+      expect(screen.getByText('word zero')).toBeTruthy()
+    })
+  })
+
+  it('multi-form headword resolves to base lemma before comma', async () => {
+    // Simulate a card with conjugation notes like a reflexive verb entry.
+    const multiFormWord = 'kümmern (sich), kümmert sich, hat sich gekümmert'
+    const widget: FlashcardMatchingWidget = {
+      type: 'flashcard-matching',
+      widget_id: 'w1',
+      cefr_level: 'B1',
+      cards: [{
+        card_id: 'c0',
+        word: multiFormWord,
+        options: ['to take care of', 'to work', 'to go', 'to see'],
+      }],
+    }
+    const results: FlashcardMatchingCardResult[] = [{
+      card_id: 'c0',
+      word: multiFormWord,
+      correct_answer: 'to take care of',
+      correct_index: 0,
+      selected_index: 0,
+      correct: true,
+    }]
+
+    const { container } = render(
+      <FlashcardResult widget={widget} cards={results} score={1} total={1} />,
+    )
+    const headword = container.querySelector<HTMLElement>('.fc-result-word [role="button"]')
+    // Full display text is preserved
+    expect(headword?.textContent).toBe(multiFormWord)
+
+    fireEvent.click(headword!)
+
+    await waitFor(() => {
+      expect(vi.mocked(fetch)).toHaveBeenCalled()
+    })
+    const url = vi.mocked(fetch).mock.calls[0][0] as string
+    // Base lemma "kümmern" (strip paren part and after comma)
+    expect(url).toContain(encodeURIComponent('kümmern'))
+    expect(url).not.toContain(encodeURIComponent('sich'))
   })
 })

@@ -4,6 +4,19 @@ import type {
   FlashcardMatchingAnswer,
   FlashcardMatchingCardResult,
 } from '../shared/types/widgets'
+import { WordToken } from './WordHoverText'
+
+/**
+ * Extract the base lemma from a flashcard word entry for popover lookup.
+ * Strips conjugation notes (comma-separated) and parenthetical forms.
+ * Examples:
+ *   "kümmern (sich), kümmert sich, hat sich gekümmert" → "kümmern"
+ *   "das Wiederhören" → "das Wiederhören"
+ *   "deshalb" → "deshalb"
+ */
+function extractBaseLemma(word: string): string {
+  return word.split(',')[0].replace(/\s*\(.*?\)/g, '').trim()
+}
 
 function IconCheck() {
   return (
@@ -194,12 +207,24 @@ export function FlashcardResult({ widget, cards, score, total, onRetake }: Resul
               <div className="fc-rt">
                 {card.correct ? (
                   <div className="fc-row-line">
-                    <span className="fc-result-word">{card.word}</span>
+                    <span className="fc-result-word">
+                      <WordToken
+                        word={extractBaseLemma(card.word)}
+                        display={card.word}
+                        lang="de"
+                      />
+                    </span>
                     <span className="fc-result-meaning">{card.correct_answer}</span>
                   </div>
                 ) : (
                   <>
-                    <span className="fc-result-word">{card.word}</span>
+                    <span className="fc-result-word">
+                      <WordToken
+                        word={extractBaseLemma(card.word)}
+                        display={card.word}
+                        lang="de"
+                      />
+                    </span>
                     <div className="fc-result-answer-row">
                       <span className="fc-result-yours">{selectedOption}</span>
                       <IconArrowRight />

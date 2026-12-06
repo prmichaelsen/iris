@@ -389,7 +389,18 @@ export function usePopoverPosition(
   return pos
 }
 
-function WordToken({ word, lang }: { word: string; lang: string }) {
+/**
+ * WordToken — a single tappable word span with popover.
+ *
+ * Exported so non-tokenizing callers (e.g. flashcard headwords) can wrap
+ * a full display string in one tap target while looking up a different key.
+ *
+ * Props:
+ *   word    — the lookup key passed to /api/word (should be the base lemma)
+ *   lang    — language code, e.g. 'de'
+ *   display — optional display text; defaults to `word`
+ */
+export function WordToken({ word, lang, display }: { word: string; lang: string; display?: string }) {
   const [open, setOpen] = useState(false)
   const [def, setDef] = useState<WordDefinition | null>(null)
   const [loading, setLoading] = useState(false)
@@ -462,7 +473,7 @@ function WordToken({ word, lang }: { word: string; lang: string }) {
       role="button"
       tabIndex={0}
     >
-      {word}
+      {display ?? word}
       {open && createPortal(
         <span
           ref={popoverRef}
