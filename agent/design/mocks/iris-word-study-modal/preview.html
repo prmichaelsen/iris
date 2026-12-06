@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-word-study-preview~a7c895a9
 kind: design
-summary: Customer-facing clickable preview of Iris word study, shared with the learner who asked for verb conjugations. A short chat with tappable words (gefahren, Hast, gehst, Tüte) opens the word popover; Learn more opens the full-screen view with working Präsens / Präteritum / Perfekt tabs (Singular / Plural for nouns), irregular forms highlighted, haben/sein notes and examples; Add to study list shows the brand-orange alert and updates a study list counter that opens the saved words. Also: interactive prototype, clickable preview, customer preview, word study demo, conjugation demo, study list demo, fahren haben gehen Tüte
+summary: Customer-facing clickable preview of Iris word study, shared with the learner who asked for verb conjugations. Opens straight into the full-screen word study view with working Präsens / Präteritum / Perfekt tabs (Singular / Plural for nouns), irregular forms highlighted, haben/sein notes and examples; Add to study list shows the brand-orange alert; a word picker outside the phone switches between fahren, haben, gehen and die Tüte. Also: interactive prototype, clickable preview, customer preview, word study demo, conjugation demo, study list demo, fahren haben gehen Tüte
 status: draft
 weight: 0.5
 tags: ["topic:iris", "iris", "topic:ui", "ui", "prototype", "conjugation", "study-list"]
@@ -28,42 +28,14 @@ body{margin:0;background:var(--page);color:var(--fg);font-family:Georgia,'Iowan 
 .note b{color:var(--fg)}
 .note ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .note .small{font-size:13px}
+.picker{display:flex;flex-wrap:wrap;gap:8px}
+.picker button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);color:var(--fg);font-family:Georgia,serif;font-style:italic;font-size:16px}
+.picker button[aria-pressed="true"]{border-color:var(--accent);background:rgba(199,93,58,.15)}
 .phone{position:relative;width:100%;max-width:380px;height:760px;max-height:calc(100vh - 48px);min-height:600px;background:var(--bg);border:1px solid var(--line);border-radius:28px;overflow:hidden;display:flex;flex-direction:column}
 @media (max-width:440px){.phone{border-radius:18px;height:calc(100vh - 48px)}}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-button:focus-visible,.tok:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
-.apptop{height:56px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
-.apptop .brand{font-size:24px;font-style:italic;font-weight:700}
-.lang{border:1px solid var(--line2);border-radius:999px;padding:2px 11px;font-size:14px;font-style:italic;color:var(--soft)}
-.slbtn{margin-left:auto;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;border-radius:999px;font-family:system-ui,sans-serif;font-size:14px;color:var(--soft)}
-.slbtn .n{min-width:20px;height:20px;border-radius:10px;background:var(--line2);color:var(--fg);font-size:12px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
-.slbtn .n.has{background:var(--accent)}
-.chat{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:12px}
-.b{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:11px 13px;max-width:88%;font-size:17px;line-height:1.55}
-.b.you{align-self:flex-end;background:#26231f}
-.lab{display:block;font-size:11px;letter-spacing:.12em;color:var(--dim);margin-bottom:4px;font-family:system-ui,sans-serif}
-.tok{border-bottom:1.5px dotted var(--dim);cursor:pointer;padding:0 1px}
-.tok.on{background:rgba(96,165,250,.18);border-bottom-color:rgba(96,165,250,.8)}
-.coach{align-self:center;font-family:system-ui,sans-serif;font-size:13px;color:var(--alm);border:1px dashed var(--alm);border-radius:999px;padding:5px 12px}
-.bar{flex:none;display:flex;gap:8px;padding:12px 14px 16px;border-top:1px solid var(--line)}
-.talk{flex:1;height:48px;border-radius:999px;background:var(--accent);color:#fff;font-style:italic;font-size:18px;display:flex;align-items:center;justify-content:center}
-.live{height:48px;padding:0 16px;border-radius:999px;border:1px solid var(--line2);display:flex;align-items:center;font-size:16px}
-/* popover (same look as the app's word popover) */
-.pop{position:absolute;z-index:20;width:250px;background:var(--pop);border:1px solid var(--popline);border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.5);padding:10px 12px;font-size:14px;line-height:1.35}
-.pop:after{content:"";position:absolute;left:var(--al,40px);border:6px solid transparent}
-.pop.above:after{top:100%;border-top-color:var(--pop)}
-.pop.below:after{bottom:100%;border-bottom-color:var(--pop)}
-.pop .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px}
-.pop .hd b{font-size:15px}
-.cefr{font-family:system-ui,sans-serif;font-size:11px;font-weight:600;padding:1px 6px;border-radius:10px;background:rgba(34,197,94,.25);color:#4ade80}
+button:focus-visible,.cefr{font-family:system-ui,sans-serif;font-size:11px;font-weight:600;padding:1px 6px;border-radius:10px;background:rgba(34,197,94,.25);color:#4ade80}
 .cefr.b1{background:rgba(59,130,246,.2);color:#60a5fa}
-.pop .gl{color:var(--soft);margin-bottom:6px}
-.pop .ex{border-top:1px solid rgba(255,255,255,.08);padding-top:6px;font-size:13px}
-.pop .ex i{display:block}.pop .ex span{color:var(--dim)}
-.pop .act{margin-top:8px;display:flex;justify-content:space-between;align-items:center}
-.pop .lm{color:var(--accent);text-decoration:underline;font-size:14px;min-height:36px;padding:0 2px}
-.pop .addi{width:36px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--accent);border-radius:50%}
-.pop .addi.done{color:var(--ok)}
 /* full-screen study view: square outer corners like the quiz */
 .view{position:absolute;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;animation:up .22s ease}
 @keyframes up{from{transform:translateY(16px);opacity:.4}to{transform:none;opacity:1}}
@@ -93,40 +65,23 @@ td:first-child{color:var(--dim);width:40%}
 .alert svg{flex-shrink:0}
 .add{display:flex;align-items:center;justify-content:center;gap:8px;height:50px;border-radius:999px;border:1px solid var(--accent);font-size:17px;font-style:italic;width:100%;margin-top:auto;flex:none}
 .add.done{border-color:var(--ok);color:var(--ok);cursor:default}
-.list{display:flex;flex-direction:column;gap:8px}
-.li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--row);border-radius:10px;padding:10px 12px;font-size:16px}
-.li i{font-size:17px}.li span{color:var(--dim);font-size:14px}
-.empty{color:var(--dim);font-family:system-ui,sans-serif;font-size:15px;line-height:1.5}
 @media (prefers-reduced-motion:reduce){.view{animation:none}}
 </style>
 
 <div class="wrap">
   <div class="note">
     <h1>Word study, preview</h1>
-    <p>You told us apps hand you a verb and move on, without the forms. Here is what we're building in Iris. This is a <b>clickable preview</b>, not the live app yet.</p>
+    <p>You told us apps hand you a verb and move on, without the forms. This is the <b>word study view</b> we're building in Iris: tap a word in a conversation and this opens. It's a <b>clickable preview</b>, not the live app yet.</p>
     <ol>
-      <li>Tap an <b>underlined word</b> in the chat.</li>
-      <li>Tap <b>Learn more</b> for the full view: every form, irregular ones highlighted, haben or sein, examples.</li>
-      <li>Switch tenses with the tabs.</li>
-      <li>Tap <b>Add to study list</b>. Iris will start using those words with you. Your list is in the top right.</li>
+      <li>Switch tenses with the <b>tabs</b>. Forms you can't guess are <b>highlighted</b>.</li>
+      <li>Read the tip under each table: haben or sein, and why a form is irregular.</li>
+      <li>Tap <b>Add to study list</b>. Iris will start using that word with you.</li>
     </ol>
-    <p class="small">Try <b>gefahren</b>, <b>Hast</b>, <b>gehst</b> and <b>Tüte</b>: a verb with a vowel change, one of the most irregular verbs, one that's regular now but not in the past, and a noun with its cases. We'd love your thoughts.</p>
+    <div><p class="small" style="margin:0 0 8px">Preview another word:</p><div class="picker" role="group" aria-label="Preview another word"></div></div>
+    <p class="small">fahren changes its vowel, haben is one of the most irregular verbs, gehen is regular now but not in the past, and die Tüte shows a noun with its cases. We'd love your thoughts.</p>
   </div>
 
-  <div class="phone" id="phone">
-    <div class="apptop"><span class="brand">Iris</span><span class="lang">Deutsch</span>
-      <button class="slbtn" id="slbtn" type="button" aria-label="Open your study list"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>Study list <span class="n" id="slcount">0</span></button>
-    </div>
-    <div class="chat" id="chat">
-      <div class="b"><span class="lab">IRIS</span>Na, wie war dein Wochenende? Was hast du gemacht?</div>
-      <div class="b you"><span class="lab">YOU</span>Ich war in Hamburg. Mit dem Zug.</div>
-      <div class="b"><span class="lab">IRIS</span>Schön! Ich bin letztes Jahr auch nach Hamburg <span class="tok" tabindex="0" role="button" data-w="fahren">gefahren</span>. <span class="tok" tabindex="0" role="button" data-w="haben">Hast</span> du den Hafen gesehen?</div>
-      <div class="b you"><span class="lab">YOU</span>Ja! Und morgen gehe ich zum Bäcker.</div>
-      <div class="b"><span class="lab">IRIS</span>Gute Idee. Wenn du zum Bäcker <span class="tok" tabindex="0" role="button" data-w="gehen">gehst</span>, nimm deine eigene <span class="tok" tabindex="0" role="button" data-w="Tuete">Tüte</span> mit!</div>
-      <div class="coach" id="coach">Tap an underlined word</div>
-    </div>
-    <div class="bar"><div class="talk">hold to talk</div><div class="live">go live</div></div>
-  </div>
+  <div class="phone" id="phone"></div>
 </div>
 
 <script>
@@ -161,30 +116,14 @@ const W={
    'Plural':{rows:[['Nominativ','die Tüten'],['Akkusativ','die Tüten'],['Dativ','*den Tüten'],['Genitiv','*der Tüten']],tip:'Plural: <b>-n</b>. Dative plural takes <b>den</b>.'}}}
 };
 const $=s=>document.querySelector(s);
-const phone=$('#phone'), chat=$('#chat');
+const phone=$('#phone');
 const study=new Map();
 const PLUS='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const CHECK='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
 const CIRCLE='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>';
 const X='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 const fmt=c=>c.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(\S+)/g,'<span class="irr">$1</span>');
-let pop=null, activeTok=null;
-function closePop(){if(pop){pop.remove();pop=null;}if(activeTok){activeTok.classList.remove('on');activeTok=null;}}
-function updateCount(){const n=$('#slcount');n.textContent=study.size;n.classList.toggle('has',study.size>0);}
-function add(key){if(study.has(key))return false;study.set(key,W[key]);updateCount();return true;}
-function openPop(tok){
-  closePop();const key=tok.dataset.w,w=W[key];activeTok=tok;tok.classList.add('on');
-  const c=$('#coach');if(c)c.remove();
-  pop=document.createElement('div');pop.className='pop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label',w.lemma);
-  pop.innerHTML=`<div class="hd"><b>${w.lemma}</b><span class="cefr ${w.cefr==='B1'?'b1':''}">${w.cefr}</span></div><div class="gl">${w.gloss}</div><div class="ex"><i>${w.ex[0][0]}</i><span>${w.ex[0][1]}</span></div><div class="act"><button class="lm" type="button">Learn more</button><button class="addi ${study.has(key)?'done':''}" type="button" aria-label="Add to study list">${study.has(key)?CHECK:PLUS}</button></div>`;
-  phone.appendChild(pop);
-  const pr=phone.getBoundingClientRect(), tr=tok.getBoundingClientRect(), pw=pop.offsetWidth, ph=pop.offsetHeight;
-  const cx=tr.left+tr.width/2-pr.left; let left=Math.max(8,Math.min(cx-pw/2,pr.width-pw-8));
-  let topPx=tr.top-pr.top-ph-8, cls='above'; if(topPx<64){topPx=tr.bottom-pr.top+8;cls='below';}
-  pop.style.left=left+'px';pop.style.top=topPx+'px';pop.classList.add(cls);pop.style.setProperty('--al',Math.max(10,Math.min(cx-left-6,pw-22))+'px');
-  pop.querySelector('.lm').addEventListener('click',()=>{closePop();openView(key);});
-  const ab=pop.querySelector('.addi');ab.addEventListener('click',()=>{if(add(key)){ab.classList.add('done');ab.innerHTML=CHECK;}});
-}
+function add(key){if(study.has(key))return false;study.set(key,W[key]);return true;}
 function openView(key,tabName){
   const w=W[key];const names=Object.keys(w.tabs);let cur=tabName||names[0];
   const v=document.createElement('div');v.className='view';v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');v.setAttribute('aria-label',w.lemma);
@@ -199,26 +138,16 @@ function openView(key,tabName){
     <div class="exs">${w.ex.map(([d,e])=>`<div><i>${d}</i><span>${e}</span></div>`).join('')}</div>
     ${alertShown?`<div class="alert" role="status">${CIRCLE}<span>Added "${w.lemma}" to your study list. Iris will work it into your conversations.</span></div>`:''}
     <button class="add ${on?'done':''}" type="button">${on?CHECK+' On your study list':PLUS+' Add to study list'}</button></div>`;
-    v.querySelector('.x').addEventListener('click',()=>{v.remove();});
+    v.querySelector('.x').addEventListener('click',()=>{cur=names[0];render(false);});
     v.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{cur=b.textContent;render(false);}));
     v.querySelector('.add').addEventListener('click',()=>{if(add(key))render(true);});
   }
-  render(false);phone.appendChild(v);v.querySelector('.x').focus();
+  render(false);phone.appendChild(v);
 }
-function openList(){
-  closePop();
-  const v=document.createElement('div');v.className='view';v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');v.setAttribute('aria-label','Study list');
-  const items=[...study.entries()];
-  v.innerHTML=`<div class="vtop"><span class="tt">Study list</span><button class="x" type="button" aria-label="Close">${X}</button></div>
-  <div class="vbody">${items.length?`<p class="tip">Iris works these words into your conversations, more often the newer and harder ones. Tap a word to see its forms.</p><div class="list">${items.map(([k,w])=>`<button class="li" type="button" data-k="${k}"><i>${w.lemma}</i><span>${w.gloss}</span></button>`).join('')}</div>`:`<p class="empty">Your study list is empty. Tap an underlined word in the chat, then the + or Add to study list.</p>`}</div>`;
-  v.querySelector('.x').addEventListener('click',()=>v.remove());
-  v.querySelectorAll('.li').forEach(b=>b.addEventListener('click',()=>{v.remove();openView(b.dataset.k);}));
-  phone.appendChild(v);v.querySelector('.x').focus();
-}
-chat.querySelectorAll('.tok').forEach(t=>{t.addEventListener('click',e=>{e.stopPropagation();openPop(t);});t.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openPop(t);}});});
-$('#slbtn').addEventListener('click',openList);
-phone.addEventListener('click',e=>{if(pop&&!pop.contains(e.target)&&!e.target.classList.contains('tok'))closePop();});
-chat.addEventListener('scroll',closePop);
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const v=phone.querySelector('.view:last-of-type');if(pop)closePop();else if(v)v.remove();});
+const picker=document.querySelector('.picker');
+const order=['fahren','haben','gehen','Tuete'];
+order.forEach(k=>{const b=document.createElement('button');b.type='button';b.textContent=W[k].lemma;b.dataset.k=k;b.addEventListener('click',()=>show(k));picker.appendChild(b);});
+function show(k){phone.querySelectorAll('.view').forEach(v=>v.remove());picker.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));openView(k);}
+show('fahren');
 })();
 </script>
