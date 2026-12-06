@@ -57,6 +57,12 @@ data/
 # Generated seed migrations (reproducible via scripts/seed/*.ts)
 migrations/0005_seed_tatoeba_*.sql
 
+# Large kaikki inflection seed (103MB; apply via scripts/kaikki-import.ts)
+migrations/0045_kaikki_seed.sql
+
+# DB backup snapshots
+backup-*.sql
+
 # Agent worktrees and memory
 .claude/
 agent/memory/

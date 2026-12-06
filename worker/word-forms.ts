@@ -122,6 +122,18 @@ Form-string conventions:
   - Bold auxiliary: wrap with **, e.g. "**bin** gefahren"  (shown bold)
   - Multiple bold/irr markers can appear in one cell.
 
+NOUN ARTICLE HIGHLIGHTING:
+  For nouns, the nominative singular article is the base form (der/die/das).
+  Prefix the ENTIRE FORM with * whenever the article differs from nominative.
+  Example for masculine noun (der Mann):
+    Singular: "der Mann" (nominative, no *), "*des Mannes" (genitive, article changes),
+              "*dem Mann" (dative), "*den Mann" (accusative)
+  Example for feminine noun (die Frau): all singular cases use "die" so none get *.
+  Example for neuter noun (das Kind):
+    Singular: "das Kind", "*des Kindes", "*dem Kind", "das Kind"
+  For plural: prefix * on any form whose article differs from the base plural article.
+  Also add a tip for each noun tab that explains its key features.
+
 Tip may include <b>…</b> and <i>…</i>.
 
 Tag with warn:true if it describes an irregularity (stem change, strong verb, etc.).
