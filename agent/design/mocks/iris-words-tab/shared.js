@@ -1,7 +1,7 @@
 /* @scry.entry
 id: code.iris-words-tab-mock-shared~31e72cb6
 kind: code
-summary: Shared sample data and behavior for the four Iris Words tab mocks. Holds the sample vocabulary (word, meaning, CEFR level, chapter, times heard and said, state seen / learning / mastered, mastery percent, due, on study list), level and chapter totals, the Progress page chrome, the full-screen Word details sheet with the Add to study list toggle and its approved alert copy, and a generated, auto-graded practice session (article pick for nouns, pick the meaning, pick the German word; in the app this is the existing quiz and flashcard widgets). Rules: words Iris only said are "seen" and never due unless you add them; adding a seen word moves it into learning and makes it due; practice is capped at 12 a day. Also: words tab mock data, vocabulary states, study list toggle, practice queue, daily review cap, word details sheet, chapters per level
+summary: Shared sample data and behavior for the four Iris Words tab mocks. Holds the sample vocabulary (word, meaning, CEFR level, chapter, times heard and said, state seen / learning / mastered, mastery percent, due, on study list), level and chapter totals, the Progress page chrome, the full-screen Word details sheet with the Add to study list toggle and its approved alert copy, and a practice chooser (Flashcards, Quiz, Fill in the blank, der/die/das) where each activity is generated from the due words and auto-graded; in the app these are the existing widgets Iris can also start by voice. Rules: words Iris only said are "seen" and never due unless you add them; adding a seen word moves it into learning and makes it due; practice is capped at 12 a day. Also: words tab mock data, vocabulary states, study list toggle, practice queue, daily review cap, word details sheet, chapters per level
 status: draft
 weight: 0.4
 tags: ["topic:iris", "iris", "mock", "vocabulary", "words-tab", "spaced-repetition"]
@@ -153,48 +153,69 @@ function openWord(w){
   render();app.appendChild(L);
 }
 function startPractice(){
-  // Practice is a generated, auto-graded activity built from the due words (in the app: the existing
-  // quiz / flashcard / gender-pick widgets), not self-reported recall.
+  // Practice opens a choice of activities, each generated from the due words. In the app these are the
+  // existing widgets (flashcards, generated quiz, fill-in-the-blank, gender pick) that Iris can also start by voice.
   const q=practiceQueue();if(!q.length)return;
   const app=document.querySelector('.app');
   const L=document.createElement('div');L.className='layer';L.setAttribute('role','dialog');L.setAttribute('aria-label','Practice');
   const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,r)=>p[0]-r[0]).map(x=>x[1]);
   const art=w=>(w.de.match(/^(der|die|das) /)||[])[1];
-  const bare=w=>w.de.replace(/^(der|die|das) /,'');
+  const bare=w=>w.de.replace(/^(der|die|das|sich) /,'');
   const others=(w,n,key)=>shuffle(WORDS.filter(o=>o.id!==w.id&&key(o)!==key(w))).slice(0,n).map(key);
-  const items=q.map((w,i)=>{
-    if(art(w)&&i%3===0)return {w,kind:'article',prompt:`Which article? <b lang="de">___ ${esc(bare(w))}</b>`,hint:esc(w.gloss),opts:['der','die','das'],answer:art(w)};
-    if(i%3===1)return {w,kind:'reverse',prompt:`How do you say <b>“${esc(w.gloss)}”</b>?`,opts:shuffle([w.de,...others(w,3,o=>o.de)]),answer:w.de,de:true};
-    return {w,kind:'meaning',prompt:`What does <b lang="de">${esc(w.de)}</b> mean?`,opts:shuffle([w.gloss,...others(w,3,o=>o.gloss)]),answer:w.gloss};
-  });
-  let i=0,picked=null;const results=[];
-  const kindLabel={article:'Article',reverse:'German word',meaning:'Meaning'};
-  function step(){
-    if(i>=items.length){
-      const right=results.filter(r=>r.ok).length;
-      L.innerHTML=`<div class="lt"><span class="t">Practice</span><button class="ic" type="button" aria-label="Close">${I.x}</button></div><div class="pbar"><i style="width:100%"></i></div>
-      <div class="wd"><div style="text-align:center;padding:8px 0"><div class="big">${right} / ${items.length}</div><div class="sub">correct · mastery updated</div></div>
-      <div class="list" style="margin:0 -16px">${results.map(r=>`<div class="wrow" style="cursor:default"><span style="color:${r.ok?'var(--ok)':'#d07a55'};display:flex">${r.ok?I.check:I.x}</span><span class="w"><span class="de" lang="de">${esc(r.w.de)}</span><span class="en">${esc(r.w.gloss)}</span><span class="meta">${r.ok?'next review in a few days':'back tomorrow'}</span></span><span class="right"><span class="pct">${r.w.pct}%</span><span class="mbar"><i style="width:${r.w.pct}%;background:${mcolor(r.w.pct)}"></i></span></span></div>`).join('')}</div></div>
-      <div class="foot"><button class="cta" type="button">Back to words</button></div>`;
-      L.querySelector('.ic').onclick=L.querySelector('.foot .cta').onclick=()=>{L.remove();changed()};
-      return;
-    }
-    const it=items[i];
-    const btn=o=>{let cls='',mark='';if(picked!=null){if(o===it.answer){cls=' ok';mark=I.check}else if(o===picked){cls=' bad';mark=I.x}}
-      return `<button class="opt${cls}" type="button" data-o="${esc(o)}" ${picked!=null?'disabled':''} ${it.de||it.kind==='article'?'lang="de"':''}><span>${esc(o)}</span>${mark}</button>`};
-    const ok=picked===it.answer;
-    L.innerHTML=`<div class="lt"><span class="t">Practice</span><span class="sub" style="margin-right:4px">${i+1} / ${items.length}</span><button class="ic" type="button" aria-label="Close">${I.x}</button></div><div class="pbar"><i style="width:${i/items.length*100}%"></i></div>
-    <div class="wd"><span class="label">${kindLabel[it.kind]}</span><div class="qtext">${it.prompt}</div>${it.hint?`<div class="sub">${it.hint}</div>`:''}
-    <div class="opts ${it.kind==='article'?'row3':''}">${it.opts.map(btn).join('')}</div>
-    ${picked!=null?`<div class="fb ${ok?'ok':'bad'}">${ok?'Richtig!':`It’s <b lang="de">${esc(it.answer)}</b>.`} <span class="sub">${esc(it.w.de)} · ${esc(it.w.gloss)}</span></div>`:''}</div>
-    <div class="foot"><button class="cta next" type="button" ${picked==null?'disabled':''}>${i===items.length-1?'See results':'Next'}</button></div>`;
+  const norm=s=>s.toLowerCase().replace(/[.,!?;:()’']/g,'').replace(/\s+/g,' ').trim();
+  const nouns=q.filter(art);
+  const ACTS=[
+    {id:'flash',name:'Flashcards',desc:'See the German word, type what it means',icon:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>',words:q,
+      make:w=>({w,label:'Flashcard',prompt:`<b lang="de">${esc(w.de)}</b>`,sub:'What does it mean?',type:true,check:a=>{const g=norm(w.gloss).replace(/^to /,'');return norm(a).replace(/^to /,'').length>1&&(g.split(/;|,/).map(x=>x.trim().replace(/^to /,'')).some(x=>x&&(norm(a).replace(/^to /,'')===x||x.includes(norm(a).replace(/^to /,''))&&norm(a).length>3)))},answer:w.gloss})},
+    {id:'quiz',name:'Quiz',desc:'Multiple choice: meanings and German words',icon:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>',words:q,
+      make:(w,i)=>i%2?{w,label:'German word',prompt:`How do you say <b>“${esc(w.gloss)}”</b>?`,opts:shuffle([w.de,...others(w,3,o=>o.de)]),answer:w.de,de:true}:{w,label:'Meaning',prompt:`What does <b lang="de">${esc(w.de)}</b> mean?`,opts:shuffle([w.gloss,...others(w,3,o=>o.gloss)]),answer:w.gloss}},
+    {id:'blank',name:'Fill in the blank',desc:'Type the missing word in a sentence',icon:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h4M16 7h4M4 17h16"/><path d="M10 12h4"/></svg>',words:q.filter(w=>w.exde.toLowerCase().includes(bare(w).toLowerCase().slice(0,5))),
+      make:w=>{const b=bare(w);const re=new RegExp(b.slice(0,Math.max(4,b.length-2))+'\\S*','i');const hit=(w.exde.match(re)||[b])[0];
+        return {w,label:'Fill in the blank',prompt:`<span lang="de">${esc(w.exde.replace(hit,'_____'))}</span>`,sub:esc(w.exen),type:true,check:a=>norm(a)===norm(hit)||norm(a)===norm(b),answer:hit}}},
+    {id:'gender',name:'der, die, das',desc:'Pick the article for each noun',icon:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="12" cy="12" r="3"/><circle cx="18" cy="12" r="3"/></svg>',words:nouns,
+      make:w=>({w,label:'Article',prompt:`<b lang="de">___ ${esc(bare(w))}</b>`,sub:esc(w.gloss),opts:['der','die','das'],answer:art(w),row3:true,de:true})}
+  ];
+  function chooser(){
+    L.innerHTML=`<div class="lt"><span class="t">Practice</span><button class="ic" type="button" aria-label="Close">${I.x}</button></div>
+    <div class="wd"><div class="sub">${q.length} words due today. Pick how you want to practice them.</div>
+    <div class="acts">${ACTS.map(a=>`<button class="act" type="button" data-a="${a.id}" ${a.words.length?'':'disabled'}><span class="ai">${a.icon}</span><span class="at"><b>${a.name}</b><span>${a.desc}</span></span><span class="an">${a.words.length}</span>${I.chev}</button>`).join('')}</div></div>`;
     L.querySelector('.ic').onclick=()=>{L.remove();changed()};
-    L.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(picked!=null)return;picked=b.dataset.o;const w=it.w,good=picked===it.answer;
-      if(good){w.pct=Math.min(100,w.pct+15);if(w.pct>=80)w.state='mastered'}else w.pct=Math.max(0,w.pct-10);
-      w.due=false;w.last=1;results.push({w,ok:good});step()});
-    L.querySelector('.next').onclick=()=>{if(picked==null)return;i++;picked=null;step()};
+    L.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>run(ACTS.find(a=>a.id===b.dataset.a)));
   }
-  step();app.appendChild(L);
+  function run(act){
+    const items=act.words.map((w,i)=>act.make(w,i));
+    let i=0,picked=null;const results=[];
+    function grade(it,ans,good){const w=it.w;if(good){w.pct=Math.min(100,w.pct+15);if(w.pct>=80)w.state='mastered'}else w.pct=Math.max(0,w.pct-10);w.due=false;w.last=1;results.push({w,ok:good});picked=ans;step()}
+    function step(){
+      if(i>=items.length){
+        const right=results.filter(r=>r.ok).length;
+        L.innerHTML=`<div class="lt"><span class="t">${esc(act.name)}</span><button class="ic" type="button" aria-label="Close">${I.x}</button></div><div class="pbar"><i style="width:100%"></i></div>
+        <div class="wd"><div style="text-align:center;padding:8px 0"><div class="big">${right} / ${items.length}</div><div class="sub">correct · mastery updated</div></div>
+        <div class="list" style="margin:0 -16px">${results.map(r=>`<div class="wrow" style="cursor:default"><span style="color:${r.ok?'var(--ok)':'#d07a55'};display:flex">${r.ok?I.check:I.x}</span><span class="w"><span class="de" lang="de">${esc(r.w.de)}</span><span class="en">${esc(r.w.gloss)}</span><span class="meta">${r.ok?'next review in a few days':'back tomorrow'}</span></span><span class="right"><span class="pct">${r.w.pct}%</span><span class="mbar"><i style="width:${r.w.pct}%;background:${mcolor(r.w.pct)}"></i></span></span></div>`).join('')}</div></div>
+        <div class="foot two"><button class="cta ghost again" type="button">Another activity</button><button class="cta done" type="button">Back to words</button></div>`;
+        L.querySelector('.ic').onclick=L.querySelector('.done').onclick=()=>{L.remove();changed()};
+        L.querySelector('.again').onclick=()=>{L.remove();changed();startPractice()};
+        return;
+      }
+      const it=items[i], done=picked!=null, last=results[results.length-1], ok=done&&last.ok;
+      let body='';
+      if(it.type){
+        body=`<form class="typed" autocomplete="off"><input id="ans" type="text" ${it.de!==false?'lang="de"':''} placeholder="Type your answer" aria-label="Your answer" ${done?'disabled':''} value="${done?esc(picked):''}"><button class="cta" type="submit" ${done?'disabled':''}>Check</button></form>`;
+      }else{
+        body=`<div class="opts ${it.row3?'row3':''}">${it.opts.map(o=>{let cls='',mark='';if(done){if(o===it.answer){cls=' ok';mark=I.check}else if(o===picked){cls=' bad';mark=I.x}}return `<button class="opt${cls}" type="button" data-o="${esc(o)}" ${done?'disabled':''} ${it.de?'lang="de"':''}><span>${esc(o)}</span>${mark}</button>`}).join('')}</div>`;
+      }
+      L.innerHTML=`<div class="lt"><span class="t">${esc(act.name)}</span><span class="sub" style="margin-right:4px">${i+1} / ${items.length}</span><button class="ic" type="button" aria-label="Close">${I.x}</button></div><div class="pbar"><i style="width:${i/items.length*100}%"></i></div>
+      <div class="wd"><span class="label">${esc(it.label)}</span><div class="qtext">${it.prompt}</div>${it.sub?`<div class="sub">${it.sub}</div>`:''}${body}
+      ${done?`<div class="fb ${ok?'ok':'bad'}">${ok?'Richtig!':`It’s <b ${it.de!==false&&!it.type?'lang="de"':''}>${esc(it.answer)}</b>.`} <span class="sub">${esc(it.w.de)} · ${esc(it.w.gloss)}</span></div>`:''}</div>
+      <div class="foot"><button class="cta next" type="button" ${done?'':'disabled'}>${i===items.length-1?'See results':'Next'}</button></div>`;
+      L.querySelector('.ic').onclick=()=>{L.remove();changed()};
+      L.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(picked==null)grade(it,b.dataset.o,b.dataset.o===it.answer)});
+      const f=L.querySelector('form.typed');if(f){f.onsubmit=e=>{e.preventDefault();if(picked!=null)return;const v=L.querySelector('#ans').value.trim();if(!v)return;grade(it,v,it.check(v))};if(!done)L.querySelector('#ans').focus()}
+      L.querySelector('.next').onclick=()=>{if(picked==null)return;i++;picked=null;step()};
+    }
+    step();
+  }
+  chooser();app.appendChild(L);
 }
 
 function pushLayer(title,build){
