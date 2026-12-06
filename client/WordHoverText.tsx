@@ -204,6 +204,8 @@ export interface WordDefinition {
   cefr_level: string | null
   example_de: string | null
   example_en: string | null
+  example_de_2?: string | null
+  example_en_2?: string | null
   source?: string
   error?: string
 }
@@ -421,7 +423,7 @@ function WordToken({ word, lang }: { word: string; lang: string }) {
       setLoading(true)
       lookupWord(word, lang)
         .then((d) => setDef(d))
-        .catch(() => setDef({ lemma: word, article: null, gloss: 'lookup failed', cefr_level: null, example_de: null, example_en: null, error: 'lookup_failed' }))
+        .catch(() => setDef({ lemma: word, article: null, gloss: 'lookup failed', cefr_level: null, example_de: null, example_en: null, example_de_2: null, example_en_2: null, error: 'lookup_failed' }))
         .finally(() => setLoading(false))
     }
   }

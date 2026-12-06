@@ -16,6 +16,8 @@ export interface WordDefinition {
   cefr_level: string | null
   example_de: string | null
   example_en: string | null
+  example_de_2: string | null
+  example_en_2: string | null
   source: 'cache' | 'vocab_cards' | 'claude'
 }
 
@@ -37,14 +39,20 @@ export async function lookupWord(
   // 1. Cache hit
   const cached = await db
     .prepare(
-      `SELECT lemma, article, gloss, cefr_level, example_de, example_en, source
+      `SELECT lemma, article, gloss, cefr_level, example_de, example_en,
+              example_de_2, example_en_2, source
        FROM word_definitions WHERE lemma = ? AND target_lang_code = ?`,
     )
     .bind(lemma, targetLangCode)
     .first<Omit<WordDefinition, 'source'> & { source: string }>()
 
   if (cached) {
-    return { ...cached, source: 'cache' }
+    return {
+      ...cached,
+      example_de_2: cached.example_de_2 ?? null,
+      example_en_2: cached.example_en_2 ?? null,
+      source: 'cache',
+    }
   }
 
   // 2. vocab_items hit — join an example sentence if available
@@ -77,6 +85,8 @@ export async function lookupWord(
       cefr_level: vocabRow.cefr_level,
       example_de: vocabRow.example_de,
       example_en: vocabRow.example_en,
+      example_de_2: null,
+      example_en_2: null,
       source: 'vocab_cards',
     }
     await cacheResult(db, lemma, targetLangCode, result)
@@ -108,14 +118,17 @@ async function cacheResult(
     await db
       .prepare(
         `INSERT INTO word_definitions
-           (lemma, target_lang_code, article, gloss, cefr_level, example_de, example_en, source, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           (lemma, target_lang_code, article, gloss, cefr_level,
+            example_de, example_en, example_de_2, example_en_2, source, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (lemma, target_lang_code) DO UPDATE SET
            article = excluded.article,
            gloss = excluded.gloss,
            cefr_level = excluded.cefr_level,
            example_de = excluded.example_de,
            example_en = excluded.example_en,
+           example_de_2 = excluded.example_de_2,
+           example_en_2 = excluded.example_en_2,
            source = excluded.source`,
       )
       .bind(
@@ -126,6 +139,8 @@ async function cacheResult(
         def.cefr_level,
         def.example_de,
         def.example_en,
+        def.example_de_2 ?? null,
+        def.example_en_2 ?? null,
         def.source === 'cache' ? 'claude' : def.source, // never store 'cache' as source
         now,
       )
@@ -152,8 +167,10 @@ Return a JSON object with these exact fields (no other text, no markdown):
   "article": "<der|die|das if noun, or null>",
   "gloss": "<concise English translation, 1-5 words>",
   "cefr_level": "<A1|A2|B1|B2|C1|C2 or null if unknown>",
-  "example_de": "<one short natural example sentence in ${languageName}>",
-  "example_en": "<English translation of the example>"
+  "example_de": "<first short natural example sentence in ${languageName}>",
+  "example_en": "<English translation of the first example>",
+  "example_de_2": "<second short natural example sentence using the word in a different context>",
+  "example_en_2": "<English translation of the second example>"
 }
 
 If the word is not a real word or can't be identified, still return JSON with gloss set to "unknown word" and other fields null.`
@@ -191,6 +208,8 @@ If the word is not a real word or can't be identified, still return JSON with gl
       cefr_level: parsed.cefr_level ?? null,
       example_de: parsed.example_de ?? null,
       example_en: parsed.example_en ?? null,
+      example_de_2: parsed.example_de_2 ?? null,
+      example_en_2: parsed.example_en_2 ?? null,
     }
   } catch (err) {
     clearTimeout(timeout)

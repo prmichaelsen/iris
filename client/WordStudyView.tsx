@@ -321,13 +321,23 @@ export function WordStudyView({ def, onClose }: WordStudyViewProps) {
           </>
         )}
 
-        {/* Examples */}
-        {(def.example_de || def.example_en) && (
-          <div className="word-study-examples" lang="de">
+        {/* Examples (up to two) */}
+        {(def.example_de || def.example_de_2) && (
+          <div className="word-study-examples">
             {def.example_de && (
               <div className="word-study-example-block">
-                <i>{def.example_de}</i>
-                {def.example_en && <span className="word-study-example-en">{def.example_en}</span>}
+                <i lang="de">{def.example_de}</i>
+                {def.example_en && (
+                  <span className="word-study-example-en">{def.example_en}</span>
+                )}
+              </div>
+            )}
+            {def.example_de_2 && (
+              <div className="word-study-example-block word-study-example-block-2">
+                <i lang="de">{def.example_de_2}</i>
+                {def.example_en_2 && (
+                  <span className="word-study-example-en">{def.example_en_2}</span>
+                )}
               </div>
             )}
           </div>
