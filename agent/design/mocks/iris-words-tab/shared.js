@@ -1,7 +1,7 @@
 /* @scry.entry
 id: code.iris-words-tab-mock-shared~31e72cb6
 kind: code
-summary: Shared sample data and behavior for the four Iris Words tab mocks. Holds the sample vocabulary (word, meaning, CEFR level, chapter, times heard and said, state seen / learning / mastered, mastery percent, due, on study list), level and chapter totals, the Progress page chrome, the full-screen Word details sheet with the Add to study list toggle and its approved alert copy, and a short practice session (show word, reveal meaning, knew it / didn't). Rules: words Iris only said are "seen" and never due unless you add them; adding a seen word moves it into learning and makes it due; practice is capped at 12 a day. Also: words tab mock data, vocabulary states, study list toggle, practice queue, daily review cap, word details sheet, chapters per level
+summary: Shared sample data and behavior for the four Iris Words tab mocks. Holds the sample vocabulary (word, meaning, CEFR level, chapter, times heard and said, state seen / learning / mastered, mastery percent, due, on study list), level and chapter totals, the Progress page chrome, the full-screen Word details sheet with the Add to study list toggle and its approved alert copy, and a generated, auto-graded practice session (article pick for nouns, pick the meaning, pick the German word; in the app this is the existing quiz and flashcard widgets). Rules: words Iris only said are "seen" and never due unless you add them; adding a seen word moves it into learning and makes it due; practice is capped at 12 a day. Also: words tab mock data, vocabulary states, study list toggle, practice queue, daily review cap, word details sheet, chapters per level
 status: draft
 weight: 0.4
 tags: ["topic:iris", "iris", "mock", "vocabulary", "words-tab", "spaced-repetition"]
@@ -153,30 +153,50 @@ function openWord(w){
   render();app.appendChild(L);
 }
 function startPractice(){
+  // Practice is a generated, auto-graded activity built from the due words (in the app: the existing
+  // quiz / flashcard / gender-pick widgets), not self-reported recall.
   const q=practiceQueue();if(!q.length)return;
   const app=document.querySelector('.app');
   const L=document.createElement('div');L.className='layer';L.setAttribute('role','dialog');L.setAttribute('aria-label','Practice');
-  let i=0,shown=false,knew=0;
+  const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,r)=>p[0]-r[0]).map(x=>x[1]);
+  const art=w=>(w.de.match(/^(der|die|das) /)||[])[1];
+  const bare=w=>w.de.replace(/^(der|die|das) /,'');
+  const others=(w,n,key)=>shuffle(WORDS.filter(o=>o.id!==w.id&&key(o)!==key(w))).slice(0,n).map(key);
+  const items=q.map((w,i)=>{
+    if(art(w)&&i%3===0)return {w,kind:'article',prompt:`Which article? <b lang="de">___ ${esc(bare(w))}</b>`,hint:esc(w.gloss),opts:['der','die','das'],answer:art(w)};
+    if(i%3===1)return {w,kind:'reverse',prompt:`How do you say <b>“${esc(w.gloss)}”</b>?`,opts:shuffle([w.de,...others(w,3,o=>o.de)]),answer:w.de,de:true};
+    return {w,kind:'meaning',prompt:`What does <b lang="de">${esc(w.de)}</b> mean?`,opts:shuffle([w.gloss,...others(w,3,o=>o.gloss)]),answer:w.gloss};
+  });
+  let i=0,picked=null;const results=[];
+  const kindLabel={article:'Article',reverse:'German word',meaning:'Meaning'};
   function step(){
-    if(i>=q.length){
+    if(i>=items.length){
+      const right=results.filter(r=>r.ok).length;
       L.innerHTML=`<div class="lt"><span class="t">Practice</span><button class="ic" type="button" aria-label="Close">${I.x}</button></div><div class="pbar"><i style="width:100%"></i></div>
-      <div class="pr"><div class="label">Done for today</div><div class="de">${knew} / ${q.length}</div><div class="en">You knew ${knew} of ${q.length} words.</div><button class="cta" type="button" style="max-width:280px">Back to words</button></div>`;
-      L.querySelector('.ic').onclick=L.querySelector('.cta').onclick=()=>{L.remove();changed()};
+      <div class="wd"><div style="text-align:center;padding:8px 0"><div class="big">${right} / ${items.length}</div><div class="sub">correct · mastery updated</div></div>
+      <div class="list" style="margin:0 -16px">${results.map(r=>`<div class="wrow" style="cursor:default"><span style="color:${r.ok?'var(--ok)':'#d07a55'};display:flex">${r.ok?I.check:I.x}</span><span class="w"><span class="de" lang="de">${esc(r.w.de)}</span><span class="en">${esc(r.w.gloss)}</span><span class="meta">${r.ok?'next review in a few days':'back tomorrow'}</span></span><span class="right"><span class="pct">${r.w.pct}%</span><span class="mbar"><i style="width:${r.w.pct}%;background:${mcolor(r.w.pct)}"></i></span></span></div>`).join('')}</div></div>
+      <div class="foot"><button class="cta" type="button">Back to words</button></div>`;
+      L.querySelector('.ic').onclick=L.querySelector('.foot .cta').onclick=()=>{L.remove();changed()};
       return;
     }
-    const w=q[i];
-    L.innerHTML=`<div class="lt"><span class="t">Practice</span><span class="count sub" style="margin-right:4px">${i+1} / ${q.length}</span><button class="ic" type="button" aria-label="Close">${I.x}</button></div><div class="pbar"><i style="width:${i/q.length*100}%"></i></div>
-    <div class="pr"><div class="de" lang="de">${esc(w.de)}</div><div class="en">${shown?esc(w.gloss):''}</div>
-    ${shown?`<div class="two"><button class="btn2 no" type="button">${I.rotate} Didn't know</button><button class="btn2 yes" type="button">${I.check} Knew it</button></div>`:`<button class="cta" type="button" style="max-width:280px">Show meaning</button>`}</div>`;
+    const it=items[i];
+    const btn=o=>{let cls='',mark='';if(picked!=null){if(o===it.answer){cls=' ok';mark=I.check}else if(o===picked){cls=' bad';mark=I.x}}
+      return `<button class="opt${cls}" type="button" data-o="${esc(o)}" ${picked!=null?'disabled':''} ${it.de||it.kind==='article'?'lang="de"':''}><span>${esc(o)}</span>${mark}</button>`};
+    const ok=picked===it.answer;
+    L.innerHTML=`<div class="lt"><span class="t">Practice</span><span class="sub" style="margin-right:4px">${i+1} / ${items.length}</span><button class="ic" type="button" aria-label="Close">${I.x}</button></div><div class="pbar"><i style="width:${i/items.length*100}%"></i></div>
+    <div class="wd"><span class="label">${kindLabel[it.kind]}</span><div class="qtext">${it.prompt}</div>${it.hint?`<div class="sub">${it.hint}</div>`:''}
+    <div class="opts ${it.kind==='article'?'row3':''}">${it.opts.map(btn).join('')}</div>
+    ${picked!=null?`<div class="fb ${ok?'ok':'bad'}">${ok?'Richtig!':`It’s <b lang="de">${esc(it.answer)}</b>.`} <span class="sub">${esc(it.w.de)} · ${esc(it.w.gloss)}</span></div>`:''}</div>
+    <div class="foot"><button class="cta next" type="button" ${picked==null?'disabled':''}>${i===items.length-1?'See results':'Next'}</button></div>`;
     L.querySelector('.ic').onclick=()=>{L.remove();changed()};
-    if(!shown)L.querySelector('.cta').onclick=()=>{shown=true;step()};
-    else{
-      L.querySelector('.no').onclick=()=>{w.pct=Math.max(0,w.pct-10);w.due=false;w.last=1;i++;shown=false;step()};
-      L.querySelector('.yes').onclick=()=>{w.pct=Math.min(100,w.pct+15);if(w.pct>=80)w.state='mastered';w.due=false;w.last=1;knew++;i++;shown=false;step()};
-    }
+    L.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(picked!=null)return;picked=b.dataset.o;const w=it.w,good=picked===it.answer;
+      if(good){w.pct=Math.min(100,w.pct+15);if(w.pct>=80)w.state='mastered'}else w.pct=Math.max(0,w.pct-10);
+      w.due=false;w.last=1;results.push({w,ok:good});step()});
+    L.querySelector('.next').onclick=()=>{if(picked==null)return;i++;picked=null;step()};
   }
   step();app.appendChild(L);
 }
+
 function pushLayer(title,build){
   const app=document.querySelector('.app');
   const L=document.createElement('div');L.className='layer';

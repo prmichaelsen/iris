@@ -81,6 +81,20 @@ select.sort{height:44px;border:1px solid var(--line2);border-radius:10px;backgro
 .alert{display:flex;gap:10px;align-items:flex-start;background:#2c241d;border:1px solid #4a3a2c;border-radius:10px;padding:12px 14px;font-family:var(--serif);font-size:15px;line-height:1.45}
 .alert svg{flex:none;color:var(--accent);margin-top:2px}
 .foot{flex:none;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+/* practice: generated, auto-graded questions */
+.qtext{font-family:var(--serif);font-size:22px;line-height:1.35}
+.qtext b{font-weight:400;font-style:italic}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opts.row3{flex-direction:row}
+.opts.row3 .opt{flex:1;justify-content:center}
+.opt{min-height:52px;border:1px solid var(--line2);border-radius:12px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font-family:var(--serif);font-size:18px}
+.opt.ok{border-color:var(--ok);color:var(--ok)}
+.opt.bad{border-color:#d07a55;color:#d07a55}
+.opt[disabled]{cursor:default}
+.fb{border-radius:10px;padding:12px 14px;font-family:var(--serif);font-size:17px;display:flex;flex-direction:column;gap:4px}
+.fb.ok{background:var(--rowok,#242a20);color:var(--ok)}
+.fb.bad{background:#2c221d;color:#e0a68a}
+.fb b{font-weight:400;font-style:italic}
 /* practice */
 .pr{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px 16px;text-align:center}
 .pr .de{font-family:var(--serif);font-size:34px;overflow-wrap:anywhere}
