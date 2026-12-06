@@ -12,6 +12,11 @@ seeded_questions: ["What does the Iris Words tab mock with four sub-tabs look li
 <title>Iris Words: Tabs</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="shared.css">
+<style>
+/* A: the four sub-tabs share the row so all four stay visible on a phone */
+.seg{gap:4px;padding-left:12px;padding-right:12px}
+.seg button{flex:1 0 auto;justify-content:center;padding:0 8px;font-size:14px}
+</style>
 <div class="app" id="app"></div>
 <script src="shared.js"></script>
 <script>
