@@ -95,6 +95,7 @@ select.sort{flex:0 1 auto;min-width:0;max-width:40%;height:44px;border:1px solid
 .typed .cta{width:auto;padding:0 20px;flex:none}
 .foot.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 /* practice: generated, auto-graded questions */
+.qtext.fcword{font-size:34px;text-align:center;padding:28px 0 16px;font-style:italic}
 .qtext{font-family:var(--serif);font-size:22px;line-height:1.35}
 .qtext b{font-weight:400;font-style:italic}
 .opts{display:flex;flex-direction:column;gap:8px}
