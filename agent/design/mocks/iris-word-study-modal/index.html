@@ -64,7 +64,7 @@ td:first-child{color:var(--dim);width:42%}
 .exs i{display:block}.exs span{color:var(--dim);font-size:13.5px}
 .add{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:999px;border:1px solid var(--accent);color:var(--fg);font-size:16px;font-style:italic;margin-top:auto}
 .add.done{border-color:var(--ok);color:var(--ok)}
-.quest-notice{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.5rem;padding:.6rem 1rem;border-radius:2rem;font-size:.9rem;font-family:system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.2);z-index:300;max-width:calc(100% - 2rem);white-space:nowrap;animation:qn .2s ease}
+.quest-notice{position:absolute;bottom:96px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.5rem;padding:.6rem 1rem;border-radius:2rem;font-size:.9rem;font-family:system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.2);z-index:300;width:calc(100% - 2rem);max-width:calc(100% - 2rem);animation:qn .2s ease}
 @keyframes qn{from{opacity:0;transform:translateX(-50%) translateY(8px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
 .quest-notice-completed{background:#1a3a2a;color:#f0ebe1;border:1px solid #2d6a4a}
 </style>
@@ -102,7 +102,7 @@ set('p3',head('Word')+`<div class="body">${verbTop}
 <table><tr><td>ich</td><td><b>bin</b> gefahren</td></tr><tr><td>du</td><td><b>bist</b> gefahren</td></tr><tr><td>er / sie / es</td><td><b>ist</b> gefahren</td></tr><tr><td>wir</td><td><b>sind</b> gefahren</td></tr><tr><td>ihr</td><td><b>seid</b> gefahren</td></tr><tr><td>sie / Sie</td><td><b>sind</b> gefahren</td></tr></table>
 <div class="note">Motion from A to B takes <b>sein</b>. With a direct object it takes haben: <i>Ich habe das Auto gefahren.</i></div>
 <div class="add done">${CHECK} On your study list</div>
-</div><div class="quest-notice quest-notice-completed" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg><span>Added to study list — fahren</span></div>`);
+</div><div class="quest-notice quest-notice-completed" role="status"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg><span>Added "fahren" to your study list. Iris will work it into your conversations.</span></div>`);
 set('p4',head('Word')+`<div class="body"><div class="word"><h2>die Tüte</h2><span class="cefr">A2</span></div><div class="gloss">bag (paper or plastic)</div>
 <div class="meta"><span class="tag">feminine</span><span class="tag">plural: die Tüten</span><span class="tag">noun</span></div>
 <div class="tabs"><span class="on">Singular</span><span>Plural</span></div>
