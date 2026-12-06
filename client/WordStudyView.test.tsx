@@ -357,4 +357,130 @@ describe('WordStudyView', () => {
     expect(addBtn).toBeTruthy()
     expect(addBtn!.className).toMatch(/word-study-add-btn/)
   })
+
+  // ---- Two examples ----
+
+  it('renders both examples when example_de_2 is present', async () => {
+    const def: WordDefinition = {
+      ...DEF,
+      example_de: 'Ich fahre nach Berlin.',
+      example_en: 'I am driving to Berlin.',
+      example_de_2: 'Wir fahren jeden Tag zur Arbeit.',
+      example_en_2: 'We drive to work every day.',
+    }
+    render(<WordStudyView def={def} onClose={() => {}} />)
+    expect(screen.getByText('Ich fahre nach Berlin.')).toBeTruthy()
+    expect(screen.getByText('Wir fahren jeden Tag zur Arbeit.')).toBeTruthy()
+    expect(screen.getByText('We drive to work every day.')).toBeTruthy()
+  })
+
+  it('renders only first example when example_de_2 is absent', async () => {
+    const def: WordDefinition = {
+      ...DEF,
+      example_de: 'Ich fahre nach Berlin.',
+      example_en: 'I am driving to Berlin.',
+      example_de_2: null,
+      example_en_2: null,
+    }
+    render(<WordStudyView def={def} onClose={() => {}} />)
+    expect(screen.getByText('Ich fahre nach Berlin.')).toBeTruthy()
+    expect(screen.queryByText('Wir fahren jeden Tag zur Arbeit.')).toBeNull()
+  })
+
+  it('renders no examples section when both examples are absent', async () => {
+    const def: WordDefinition = {
+      ...DEF,
+      example_de: null,
+      example_en: null,
+      example_de_2: null,
+      example_en_2: null,
+    }
+    render(<WordStudyView def={def} onClose={() => {}} />)
+    expect(document.querySelector('.word-study-examples')).toBeNull()
+  })
+
+  // ---- Noun article highlighting ----
+
+  it('shows "Highlighted: where the article changes." for nouns with article changes', async () => {
+    const FORMS_NOUN: WordForms = {
+      pos: 'noun',
+      tabs: [
+        {
+          name: 'Singular',
+          rows: [
+            { label: 'Nominative', form: 'der Mann' },
+            { label: 'Genitive',   form: '*des Mannes' },
+            { label: 'Dative',     form: '*dem Mann' },
+            { label: 'Accusative', form: '*den Mann' },
+          ],
+          tip: 'Strong masculine noun. Genitive adds -es.',
+        },
+      ],
+      tags: [{ text: 'noun', warn: false }],
+    }
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url.startsWith('/api/word-forms')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(FORMS_NOUN) })
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ words: [] }) })
+    }))
+    render(<WordStudyView def={{ lemma: 'Mann', article: 'der', gloss: 'man', cefr_level: 'A1', example_de: null, example_en: null }} onClose={() => {}} />)
+    await waitFor(() => expect(screen.getByText('Singular')).toBeTruthy())
+    await waitFor(() =>
+      expect(screen.getByText(/Highlighted: where the article changes/i)).toBeTruthy()
+    )
+  })
+
+  it('shows noun tab tip text', async () => {
+    const FORMS_NOUN: WordForms = {
+      pos: 'noun',
+      tabs: [
+        {
+          name: 'Singular',
+          rows: [
+            { label: 'Nominative', form: 'der Mann' },
+            { label: 'Genitive',   form: '*des Mannes' },
+          ],
+          tip: 'Strong masculine noun. Genitive adds -es.',
+        },
+      ],
+      tags: [{ text: 'noun', warn: false }],
+    }
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url.startsWith('/api/word-forms')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(FORMS_NOUN) })
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ words: [] }) })
+    }))
+    render(<WordStudyView def={{ lemma: 'Mann', article: 'der', gloss: 'man', cefr_level: 'A1', example_de: null, example_en: null }} onClose={() => {}} />)
+    await waitFor(() => expect(screen.getByText('Singular')).toBeTruthy())
+    await waitFor(() =>
+      expect(document.body.textContent).toContain('Strong masculine noun. Genitive adds -es.')
+    )
+  })
+
+  // ---- Tab markup (underline style) ----
+
+  it('tab buttons use role="tab" and aria-selected', async () => {
+    render(<WordStudyView def={DEF} onClose={() => {}} />)
+    await waitFor(() => expect(screen.getByText('Present')).toBeTruthy())
+    const presentTab = screen.getByText('Present').closest('[role="tab"]')
+    expect(presentTab).toBeTruthy()
+    expect(presentTab!.getAttribute('aria-selected')).toBe('true')
+    const pastTab = screen.getByText('Simple past').closest('[role="tab"]')
+    expect(pastTab!.getAttribute('aria-selected')).toBe('false')
+  })
+
+  it('active tab gets word-study-tab-active class', async () => {
+    render(<WordStudyView def={DEF} onClose={() => {}} />)
+    await waitFor(() => expect(screen.getByText('Present')).toBeTruthy())
+    const presentBtn = screen.getByText('Present').closest('button')!
+    expect(presentBtn.className).toContain('word-study-tab-active')
+    const pastBtn = screen.getByText('Simple past').closest('button')!
+    expect(pastBtn.className).not.toContain('word-study-tab-active')
+    // After clicking Simple past, it becomes active
+    fireEvent.click(pastBtn)
+    await waitFor(() => expect(pastBtn.className).toContain('word-study-tab-active'))
+    expect(presentBtn.className).not.toContain('word-study-tab-active')
+  })
 })
