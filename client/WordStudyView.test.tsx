@@ -1,4 +1,33 @@
 // @vitest-environment jsdom
+/* @scry.entry
+id: spec.word-study-view-tests~9216a1d4
+kind: spec
+status: active
+weight: 0.8
+tags: ["topic:word-study", "word-study", "topic:iris", "iris", "scope:test", "test", "topic:vitest", "vitest"]
+summary: >
+  Vitest + jsdom unit tests for the iris word study view feature. 18 tests
+  covering: tabHasHighlights irregular-form detection, FormCell bold/irr
+  rendering, registerWordStudyCallback singleton, WordStudyView component
+  (tab switching, add/remove toggle, alert copy, 16px iOS regression guard).
+  Uses createPortal pattern: query document.body, not container.
+  Also: word-study-view, WordStudyView, FormCell, tabHasHighlights,
+  registerWordStudyCallback, word-forms, study-list, inflection, iris-tests.
+rationale: >
+  Guards against regressions in the word study feature: irregular-highlight
+  logic, portal rendering quirks, 16px iOS autozoom prevention, and the
+  add/remove study list flow. Without these, broken irregular highlighting
+  or portal rendering issues would go undetected until production.
+applies: >
+  adding word study view tests, checking iris test coverage, debugging
+  createPortal jsdom issues, verifying 16px form control compliance
+seeded_questions:
+  - "How do I test createPortal in jsdom?"
+  - "Why does document.querySelector work but container.querySelector fails?"
+  - "How to test WordStudyView irregular highlighting?"
+  - "iris word study view tests"
+  - "vitest tsx test createPortal"
+@scry.entry.end */
 /**
  * Tests for the word study view feature.
  *
