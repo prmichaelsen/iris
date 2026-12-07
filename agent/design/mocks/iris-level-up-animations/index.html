@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-level-up-animations-mock~00a650ce
 kind: design
-summary: Ten playable level-up animation options for Iris, each in its own phone-sized screen over a dimmed quiz results card, in the app's dark theme and accent orange. Options: 1 Pop (current), 2 Bar burst, 3 Odometer roll, 4 Ring fill, 5 Sunburst, 6 Confetti, 7 Badge flip, 8 Shimmer, 9 Stamp, 10 Banner (non-blocking). Each stays up about 6 seconds (3x the first version) and a tap dismisses it early; tap again or use Play to replay. The center is a solid accent circle with a feathered edge so the screen stays visible around it. CSS and canvas only; reduced-motion shows the end state. Also: level up animation options, level-up celebration, XP level up effect, odometer, progress ring, confetti, badge flip, stamp, banner toast, gamification animation
+summary: Ten playable level-up animation options for Iris, each in its own phone-sized screen over a dimmed quiz results card, in the app's dark theme and accent orange. Options: 1 Pop (current), 2 Bar burst, 3 Odometer roll, 4 Ring fill, 5 Sunburst, 6 Confetti, 7 Badge flip, 8 Shimmer, 9 Stamp, 10 Banner (non-blocking), 11 Pop + Odometer. Each stays up about 6 seconds (3x the first version) and a tap dismisses it early; tap again or use Play to replay. The center is a solid accent circle with a feathered edge so the screen stays visible around it. CSS and canvas only; reduced-motion shows the end state. Also: level up animation options, level-up celebration, XP level up effect, odometer, progress ring, confetti, badge flip, stamp, banner toast, gamification animation
 status: draft
 weight: 0.5
 tags: ["topic:iris", "iris", "topic:gamification", "gamification", "mock", "level-up", "animation"]
@@ -107,6 +107,9 @@ h1{margin:0;font-family:var(--serif);font-size:24px;flex:1}
 @keyframes stamp{0%{opacity:0;transform:scale(2.6)}70%{opacity:1;transform:scale(.94)}100%{opacity:1;transform:scale(1)}}
 @keyframes rip{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(2.4)}}
 @keyframes shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+/* 11 Pop + Odometer */
+.v11.go .layer{animation:pop .5s cubic-bezier(.4,0,.2,1) forwards}
+.v11.go .odo .col{animation:roll .9s .45s cubic-bezier(.3,1.4,.5,1) forwards}
 /* 10 Banner (non-blocking) */
 .banner{position:absolute;left:10px;right:10px;top:10px;background:var(--surface);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;transform:translateY(-130%);box-shadow:0 8px 24px rgba(0,0,0,.4);transition:transform .4s cubic-bezier(.2,.9,.3,1)}
 .banner .bn{width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fbf6ee;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:20px;flex:none}
@@ -142,7 +145,8 @@ const V=[
  ['Badge flip','A level badge flips over from 2 to 3.',`<div class="veil"></div><div class="layer"><span class="k">Level up</span><div class="flip"><div class="card"><div class="face">2</div><div class="face back">3</div></div></div><span class="s">Weiter so!</span></div>`],
  ['Shimmer','A light sweeps across "Level 3".',`<div class="veil"></div><div class="layer"><span class="k">Level up</span><span class="shim">Level 3</span><span class="s">Weiter so!</span></div>`],
  ['Stamp','The number slams down with a ripple and a small shake.',`<div class="veil"></div><div class="layer"><span class="ripple"></span>${std}</div>`],
- ['Banner','Doesn’t block the screen: a card drops in from the top, then leaves.',`<div class="banner" role="status"><span class="bn">3</span><span class="bt"><b>Level 3 reached</b><span>Weiter so! 30 XP into the next level</span></span></div>`]
+ ['Banner','Doesn’t block the screen: a card drops in from the top, then leaves.',`<div class="banner" role="status"><span class="bn">3</span><span class="bt"><b>Level 3 reached</b><span>Weiter so! 30 XP into the next level</span></span></div>`],
+ ['Pop + Odometer','Pops in like 1, then the number rolls from 2 to 3 as it lands.',`<div class="veil"></div><div class="layer"><span class="k">Level up</span><div class="odo"><div class="col"><span>2</span><span>3</span></div></div><span class="s">Weiter so!</span></div>`]
 ];
 const grid=document.getElementById('grid');
 grid.innerHTML=V.map(([n,d,fx],i)=>`<div class="tile"><div class="tl"><b><span>${i+1}</span>${n}</b><button class="play" type="button" data-i="${i}" aria-label="Play ${n}">Play</button></div>
