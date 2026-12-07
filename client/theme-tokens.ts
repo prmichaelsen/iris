@@ -441,6 +441,28 @@ export function getTokensByGroup(group: ThemeGroup): ThemeToken[] {
   return THEME_TOKENS.filter((t) => t.group === group)
 }
 
+// =========================================================================
+// TYPOGRAPHY TOKENS
+//
+// Two font families, each with a defined role. No others without an
+// explicit decision.
+//
+// --font-serif  Iris voice: anything Iris or a character says, German
+//               words and sentences, headings, the logo, primary buttons.
+// --font-sans   Interface chrome: labels, counts and numbers, tabs,
+//               badges, timestamps, form helper text.
+// --font-mono   Reserved slot — define only when something needs it.
+//
+// Values are defined in :root in client/styles.css. This block is the
+// human-readable contract alongside the CSS definitions.
+// =========================================================================
+export const FONT_TOKENS = {
+  '--font-serif': "Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif",
+  '--font-sans': 'system-ui, -apple-system, \'Segoe UI\', Roboto, sans-serif',
+} as const
+
+export type FontTokenKey = keyof typeof FONT_TOKENS
+
 /**
  * Legacy aliases — mapping from the current ad-hoc CSS var names to the new
  * canonical tokens. When we migrate styles.css in a future pass, these

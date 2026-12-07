@@ -15,7 +15,20 @@
   --border: #e5e0d4;
   --hairline: rgba(0,0,0,0.10);
   --col-max: 720px;
-  font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
+  /* ----------------------------------------------------------------
+   * Typography tokens — see client/theme-tokens.ts for the rule.
+   *
+   * --font-serif  Iris voice: anything Iris or a character says,
+   *               German words and sentences, headings, logo,
+   *               primary buttons.
+   * --font-sans   Interface chrome: labels, counts and numbers,
+   *               tabs, badges, timestamps, form helper text.
+   * --font-mono   Reserved; define only when something needs it.
+   * No other font-family values without an explicit decision.
+   * ---------------------------------------------------------------- */
+  --font-serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-serif);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -2577,7 +2590,7 @@ footer {
   background: #7a5a00;
   color: #fff8e0;
   font-size: 0.85rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-weight: 600;
   letter-spacing: 0.03em;
   text-align: center;
@@ -2727,7 +2740,7 @@ footer {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .more-menu-balance {
@@ -2735,7 +2748,7 @@ footer {
   font-size: 0.75rem;
   color: var(--muted);
   font-style: italic;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 /* ---- Quest notice inline (in-chat full-width alert, mock B) ---- */
@@ -2749,7 +2762,7 @@ footer {
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
   font-size: 0.9rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .quest-notice-inline-complete {
@@ -2820,7 +2833,7 @@ footer {
   background: var(--user-bg);
   border-radius: 2rem;
   padding: 0.2rem 0.6rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 /* Outer: full-bleed border; inner: tab buttons constrained to column */
@@ -2842,7 +2855,7 @@ footer {
   min-width: 0;
   padding: 0.65rem 0.5rem;
   font-size: 0.88rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   background: transparent;
   border: none;
   color: var(--muted);
@@ -2904,7 +2917,7 @@ footer {
 .progress-section-label {
   display: block;
   font-size: 0.65rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   letter-spacing: 0.08em;
   color: var(--muted);
   text-transform: uppercase;
@@ -2928,7 +2941,7 @@ footer {
 
 .progress-card-label {
   font-size: 0.65rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   letter-spacing: 0.08em;
   color: var(--muted);
   text-transform: uppercase;
@@ -2953,14 +2966,14 @@ footer {
 .progress-card-sub {
   font-size: 0.8rem;
   color: var(--muted);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .progress-card-acc {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--accent);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 /* XP / CEFR progress bar */
@@ -2995,7 +3008,7 @@ footer {
 
 .progress-stat-label {
   font-size: 0.6rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   letter-spacing: 0.1em;
   color: var(--muted);
   text-transform: uppercase;
@@ -3016,7 +3029,7 @@ footer {
 .progress-stat-sub {
   font-size: 0.72rem;
   color: var(--muted);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   margin-top: 0.1rem;
 }
 
@@ -3032,7 +3045,7 @@ footer {
   align-items: center;
   gap: 0.3rem;
   font-size: 0.8rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   background: var(--user-bg);
   border-radius: 2rem;
   padding: 0.25rem 0.65rem;
@@ -3054,7 +3067,7 @@ footer {
 .progress-word-tab {
   padding: 0.3rem 0.7rem;
   font-size: 0.82rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   background: var(--user-bg);
   border: 1px solid transparent;
   border-radius: 2rem;
@@ -3090,7 +3103,7 @@ footer {
 .progress-word-gloss {
   font-size: 0.78rem;
   color: var(--muted);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .progress-word-bar-wrap {
@@ -3103,7 +3116,7 @@ footer {
 
 .progress-word-pct {
   font-size: 0.72rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   color: var(--muted);
   min-width: 30px;
   text-align: right;
@@ -3158,14 +3171,14 @@ footer {
 .progress-quiz-when {
   font-size: 0.75rem;
   color: var(--muted);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .progress-quiz-score {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--fg);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   flex-shrink: 0;
 }
 
@@ -3207,7 +3220,7 @@ footer {
 .progress-region-state {
   font-size: 0.7rem;
   color: var(--muted);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .progress-active-quest {
@@ -3228,7 +3241,7 @@ footer {
 .progress-aq-rel {
   font-size: 0.8rem;
   color: var(--muted);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .progress-collect-grid {
@@ -3324,7 +3337,7 @@ footer {
   justify-content: center;
   font-size: 0.75rem;
   font-weight: 700;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   color: var(--fg);
   flex-shrink: 0;
 }
@@ -3358,13 +3371,13 @@ footer {
 .letters-row-place {
   font-size: 0.75rem;
   color: var(--muted);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .letters-row-preview {
   font-size: 0.82rem;
   color: var(--muted);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3410,13 +3423,13 @@ footer {
 .letters-sender-place {
   font-size: 0.8rem;
   color: var(--muted);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .letters-sent-date {
   font-size: 0.75rem;
   color: var(--muted);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .letters-content {
@@ -3433,7 +3446,7 @@ footer {
   gap: 0.3rem;
   padding: 0.35rem 0.8rem;
   font-size: 0.82rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   background: transparent;
   border: 1px solid var(--border);
   border-radius: 2rem;
@@ -3481,7 +3494,7 @@ footer {
 .letters-send-btn {
   padding: 0.65rem 1.25rem;
   font-size: 0.95rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-weight: 600;
   background: var(--accent);
   color: #fff;
@@ -3500,7 +3513,7 @@ footer {
 .letters-reply-sent {
   color: var(--accent);
   font-size: 0.9rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-style: italic;
   text-align: center;
   padding: 0.5rem;
@@ -3513,7 +3526,7 @@ footer {
   color: var(--muted);
   font-style: italic;
   margin-top: 0.25rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 /* Script preference modal — bottom sheet, same pattern as lang-sheet */
@@ -3548,7 +3561,7 @@ footer {
   margin: 0;
   font-size: 0.85rem;
   color: var(--muted);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .script-pref-options {
@@ -3583,7 +3596,7 @@ footer {
 
 .script-pref-example {
   font-size: 1.1rem;
-  font-family: Georgia, serif;
+  font-family: var(--font-serif);
   color: var(--fg);
 }
 
@@ -3591,13 +3604,13 @@ footer {
   font-size: 0.9rem;
   font-style: italic;
   color: var(--muted);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .script-pref-label {
   font-size: 0.8rem;
   color: var(--muted);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
 .script-pref-dismiss {
@@ -3608,7 +3621,7 @@ footer {
   font-size: 0.85rem;
   cursor: pointer;
   padding: 0.5rem 1rem;
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-sans);
   min-height: 44px;
 }
 
@@ -4992,7 +5005,7 @@ footer {
   border: 1px solid #4a453e;
   background: transparent;
   color: #f0ebe1;
-  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-family: var(--font-serif);
   font-size: 16px;
   cursor: pointer;
   display: inline-flex;
@@ -5030,7 +5043,7 @@ footer {
   background: none;
   border: none;
   color: #f0ebe1;
-  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-family: var(--font-serif);
   text-align: left;
   cursor: pointer;
 }
@@ -5166,7 +5179,7 @@ footer {
   background: none;
   border: none;
   padding: 0;
-  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-family: var(--font-serif);
   font-size: 15px;
   color: #a39b8e;
   text-decoration: underline dotted;
@@ -5186,7 +5199,7 @@ footer {
   border-radius: 10px;
   background: #2a2420;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-family: var(--font-serif);
   font-size: 16px;
   line-height: 1.4;
   white-space: nowrap;
