@@ -949,6 +949,31 @@ export default function IrisAppV2({ user, signOut }: Props) {
     setLiveCaption('')
   }, [send])
 
+  // Drop live mode on reconnect — mirrors C (IrisAppV1.tsx:1272-1281).
+  // The worker's upstream STT session is per-connection, so when the WS drops
+  // the server-side live session is gone. Keeping liveActive=true would leave
+  // the client stuck in live mode with no server session behind it.
+  const { status } = store.machineState
+  useEffect(() => {
+    if (status === 'Reconnecting' || status === 'Connecting') {
+      if (liveActive || liveStarting) {
+        liveRecorderRef.current?.stop()
+        liveRecorderRef.current = null
+        setLiveActive(false)
+        setLiveStarting(false)
+        setLiveCaption('')
+      }
+    }
+  }, [status, liveActive, liveStarting])
+
+  // Release mic on component unmount — mirrors C cleanup (IrisAppV1.tsx:1264-1265).
+  // Without this, navigating away while in live mode leaves the mic open.
+  useEffect(() => {
+    return () => {
+      liveRecorderRef.current?.stop()
+    }
+  }, [])
+
   // V12: Exit live mode when quiz fullscreen opens.
   useEffect(() => {
     if (quizOpenId && (liveActive || liveStarting)) {
@@ -1003,7 +1028,6 @@ export default function IrisAppV2({ user, signOut }: Props) {
     }
   }, [startTalk, stopTalk, cancelTalk])
 
-  const { status } = store.machineState
   const disabled = status === 'Thinking' || status === 'Speaking' || status === 'ActivityPreparing'
 
   // Footer matches C (IrisAppV1) DOM structure exactly: left button + right button.
