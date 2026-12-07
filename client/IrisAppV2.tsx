@@ -497,6 +497,33 @@ export default function IrisAppV2({ user, signOut }: Props) {
     setLiveCaption('')
   }, [send])
 
+  // Spacebar PTT shortcut (desktop) — mirrors v1 keyboard handling.
+  useEffect(() => {
+    let spaceHeld = false
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space') return
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      e.preventDefault()
+      if (spaceHeld) return
+      spaceHeld = true
+      startTalk().catch(console.error)
+    }
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code !== 'Space') return
+      if (!spaceHeld) return
+      spaceHeld = false
+      const { status: s } = useConversationStore.getState().machineState
+      if (s === 'Listening') stopTalk().catch(console.error)
+      else cancelTalk()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+    }
+  }, [startTalk, stopTalk, cancelTalk])
+
   const { status } = store.machineState
   const { activeExercise } = store
   const disabled = status === 'Thinking' || status === 'Speaking' || status === 'ActivityPreparing'
@@ -558,6 +585,11 @@ export default function IrisAppV2({ user, signOut }: Props) {
         } else if (meta) {
           send({ type: 'language', code: meta.code, name: meta.name, english: meta.english })
         }
+      }}
+      onReset={() => {
+        setError(null)
+        store.loadHistory([])
+        send({ type: 'reset' })
       }}
       footer={talkButton}
     >
