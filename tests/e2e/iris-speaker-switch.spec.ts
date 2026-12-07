@@ -155,14 +155,17 @@ async function sendAndWait(page: Page, text: string, timeoutMs = 180_000): Promi
   )
   if (!sent) throw new Error(`Failed to send: ${text}`)
 
-  // Phase 1: wait for any sign of a reply (new element OR text growth)
+  // Phase 1: wait for any sign of a reply (new element OR any text change).
+  // Uses !== not > so that Karl's response replacing element 3 with shorter
+  // text (e.g. a goodbye farewell overwriting the accumulated turn text)
+  // triggers detection as well as the normal growing-stream case.
   await page.waitForFunction(
     ([n, initialText]) => {
       const turns = document.querySelectorAll('.turn-assistant')
       if (turns.length > (n as number)) return true
       if (!turns.length) return false
       const lastText = (turns[turns.length - 1] as HTMLElement).innerText ?? ''
-      return lastText.length > (initialText as string).length
+      return lastText !== (initialText as string)
     },
     [countAtSend, lastTextAtSend] as [number, string],
     { timeout: timeoutMs },
