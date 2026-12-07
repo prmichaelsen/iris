@@ -87,12 +87,12 @@ const wsProxyScript = () => {
 /** Wait for a speaker label matching `name` to appear in the assistant turns. */
 async function waitForSpeakerLabel(page: Page, name: RegExp, timeoutMs = 180_000) {
   await page.waitForFunction(
-    (n) => {
+    ([source, flags]) => {
       const roles = document.querySelectorAll('.turn-assistant .role')
-      const re = new RegExp(n)
+      const re = new RegExp(source, flags)
       return Array.from(roles).some((el) => re.test(el.textContent ?? ''))
     },
-    name.source,
+    [name.source, name.flags] as [string, string],
     { timeout: timeoutMs },
   )
 }
