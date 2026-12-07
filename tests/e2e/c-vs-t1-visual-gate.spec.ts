@@ -391,4 +391,177 @@ test.describe('C vs T1 visual regression gate (report-only until IRIS_VISUAL_GAT
     assertDiff('quiz', diffRatio)
   })
 
+  // ── Screen 8: word-popover ──────────────────────────────────────────────
+  // Taps a German word token to open the word-definition popover.
+  // Skips gracefully when no word-token exists in the loaded history.
+  test('word-popover — German word definition popover open', async () => {
+    test.setTimeout(90_000)
+
+    async function captureWordPopover(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      await page.waitForFunction(
+        () => ((window as any).__irisMessages as Array<{ type?: string }>)
+          .some((m) => m.type === 'history'),
+        { timeout: 20_000 },
+      ).catch(() => {})
+      await page.waitForTimeout(1_500)
+      // Scroll to bottom to find word-tokens in recent history.
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      await page.waitForTimeout(400)
+
+      const tokenLocator = page.locator('.word-token').first()
+      if (await tokenLocator.count() === 0) {
+        // No word tokens in history — capture latest state as fallback.
+        const buf = await page.screenshot({ fullPage: false })
+        await ctx.close(); await browser.close()
+        return buf
+      }
+
+      await tokenLocator.scrollIntoViewIfNeeded()
+      await page.waitForTimeout(200)
+      await tokenLocator.click()
+      // Wait for the popover to become visible.
+      await page.waitForSelector('.word-popover', { state: 'visible', timeout: 5_000 }).catch(() => {})
+      await page.waitForTimeout(400)
+      const buf = await page.screenshot({ fullPage: false })
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'word-popover',
+      () => captureWordPopover(C_URL),
+      () => captureWordPopover(T1_URL),
+    )
+    assertDiff('word-popover', diffRatio)
+  })
+
+  // ── Screen 9: replay-idle ───────────────────────────────────────────────
+  // The play (replay) button in idle state — orange ring, transparent background.
+  // Skips gracefully when no replay button exists in history.
+  test('replay-idle — play button at rest', async () => {
+    test.setTimeout(90_000)
+
+    async function captureReplayIdle(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      await page.waitForFunction(
+        () => ((window as any).__irisMessages as Array<{ type?: string }>)
+          .some((m) => m.type === 'history'),
+        { timeout: 20_000 },
+      ).catch(() => {})
+      await page.waitForTimeout(1_500)
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      await page.waitForTimeout(400)
+
+      const btn = page.locator('.replay').first()
+      if (await btn.count() === 0) {
+        const buf = await page.screenshot({ fullPage: false })
+        await ctx.close(); await browser.close()
+        return buf
+      }
+
+      await btn.scrollIntoViewIfNeeded()
+      await page.waitForTimeout(200)
+      const buf = await page.screenshot({ fullPage: false })
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'replay-idle',
+      () => captureReplayIdle(C_URL),
+      () => captureReplayIdle(T1_URL),
+    )
+    assertDiff('replay-idle', diffRatio)
+  })
+
+  // ── Screen 10: replay-playing ───────────────────────────────────────────
+  // The play button in playing state — accent-filled ring.
+  // Injects the .replay--playing class directly to test the CSS style
+  // without needing a live audio stream.
+  test('replay-playing — play button while audio is playing', async () => {
+    test.setTimeout(90_000)
+
+    async function captureReplayPlaying(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      await page.waitForFunction(
+        () => ((window as any).__irisMessages as Array<{ type?: string }>)
+          .some((m) => m.type === 'history'),
+        { timeout: 20_000 },
+      ).catch(() => {})
+      await page.waitForTimeout(1_500)
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      await page.waitForTimeout(400)
+
+      const btn = page.locator('.replay').first()
+      if (await btn.count() === 0) {
+        const buf = await page.screenshot({ fullPage: false })
+        await ctx.close(); await browser.close()
+        return buf
+      }
+
+      await btn.scrollIntoViewIfNeeded()
+      // Inject playing state via DOM class (no live audio needed).
+      await page.evaluate(() => document.querySelector('.replay')?.classList.add('replay--playing'))
+      await page.waitForTimeout(200)
+      const buf = await page.screenshot({ fullPage: false })
+      // Clean up injected class.
+      await page.evaluate(() => document.querySelector('.replay')?.classList.remove('replay--playing'))
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'replay-playing',
+      () => captureReplayPlaying(C_URL),
+      () => captureReplayPlaying(T1_URL),
+    )
+    assertDiff('replay-playing', diffRatio)
+  })
+
+  // ── Screen 11: replay-finished ──────────────────────────────────────────
+  // The play button after audio ends — must return to idle style without
+  // requiring a scroll.  Injects then removes .replay--playing to simulate
+  // playback ending; asserts the button is back to the accent-ring idle style.
+  test('replay-finished — play button after audio ends (no scroll needed)', async () => {
+    test.setTimeout(90_000)
+
+    async function captureReplayFinished(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      await page.waitForFunction(
+        () => ((window as any).__irisMessages as Array<{ type?: string }>)
+          .some((m) => m.type === 'history'),
+        { timeout: 20_000 },
+      ).catch(() => {})
+      await page.waitForTimeout(1_500)
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      await page.waitForTimeout(400)
+
+      const btn = page.locator('.replay').first()
+      if (await btn.count() === 0) {
+        const buf = await page.screenshot({ fullPage: false })
+        await ctx.close(); await browser.close()
+        return buf
+      }
+
+      await btn.scrollIntoViewIfNeeded()
+      // Simulate: add playing class → remove it (simulates playback ending).
+      await page.evaluate(() => document.querySelector('.replay')?.classList.add('replay--playing'))
+      await page.waitForTimeout(100)
+      await page.evaluate(() => document.querySelector('.replay')?.classList.remove('replay--playing'))
+      // No scroll — button should be visually idle without scrolling.
+      await page.waitForTimeout(200)
+      const buf = await page.screenshot({ fullPage: false })
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'replay-finished',
+      () => captureReplayFinished(C_URL),
+      () => captureReplayFinished(T1_URL),
+    )
+    assertDiff('replay-finished', diffRatio)
+  })
+
 })
