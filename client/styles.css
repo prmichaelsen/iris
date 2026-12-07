@@ -358,6 +358,15 @@ header.app-header {
  * className above sets flex sizing; Virtuoso fills it. Each turn renders
  * inside its own item wrapper, so spacing comes from per-item margin. */
 
+/* v2 conversation area — same flex grow as .transcript but with native scroll */
+.conversation-scroll-v2 {
+  overflow-y: auto;
+  padding: 0.75rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
 .transcript-empty {
   display: flex;
   align-items: center;
@@ -400,6 +409,22 @@ header.app-header {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+/* v2 turn sub-elements — same visual style as v1's .role and .text */
+.turn-speaker {
+  display: block;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.turn-text {
+  font-size: 1.05rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
 }
 
 .replay {

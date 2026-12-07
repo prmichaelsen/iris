@@ -7,12 +7,18 @@
  *   - useAudioQueue wraps StreamingPlayer; fires tts_play_start / tts_drained.
  *   - Recorder (PTT) sends audio blobs to the DO via binary WebSocket frames.
  *
+ * Visual shell: IrisAppShell provides the same header, overlays and footer
+ * as IrisAppV1 so v2 looks and navigates identically to v1. Only the chat
+ * backend differs (IrisConversationDO vs the old worker WS handler).
+ *
  * Gate: mounted only when iris-architecture-v2 treatment === 'T1' or ?v2=1.
  * The gate is CLOSED in Phase 2 — everyone still on v1.
  *
  * Data-testid attributes are set for the voice e2e harness (§3.5):
  *   data-testid="v2-status"      — MachineStatus string (Idle/Listening/etc.)
  *   data-testid="v2-talk-button" — PTT button
+ *   data-testid="app-shell-footer" — footer rendered by IrisAppShell (shell test)
+ *   data-testid="more-btn"        — header ... menu button (shell test)
  */
 
 import { useCallback, useRef, useState } from 'react'
@@ -27,6 +33,7 @@ import { FillBlankActive } from './widgets/FillBlank'
 import { DefinitionActive } from './widgets/Definition'
 import { FlashcardFreeformActive } from './widgets/FlashcardFreeform'
 import { GeneratedQuizActive } from './widgets/GeneratedQuiz'
+import IrisAppShell from './IrisAppShell'
 import type { ExerciseState } from '../shared/iris-types'
 import type {
   FlashcardMatchingAnswer, GenderPickAnswer, FillBlankAnswer,
@@ -81,43 +88,37 @@ function WidgetOverlay({
         </svg>
       </button>
       {widget.type === 'flashcard-matching' && (
-        <FlashcardActive
-          widget={widget}
-          onSubmit={(a: FlashcardMatchingAnswer[]) => submitAnswers(a)}
-        />
+        <FlashcardActive widget={widget} onSubmit={(a: FlashcardMatchingAnswer[]) => submitAnswers(a)} />
       )}
       {widget.type === 'gender-pick' && (
-        <GenderPickActive
-          widget={widget}
-          onSubmit={(a: GenderPickAnswer[]) => submitAnswers(a)}
-        />
+        <GenderPickActive widget={widget} onSubmit={(a: GenderPickAnswer[]) => submitAnswers(a)} />
       )}
       {widget.type === 'fill-blank' && (
-        <FillBlankActive
-          widget={widget}
-          onSubmit={(a: FillBlankAnswer[]) => submitAnswers(a)}
-        />
+        <FillBlankActive widget={widget} onSubmit={(a: FillBlankAnswer[]) => submitAnswers(a)} />
       )}
       {widget.type === 'definition' && (
-        <DefinitionActive
-          widget={widget}
-          onSubmit={(a: DefinitionAnswer[]) => submitAnswers(a)}
-        />
+        <DefinitionActive widget={widget} onSubmit={(a: DefinitionAnswer[]) => submitAnswers(a)} />
       )}
       {widget.type === 'flashcard-freeform' && (
-        <FlashcardFreeformActive
-          widget={widget}
-          onSubmit={(a: string) => submitSingle(a)}
-        />
+        <FlashcardFreeformActive widget={widget} onSubmit={(a: string) => submitSingle(a)} />
       )}
       {widget.type === 'generated-quiz' && (
-        <GeneratedQuizActive
-          widget={widget}
-          onSubmit={(a: GeneratedQuizItemAnswer[]) => submitAnswers(a)}
-        />
+        <GeneratedQuizActive widget={widget} onSubmit={(a: GeneratedQuizItemAnswer[]) => submitAnswers(a)} />
       )}
     </div>
   )
+}
+
+/** Map v2 machine status to v1 mic CSS class suffix (lowercase). */
+function micClass(status: string): string {
+  switch (status) {
+    case 'Idle':              return 'idle'
+    case 'Listening':         return 'listening'
+    case 'Thinking':          return 'thinking'
+    case 'Speaking':          return 'speaking'
+    case 'ActivityPreparing': return 'preparing'
+    default:                  return 'idle'
+  }
 }
 
 interface Props {
@@ -182,9 +183,32 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
   const { status } = store.machineState
   const { activeExercise } = store
+  const disabled = status === 'Thinking' || status === 'Speaking' || status === 'ActivityPreparing'
+
+  const talkButton = (
+    <button
+      data-testid="v2-talk-button"
+      className={`mic mic-${micClass(status)}`}
+      onMouseDown={() => { startTalk().catch(console.error) }}
+      onTouchStart={() => { startTalk().catch(console.error) }}
+      onMouseUp={() => { if (recording) stopTalk().catch(console.error) }}
+      onTouchEnd={() => { if (recording) stopTalk().catch(console.error) }}
+      onMouseLeave={() => { if (recording) cancelTalk() }}
+      disabled={disabled}
+      aria-label={recording ? 'Release to send' : 'Hold to talk'}
+    >
+      {status === 'Idle' && 'hold to talk'}
+      {status === 'Listening' && 'listening…'}
+      {status === 'Thinking' && 'thinking…'}
+      {status === 'Speaking' && 'speaking…'}
+      {status === 'ActivityPreparing' && 'preparing activity…'}
+      {status !== 'Idle' && status !== 'Listening' && status !== 'Thinking'
+        && status !== 'Speaking' && status !== 'ActivityPreparing' && 'connecting…'}
+    </button>
+  )
 
   return (
-    <div className="app-root">
+    <IrisAppShell user={user} signOut={signOut} footer={talkButton}>
       {/* Status indicator — read by voice e2e harness */}
       <span
         data-testid="v2-status"
@@ -207,7 +231,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
       )}
 
       {/* Conversation history */}
-      <div className="conversation-scroll">
+      <div className="transcript conversation-scroll-v2">
         {store.turns.map((turn) => (
           <div
             key={turn.id}
@@ -215,7 +239,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
             data-character={turn.characterId}
           >
             {turn.role === 'assistant' && (
-              <span className="turn-speaker">{turn.speakerName}</span>
+              <span className="turn-speaker">{turn.speakerName ?? 'Iris'}</span>
             )}
             <div className="turn-text">
               {turn.segments
@@ -228,7 +252,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
         ))}
         {store.liveTurn && (
           <div className="turn turn-assistant turn-streaming">
-            <span className="turn-speaker">{store.liveTurn.speakerName}</span>
+            <span className="turn-speaker">{store.liveTurn.speakerName ?? 'Iris'}</span>
             <div className="turn-text">
               {store.liveTurn.segments
                 .filter((s) => s.type === 'text')
@@ -239,33 +263,6 @@ export default function IrisAppV2({ user, signOut }: Props) {
           </div>
         )}
       </div>
-
-      {/* PTT button */}
-      <button
-        data-testid="v2-talk-button"
-        className={`talk-button talk-button-${status.toLowerCase()}`}
-        onMouseDown={() => { startTalk().catch(console.error) }}
-        onTouchStart={() => { startTalk().catch(console.error) }}
-        onMouseUp={() => {
-          if (recording) stopTalk().catch(console.error)
-        }}
-        onTouchEnd={() => {
-          if (recording) stopTalk().catch(console.error)
-        }}
-        onMouseLeave={() => {
-          if (recording) cancelTalk()
-        }}
-        disabled={status === 'Thinking' || status === 'Speaking' || status === 'ActivityPreparing'}
-        aria-label={recording ? 'Release to send' : 'Hold to talk'}
-      >
-        {recording ? 'Release' : 'Hold to talk'}
-      </button>
-
-      {/* Signed-in user + sign out */}
-      <div className="user-bar">
-        <span>{user.email}</span>
-        <button onClick={signOut}>Sign out</button>
-      </div>
-    </div>
+    </IrisAppShell>
   )
 }

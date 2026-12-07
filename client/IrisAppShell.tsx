@@ -1,0 +1,296 @@
+/**
+ * IrisAppShell — shared app shell for iris v1 visual frame.
+ *
+ * Used by IrisAppV2 to get the full app shell (header, overlays,
+ * footer) without changing IrisAppV1 behavior. Shell manages:
+ *   - App header with ... menu (Progress, Letters, Billing, Lang,
+ *     Sign out)
+ *   - Balance + unread letters fetch on mount
+ *   - Language change sheet
+ *   - BillingPage / ProgressPage / LettersPage overlays
+ *   - WordStudyView (registered via WordHoverText callback)
+ *
+ * IrisAppV1.tsx stays frozen and does NOT import this component.
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { searchLanguages, findLanguage } from './languages'
+import { registerWordStudyCallback, type WordDefinition } from './WordHoverText'
+import { WordStudyView } from './WordStudyView'
+import BillingPage from './BillingPage'
+import ProgressPage from './ProgressPage'
+import LettersPage from './LettersPage'
+import type { AuthUser } from './AuthGate'
+
+interface AppShellProps {
+  user: AuthUser
+  signOut: () => Promise<void>
+  /** Current target language code, e.g. 'deu'. Defaults to user.targetLang?.code. */
+  lang?: string
+  /** Called when the user confirms a language change from the language sheet. */
+  onLangChange?: (code: string) => void
+  /** Content for the footer area (the talk button). */
+  footer: React.ReactNode
+  children: React.ReactNode
+}
+
+export default function IrisAppShell({
+  user, signOut, lang: langProp, onLangChange, footer, children,
+}: AppShellProps) {
+  const [lang, setLang] = useState<string>(langProp ?? user.targetLang?.code ?? 'auto')
+
+  useEffect(() => {
+    if (langProp !== undefined) setLang(langProp)
+  }, [langProp])
+
+  const menuRef = useRef<HTMLElement>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [progressOpen, setProgressOpen] = useState(false)
+  const [billingOpen, setBillingOpen] = useState(false)
+  const [lettersOpen, setLettersOpen] = useState(false)
+  const [langSheetOpen, setLangSheetOpen] = useState(false)
+  const [langSheetQuery, setLangSheetQuery] = useState('')
+  const [langSheetSelection, setLangSheetSelection] = useState<string | null>(null)
+  const [balance, setBalance] = useState<number | null>(null)
+  const [lettersUnread, setLettersUnread] = useState(0)
+  const [wordStudyDef, setWordStudyDef] = useState<WordDefinition | null>(null)
+
+  useEffect(() => {
+    fetch('/api/billing')
+      .then((r) => r.json())
+      .then((d: unknown) => {
+        const data = d as Record<string, unknown>
+        if (typeof data.balance === 'number') setBalance(data.balance)
+      })
+      .catch(() => {/* silent */})
+    fetch('/api/letters/unread-count')
+      .then((r) => r.json())
+      .then((d: unknown) => {
+        const data = d as Record<string, unknown>
+        if (typeof data.count === 'number') setLettersUnread(data.count)
+      })
+      .catch(() => {/* silent */})
+  }, [])
+
+  useEffect(() => {
+    registerWordStudyCallback((def) => setWordStudyDef(def))
+  }, [])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDocClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onDocClick)
+    return () => document.removeEventListener('mousedown', onDocClick)
+  }, [menuOpen])
+
+  const openLangSheet = useCallback(() => {
+    setMenuOpen(false)
+    setLangSheetQuery('')
+    setLangSheetSelection(lang !== 'auto' ? lang : null)
+    setLangSheetOpen(true)
+  }, [lang])
+
+  const confirmLangSheet = useCallback(() => {
+    if (langSheetSelection) {
+      setLang(langSheetSelection)
+      onLangChange?.(langSheetSelection)
+    }
+    setLangSheetOpen(false)
+  }, [langSheetSelection, onLangChange])
+
+  const currentLangMeta = lang !== 'auto' ? findLanguage(lang) : null
+
+  const sheetUserChats = useMemo(
+    () => (currentLangMeta ? [currentLangMeta] : []),
+    [currentLangMeta],
+  )
+
+  const sheetAllLangs = useMemo(() => {
+    const userSet = new Set(sheetUserChats.map((m) => m.code))
+    return searchLanguages(langSheetQuery, 100).filter((l) => !userSet.has(l.code))
+  }, [langSheetQuery, sheetUserChats])
+
+  const selectionMeta = langSheetSelection ? findLanguage(langSheetSelection) : null
+  const selectionIsExisting = langSheetSelection
+    ? sheetUserChats.some((m) => m.code === langSheetSelection)
+    : false
+
+  return (
+    <main className="app">
+      {/* Compact 56px header */}
+      <header className="app-header" ref={menuRef}>
+        <span className="app-title">Iris</span>
+        {currentLangMeta && (
+          <span className="lang-pill" data-testid="lang-pill">{currentLangMeta.name}</span>
+        )}
+        <button
+          className="more-btn"
+          aria-label="More"
+          onClick={() => setMenuOpen((v) => !v)}
+          data-testid="more-btn"
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <circle cx="4" cy="10" r="1.8" />
+            <circle cx="10" cy="10" r="1.8" />
+            <circle cx="16" cy="10" r="1.8" />
+          </svg>
+        </button>
+        {menuOpen && (
+          <div className="more-menu" data-testid="more-menu">
+            <div className="more-menu-email">
+              <span className="more-menu-label">SIGNED IN AS</span>
+              <span className="more-menu-user">{user.email}</span>
+            </div>
+            <button className="more-menu-item"
+              onClick={() => { setMenuOpen(false); setProgressOpen(true) }}
+              data-testid="progress-btn"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="12" width="4" height="9" rx="1" /><rect x="10" y="7" width="4" height="14" rx="1" /><rect x="17" y="2" width="4" height="19" rx="1" />
+              </svg>
+              Progress
+            </button>
+            <button className="more-menu-item"
+              onClick={() => { setMenuOpen(false); setLettersOpen(true) }}
+              data-testid="letters-btn"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2" /><path d="M2 7l10 7 10-7" />
+              </svg>
+              Letters
+              {lettersUnread > 0 && (
+                <span className="more-menu-badge">{lettersUnread}</span>
+              )}
+            </button>
+            <button className="more-menu-item"
+              onClick={() => { setMenuOpen(false); setBillingOpen(true) }}
+              data-testid="billing-btn"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" />
+              </svg>
+              Billing
+              {balance !== null && (
+                <span className="more-menu-balance">{balance.toLocaleString()} cr</span>
+              )}
+            </button>
+            <div className="more-menu-divider" />
+            <button className="more-menu-item" onClick={openLangSheet} data-testid="change-language-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+              </svg>
+              Change language
+            </button>
+            <button className="more-menu-item more-menu-signout" onClick={signOut} data-testid="sign-out-btn">
+              Sign out
+            </button>
+            <div className="more-menu-divider" />
+            <div className="more-menu-legal">
+              <a href="/terms" target="_blank" rel="noopener">Terms</a>
+              {' · '}
+              <a href="/privacy" target="_blank" rel="noopener">Privacy</a>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Main content area */}
+      {children}
+
+      {/* Footer (talk button slot) */}
+      <footer data-testid="app-shell-footer">
+        {footer}
+      </footer>
+
+      {/* Language change sheet */}
+      {langSheetOpen && (
+        <div className="lang-sheet-overlay" onClick={() => setLangSheetOpen(false)} data-testid="lang-sheet-overlay">
+          <div className="lang-sheet" onClick={(e) => e.stopPropagation()} data-testid="lang-sheet">
+            <div className="lang-sheet-title-row">
+              <h2 className="lang-sheet-title">Change language</h2>
+            </div>
+            <input
+              type="text"
+              className="lang-sheet-search"
+              placeholder="Search 50+ languages"
+              value={langSheetQuery}
+              onChange={(e) => setLangSheetQuery(e.target.value)}
+              autoComplete="off"
+              data-testid="lang-sheet-search"
+            />
+            <div className="lang-sheet-lists">
+              {sheetUserChats.length > 0 && (
+                <>
+                  <div className="lang-sheet-section">YOUR CHATS</div>
+                  <ul className="lang-sheet-list" role="listbox">
+                    {sheetUserChats.map((meta) => {
+                      const isSelected = meta.code === langSheetSelection
+                      return (
+                        <li key={meta.code} role="option" aria-selected={isSelected}
+                          className={`lang-sheet-item${isSelected ? ' is-selected' : ''}`}
+                          onClick={() => setLangSheetSelection(meta.code)}
+                        >
+                          <span className="lang-sheet-item-name">{meta.name}</span>
+                          <span className="lang-sheet-item-sub">{meta.english}</span>
+                          {meta.code === lang && (
+                            <svg className="lang-sheet-check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-label="current">
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </>
+              )}
+              <div className="lang-sheet-section">ALL LANGUAGES</div>
+              <ul className="lang-sheet-list" role="listbox">
+                {sheetAllLangs.map((meta) => {
+                  const isSelected = meta.code === langSheetSelection
+                  return (
+                    <li key={meta.code} role="option" aria-selected={isSelected}
+                      className={`lang-sheet-item${isSelected ? ' is-selected' : ''}`}
+                      onClick={() => setLangSheetSelection(meta.code)}
+                    >
+                      <span className="lang-sheet-item-name">{meta.name}</span>
+                      <span className="lang-sheet-item-sub">{meta.english}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+            <div className="lang-sheet-footer">
+              {selectionMeta && (
+                <button className="lang-sheet-confirm" onClick={confirmLangSheet} data-testid="lang-sheet-confirm">
+                  {selectionIsExisting
+                    ? `Continue in ${selectionMeta.name}`
+                    : `Start in ${selectionMeta.name}`}
+                </button>
+              )}
+              <button className="lang-sheet-cancel" onClick={() => setLangSheetOpen(false)} data-testid="lang-sheet-cancel">
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {billingOpen && <BillingPage onClose={() => setBillingOpen(false)} />}
+      {progressOpen && (
+        <ProgressPage
+          lang={lang !== 'auto' ? lang : 'deu'}
+          langName={currentLangMeta?.english ?? 'German'}
+          onClose={() => setProgressOpen(false)}
+        />
+      )}
+      {lettersOpen && <LettersPage onClose={() => setLettersOpen(false)} />}
+      {wordStudyDef && (
+        <WordStudyView def={wordStudyDef} onClose={() => setWordStudyDef(null)} />
+      )}
+    </main>
+  )
+}
