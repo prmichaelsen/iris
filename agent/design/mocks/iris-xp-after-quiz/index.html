@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-xp-after-quiz-mock~eb75e3d7
 kind: design
-summary: Interactive mock of XP in an Iris quiz. You take a 5-question quiz; the results screen shows the score, a one-line XP total that expands to the detailed breakdown, and a level bar that fills (with a level-up overlay (the original pop over a Gaussian blur with the warm-glow gradient, option A) that stays 2 seconds or until tapped, when the gain crosses a level). XP rules: 10 per correct answer, 20 for finishing, +20 perfect-score bonus, +30 extra when the perfect score is on the first try of that quiz; Retake keeps the level but no longer earns the first-try bonus. The top bar's right side reads "Results", not "done". The exit button follows where the activity started: "Back to chat" from chat, "Back to words" from the Progress page's Words tab (#progress). Levels need 100 XP, then 25% more each level. Also: XP gain, XP breakdown expander, perfect score bonus, first try bonus, level up, quiz results, retake, gamification, experience points
+summary: Interactive mock of XP in an Iris quiz. You take a 5-question quiz; the results screen shows the score, a one-line XP total that expands to the detailed breakdown, and a level bar that fills (with a level-up overlay (the original pop over a Gaussian blur with the warm-glow gradient, option A) that stays 2 seconds or until tapped, when the gain crosses a level). XP rules (April spec, originator 2026-12-07): 10 per quiz, +10 perfect score, +15 when the perfect score is on the first try; a weekly quest adds 200. Level thresholds 50, 139, 387, 1077, 3000 (level 5 to 6), then 25% more per level. A reward that crosses several levels plays quick pops through each level, then holds the final one. The top bar's right side reads "Results", not "done". The exit button follows where the activity started: "Back to chat" from chat, "Back to words" from the Progress page's Words tab (#progress). Levels need 100 XP, then 25% more each level. Also: XP gain, XP breakdown expander, perfect score bonus, first try bonus, level up, quiz results, retake, gamification, experience points
 status: draft
 weight: 0.6
 tags: ["topic:iris", "iris", "topic:gamification", "gamification", "mock", "xp", "level-up", "quiz"]
@@ -78,8 +78,11 @@ const QS=[
  {q:'What does <i lang="de">deshalb</i> mean?',o:['meanwhile','therefore','although','instead'],a:1,ol:'en'},
  {q:'Which article? <i lang="de">___ Tüte</i>',o:['der','die','das'],a:1,ol:'de'}
 ];
-const XP={correct:10,finish:20,perfect:20,firstTry:30};
-const need=l=>Math.round(100*Math.pow(1.25,l-1));
+// April spec values (originator, 2026-12-07): per quiz 10 base, +10 perfect, +15 first-try perfect; weekly quest 200.
+const XP={base:10,perfect:10,firstTry:15,weeklyQuest:200};
+// XP needed to go from level L to L+1: small early levels, 3,000 at level 5 -> 6 (April spec), then 25% more per level.
+const CURVE=[50,139,387,1077,3000];
+const need=l=>l<=5?CURVE[l-1]:Math.round(3000*Math.pow(1.25,l-5));
 const I={
   x:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
   chev:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
@@ -91,7 +94,7 @@ const app=document.getElementById('app');
 // Where the activity was started decides where the exit goes: chat (default) or the Progress page's Words tab (#progress).
 const origin=()=>location.hash==='#progress'?'progress':'chat';
 const backLabel=()=>origin()==='progress'?'Back to words':'Back to chat';
-let level=2, xpNow=70, attempts=0, idx=0, picked=null, answers=[], xpOpen=false, run=0;
+let level=1, xpNow=20, questDone=false, attempts=0, idx=0, picked=null, answers=[], xpOpen=false, run=0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const plain=s=>s.replace(/<[^>]+>/g,'');
 function top(right,pct){return `<div class="top"><span class="tt">Quiz: Alltag</span><span class="qn">${right}</span><button class="x" type="button" aria-label="Close">${I.x}</button></div><div class="bar"><i style="width:${pct}%"></i></div>`}
@@ -105,11 +108,13 @@ function question(){
 async function results(){
   attempts++; const myRun=++run;
   const right=answers.filter((a,i)=>a===QS[i].a).length, perfect=right===QS.length, first=attempts===1;
-  const lines=[[right*XP.correct,`${right} correct`,false],[XP.finish,'quiz finished',false]];
+  const lines=[[XP.base,'quiz completed',false]];
   if(perfect)lines.push([XP.perfect,'perfect score',true]);
   if(perfect&&first)lines.push([XP.firstTry,'perfect on the first try',true]);
+  // the weekly quest "Perfektionist: get a perfect quiz" completes on the first perfect quiz this week
+  if(perfect&&!questDone){lines.push([XP.weeklyQuest,'weekly quest: Perfektionist',true]);questDone=true}
   const gain=lines.reduce((s,l)=>s+l[0],0);
-  const badges=[perfect?'Perfect':null,perfect&&first?'First try':null].filter(Boolean);
+  const badges=[perfect?'Perfect':null,perfect&&first?'First try':null,lines.some(l=>l[1].startsWith('weekly quest'))?'Quest':null].filter(Boolean);
   app.innerHTML=top('Results',100)+`<div class="body">
     <div class="score"><b>${right} / ${QS.length}</b><span>${right} correct${QS.length-right?` · ${QS.length-right} wrong`:''}</span></div>
     <div class="xp" data-open="${xpOpen}">
@@ -124,7 +129,7 @@ async function results(){
   const xpBox=app.querySelector('.xp'), sum=app.querySelector('.xp-sum');
   sum.onclick=()=>{xpOpen=!xpOpen;xpBox.dataset.open=xpOpen;sum.setAttribute('aria-expanded',xpOpen)};
   app.querySelector('.again').onclick=()=>{run++;idx=0;picked=null;answers=[];question()};
-  app.querySelector('.done').onclick=()=>{run++;attempts=0;idx=0;picked=null;answers=[];question()};
+  app.querySelector('.done').onclick=()=>{run++;attempts=0;idx=0;picked=null;answers=[];level=1;xpNow=20;questDone=false;question()};
   const fill=app.querySelector('.fill'),xpn=app.querySelector('.xpn'),lv=app.querySelector('.lv'),lu=app.querySelector('.levelup');
   const set=(p,ms)=>{fill.style.transition=ms?`width ${ms}ms ease-out`:'none';fill.style.width=p+'%'};
   // animate from the old totals; commit the new totals first so leaving mid-animation keeps them
@@ -133,10 +138,21 @@ async function results(){
   let cur=startLvl, curXp=startXp;
   set(curXp/need(cur)*100,0); await sleep(600); if(myRun!==run)return;
   let remaining=gain;
+  // how many levels this reward crosses
+  let crossings=0;{let c=cur,x2=curXp+gain;while(x2>=need(c)){x2-=need(c);c++;crossings++}}
+  let done=0;
   while(curXp+remaining>=need(cur)){
-    remaining-=need(cur)-curXp; set(100,500); xpn.textContent=`${need(cur)} / ${need(cur)} XP`; await sleep(700); if(myRun!==run)return;
+    remaining-=need(cur)-curXp; done++;
+    const last=done===crossings;
+    set(100,last?500:250); xpn.textContent=`${need(cur)} / ${need(cur)} XP`; await sleep(last?700:300); if(myRun!==run)return;
     cur++; lu.querySelector('.n').textContent=cur; lu.classList.remove('show'); void lu.offsetWidth; lu.classList.add('show');
-    // stays up 2 seconds (originator's pick, 2026-12-07); a tap dismisses it early
+    if(!last){
+      // intermediate level: a quick pop, then straight on to the next one
+      lv.textContent=`Level ${cur}`; curXp=0; set(0,0); xpn.textContent=`0 / ${need(cur)} XP`;
+      await sleep(650); if(myRun!==run)return;
+      continue;
+    }
+    // final level: hold 2 seconds (originator's pick, 2026-12-07); a tap dismisses early
     await new Promise(res=>{const t=setTimeout(res,2000);lu.onclick=()=>{clearTimeout(t);res()}});
     lu.onclick=null; lu.classList.remove('show'); await sleep(450); if(myRun!==run)return;
     lv.textContent=`Level ${cur}`; curXp=0; set(0,0); xpn.textContent=`0 / ${need(cur)} XP`; await sleep(300); if(myRun!==run)return;
