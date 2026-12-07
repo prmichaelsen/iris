@@ -30,7 +30,9 @@ import type { AuthUser } from './AuthGate'
 import { useConversationStore } from './store/conversation'
 import { useAudioQueue } from './hooks/useAudioQueue'
 import { useWebSocket } from './hooks/useWebSocket'
+import type { ScriptPreferencePrompt, WidgetItemGradedMsg } from './hooks/useWebSocket'
 import { Recorder, LiveRecorder, unlockAudioPlayback, playBlob, stopActivePlayback, type PlaybackHandle } from './audio'
+import { isBargeinEnabled } from './barge-in'
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
 import {
   FlashcardFreeformActive,
@@ -41,7 +43,11 @@ import { FillBlankActive, FillBlankResult } from './widgets/FillBlank'
 import { DefinitionActive, DefinitionResult } from './widgets/Definition'
 import {
   GeneratedQuizActive, QuizChatEntry,
+  QuizFullScreen, QuizResultsScreen, QuizResultsSkeleton,
+  buildClientResults, computeQuizScore, loadProgress,
+  type PerItemServerResult,
 } from './widgets/GeneratedQuiz'
+import TimerCountdown from './TimerCountdown'
 import IrisAppShell from './IrisAppShell'
 import type { ExerciseState, TurnSegment, WidgetRecord } from '../shared/iris-types'
 import type {
@@ -51,10 +57,74 @@ import type {
   DefinitionWidget, FlashcardFreeformWidget, GeneratedQuizWidget,
   FlashcardMatchingCardResult, GenderPickCardResult, FillBlankCardResult,
   DefinitionCardResult, FlashcardFreeformResult as FlashcardFreeformResultType,
+  GeneratedQuizItemResult,
 } from '../shared/types/widgets'
 
 function newClientAnswerId() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36)
+}
+
+/** Mirrors v1's AbandonedExercise — shown when a widget was abandoned without completion. */
+function AbandonedExercise({ widgetClass, title, count }: { widgetClass: string; title: string; count: number }) {
+  return (
+    <div className={`${widgetClass} widget-abandoned`}>
+      <div className="widget-abandoned-header">
+        <span className="widget-abandoned-title">{title}</span>
+        <span className="widget-abandoned-count">{count} cards</span>
+      </div>
+      <p className="widget-abandoned-note">Exercise ended</p>
+    </div>
+  )
+}
+
+/** Script preference modal — mirrors v1's ScriptPreferenceModal. */
+function ScriptPreferenceModal({
+  prompt,
+  currentMode,
+  onSelect,
+  onDismiss,
+}: {
+  prompt: ScriptPreferencePrompt
+  currentMode: 'native' | 'romanized' | 'both' | null
+  onSelect: (mode: 'native' | 'romanized' | 'both') => void
+  onDismiss: () => void
+}) {
+  return (
+    <div className="script-pref-overlay" onClick={onDismiss} data-testid="script-pref-overlay">
+      <div className="script-pref-sheet" onClick={(e) => e.stopPropagation()} data-testid="script-pref-sheet">
+        <h2 className="script-pref-title">How would you like to see {prompt.lang_name} text?</h2>
+        <p className="script-pref-sub">{prompt.romanization_system}</p>
+        <div className="script-pref-options">
+          <button
+            className={`script-pref-option${currentMode === 'native' ? ' script-pref-option-active' : ''}`}
+            onClick={() => onSelect('native')}
+            data-testid="script-pref-native"
+          >
+            <span className="script-pref-example">{prompt.example_native}</span>
+            <span className="script-pref-label">Characters only</span>
+          </button>
+          <button
+            className={`script-pref-option${currentMode === 'romanized' ? ' script-pref-option-active' : ''}`}
+            onClick={() => onSelect('romanized')}
+            data-testid="script-pref-romanized"
+          >
+            <span className="script-pref-example">{prompt.example_roman}</span>
+            <span className="script-pref-label">Romanized only</span>
+          </button>
+          <button
+            className={`script-pref-option${currentMode === 'both' ? ' script-pref-option-active' : ''}`}
+            onClick={() => onSelect('both')}
+            data-testid="script-pref-both"
+          >
+            <span className="script-pref-example">{prompt.example_native}</span>
+            <span className="script-pref-example script-pref-example-roman">{prompt.example_roman}</span>
+            <span className="script-pref-label">Both (recommended for beginners)</span>
+          </button>
+        </div>
+        <button className="script-pref-dismiss" onClick={onDismiss}>Not now</button>
+      </div>
+    </div>
+  )
 }
 
 function WidgetOverlay({
@@ -129,9 +199,13 @@ function WidgetOverlay({
 function WidgetHistoryItems({
   widgets,
   send,
+  quizProgress,
+  onOpenQuiz,
 }: {
   widgets: WidgetRecord[]
   send: (payload: Record<string, unknown>) => void
+  quizProgress: Map<string, number>
+  onOpenQuiz: (widgetId: string) => void
 }) {
   if (!widgets.length) return null
   return (
@@ -140,8 +214,13 @@ function WidgetHistoryItems({
         const w = wt.widget
         const result = wt.result as Record<string, unknown> | undefined
         if (!w) return null
+        const isAbandoned = wt.status === 'abandoned'
 
         if (w.type === 'flashcard-matching') {
+          if (isAbandoned && !result) {
+            const fc = w as FlashcardMatchingWidget
+            return <AbandonedExercise key={w.widget_id} widgetClass="fc-widget" title="Flashcards" count={fc.cards.length} />
+          }
           if (result) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const r = result as any
@@ -156,11 +235,14 @@ function WidgetHistoryItems({
               />
             )
           }
-          if (wt.status === 'abandoned') return null
           return null
         }
 
         if (w.type === 'gender-pick') {
+          if (isAbandoned && !result) {
+            const gp = w as GenderPickWidget
+            return <AbandonedExercise key={w.widget_id} widgetClass="gp-widget" title="Gender" count={gp.cards.length} />
+          }
           if (result) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const r = result as any
@@ -180,6 +262,10 @@ function WidgetHistoryItems({
         }
 
         if (w.type === 'fill-blank') {
+          if (isAbandoned && !result) {
+            const fb = w as FillBlankWidget
+            return <AbandonedExercise key={w.widget_id} widgetClass="fb-widget" title="Fill Blank" count={fb.cards.length} />
+          }
           if (result) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const r = result as any
@@ -199,6 +285,9 @@ function WidgetHistoryItems({
         }
 
         if (w.type === 'definition') {
+          if (isAbandoned && !result) {
+            return <AbandonedExercise key={w.widget_id} widgetClass="def-widget" title="Definitions" count={(w as unknown as { cards?: unknown[] }).cards?.length ?? 1} />
+          }
           if (result) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const r = result as any
@@ -217,6 +306,9 @@ function WidgetHistoryItems({
         }
 
         if (w.type === 'flashcard-freeform') {
+          if (isAbandoned && !result) {
+            return <AbandonedExercise key={w.widget_id} widgetClass="fcf-widget" title="Translate" count={1} />
+          }
           if (result) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const r = result as any
@@ -233,15 +325,18 @@ function WidgetHistoryItems({
         }
 
         if (w.type === 'generated-quiz') {
+          const qWidget = w as GeneratedQuizWidget
+          const qCurrentIdx = quizProgress.get(qWidget.widget_id) ?? 0
+          if (isAbandoned && !result) {
+            return <AbandonedExercise key={w.widget_id} widgetClass="quiz-widget" title="Quiz" count={qWidget.items.length} />
+          }
           return (
             <QuizChatEntry
               key={w.widget_id}
-              widget={w as GeneratedQuizWidget}
+              widget={qWidget}
               result={result ? { score: result.score as number, total: result.total as number } : null}
-              currentIndex={0}
-              onOpen={() => {
-                /* quiz fullscreen not yet wired in v2 */
-              }}
+              currentIndex={qCurrentIdx}
+              onOpen={() => onOpenQuiz(qWidget.widget_id)}
             />
           )
         }
@@ -418,6 +513,26 @@ export default function IrisAppV2({ user, signOut }: Props) {
   const [liveCaption, setLiveCaption] = useState('')
   const liveRecorderRef = useRef<LiveRecorder | null>(null)
 
+  // Quiz fullscreen state (mirrors v1).
+  const [quizOpenId, setQuizOpenId] = useState<string | null>(null)
+  const [quizProgress, setQuizProgress] = useState<Map<string, number>>(new Map())
+  const [quizClientResults, setQuizClientResults] = useState<Map<string, GeneratedQuizItemResult[]>>(new Map())
+  const [quizLastAnswers, setQuizLastAnswers] = useState<Map<string, GeneratedQuizItemAnswer[]>>(new Map())
+  const [quizSaveMap, setQuizSaveMap] = useState<Map<string, 'saving' | 'saved' | 'error'>>(new Map())
+  const quizSaveTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
+  const [quizPerItemResults, setQuizPerItemResults] = useState<Map<string, Map<string, PerItemServerResult>>>(new Map())
+  const [quizSubmittedIds, setQuizSubmittedIds] = useState<Set<string>>(new Set())
+
+  // Timer state (Karl timer — from DO timer_config/timer_start/timer_stop).
+  const [timerEnabled, setTimerEnabled] = useState(false)
+  const [timerDuration, setTimerDuration] = useState(5000)
+  const [timerActive, setTimerActive] = useState(false)
+
+  // Script preference state (from DO script_preference_prompt).
+  const [scriptMode, setScriptMode] = useState<'native' | 'romanized' | 'both' | null>(null)
+  const [scriptPrompt, setScriptPrompt] = useState<ScriptPreferencePrompt | null>(null)
+  const [scriptDisplayOpen, setScriptDisplayOpen] = useState(false)
+
   // Wire AudioQueue → state machine.
   const queue = useAudioQueue({
     onPlayStart: (name) => {
@@ -451,19 +566,80 @@ export default function IrisAppV2({ user, signOut }: Props) {
       setLiveCaption(text)
     },
     onError: (msg) => setError(msg),
+    onTimerConfig: (enabled, durationMs) => {
+      setTimerEnabled(enabled)
+      setTimerDuration(durationMs)
+    },
+    onTimerStart: () => setTimerActive(true),
+    onTimerStop: () => setTimerActive(false),
+    onScriptPrompt: (prompt) => setScriptPrompt(prompt),
+    onWidgetResult: (widgetId, result) => {
+      // Clear save timer for this quiz — server confirmed the result.
+      const saveTimer = quizSaveTimers.current.get(widgetId)
+      if (saveTimer) {
+        clearTimeout(saveTimer)
+        quizSaveTimers.current.delete(widgetId)
+      }
+      setQuizSaveMap((m) => { const n = new Map(m); n.set(widgetId, 'saved'); return n })
+      // Also update client results with server items (may include 'almost' upgrades).
+      if (result.items) {
+        setQuizClientResults((m) => {
+          const n = new Map(m)
+          n.set(widgetId, result.items as GeneratedQuizItemResult[])
+          return n
+        })
+      }
+    },
+    onWidgetItemGraded: (data: WidgetItemGradedMsg) => {
+      if (!data.grading_data?.verdict) return
+      const verdict = data.grading_data.verdict as 'correct' | 'almost' | 'wrong'
+      // Look up item_id from the store to key the result.
+      const turns = useConversationStore.getState().turns
+      for (let i = turns.length - 1; i >= 0; i--) {
+        const turn = turns[i]
+        if (turn.role !== 'assistant') continue
+        const wt = turn.widgets.find((w) => w.widget?.widget_id === data.widget_id)
+        if (!wt) continue
+        const quiz = wt.widget as GeneratedQuizWidget
+        const item = quiz.items?.[data.item_index]
+        if (!item) continue
+        const itemId = item.item_id
+        const perItem: PerItemServerResult = {
+          verdict,
+          wrong_token_start: data.grading_data.wrong_token_start,
+          wrong_token_end: data.grading_data.wrong_token_end,
+          replacement: data.grading_data.replacement,
+          reason: data.grading_data.reason,
+        }
+        setQuizPerItemResults((m) => {
+          const n = new Map(m)
+          const inner = new Map(n.get(data.widget_id) ?? [])
+          inner.set(itemId, perItem)
+          n.set(data.widget_id, inner)
+          return n
+        })
+        break
+      }
+    },
   })
 
   // PTT recording state.
   const recorderRef = useRef<Recorder | null>(null)
   const [recording, setRecording] = useState(false)
 
+  const cancelActivity = useCallback(() => {
+    send({ type: 'activity_cancel' })
+  }, [send])
+
   const startTalk = useCallback(async () => {
     await unlockAudioPlayback()
+    // V14: Barge-in — stop any active TTS playback when user starts talking.
+    if (isBargeinEnabled(user.features)) stopActivePlayback()
     store.send({ type: 'startTalk' })
     setRecording(true)
     recorderRef.current = new Recorder()
     await recorderRef.current.start()
-  }, [store])
+  }, [store, user.features])
 
   const stopTalk = useCallback(async () => {
     store.send({ type: 'stopTalk' })
@@ -506,6 +682,13 @@ export default function IrisAppV2({ user, signOut }: Props) {
     setLiveCaption('')
   }, [send])
 
+  // V12: Exit live mode when quiz fullscreen opens.
+  useEffect(() => {
+    if (quizOpenId && (liveActive || liveStarting)) {
+      exitLive()
+    }
+  }, [quizOpenId, liveActive, liveStarting, exitLive])
+
   // Spacebar PTT shortcut (desktop) — mirrors v1 keyboard handling.
   useEffect(() => {
     let spaceHeld = false
@@ -539,26 +722,45 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
   const talkButton = (
     <div className="mic-row" style={{ display: 'flex', alignItems: 'center', gap: '12px', justifyContent: 'center' }}>
-      <button
-        data-testid="v2-talk-button"
-        className={`mic mic-${micClass(status)}`}
-        onMouseDown={() => { startTalk().catch(console.error) }}
-        onTouchStart={() => { startTalk().catch(console.error) }}
-        onMouseUp={() => { if (recording) stopTalk().catch(console.error) }}
-        onTouchEnd={() => { if (recording) stopTalk().catch(console.error) }}
-        onMouseLeave={() => { if (recording) cancelTalk() }}
-        disabled={disabled || liveActive || liveStarting}
-        aria-label={recording ? 'Release to send' : 'Hold to talk'}
-      >
-        {status === 'Idle' && 'hold to talk'}
-        {status === 'Listening' && 'listening…'}
-        {status === 'Thinking' && 'thinking…'}
-        {status === 'Speaking' && 'speaking…'}
-        {status === 'ActivityPreparing' && 'preparing activity…'}
-        {status !== 'Idle' && status !== 'Listening' && status !== 'Thinking'
-          && status !== 'Speaking' && status !== 'ActivityPreparing' && 'connecting…'}
-      </button>
-      {liveActive ? (
+      {status === 'ActivityPreparing' ? (
+        <button
+          className="mic mic-preparing"
+          disabled
+          aria-label="Preparing activity, please wait"
+        >
+          preparing activity…
+        </button>
+      ) : (
+        <button
+          data-testid="v2-talk-button"
+          className={`mic mic-${micClass(status)}`}
+          onMouseDown={() => { startTalk().catch(console.error) }}
+          onTouchStart={() => { startTalk().catch(console.error) }}
+          onMouseUp={() => { if (recording) stopTalk().catch(console.error) }}
+          onTouchEnd={() => { if (recording) stopTalk().catch(console.error) }}
+          onMouseLeave={() => { if (recording) cancelTalk() }}
+          disabled={disabled || liveActive || liveStarting || !!quizOpenId}
+          aria-label={recording ? 'Release to send' : 'Hold to talk'}
+          title={quizOpenId ? 'Mic paused while quiz is open' : undefined}
+        >
+          {status === 'Idle' && 'hold to talk'}
+          {status === 'Listening' && 'listening…'}
+          {status === 'Thinking' && 'thinking…'}
+          {status === 'Speaking' && 'speaking…'}
+          {status !== 'Idle' && status !== 'Listening' && status !== 'Thinking'
+            && status !== 'Speaking' && 'connecting…'}
+        </button>
+      )}
+      {/* V5: During activity prep, show cancel button in place of live button */}
+      {status === 'ActivityPreparing' && !liveActive ? (
+        <button
+          className="live-toggle"
+          onClick={cancelActivity}
+          title="Cancel activity generation"
+        >
+          cancel
+        </button>
+      ) : liveActive ? (
         <button
           className="mic mic-live mic-live-active"
           onClick={exitLive}
@@ -803,8 +1005,21 @@ export default function IrisAppV2({ user, signOut }: Props) {
                         />
                       </div>
                     )}
+                    {/* C11: Romanization display (second line) */}
+                    {turn.romanization && (
+                      <div className="text text-romanization">{turn.romanization}</div>
+                    )}
                     {hasWidgets && (
-                      <WidgetHistoryItems widgets={turn.widgets} send={send} />
+                      <WidgetHistoryItems
+                        widgets={turn.widgets}
+                        send={send}
+                        quizProgress={quizProgress}
+                        onOpenQuiz={(widgetId) => {
+                          const idx = loadProgress(widgetId)
+                          setQuizProgress((m) => { const n = new Map(m); n.set(widgetId, idx); return n })
+                          setQuizOpenId(widgetId)
+                        }}
+                      />
                     )}
                   </div>
                 </div>
@@ -812,6 +1027,176 @@ export default function IrisAppV2({ user, signOut }: Props) {
             }}
           />
         )
+      })()}
+      {/* O2: Timer countdown (timed quests — Karl) */}
+      {timerEnabled && (
+        <div className="timer-container">
+          <TimerCountdown
+            duration={timerDuration}
+            active={timerActive}
+            onTimeout={() => {
+              setTimerActive(false)
+              send({ type: 'timeout' })
+            }}
+          />
+        </div>
+      )}
+
+      {/* S16: Script preference modal (first-time prompt for romanization languages) */}
+      {scriptPrompt && (
+        <ScriptPreferenceModal
+          prompt={scriptPrompt}
+          currentMode={scriptMode}
+          onSelect={(mode) => {
+            setScriptMode(mode)
+            setScriptPrompt(null)
+            send({ type: 'script_preference_set', mode })
+          }}
+          onDismiss={() => setScriptPrompt(null)}
+        />
+      )}
+      {scriptDisplayOpen && scriptPrompt && (
+        <ScriptPreferenceModal
+          prompt={scriptPrompt}
+          currentMode={scriptMode}
+          onSelect={(mode) => {
+            setScriptMode(mode)
+            setScriptDisplayOpen(false)
+            send({ type: 'script_preference_set', mode })
+          }}
+          onDismiss={() => setScriptDisplayOpen(false)}
+        />
+      )}
+
+      {/* W7+W8: Quiz fullscreen overlay */}
+      {quizOpenId && (() => {
+        const turns = store.turns
+        for (let ti = turns.length - 1; ti >= 0; ti--) {
+          const turn = turns[ti]
+          if (turn.role !== 'assistant') continue
+          for (const wt of turn.widgets) {
+            if (wt.widget?.widget_id !== quizOpenId) continue
+            if (wt.widget.type !== 'generated-quiz') continue
+            const qWidget = wt.widget as GeneratedQuizWidget
+            const qResult = wt.result as Record<string, unknown> | undefined
+            const clientResults = quizClientResults.get(qWidget.widget_id)
+            const saveState = quizSaveMap.get(qWidget.widget_id)
+
+            const handleRetakeSave = () => {
+              const lastAnswers = quizLastAnswers.get(qWidget.widget_id) ?? []
+              setQuizSaveMap((m) => { const n = new Map(m); n.set(qWidget.widget_id, 'saving'); return n })
+              const prevTimer = quizSaveTimers.current.get(qWidget.widget_id)
+              if (prevTimer) clearTimeout(prevTimer)
+              const saveTimer = setTimeout(() => {
+                setQuizSaveMap((m) => {
+                  const cur = m.get(qWidget.widget_id)
+                  if (cur === 'saving') { const n = new Map(m); n.set(qWidget.widget_id, 'error'); return n }
+                  return m
+                })
+                quizSaveTimers.current.delete(qWidget.widget_id)
+              }, 12000)
+              quizSaveTimers.current.set(qWidget.widget_id, saveTimer)
+              lastAnswers.forEach((a, i) => {
+                send({ type: 'widget_answer', widget_id: qWidget.widget_id, item_index: i, client_answer_id: `${qWidget.widget_id}-${i}`, answer: a })
+              })
+              send({ type: 'widget_finish', widget_id: qWidget.widget_id })
+            }
+
+            if (clientResults) {
+              const displayItems = qResult ? (qResult.items as GeneratedQuizItemResult[]) : clientResults
+              const displayScore = computeQuizScore(displayItems)
+              return (
+                <QuizResultsScreen
+                  key={`results-${qWidget.widget_id}`}
+                  widget={qWidget}
+                  items={displayItems}
+                  score={displayScore}
+                  total={displayItems.length}
+                  saveState={saveState}
+                  onRetrySave={saveState === 'error' ? handleRetakeSave : undefined}
+                  xpAward={(qResult as Record<string, unknown> | undefined)?.xp_award as unknown as never}
+                  exitLabel="Back to chat"
+                  onRetake={() => {
+                    send({ type: 'widget_retake', widget_id: qWidget.widget_id })
+                    setQuizClientResults((m) => { const n = new Map(m); n.delete(qWidget.widget_id); return n })
+                    setQuizOpenId(null)
+                  }}
+                  onClose={() => {
+                    setQuizClientResults((m) => { const n = new Map(m); n.delete(qWidget.widget_id); return n })
+                    setQuizSaveMap((m) => { const n = new Map(m); n.delete(qWidget.widget_id); return n })
+                    setQuizOpenId(null)
+                  }}
+                />
+              )
+            }
+
+            if (qResult) {
+              return (
+                <QuizResultsScreen
+                  key={qWidget.widget_id}
+                  widget={qWidget}
+                  items={qResult.items as GeneratedQuizItemResult[]}
+                  score={qResult.score as number}
+                  total={qResult.total as number}
+                  xpAward={(qResult as Record<string, unknown>)?.xp_award as unknown as never}
+                  exitLabel="Back to chat"
+                  onRetake={() => {
+                    send({ type: 'widget_retake', widget_id: qWidget.widget_id })
+                    setQuizOpenId(null)
+                  }}
+                  onClose={() => setQuizOpenId(null)}
+                />
+              )
+            }
+
+            if (quizSubmittedIds.has(qWidget.widget_id)) {
+              return (
+                <QuizResultsSkeleton
+                  key={`skeleton-${qWidget.widget_id}`}
+                  widget={qWidget}
+                  onClose={() => setQuizOpenId(null)}
+                />
+              )
+            }
+
+            return (
+              <QuizFullScreen
+                key={qWidget.widget_id}
+                widget={qWidget}
+                initialIndex={quizProgress.get(qWidget.widget_id) ?? 0}
+                perItemResults={quizPerItemResults.get(qWidget.widget_id)}
+                onAnswer={(answer, itemIndex) => {
+                  send({ type: 'widget_answer', widget_id: qWidget.widget_id, item_index: itemIndex, client_answer_id: `${qWidget.widget_id}-${itemIndex}`, answer })
+                }}
+                onComplete={(answers) => {
+                  const clientRes = buildClientResults(qWidget, answers)
+                  setQuizClientResults((m) => { const n = new Map(m); n.set(qWidget.widget_id, clientRes); return n })
+                  setQuizLastAnswers((m) => { const n = new Map(m); n.set(qWidget.widget_id, answers); return n })
+                  setQuizSaveMap((m) => { const n = new Map(m); n.set(qWidget.widget_id, 'saving'); return n })
+                  setQuizSubmittedIds((s) => { const n = new Set(s); n.add(qWidget.widget_id); return n })
+                  const prevTimer = quizSaveTimers.current.get(qWidget.widget_id)
+                  if (prevTimer) clearTimeout(prevTimer)
+                  const saveTimer = setTimeout(() => {
+                    setQuizSaveMap((m) => {
+                      const cur = m.get(qWidget.widget_id)
+                      if (cur === 'saving') { const n = new Map(m); n.set(qWidget.widget_id, 'error'); return n }
+                      return m
+                    })
+                    quizSaveTimers.current.delete(qWidget.widget_id)
+                  }, 12000)
+                  quizSaveTimers.current.set(qWidget.widget_id, saveTimer)
+                  send({ type: 'widget_finish', widget_id: qWidget.widget_id })
+                }}
+                onClose={(currentIndex) => {
+                  send({ type: 'widget_cancel', widget_id: qWidget.widget_id })
+                  setQuizProgress((m) => { const n = new Map(m); n.set(qWidget.widget_id, currentIndex); return n })
+                  setQuizOpenId(null)
+                }}
+              />
+            )
+          }
+        }
+        return null
       })()}
     </IrisAppShell>
   )

@@ -77,6 +77,29 @@ interface ServerMsg {
   [key: string]: unknown
 }
 
+/** Shape of a widget_item_graded server message. */
+export interface WidgetItemGradedMsg {
+  widget_id: string
+  item_index: number
+  client_answer_id: string
+  is_correct: boolean | null
+  grading_data: {
+    verdict?: string
+    wrong_token_start?: number
+    wrong_token_end?: number
+    replacement?: string
+    reason?: string
+  } | null
+}
+
+/** Shape of a script_preference_prompt server message. */
+export interface ScriptPreferencePrompt {
+  lang_name: string
+  romanization_system: string
+  example_native: string
+  example_roman: string
+}
+
 interface UseWebSocketOpts {
   url: string
   queue: AudioQueueHandle
@@ -90,17 +113,46 @@ interface UseWebSocketOpts {
   onLiveCaption?: (text: string) => void
   /** Called when the server sends an error message (out_of_credits, etc.). */
   onError?: (message: string) => void
+  /** Called when timer_config arrives. */
+  onTimerConfig?: (enabled: boolean, durationMs: number) => void
+  /** Called when timer_start arrives. */
+  onTimerStart?: () => void
+  /** Called when timer_stop arrives. */
+  onTimerStop?: () => void
+  /** Called when script_preference_prompt arrives. */
+  onScriptPrompt?: (prompt: ScriptPreferencePrompt) => void
+  /** Called when widget_item_graded arrives (per-answer server grading for quiz). */
+  onWidgetItemGraded?: (data: WidgetItemGradedMsg) => void
+  /** Called when widget_result arrives (quiz save state tracking). */
+  onWidgetResult?: (widgetId: string, result: Record<string, unknown>) => void
 }
 
-export function useWebSocket({ url, queue, activeSpeakerRef, onLiveStarted, onLiveClosed, onLiveCaption, onError }: UseWebSocketOpts) {
+export function useWebSocket({
+  url, queue, activeSpeakerRef,
+  onLiveStarted, onLiveClosed, onLiveCaption, onError,
+  onTimerConfig, onTimerStart, onTimerStop, onScriptPrompt, onWidgetItemGraded,
+  onWidgetResult,
+}: UseWebSocketOpts) {
   const onLiveStartedRef = useRef(onLiveStarted)
   const onLiveClosedRef = useRef(onLiveClosed)
   const onLiveCaptionRef = useRef(onLiveCaption)
   const onErrorRef = useRef(onError)
+  const onTimerConfigRef = useRef(onTimerConfig)
+  const onTimerStartRef = useRef(onTimerStart)
+  const onTimerStopRef = useRef(onTimerStop)
+  const onScriptPromptRef = useRef(onScriptPrompt)
+  const onWidgetItemGradedRef = useRef(onWidgetItemGraded)
+  const onWidgetResultRef = useRef(onWidgetResult)
   onLiveStartedRef.current = onLiveStarted
   onLiveClosedRef.current = onLiveClosed
   onLiveCaptionRef.current = onLiveCaption
   onErrorRef.current = onError
+  onTimerConfigRef.current = onTimerConfig
+  onTimerStartRef.current = onTimerStart
+  onTimerStopRef.current = onTimerStop
+  onScriptPromptRef.current = onScriptPrompt
+  onWidgetItemGradedRef.current = onWidgetItemGraded
+  onWidgetResultRef.current = onWidgetResult
   const wsRef = useRef<WebSocket | null>(null)
   const store = useConversationStore()
   const storeRef = useRef(store)
@@ -267,11 +319,34 @@ export function useWebSocket({ url, queue, activeSpeakerRef, onLiveStarted, onLi
           )
           // Brief delay so result display can render before unmounting widget.
           setTimeout(() => s.setActiveExercise(null), 3000)
+          // Notify IrisAppV2 so quiz save timers can be cleared.
+          if (result.widget_id) {
+            onWidgetResultRef.current?.(result.widget_id as string, result)
+          }
           break
         }
 
         case 'widget_item_graded':
-          // Per-item grading result — handled by widget component directly.
+          onWidgetItemGradedRef.current?.(msg as unknown as WidgetItemGradedMsg)
+          break
+
+        case 'timer_config':
+          onTimerConfigRef.current?.(
+            msg.enabled as boolean,
+            msg.duration_ms as number,
+          )
+          break
+
+        case 'timer_start':
+          onTimerStartRef.current?.()
+          break
+
+        case 'timer_stop':
+          onTimerStopRef.current?.()
+          break
+
+        case 'script_preference_prompt':
+          onScriptPromptRef.current?.(msg as unknown as ScriptPreferencePrompt)
           break
 
         case 'transcript':

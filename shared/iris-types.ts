@@ -48,6 +48,8 @@ export interface TurnRecord {
   widgets: WidgetRecord[]
   status: 'streaming' | 'complete' | 'abandoned'
   createdAt: string
+  /** Romanized (Latin-script) transliteration, present for romanization languages. */
+  romanization?: string
 }
 
 // ---- ExerciseState ----
