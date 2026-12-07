@@ -37,7 +37,7 @@ import { getCharacter, type Character } from '../characters'
 import {
   getOrCreateConversationState, recordUserResponse,
   characterUsesTimer, getCharacterTimerConfig,
-  clearConversationState, resetStrikes,
+  clearConversationState, resetStrikes, incrementStrike,
 } from '../conversation-state'
 import {
   loadHistory, loadHistoryForClient, persistMessage,
@@ -260,6 +260,33 @@ export class IrisConversationDO extends CoreChatDO {
         }
       }
     }
+
+    // W9/H2: Resume any in-progress widget session on reconnect.
+    // If a widget was open when the client disconnected, re-send the widget
+    // message so the client re-opens the overlay.
+    if (this.conversationId) {
+      try {
+        const activeWidget = await this.env.DB
+          .prepare(
+            `SELECT * FROM widget_sessions
+             WHERE conversation_id = ? AND status = 'in_progress'
+             ORDER BY created_at DESC LIMIT 1`,
+          )
+          .bind(this.conversationId)
+          .first<WidgetSessionRow>()
+        if (activeWidget) {
+          let payload: Record<string, unknown> = {}
+          try { payload = JSON.parse(activeWidget.content) as Record<string, unknown> }
+          catch { /* non-JSON content */ }
+          this.broadcastRaw({
+            type: 'widget',
+            widget: { ...payload, type: activeWidget.type, widget_id: activeWidget.id },
+          })
+        }
+      } catch (err) {
+        console.warn('[iris DO] onConnect: widget resume check failed:', err)
+      }
+    }
   }
 
   // ---- Helpers ----
@@ -382,6 +409,15 @@ export class IrisConversationDO extends CoreChatDO {
       await this.handleWidgetAnswer(msg)
     } else if (msg.type === 'widget_finish') {
       await this.handleWidgetFinish(msg)
+    } else if (msg.type === 'timeout') {
+      // C14: Client timer expired — increment strike; broadcast quest_failed when
+      // max strikes reached (mirrors v1 timeout/strike logic).
+      if (this.activeQuest) {
+        const state = incrementStrike(this.conversationId)
+        if (state?.ended) {
+          this.broadcastRaw({ type: 'quest_failed', reason: 'timeout', strikes: state.strikes })
+        }
+      }
     }
     // widget_cancel is a no-op (non-blocking widgets; handled client-side).
   }
@@ -986,6 +1022,12 @@ export class IrisConversationDO extends CoreChatDO {
       // ---- Character switch (or D1 state refresh) ----
       if (interceptedCharSwitch) {
         const { characterId, voiceId, questId, region } = interceptedCharSwitch
+
+        // C14: Capture quest completion info BEFORE state update.
+        // Quest completed when activeQuest transitions from non-null to null.
+        const questJustCompleted = !questId && !!this.activeQuest
+        const completedQuestCharName = questJustCompleted ? this.activeCharacter.name : null
+
         // Persist outgoing speaker's accumulated content blocks before the switch.
         if (contentBlocks.length > 0) {
           const hasSpecial = contentBlocks.some((b) => b.type !== 'text')
@@ -1027,6 +1069,11 @@ export class IrisConversationDO extends CoreChatDO {
           this.activeCharacterId = characterId; this.activeVoiceId = voiceId
         } else if (voiceId !== this.activeVoiceId) { this.activeVoiceId = voiceId }
         this.activeQuest = questId; this.currentRegion = region
+
+        // C14: Broadcast quest_completion notice after state is updated.
+        if (questJustCompleted && completedQuestCharName) {
+          this.broadcastRaw({ type: 'quest_completion', quest_name: completedQuestCharName })
+        }
       } else {
         // No character_state event: re-read D1 for region/quest updates that
         // tools may have committed without sending a character_state event.
@@ -1132,6 +1179,37 @@ export class IrisConversationDO extends CoreChatDO {
       await markVocabSeen(env.DB, userId, vocab).catch((err) =>
         console.warn('[iris DO] markVocabSeen failed:', err),
       )
+    }
+
+    // C11: Post-turn romanization sidecar.
+    // If the user has 'romanized' or 'both' script mode for a romanization language,
+    // generate a Latin-script transliteration of the assistant's text and send it
+    // to the client so it can display it as a second line under the native text.
+    if (
+      fullAssistantText.trim() &&
+      this.targetLang &&
+      (this.scriptMode === 'romanized' || this.scriptMode === 'both')
+    ) {
+      const langMeta = findLanguage(this.targetLang.code)
+      if (langMeta?.romanization) {
+        try {
+          const romanSystem = langMeta.romanization.system
+          const romanResp = await anthropic.messages.create({
+            model: 'claude-haiku-4-5',
+            max_tokens: 2048,
+            system: `Romanize the following ${this.targetLang.english} text into Latin script using ${romanSystem}. Output only the romanized text. No explanations, no native script, no extra formatting.`,
+            messages: [{ role: 'user', content: fullAssistantText.trim() }],
+          })
+          const romanText = romanResp.content
+            .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+            .map((b) => b.text).join('').trim()
+          if (romanText) {
+            this.broadcastRaw({ type: 'romanization', text: romanText })
+          }
+        } catch (err) {
+          console.warn('[iris DO] romanization sidecar failed:', err)
+        }
+      }
     }
 
     this.broadcastRaw({ type: 'done' })

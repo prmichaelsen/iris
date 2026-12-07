@@ -533,6 +533,10 @@ export default function IrisAppV2({ user, signOut }: Props) {
   const [scriptPrompt, setScriptPrompt] = useState<ScriptPreferencePrompt | null>(null)
   const [scriptDisplayOpen, setScriptDisplayOpen] = useState(false)
 
+  // C14: Quest notice state — inline notices appended to the conversation list.
+  type QuestNoticeItem = { key: string; noticeType: 'completed' | 'failed'; text: string }
+  const [questNotices, setQuestNotices] = useState<QuestNoticeItem[]>([])
+
   // Wire AudioQueue → state machine.
   const queue = useAudioQueue({
     onPlayStart: (name) => {
@@ -573,6 +577,18 @@ export default function IrisAppV2({ user, signOut }: Props) {
     onTimerStart: () => setTimerActive(true),
     onTimerStop: () => setTimerActive(false),
     onScriptPrompt: (prompt) => setScriptPrompt(prompt),
+    onQuestCompleted: (questName) => {
+      setQuestNotices((prev) => [
+        ...prev,
+        { key: `quest-completed-${Date.now()}`, noticeType: 'completed', text: questName },
+      ])
+    },
+    onQuestFailed: (reason) => {
+      setQuestNotices((prev) => [
+        ...prev,
+        { key: `quest-failed-${Date.now()}`, noticeType: 'failed', text: reason },
+      ])
+    },
     onWidgetResult: (widgetId, result) => {
       // Clear save timer for this quiz — server confirmed the result.
       const saveTimer = quizSaveTimers.current.get(widgetId)
@@ -843,6 +859,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
           | { type: 'turn'; key: string; turn: typeof store.turns[number] }
           | { type: 'live-caption'; key: string }
           | { type: 'streaming'; key: string }
+          | { type: 'quest-notice'; key: string; noticeType: 'completed' | 'failed'; text: string }
 
         const items: DisplayItem[] = store.turns
           .filter((turn) => {
@@ -851,6 +868,11 @@ export default function IrisAppV2({ user, signOut }: Props) {
             return hasText || hasWidgets
           })
           .map((turn) => ({ type: 'turn' as const, key: turn.id, turn }))
+
+        // C14: Append quest notices after the conversation list.
+        for (const notice of questNotices) {
+          items.push({ type: 'quest-notice' as const, key: notice.key, noticeType: notice.noticeType, text: notice.text })
+        }
 
         if (liveCaption) {
           items.push({ type: 'live-caption', key: '__live-caption__' })
@@ -920,6 +942,17 @@ export default function IrisAppV2({ user, signOut }: Props) {
                           role="assistant"
                         />
                       </div>
+                    </div>
+                  </div>
+                )
+              }
+
+              // C14: Quest notices — inline after the conversation.
+              if (item.type === 'quest-notice') {
+                return (
+                  <div style={{ paddingBottom: pb }}>
+                    <div className={`quest-notice-inline${item.noticeType === 'completed' ? ' quest-notice-inline-complete' : ''}`}>
+                      {item.noticeType === 'completed' ? `Quest complete: ${item.text}` : `Quest failed: ${item.text}`}
                     </div>
                   </div>
                 )

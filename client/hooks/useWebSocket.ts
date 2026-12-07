@@ -125,13 +125,19 @@ interface UseWebSocketOpts {
   onWidgetItemGraded?: (data: WidgetItemGradedMsg) => void
   /** Called when widget_result arrives (quiz save state tracking). */
   onWidgetResult?: (widgetId: string, result: Record<string, unknown>) => void
+  /** Called when romanization arrives for the current live turn (C11). */
+  onRomanization?: (text: string) => void
+  /** Called when a quest completes successfully (C14). */
+  onQuestCompleted?: (questName: string) => void
+  /** Called when a quest fails (C14). */
+  onQuestFailed?: (reason: string) => void
 }
 
 export function useWebSocket({
   url, queue, activeSpeakerRef,
   onLiveStarted, onLiveClosed, onLiveCaption, onError,
   onTimerConfig, onTimerStart, onTimerStop, onScriptPrompt, onWidgetItemGraded,
-  onWidgetResult,
+  onWidgetResult, onRomanization, onQuestCompleted, onQuestFailed,
 }: UseWebSocketOpts) {
   const onLiveStartedRef = useRef(onLiveStarted)
   const onLiveClosedRef = useRef(onLiveClosed)
@@ -143,6 +149,9 @@ export function useWebSocket({
   const onScriptPromptRef = useRef(onScriptPrompt)
   const onWidgetItemGradedRef = useRef(onWidgetItemGraded)
   const onWidgetResultRef = useRef(onWidgetResult)
+  const onRomanizationRef = useRef(onRomanization)
+  const onQuestCompletedRef = useRef(onQuestCompleted)
+  const onQuestFailedRef = useRef(onQuestFailed)
   onLiveStartedRef.current = onLiveStarted
   onLiveClosedRef.current = onLiveClosed
   onLiveCaptionRef.current = onLiveCaption
@@ -153,6 +162,9 @@ export function useWebSocket({
   onScriptPromptRef.current = onScriptPrompt
   onWidgetItemGradedRef.current = onWidgetItemGraded
   onWidgetResultRef.current = onWidgetResult
+  onRomanizationRef.current = onRomanization
+  onQuestCompletedRef.current = onQuestCompleted
+  onQuestFailedRef.current = onQuestFailed
   const wsRef = useRef<WebSocket | null>(null)
   const store = useConversationStore()
   const storeRef = useRef(store)
@@ -348,6 +360,31 @@ export function useWebSocket({
         case 'script_preference_prompt':
           onScriptPromptRef.current?.(msg as unknown as ScriptPreferencePrompt)
           break
+
+        case 'romanization': {
+          // C11: Attach romanization to the current live turn so it's preserved
+          // when done commits the turn.
+          const text = msg.text as string | undefined
+          if (text) {
+            s.setLiveTurnRomanization(text)
+            onRomanizationRef.current?.(text)
+          }
+          break
+        }
+
+        case 'quest_completion': {
+          // C14: Quest completed successfully.
+          const questName = (msg.quest_name as string | undefined) ?? ''
+          onQuestCompletedRef.current?.(questName)
+          break
+        }
+
+        case 'quest_failed': {
+          // C14: Quest failed (timeout or explicit failure).
+          const reason = (msg.reason as string | undefined) ?? 'failed'
+          onQuestFailedRef.current?.(reason)
+          break
+        }
 
         case 'transcript':
           // User's transcript — could be used to show user turn.

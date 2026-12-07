@@ -61,6 +61,9 @@ export interface ConversationStore {
 
   /** Update the scroll-to-bottom flag. */
   setAtBottom: (v: boolean) => void
+
+  /** Attach romanization to the current live turn (called on 'romanization' server message). */
+  setLiveTurnRomanization: (text: string) => void
 }
 
 // ---- Store ----
@@ -129,4 +132,9 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
   setActiveExercise: (ex: ExerciseState | null) => set({ activeExercise: ex }),
 
   setAtBottom: (v: boolean) => set({ atBottom: v }),
+
+  setLiveTurnRomanization: (text: string) =>
+    set((s) => ({
+      liveTurn: s.liveTurn ? { ...s.liveTurn, romanization: text } : s.liveTurn,
+    })),
 }))
