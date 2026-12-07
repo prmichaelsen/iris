@@ -30,7 +30,7 @@ import type { AuthUser } from './AuthGate'
 import { useConversationStore } from './store/conversation'
 import { useAudioQueue } from './hooks/useAudioQueue'
 import { useWebSocket } from './hooks/useWebSocket'
-import { Recorder, LiveRecorder, unlockAudioPlayback, playBlob, type PlaybackHandle } from './audio'
+import { Recorder, LiveRecorder, unlockAudioPlayback, playBlob, stopActivePlayback, type PlaybackHandle } from './audio'
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
 import {
   FlashcardFreeformActive,
@@ -445,7 +445,11 @@ export default function IrisAppV2({ user, signOut }: Props) {
       liveRecorderRef.current?.stop()
       liveRecorderRef.current = null
     },
-    onLiveCaption: (text) => setLiveCaption(text),
+    onLiveCaption: (text) => {
+      // Barge-in: stop active TTS playback when user is speaking in live mode.
+      if (text.trim()) stopActivePlayback()
+      setLiveCaption(text)
+    },
     onError: (msg) => setError(msg),
   })
 
