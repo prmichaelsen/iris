@@ -4,6 +4,8 @@ import type {
   GenderPickAnswer,
   GenderPickCardResult,
 } from '../../shared/types/widgets'
+import { XpBlock, LevelUpOverlay, useLevelUpSequence } from '../XpBlock'
+import type { XpAwardData } from '../XpBlock'
 
 function IconCheck() {
   return (
@@ -147,9 +149,12 @@ interface ResultProps {
   score: number
   total: number
   onRetake?: () => void
+  xpAward?: XpAwardData
 }
 
-export function GenderPickResult({ widget: _widget, cards, score, total, onRetake }: ResultProps) {
+export function GenderPickResult({ widget: _widget, cards, score, total, onRetake, xpAward }: ResultProps) {
+  const { trigger: triggerLevelUp, next: nextLevelUp, active: levelUpActive, currentLevel: levelUpLevel, isLast: levelUpIsLast } = useLevelUpSequence()
+
   return (
     <div className="gp-widget gp-result" role="region" aria-label="Gender results">
       <div className="gp-score-wrap">
@@ -185,6 +190,12 @@ export function GenderPickResult({ widget: _widget, cards, score, total, onRetak
           </div>
         ))}
       </div>
+      {xpAward && xpAward.earned > 0 && (
+        <XpBlock
+          xpAward={xpAward}
+          onLevelUp={(steps) => { if (steps.length > 0) triggerLevelUp(steps) }}
+        />
+      )}
       {onRetake && (
         <div className="gp-actions">
           <button className="gp-btn-retake" onClick={onRetake}>
@@ -192,6 +203,13 @@ export function GenderPickResult({ widget: _widget, cards, score, total, onRetak
             Take again
           </button>
         </div>
+      )}
+      {levelUpActive && (
+        <LevelUpOverlay
+          newLevel={levelUpLevel}
+          isLast={levelUpIsLast}
+          onDismiss={nextLevelUp}
+        />
       )}
     </div>
   )

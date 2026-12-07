@@ -3,6 +3,8 @@ import type {
   FlashcardFreeformWidget,
   FlashcardFreeformResult,
 } from '../../shared/types/widgets'
+import { XpBlock, LevelUpOverlay, useLevelUpSequence } from '../XpBlock'
+import type { XpAwardData } from '../XpBlock'
 
 function IconCheck() {
   return (
@@ -131,10 +133,12 @@ export function FlashcardFreeformActive({ widget, onSubmit }: ActiveProps) {
 interface ResultProps {
   result: FlashcardFreeformResult
   onRetake?: () => void
+  xpAward?: XpAwardData
 }
 
-export function FlashcardFreeformResult({ result, onRetake }: ResultProps) {
+export function FlashcardFreeformResult({ result, onRetake, xpAward }: ResultProps) {
   const score = result.correct ? 1 : 0
+  const { trigger: triggerLevelUp, next: nextLevelUp, active: levelUpActive, currentLevel: levelUpLevel, isLast: levelUpIsLast } = useLevelUpSequence()
 
   return (
     <div className="fcf-widget fcf-result" role="region" aria-label="Flashcard result">
@@ -176,6 +180,12 @@ export function FlashcardFreeformResult({ result, onRetake }: ResultProps) {
           </div>
         </div>
       </div>
+      {xpAward && xpAward.earned > 0 && (
+        <XpBlock
+          xpAward={xpAward}
+          onLevelUp={(steps) => { if (steps.length > 0) triggerLevelUp(steps) }}
+        />
+      )}
       {onRetake && (
         <div className="fcf-actions">
           <button className="fcf-btn-retake" onClick={onRetake}>
@@ -183,6 +193,13 @@ export function FlashcardFreeformResult({ result, onRetake }: ResultProps) {
             Take again
           </button>
         </div>
+      )}
+      {levelUpActive && (
+        <LevelUpOverlay
+          newLevel={levelUpLevel}
+          isLast={levelUpIsLast}
+          onDismiss={nextLevelUp}
+        />
       )}
     </div>
   )

@@ -2002,6 +2002,7 @@ export default function App({ user, signOut }: AppProps) {
                       <FlashcardFreeformResult
                         key={wt.widget.widget_id}
                         result={wt.result as FlashcardFreeformResultType}
+                        xpAward={(wt.result as any)?.xp_award}
                         onRetake={() => {
                           wsRef.current?.send(JSON.stringify({ type: 'widget_retake', widget_id: wt.widget.widget_id }))
                         }}
@@ -2036,6 +2037,7 @@ export default function App({ user, signOut }: AppProps) {
                         cards={wt.result.cards as GenderPickCardResult[]}
                         score={wt.result.score}
                         total={wt.result.total}
+                        xpAward={(wt.result as any)?.xp_award}
                         onRetake={() => {
                           wsRef.current?.send(JSON.stringify({ type: 'widget_retake', widget_id: wt.widget.widget_id }))
                         }}
@@ -2108,6 +2110,7 @@ export default function App({ user, signOut }: AppProps) {
                         cards={wt.result.cards as FillBlankCardResult[]}
                         score={wt.result.score}
                         total={wt.result.total}
+                        xpAward={(wt.result as any)?.xp_award}
                         onRetake={() => {
                           wsRef.current?.send(JSON.stringify({ type: 'widget_retake', widget_id: wt.widget.widget_id }))
                         }}

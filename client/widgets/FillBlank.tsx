@@ -4,6 +4,8 @@ import type {
   FillBlankAnswer,
   FillBlankCardResult,
 } from '../../shared/types/widgets'
+import { XpBlock, LevelUpOverlay, useLevelUpSequence } from '../XpBlock'
+import type { XpAwardData } from '../XpBlock'
 
 function IconCheck() {
   return (
@@ -169,9 +171,12 @@ interface ResultProps {
   score: number
   total: number
   onRetake?: () => void
+  xpAward?: XpAwardData
 }
 
-export function FillBlankResult({ widget: _widget, cards, score, total, onRetake }: ResultProps) {
+export function FillBlankResult({ widget: _widget, cards, score, total, onRetake, xpAward }: ResultProps) {
+  const { trigger: triggerLevelUp, next: nextLevelUp, active: levelUpActive, currentLevel: levelUpLevel, isLast: levelUpIsLast } = useLevelUpSequence()
+
   return (
     <div className="fb-widget fb-result" role="region" aria-label="Fill in the blank results">
       <div className="fb-score-wrap">
@@ -200,6 +205,12 @@ export function FillBlankResult({ widget: _widget, cards, score, total, onRetake
           </div>
         ))}
       </div>
+      {xpAward && xpAward.earned > 0 && (
+        <XpBlock
+          xpAward={xpAward}
+          onLevelUp={(steps) => { if (steps.length > 0) triggerLevelUp(steps) }}
+        />
+      )}
       {onRetake && (
         <div className="fb-actions">
           <button className="fb-btn-retake" onClick={onRetake}>
@@ -207,6 +218,13 @@ export function FillBlankResult({ widget: _widget, cards, score, total, onRetake
             Take again
           </button>
         </div>
+      )}
+      {levelUpActive && (
+        <LevelUpOverlay
+          newLevel={levelUpLevel}
+          isLast={levelUpIsLast}
+          onDismiss={nextLevelUp}
+        />
       )}
     </div>
   )
