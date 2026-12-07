@@ -9,6 +9,9 @@ import type {
 import { InlineSpinner } from '../InlineSpinner'
 import { FullScreenTopBar } from '../FullScreenTopBar'
 import { GermanText } from '../GermanText'
+import { XpBlock, LevelUpOverlay } from '../XpBlock'
+import type { XpAwardData } from '../XpBlock'
+export type { XpAwardData }
 
 function IconListChecks() {
   return (
@@ -542,6 +545,10 @@ interface QuizResultsProps {
   onRetrySave?: () => void
   /** Claude-generated note from almost+wrong answers. Hidden when undefined. */
   work_on?: string
+  /** XP award data from server. When present, renders XP block + possible level-up overlay. */
+  xpAward?: XpAwardData
+  /** Label for the exit button. 'Back to chat' (default) or 'Back to words'. */
+  exitLabel?: string
 }
 
 export function QuizResultsScreen({
@@ -554,17 +561,50 @@ export function QuizResultsScreen({
   saveState,
   onRetrySave,
   work_on,
+  xpAward,
+  exitLabel = 'Back to chat',
 }: QuizResultsProps) {
   const overlayRef = useRef<HTMLDivElement>(null)
   const scoreRef = useRef<HTMLDivElement>(null)
   // Fade the "Saved to your progress" line after 3 seconds
   const [savedFaded, setSavedFaded] = useState(false)
+  // Level-up overlay state
+  const [levelUpLevel, setLevelUpLevel] = useState<number | null>(null)
+  const levelUpQueueRef = useRef<number[]>([])
 
   useEffect(() => {
     if (saveState !== 'saved') { setSavedFaded(false); return }
     const id = setTimeout(() => setSavedFaded(true), 3000)
     return () => clearTimeout(id)
   }, [saveState])
+
+  // Level-up: callback fired from XpBlock once it mounts
+  const handleLevelUp = (
+    steps: Array<{ level: number; xpToNext: number }>,
+    _finalXp: number,
+    finalLevel: number,
+    _finalXpToNext: number,
+  ) => {
+    if (steps.length === 0) return
+    // levelSteps[i].level is the level being crossed FROM, so the new level = level + 1.
+    // For multi-level jumps show each destination level in sequence.
+    const levels = steps.map((s) => s.level + 1)
+    levelUpQueueRef.current = levels
+    setLevelUpLevel(levels[0])
+  }
+
+  const advanceLevelUpQueue = () => {
+    const queue = levelUpQueueRef.current
+    if (queue.length <= 1) {
+      levelUpQueueRef.current = []
+      setLevelUpLevel(null)
+    } else {
+      const remaining = queue.slice(1)
+      levelUpQueueRef.current = remaining
+      // Brief pause between pops for multi-level
+      setTimeout(() => setLevelUpLevel(remaining[0]), 150)
+    }
+  }
 
   // Lock body scroll
   useEffect(() => {
@@ -615,10 +655,18 @@ export function QuizResultsScreen({
   const overlay = (
     <div ref={overlayRef} className="quiz-overlay" role="dialog" aria-modal="true"
       aria-label={`Results: ${widget.title}`} onKeyDown={handleKeyDown} tabIndex={-1}>
+      {/* Level-up overlay — rendered above everything else in the results screen */}
+      {levelUpLevel !== null && (
+        <LevelUpOverlay
+          newLevel={levelUpLevel}
+          isLast={levelUpQueueRef.current.length <= 1}
+          onDismiss={advanceLevelUpQueue}
+        />
+      )}
       {/* Top bar: title + counter on the left, X on the right */}
       <FullScreenTopBar
         title={shortTitle(widget.title)}
-        counter="done"
+        counter="Results"
         onClose={onClose}
         closeLabel="Close quiz"
       />
@@ -660,6 +708,11 @@ export function QuizResultsScreen({
             </div>
           )}
         </div>
+
+        {/* XP Award block */}
+        {xpAward && xpAward.earned > 0 && (
+          <XpBlock xpAward={xpAward} onLevelUp={handleLevelUp} />
+        )}
 
         {/* Result rows */}
         <div className="quiz-result-rows" aria-label="Answer review">
@@ -753,7 +806,7 @@ export function QuizResultsScreen({
           <button className="quiz-action-ghost" onClick={onRetake}>
             <IconRotateCcw /> Take again
           </button>
-          <button className="quiz-action-primary" onClick={onClose}>Exit quiz</button>
+          <button className="quiz-action-primary" onClick={onClose}>{exitLabel}</button>
         </div>
 
       </div>

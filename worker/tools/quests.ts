@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import type { ToolContext, ToolRegistration } from './shared'
 import { newId, nowSec, ensureUserProgress } from './shared'
 import { calculateRelationshipDelta } from '../relationship'
+import { awardQuestXp } from '../xp'
 import { gradeConversation, type GradingWeights } from '../grading'
 import { getCharacter } from '../characters'
 import { updateSessionCharacterState } from '../session-state'
@@ -596,6 +597,31 @@ async function completeQuest(ctx: ToolContext, questId: string): Promise<string>
       .bind(newId(), userId, questRow.id)
       .run()
       .catch((err) => console.warn('[quests.complete] user_quests upsert failed:', err))
+  }
+
+  // Award XP for quest completion (idempotent; 0 if category unmapped).
+  if (questRow) {
+    try {
+      const questCategory = await env.DB
+        .prepare(`SELECT category FROM quests WHERE id = ?`)
+        .bind(questRow.id)
+        .first<{ category: string }>()
+      if (questCategory?.category) {
+        const xpRes = await awardQuestXp(
+          env.DB,
+          userId,
+          questRow.id,
+          questCategory.category,
+        )
+        if (xpRes.unmapped) {
+          console.log(
+            `[quests.complete] quest category '${xpRes.unmapped}' has no XP mapping; awarding 0 XP`,
+          )
+        }
+      }
+    } catch (err) {
+      console.warn('[quests.complete] XP award failed:', err)
+    }
   }
 
   // Pen pal unlock flow (spec R10): Tier 2 quest completion unlocks the

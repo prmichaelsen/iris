@@ -21,6 +21,8 @@ import {
 } from './auth'
 import { getTools, executeToolCall, pickVocab, newId, nowSec, ensureUserProgress, gradeItemAsync, normalizeGerman, storeQuizAttempt, type Env, type QuizItemSpec } from './tools'
 import { emailServiceFromEnv } from './email'
+import { awardActivityXp } from './xp'
+import { computeActivityXp } from '../shared/xp'
 import { normalizeLocale } from './email-i18n'
 import { sanitizeToolMessages } from './sanitize-tool-messages'
 import {
@@ -3087,6 +3089,38 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
                 console.warn('[iris] work_on generation failed:', err)
               }
             }
+          }
+          // Award XP for the finished activity (before sending so result carries XP).
+          try {
+            const wr = widgetResult as Record<string, unknown>
+            const wScore = typeof wr.score === 'number' ? wr.score : 0
+            const wTotal = typeof wr.total === 'number' ? wr.total : 0
+            // Retakes (widget_id ends with '-retake') are not first attempts.
+            const isFirstAttempt = !widgetId.endsWith('-retake')
+            const { earned: xpEarned, breakdown: xpBreakdown } =
+              computeActivityXp({ score: wScore, total: wTotal, isFirstAttempt })
+            const xpResult = await awardActivityXp(
+              env.DB,
+              userId,
+              widgetId,
+              xpBreakdown,
+            )
+            if (xpResult.earned > 0) {
+              widgetResult.xp_award = {
+                earned: xpResult.earned,
+                breakdown: xpResult.breakdown,
+                old_level: xpResult.oldLevel,
+                new_level: xpResult.newLevel,
+                old_xp: xpResult.oldXp,
+                new_xp: xpResult.newXp,
+                xp_to_next: xpResult.xpToNext,
+                leveled_up: xpResult.leveledUp,
+                levels_gained: xpResult.levelsGained,
+                level_steps: xpResult.levelSteps,
+              }
+            }
+          } catch (err) {
+            console.warn('[iris] widget_finish: XP award failed:', err)
           }
           send(widgetResult)
           // Persist quiz attempt to quiz_attempts for Progress page history.

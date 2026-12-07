@@ -4,6 +4,7 @@ import type {
   WidgetContentBlock,
 } from '../../shared/types/widgets'
 import { newId, nowSec } from '../auth'
+import { xpToNextLevel } from '../../shared/xp'
 
 export interface Env {
   ANTHROPIC_API_KEY: string
@@ -251,9 +252,9 @@ export async function ensureUserProgress(db: D1Database, userId: string): Promis
   await db
     .prepare(
       `INSERT OR IGNORE INTO user_progress (user_id, level, xp_current, xp_to_next_level)
-       VALUES (?, 1, 0, 100)`,
+       VALUES (?, 1, 0, ?)`,
     )
-    .bind(userId)
+    .bind(userId, xpToNextLevel(1))
     .run()
 
   await db

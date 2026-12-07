@@ -153,39 +153,97 @@ export const viewProgressTool: ToolRegistration = {
       const userId = input.user_id as string
       const detailLevel = (input.detail_level as string) || 'summary'
 
-      // M9: Return mock data matching OpenAPI schema
-      // TODO M10+: Query D1 for real data
+      // Read real values from D1
+      const progress = await ctx.env.DB
+        .prepare(
+          `SELECT level, xp_current, xp_to_next_level
+           FROM user_progress WHERE user_id = ?`,
+        )
+        .bind(userId)
+        .first<{ level: number; xp_current: number; xp_to_next_level: number }>()
 
-      const mockData: ProgressSummary = {
+      const points = await ctx.env.DB
+        .prepare(
+          `SELECT total_earned, current_balance
+           FROM user_points WHERE user_id = ?`,
+        )
+        .bind(userId)
+        .first<{ total_earned: number; current_balance: number }>()
+
+      const badgesRes = await ctx.env.DB
+        .prepare(
+          `SELECT skill, tier,
+                  CASE tier
+                    WHEN 'grey'     THEN 0
+                    WHEN 'bronze'   THEN 1
+                    WHEN 'silver'   THEN 2
+                    WHEN 'gold'     THEN 3
+                    WHEN 'diamond'  THEN 4
+                    WHEN 'platinum' THEN 5
+                    ELSE 0
+                  END as tier_num
+           FROM user_badges WHERE user_id = ?
+           ORDER BY tier_num DESC, skill`,
+        )
+        .bind(userId)
+        .all<{ skill: string; tier: BadgeProgress['tier']; tier_num: number }>()
+
+      const questsRes = await ctx.env.DB
+        .prepare(
+          `SELECT uq.quest_id as id, q.name_en, uq.progress,
+                  COALESCE(json_extract(q.tier_thresholds, '$[0]'), 100) as target
+           FROM user_quests uq
+           JOIN quests q ON q.id = uq.quest_id
+           WHERE uq.user_id = ? AND uq.completed = 0
+           LIMIT 5`,
+        )
+        .bind(userId)
+        .all<{ id: string; name_en: string; progress: number; target: number }>()
+
+      const data: ProgressSummary = {
         user_id: userId,
-        level: 5,
-        xp_current: 2450,
-        xp_to_next_level: 3000,
-        badges: [
-          { skill: 'flashcard', tier: 'bronze', progress: 45, threshold_next: 50 },
-          { skill: 'dictation', tier: 'grey', progress: 8, threshold_next: 10 },
-          { skill: 'conversation', tier: 'silver', progress: 67, threshold_next: 100 },
-        ],
-        active_quests: [
-          { id: 'daily_5ex', name_en: 'Complete 5 exercises', progress: 3, target: 5 },
-          { id: 'unlock_bavaria', name_en: 'Unlock Bavaria', progress: 450, target: 500 },
-        ],
+        level: progress?.level ?? 1,
+        xp_current: progress?.xp_current ?? 0,
+        xp_to_next_level: progress?.xp_to_next_level ?? 100,
+        badges: (badgesRes.results || []).map((b) => ({
+          skill: b.skill,
+          tier: b.tier,
+          progress: 0,
+          threshold_next: 0,
+        })),
+        active_quests: (questsRes.results || []).map((q) => ({
+          id: q.id,
+          name_en: q.name_en,
+          progress: q.progress,
+          target: q.target,
+        })),
         points: {
-          total_earned: 1250,
-          current_balance: 850,
+          total_earned: points?.total_earned ?? 0,
+          current_balance: points?.current_balance ?? 0,
         },
       }
 
       if (detailLevel === 'full') {
-        // Add mastery breakdown for full detail
-        mockData.mastery = {
-          mastered: 127,
-          learning: 43,
-          reinforcement: 18,
+        // Mastery breakdown: count words by their mastery_level band
+        const masteryRes = await ctx.env.DB
+          .prepare(
+            `SELECT
+               SUM(CASE WHEN mastery_level >= 0.8 THEN 1 ELSE 0 END) as mastered,
+               SUM(CASE WHEN mastery_level >= 0.4 AND mastery_level < 0.8 THEN 1 ELSE 0 END) as learning,
+               SUM(CASE WHEN mastery_level < 0.4 THEN 1 ELSE 0 END) as reinforcement
+             FROM vocab_mastery WHERE user_id = ?`,
+          )
+          .bind(userId)
+          .first<{ mastered: number; learning: number; reinforcement: number }>()
+
+        data.mastery = {
+          mastered: masteryRes?.mastered ?? 0,
+          learning: masteryRes?.learning ?? 0,
+          reinforcement: masteryRes?.reinforcement ?? 0,
         }
       }
 
-      return JSON.stringify(mockData)
+      return JSON.stringify(data)
     } catch (error) {
       return JSON.stringify({
         error: {

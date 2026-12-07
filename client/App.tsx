@@ -433,6 +433,9 @@ export default function App({ user, signOut }: AppProps) {
   const [playingTurnIndex, setPlayingTurnIndex] = useState<number | null>(null)
   // Full-screen quiz: which widget_id is open (null = closed)
   const [quizOpenId, setQuizOpenId] = useState<string | null>(null)
+  // Source of quiz open: 'chat' (default) or 'words' (from Progress→Words).
+  // Drives the exit button label: "Back to chat" vs "Back to words".
+  const [quizOpenSource, setQuizOpenSource] = useState<'chat' | 'words'>('chat')
   // Full-screen word study: which word is open (null = closed)
   const [wordStudyDef, setWordStudyDef] = useState<WordDefinition | null>(null)
   // Client-side results built the moment the user taps "fertig" (before server responds).
@@ -2488,6 +2491,8 @@ export default function App({ user, signOut }: AppProps) {
                   saveState={saveState}
                   onRetrySave={saveState === 'error' ? handleRetakeSave : undefined}
                   work_on={(qResult as import('../shared/types/widgets').GeneratedQuizResult)?.work_on}
+                  xpAward={(qResult as any)?.xp_award}
+                  exitLabel={quizOpenSource === 'words' ? 'Back to words' : 'Back to chat'}
                   onRetake={() => {
                     wsRef.current?.send(JSON.stringify({
                       type: 'widget_retake',
@@ -2511,6 +2516,8 @@ export default function App({ user, signOut }: AppProps) {
                   score={qResult.score}
                   total={qResult.total}
                   work_on={(qResult as import('../shared/types/widgets').GeneratedQuizResult)?.work_on}
+                  xpAward={(qResult as any)?.xp_award}
+                  exitLabel={quizOpenSource === 'words' ? 'Back to words' : 'Back to chat'}
                   onRetake={() => {
                     wsRef.current?.send(JSON.stringify({
                       type: 'widget_retake',

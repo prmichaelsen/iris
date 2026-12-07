@@ -232,15 +232,7 @@ function OverviewTab({ data }: { data: ProgressData }) {
           <div className="progress-stat-num">{data.words_due}</div>
           <div className="progress-stat-sub">review today</div>
         </div>
-        <div className="progress-stat">
-          <div className="progress-stat-label">POINTS</div>
-          <div className="progress-stat-num">
-            {data.points_balance > 0
-              ? data.points_balance.toLocaleString()
-              : '—'}
-          </div>
-          <div className="progress-stat-sub">balance</div>
-        </div>
+        {/* POINTS tile intentionally hidden — XP system replaces points */}
         {data.current_lesson && (
           <div className="progress-stat">
             <div className="progress-stat-label">CURRENT LESSON</div>
