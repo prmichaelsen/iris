@@ -98,28 +98,80 @@ async function waitForSpeakerLabel(page: Page, name: RegExp, timeoutMs = 180_000
 }
 
 /**
- * Wait for an LLM reply by counting assistant bubbles.
- * Returns when the count exceeds `atLeast`.
+ * Wait until the last `.turn-assistant` element's text content stops
+ * changing for at least `stableMs` milliseconds.
+ *
+ * Karl's quest can produce multi-element responses (badge + text, tool
+ * result + text) or stream into an existing element. This waiter handles
+ * both by polling for text stability rather than counting elements.
  */
-async function waitForNthReply(page: Page, atLeast: number, timeoutMs = 180_000) {
-  await page.waitForFunction(
-    (n) => document.querySelectorAll('.turn-assistant').length >= n,
-    atLeast,
-    { timeout: timeoutMs },
-  )
+async function waitForSettled(page: Page, stableMs = 500, timeoutMs = 60_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  let prev = await page.evaluate(() => {
+    const turns = document.querySelectorAll('.turn-assistant')
+    if (!turns.length) return ''
+    return (turns[turns.length - 1] as HTMLElement).innerText ?? ''
+  })
+  while (Date.now() < deadline) {
+    await page.waitForTimeout(stableMs)
+    const curr = await page.evaluate(() => {
+      const turns = document.querySelectorAll('.turn-assistant')
+      if (!turns.length) return ''
+      return (turns[turns.length - 1] as HTMLElement).innerText ?? ''
+    })
+    if (curr === prev && curr.length > 0) return
+    prev = curr
+  }
+  throw new Error('Reply never settled within ' + timeoutMs + 'ms')
 }
 
-/** Send a text_input message and wait until a new assistant reply appears. */
-async function sendAndWait(page: Page, text: string, currentCount: number, timeoutMs = 180_000) {
+/**
+ * Send a text_input message and wait for the LLM reply to settle.
+ *
+ * Strategy:
+ *   Phase 1 — wait for activity: either a new `.turn-assistant` element
+ *     appears (count > countAtSend) OR the last element's text grows
+ *     (streaming into an existing element).
+ *   Phase 2 — wait for settle: last element's text must not change for
+ *     ≥500ms. This handles multi-chunk streaming and tool-call sequences.
+ *
+ * Returns the new `.turn-assistant` count after settling.
+ */
+async function sendAndWait(page: Page, text: string, timeoutMs = 180_000): Promise<number> {
+  // Capture element count and last text before sending
+  const countAtSend = await page.evaluate(
+    () => document.querySelectorAll('.turn-assistant').length,
+  )
+  const lastTextAtSend = await page.evaluate(() => {
+    const turns = document.querySelectorAll('.turn-assistant')
+    if (!turns.length) return ''
+    return (turns[turns.length - 1] as HTMLElement).innerText ?? ''
+  })
+
+  // Send the message
   const sent = await page.evaluate(
     (msg) => (window as any).__sendToIris(msg),
     { type: 'text_input', text },
   )
   if (!sent) throw new Error(`Failed to send: ${text}`)
-  await waitForNthReply(page, currentCount + 1, timeoutMs)
-  // Allow React to settle
-  await page.waitForTimeout(1500)
-  return (await page.evaluate(() => document.querySelectorAll('.turn-assistant').length)) as number
+
+  // Phase 1: wait for any sign of a reply (new element OR text growth)
+  await page.waitForFunction(
+    ([n, initialText]) => {
+      const turns = document.querySelectorAll('.turn-assistant')
+      if (turns.length > (n as number)) return true
+      if (!turns.length) return false
+      const lastText = (turns[turns.length - 1] as HTMLElement).innerText ?? ''
+      return lastText.length > (initialText as string).length
+    },
+    [countAtSend, lastTextAtSend] as [number, string],
+    { timeout: timeoutMs },
+  )
+
+  // Phase 2: wait for the last element to stop changing
+  await waitForSettled(page, 500, Math.min(60_000, timeoutMs))
+
+  return page.evaluate(() => document.querySelectorAll('.turn-assistant').length)
 }
 
 /** Extract all assistant reply texts from the DOM, in order. */
@@ -227,11 +279,9 @@ function makeTest(armName: string, armUrl: string) {
     // -----------------------------------------------------------------------
     // Step 1: Trigger Karl quest
     // -----------------------------------------------------------------------
-    let replyCount = 0
-    replyCount = await sendAndWait(
+    let replyCount = await sendAndWait(
       page,
       "Let's go to Karl's bakery. Please start the Karl baker quest.",
-      replyCount,
     )
     console.log(`[${armName}] step1 done, replies: ${replyCount}`)
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, `${armName}-02-quest-start.png`) })
@@ -243,18 +293,10 @@ function makeTest(armName: string, armUrl: string) {
     // -----------------------------------------------------------------------
     // Step 2: Two turns with Karl
     // -----------------------------------------------------------------------
-    replyCount = await sendAndWait(
-      page,
-      'Ich möchte ein Brötchen, bitte.',
-      replyCount,
-    )
+    replyCount = await sendAndWait(page, 'Ich möchte ein Brötchen, bitte.')
     console.log(`[${armName}] turn1 with Karl, replies: ${replyCount}`)
 
-    replyCount = await sendAndWait(
-      page,
-      'Ich hätte auch gerne einen Kaffee.',
-      replyCount,
-    )
+    replyCount = await sendAndWait(page, 'Ich hätte auch gerne einen Kaffee.')
     console.log(`[${armName}] turn2 with Karl, replies: ${replyCount}`)
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, `${armName}-03-karl-turns.png`) })
 
@@ -268,7 +310,6 @@ function makeTest(armName: string, armUrl: string) {
     replyCount = await sendAndWait(
       page,
       'Tschüss! Es war schön, bei dir einzukaufen.',
-      replyCount,
     )
     console.log(`[${armName}] quest complete message sent, replies: ${replyCount}`)
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, `${armName}-04-quest-complete.png`) })
@@ -283,14 +324,12 @@ function makeTest(armName: string, armUrl: string) {
     replyCount = await sendAndWait(
       page,
       'Das war interessant! Was habe ich dabei gelernt?',
-      replyCount,
     )
     console.log(`[${armName}] turn1 with Iris, replies: ${replyCount}`)
 
     replyCount = await sendAndWait(
       page,
       'Kannst du mir helfen, meinen deutschen Wortschatz zu erweitern?',
-      replyCount,
     )
     console.log(`[${armName}] turn2 with Iris, replies: ${replyCount}`)
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, `${armName}-05-iris-turns.png`) })
