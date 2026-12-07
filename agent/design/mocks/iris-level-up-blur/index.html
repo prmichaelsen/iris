@@ -1,0 +1,74 @@
+<!-- @scry.entry
+id: design.iris-level-up-blur-mock~572cd0a4
+kind: design
+summary: The original Iris level-up animation (scale pop with a slight overshoot, about 2 seconds, then fades) re-done with a Gaussian blur of the screen behind the gradient, in three gradient versions side by side over the same quiz results screen. A Warm glow (the original gradient), B Light vignette, C Orange core. Tap any screen to replay its animation; all three play once on load. Also: level up animation, backdrop blur, gaussian blur overlay, radial gradient options, level-up overlay, tap to replay, gamification
+status: draft
+weight: 0.5
+tags: ["topic:iris", "iris", "topic:gamification", "gamification", "mock", "level-up", "animation"]
+rationale: The originator asked to revisit the original level-up with a blur behind the gradient and to compare three gradient versions with tap-to-replay.
+applies: choosing the level-up overlay gradient, adding backdrop blur to overlays, building the XP level-up moment
+seeded_questions: ["Which level-up gradient options with blur were mocked?", "level up backdrop blur gradient warm glow vignette orange core"]
+@scry.entry.end -->
+<title>Iris Level-Up Blur</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--page:#111;--bg:#1b1a18;--row:#2a2420;--rowok:#242a20;--line:#3a3631;--fg:#f0ebe1;--dim:#a39b8e;--accent:#c75d3a;--ok:#7fa86a;--wrong:#d07a55;
+  --serif:Georgia,'Iowan Old Style',Palatino,serif;--sans:system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--fg);font-family:var(--serif)}
+main{max-width:1240px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.lab{font-family:var(--sans);font-size:15px;display:flex;flex-direction:column;gap:2px;min-height:44px}
+.lab b{font-weight:700}.lab span{color:var(--dim);font-size:13px}
+.phone{position:relative;width:100%;max-width:390px;height:700px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer}
+.top{height:54px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
+.tt{flex:1;font-size:16px;font-weight:700}.qn{font-size:14px;color:var(--dim);font-family:var(--sans)}
+.bar{height:3px;background:var(--accent)}
+.body{padding:16px;display:flex;flex-direction:column;gap:10px}
+.score{text-align:center}.score b{display:block;font-size:34px}.score span{color:var(--dim);font-size:14px;font-family:var(--sans)}
+.xp{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-family:var(--sans)}
+.xp-gain{font-size:22px;font-weight:700;color:var(--accent)}
+.lvl{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}.lvl strong{color:var(--fg)}
+.track{height:8px;border-radius:999px;background:var(--line);overflow:hidden}.track i{display:block;height:100%;width:100%;background:var(--accent);border-radius:999px}
+.row{display:flex;gap:10px;padding:12px 14px;border-radius:10px;background:var(--rowok)}
+.rt{display:flex;flex-direction:column;gap:4px}.qq{font-size:14.5px;color:var(--dim)}.ans{font-size:16px;font-style:italic}
+.ic{flex-shrink:0;margin-top:3px}
+/* the overlay: Gaussian blur of the screen behind, then the gradient on top */
+.lu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;pointer-events:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.lu .k{font-family:var(--sans);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:rgba(240,235,225,.8)}
+.lu .n{font-size:64px;line-height:1}
+.lu .s{font-size:17px;color:rgba(240,235,225,.85);font-style:italic}
+.lu .inner{display:flex;flex-direction:column;align-items:center;gap:10px}
+.lu.show{animation:lu 2s cubic-bezier(.4,0,.2,1) forwards}
+.lu.show .inner{animation:pop 2s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes lu{0%{opacity:0}12%{opacity:1}85%{opacity:1}100%{opacity:0}}
+@keyframes pop{0%{transform:scale(.6)}12%{transform:scale(1.08)}45%{transform:scale(1)}100%{transform:scale(1)}}
+/* A Warm glow: the original gradient */
+.ga{background:radial-gradient(circle,rgba(199,93,58,.35) 0%,rgba(17,17,17,.94) 70%)}
+/* B Light vignette: lighter edges so more of the blurred screen shows */
+.gb{background:radial-gradient(circle,rgba(199,93,58,.22) 0%,rgba(27,26,24,.45) 55%,rgba(17,17,17,.7) 100%)}
+/* C Orange core: a strong accent center fading to clear */
+.gc{background:radial-gradient(circle closest-side at 50% 50%,rgba(199,93,58,.9) 0%,rgba(199,93,58,.6) 45%,rgba(199,93,58,.15) 80%,rgba(17,17,17,.2) 100%)}
+.gc .n,.gc .s,.gc .k{color:#fbf6ee}
+.hint{font-family:var(--sans);font-size:13px;color:var(--dim)}
+@media (prefers-reduced-motion: reduce){.lu.show{animation:none;opacity:1}.lu.show .inner{animation:none}}
+</style>
+<main id="m"></main>
+<script>
+(function(){
+const OK='<svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z" fill="#7fa86a"/></svg>';
+const rows=[['What does die Fahrkarte mean?','ticket'],['Which article? ___ Brötchen','das'],['How do you say "to order"?','bestellen'],['What does deshalb mean?','therefore'],['Which article? ___ Tüte','die']];
+const screen=`<div class="top"><span class="tt">Quiz: Alltag</span><span class="qn">Results</span></div><div class="bar"></div>
+<div class="body"><div class="score"><b>5 / 5</b><span>5 correct</span></div>
+<div class="xp"><span class="xp-gain">+120 XP</span><div class="lvl"><strong>Level 2</strong><span>125 / 125 XP</span></div><div class="track"><i></i></div></div>
+${rows.map(([q,a])=>`<div class="row">${OK}<div class="rt"><div class="qq">${q}</div><div class="ans">${a}</div></div></div>`).join('')}</div>`;
+const V=[['A','Warm glow','the original gradient','ga'],['B','Light vignette','lighter edges, more of the screen shows through','gb'],['C','Orange core','a strong orange center fading to clear','gc']];
+const m=document.getElementById('m');
+m.innerHTML=V.map(([k,n,d,c])=>`<div class="col"><div class="lab"><b>${k} · ${n}</b><span>${d}</span></div>
+<div class="phone" role="button" tabindex="0" aria-label="${n}: tap to replay the level-up">${screen}<div class="lu ${c}" aria-live="polite"><div class="inner"><span class="k">Level up</span><span class="n">3</span><span class="s">Weiter so!</span></div></div></div>
+<span class="hint">Tap the screen to replay</span></div>`).join('');
+function play(ph){const lu=ph.querySelector('.lu');lu.classList.remove('show');void lu.offsetWidth;lu.classList.add('show')}
+m.querySelectorAll('.phone').forEach((ph,i)=>{ph.addEventListener('click',()=>play(ph));ph.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();play(ph)}});setTimeout(()=>play(ph),400+i*300)});
+})();
+</script>
