@@ -21,6 +21,8 @@ export interface Env {
   ADMIN_API_TOKEN?: string
   ASSETS: { fetch: (req: Request) => Promise<Response> }
   DB: D1Database
+  /** Durable Object namespace for v2 conversation DOs (one per user). */
+  IRIS_CONVERSATION: DurableObjectNamespace
 }
 
 export interface VocabCard {

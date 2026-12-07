@@ -1,4 +1,5 @@
 /// <reference types="@cloudflare/workers-types" />
+export { IrisConversationDO } from './durable-objects/IrisConversationDO'
 import Anthropic from '@anthropic-ai/sdk'
 import type {
   WidgetContentBlock,
@@ -227,6 +228,19 @@ export default {
 
     if (url.pathname === '/api/voice') {
       return handleWebSocket(request, env, ctx)
+    }
+
+    // v2 WebSocket route — routed to IrisConversationDO (one DO per user).
+    // Gate: iris-architecture-v2 weblab flag (everyone still on v1).
+    if (url.pathname === '/api/voice-v2') {
+      const session = await getCurrentUser(env.DB, request)
+      if (!session) {
+        return new Response('Unauthorized', { status: 401 })
+      }
+      const userId = session.user.id
+      const id = env.IRIS_CONVERSATION.idFromName(userId)
+      const stub = env.IRIS_CONVERSATION.get(id)
+      return stub.fetch(request)
     }
 
     if (url.pathname === '/api/auth/signup' && request.method === 'POST') {

@@ -1,0 +1,105 @@
+/**
+ * Iris v2 Zustand conversation store.
+ *
+ * Phase 1: wired but not yet mounted by any tree.
+ * Phase 2: IrisAppV2.tsx mounts this store.
+ *
+ * Key design (§2.7): store.getState() returns current state at call time —
+ * not a closure snapshot. Async WebSocket and AudioQueue callbacks use
+ * store.getState() for reads and store.getState().send(event) for writes.
+ * This eliminates the useState+useRef duplication patterns (D1, D2, D4).
+ */
+
+import { create } from 'zustand'
+import { transitionMachine } from './machine'
+import type { MachineState, MachineEvent } from './machine'
+import type { TurnRecord, ExerciseState } from '../../shared/iris-types'
+
+// ---- Store type ----
+
+export interface ConversationStore {
+  // Render state
+  turns: TurnRecord[]
+  liveTurn: TurnRecord | null
+
+  // Status machine
+  machineState: MachineState
+
+  // Current speaker (from character_state messages)
+  speakerName: string
+  speakerId: string
+
+  // Active exercise / widget
+  activeExercise: ExerciseState | null
+
+  // Scroll position (replaces atBottom+atBottomRef duplication)
+  atBottom: boolean
+
+  // ---- Actions ----
+
+  /** Route an event through transitionMachine. The only path that may
+   *  change machineState.status. */
+  send: (event: MachineEvent) => void
+
+  /** Append a text delta to the current live turn. */
+  appendDelta: (delta: string) => void
+
+  /** Move liveTurn to the turns array and clear liveTurn. */
+  commitTurn: (turn: TurnRecord) => void
+
+  /** Replace the full turns array (called on history_load). */
+  loadHistory: (turns: TurnRecord[]) => void
+
+  /** Update current speaker name and ID. */
+  setSpeaker: (name: string, id: string) => void
+
+  /** Set the active exercise / widget session. */
+  setActiveExercise: (ex: ExerciseState | null) => void
+
+  /** Update the scroll-to-bottom flag. */
+  setAtBottom: (v: boolean) => void
+}
+
+// ---- Store ----
+
+export const useConversationStore = create<ConversationStore>((set, get) => ({
+  turns: [],
+  liveTurn: null,
+  machineState: { status: 'Connecting' },
+  speakerName: 'Iris',
+  speakerId: '',
+  activeExercise: null,
+  atBottom: true,
+
+  send: (event: MachineEvent) =>
+    set((s) => ({
+      machineState: transitionMachine(s.machineState, event),
+    })),
+
+  appendDelta: (delta: string) =>
+    set((s) => {
+      if (!s.liveTurn) return {}
+      const existing = s.liveTurn.segments[0]
+      const updatedText =
+        existing?.type === 'text' ? existing.text + delta : delta
+      const segments =
+        existing?.type === 'text'
+          ? [{ ...existing, text: updatedText }, ...s.liveTurn.segments.slice(1)]
+          : [{ type: 'text' as const, text: delta }, ...s.liveTurn.segments]
+      return { liveTurn: { ...s.liveTurn, segments } }
+    }),
+
+  commitTurn: (turn: TurnRecord) =>
+    set((s) => ({
+      turns: [...s.turns, turn],
+      liveTurn: null,
+    })),
+
+  loadHistory: (turns: TurnRecord[]) => set({ turns }),
+
+  setSpeaker: (name: string, id: string) => set({ speakerName: name, speakerId: id }),
+
+  setActiveExercise: (ex: ExerciseState | null) => set({ activeExercise: ex }),
+
+  setAtBottom: (v: boolean) => set({ atBottom: v }),
+}))

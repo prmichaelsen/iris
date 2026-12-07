@@ -29,6 +29,17 @@ database_name = "iris"
 database_id = "b321796f-e099-42cd-8add-54502dd65da3"
 migrations_dir = "migrations"
 
+# Durable Objects — v2 conversation DO (one per user, keyed by userId).
+# Gate: iris-architecture-v2 weblab flag; v1 traffic unaffected.
+[[durable_objects.bindings]]
+name = "IRIS_CONVERSATION"
+class_name = "IrisConversationDO"
+script_name = "iris"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["IrisConversationDO"]
+
 # Cron triggers
 # "*/15 * * * *" — weblab rollout step advancement (every 15 minutes).
 # "0 2 * * *"   — daily: expired credit refunds + provider alerts.

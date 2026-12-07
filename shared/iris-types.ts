@@ -1,0 +1,59 @@
+// Iris v2 shared types — TurnRecord, TurnSegment, WidgetRecord.
+// Used by: client/store/conversation.ts, TurnBubble.tsx (Phase 2),
+//          IrisConversationDO.ts (Phase 2).
+
+import type { Widget } from './types/widgets'
+
+// ---- TurnSegment ----
+
+/** A single segment within a TurnRecord bubble. */
+export type TurnSegment =
+  | { type: 'text'; text: string }
+  | { type: 'badge'; label: string; status: 'success' | 'error'; icon: string }
+  | { type: 'badge-loading'; label: string; icon: string }
+  | { type: 'badge-cancelled'; label: string; icon: string }
+  | {
+      type: 'badge-error'
+      label: string
+      icon: string
+      error_detail?: string
+      tool_name?: string
+      tool_input?: Record<string, unknown>
+    }
+
+// ---- WidgetRecord ----
+
+/** A widget attached to a turn, with its D1 session state. */
+export interface WidgetRecord {
+  session_id: string
+  widget: Widget
+  status: 'in_progress' | 'complete' | 'abandoned'
+  result?: unknown
+}
+
+// ---- TurnRecord ----
+
+/**
+ * Canonical turn shape for the v2 architecture.
+ * Both the live streaming path (useLiveTurn) and the reload path
+ * (D1 → loadHistory) produce TurnRecord.
+ * TurnBubble accepts TurnRecord and has no knowledge of which path produced it.
+ */
+export interface TurnRecord {
+  id: string                 // messageId from D1 (empty string while streaming)
+  role: 'user' | 'assistant'
+  speakerName: string        // e.g. 'Iris' | 'Karl'
+  characterId: string
+  segments: TurnSegment[]
+  widgets: WidgetRecord[]
+  status: 'streaming' | 'complete' | 'abandoned'
+  createdAt: string
+}
+
+// ---- ExerciseState ----
+
+/** Active exercise state tracked by the Zustand store. */
+export interface ExerciseState {
+  session_id: string
+  widget_type: string
+}
