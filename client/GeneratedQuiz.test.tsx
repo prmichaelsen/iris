@@ -21,8 +21,8 @@
  * Requires: jsdom, @testing-library/react
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
-import { computeQuizScore, QuizResultsScreen } from './widgets/GeneratedQuiz'
+import { render, screen, fireEvent, act, cleanup, waitFor } from '@testing-library/react'
+import { computeQuizScore, QuizResultsScreen, QuizFullScreen } from './widgets/GeneratedQuiz'
 import type {
   GeneratedQuizWidget,
   GeneratedQuizItemResult,
@@ -291,5 +291,290 @@ describe('QuizResultsScreen work_on section', () => {
     // empty string is falsy → section should not render
     const section = document.querySelector('.quiz-work-on')
     expect(section).toBeNull()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// QuizFullScreen — multiple-choice double-tap advance
+// ---------------------------------------------------------------------------
+
+function makeMcWidget(): GeneratedQuizWidget {
+  return {
+    type: 'generated-quiz',
+    widget_id: 'mc-w1',
+    title: 'MC Quiz',
+    cefr_level: 'A1',
+    items: [
+      {
+        kind: 'multiple-choice',
+        item_id: 'mc1',
+        prompt: 'What is Hund?',
+        options: ['dog', 'cat', 'bird', 'fish'],
+        correct_index: 0,
+      },
+      {
+        kind: 'multiple-choice',
+        item_id: 'mc2',
+        prompt: 'What is Katze?',
+        options: ['dog', 'cat', 'bird', 'fish'],
+        correct_index: 1,
+      },
+    ],
+  }
+}
+
+describe('QuizFullScreen multiple-choice double-tap', () => {
+  beforeEach(() => {
+    // jsdom localStorage is in-memory; clear to avoid cross-test progress bleed
+    localStorage.clear()
+  })
+
+  it('second tap on selected option advances to next question', async () => {
+    const onComplete = vi.fn()
+    const onClose = vi.fn()
+    const onAnswer = vi.fn()
+    render(
+      <QuizFullScreen
+        widget={makeMcWidget()}
+        initialIndex={0}
+        onComplete={onComplete}
+        onClose={onClose}
+        onAnswer={onAnswer}
+      />,
+    )
+
+    // First question visible
+    expect(screen.getByText('What is Hund?')).toBeTruthy()
+
+    // First tap: pick correct answer (index 0, "dog")
+    const dogBtn = screen.getByRole('button', { name: /^dog/i })
+    await act(async () => { fireEvent.click(dogBtn) })
+
+    // Should have graded — onAnswer called once
+    expect(onAnswer).toHaveBeenCalledTimes(1)
+
+    // Second tap on the same selected option → advances
+    await act(async () => { fireEvent.click(dogBtn) })
+
+    // Now on Q2
+    await waitFor(() => {
+      expect(screen.getByText('What is Katze?')).toBeTruthy()
+    })
+  })
+
+  it('tap on other option after answering does nothing', async () => {
+    render(
+      <QuizFullScreen
+        widget={makeMcWidget()}
+        initialIndex={0}
+        onComplete={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    // Pick "dog" (correct)
+    const dogBtn = screen.getByRole('button', { name: /^dog/i })
+    await act(async () => { fireEvent.click(dogBtn) })
+
+    // Try tapping "cat" (a different option) — should do nothing
+    const catBtn = screen.getByRole('button', { name: /^cat/i })
+    // catBtn should be disabled after answering
+    expect((catBtn as HTMLButtonElement).disabled).toBe(true)
+    // Q1 still visible
+    expect(screen.getByText('What is Hund?')).toBeTruthy()
+  })
+
+  it('fast double tap grades once and advances once', async () => {
+    const onAnswer = vi.fn()
+    const onComplete = vi.fn()
+    render(
+      <QuizFullScreen
+        widget={makeMcWidget()}
+        initialIndex={0}
+        onComplete={onComplete}
+        onClose={vi.fn()}
+        onAnswer={onAnswer}
+      />,
+    )
+
+    const dogBtn = screen.getByRole('button', { name: /^dog/i })
+    // Fire two clicks without yielding to React between them
+    fireEvent.click(dogBtn)
+    fireEvent.click(dogBtn)
+    // Flush all pending state
+    await act(async () => {})
+
+    // onAnswer called at most once (hasPickedRef guard prevents double-grading)
+    expect(onAnswer.mock.calls.length).toBeLessThanOrEqual(1)
+
+    // Should have advanced to Q2 (either from second click triggering advance,
+    // or from the user tapping weiter — in this case it advanced from double-tap)
+    await waitFor(() => {
+      expect(screen.getByText('What is Katze?')).toBeTruthy()
+    })
+  })
+
+  it('last item: second tap on selected option finishes the quiz', async () => {
+    const onComplete = vi.fn()
+    // Start at index 1 (last item)
+    render(
+      <QuizFullScreen
+        widget={makeMcWidget()}
+        initialIndex={1}
+        onComplete={onComplete}
+        onClose={vi.fn()}
+      />,
+    )
+
+    // Q2 visible
+    expect(screen.getByText('What is Katze?')).toBeTruthy()
+
+    // Pick "cat" (correct, index 1)
+    const catBtn = screen.getByRole('button', { name: /^cat/i })
+    await act(async () => { fireEvent.click(catBtn) })
+
+    // Second tap on "cat" → finishes quiz
+    await act(async () => { fireEvent.click(catBtn) })
+
+    await waitFor(() => {
+      expect(onComplete).toHaveBeenCalledTimes(1)
+    })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// QuizFullScreen — gender-pick double-tap advance
+// ---------------------------------------------------------------------------
+
+function makeGpQuizWidget(): GeneratedQuizWidget {
+  return {
+    type: 'generated-quiz',
+    widget_id: 'gp-quiz-w1',
+    title: 'Gender Quiz',
+    cefr_level: 'A1',
+    items: [
+      {
+        kind: 'gender-pick',
+        item_id: 'gp1',
+        noun: 'Hund',
+        correct_article: 'der',
+      },
+      {
+        kind: 'gender-pick',
+        item_id: 'gp2',
+        noun: 'Katze',
+        correct_article: 'die',
+      },
+    ],
+  }
+}
+
+describe('QuizFullScreen gender-pick double-tap', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('second tap on selected article advances to next question', async () => {
+    const onComplete = vi.fn()
+    render(
+      <QuizFullScreen
+        widget={makeGpQuizWidget()}
+        initialIndex={0}
+        onComplete={onComplete}
+        onClose={vi.fn()}
+      />,
+    )
+
+    // Q1 visible
+    expect(screen.getByText('Hund')).toBeTruthy()
+
+    // First tap: pick "der" (correct)
+    const derBtn = screen.getByRole('button', { name: /^der/i })
+    await act(async () => { fireEvent.click(derBtn) })
+
+    // Second tap on "der" → advances to Q2
+    await act(async () => { fireEvent.click(derBtn) })
+
+    await waitFor(() => {
+      expect(screen.getByText('Katze')).toBeTruthy()
+    })
+  })
+
+  it('tap on other article after answering does nothing', async () => {
+    render(
+      <QuizFullScreen
+        widget={makeGpQuizWidget()}
+        initialIndex={0}
+        onComplete={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+
+    // Pick "der" on Q1
+    const derBtn = screen.getByRole('button', { name: /^der/i })
+    await act(async () => { fireEvent.click(derBtn) })
+
+    // "die" and "das" should now be disabled
+    const dieBtn = screen.getByRole('button', { name: /^die/i })
+    const dasBtn = screen.getByRole('button', { name: /^das/i })
+    expect((dieBtn as HTMLButtonElement).disabled).toBe(true)
+    expect((dasBtn as HTMLButtonElement).disabled).toBe(true)
+
+    // Q1 still visible
+    expect(screen.getByText('Hund')).toBeTruthy()
+  })
+
+  it('fast double tap grades once and advances once', async () => {
+    const onAnswer = vi.fn()
+    render(
+      <QuizFullScreen
+        widget={makeGpQuizWidget()}
+        initialIndex={0}
+        onComplete={vi.fn()}
+        onClose={vi.fn()}
+        onAnswer={onAnswer}
+      />,
+    )
+
+    const derBtn = screen.getByRole('button', { name: /^der/i })
+    // Fire two clicks without yielding
+    fireEvent.click(derBtn)
+    fireEvent.click(derBtn)
+    await act(async () => {})
+
+    // Should not have double-graded
+    expect(onAnswer.mock.calls.length).toBeLessThanOrEqual(1)
+
+    // Should have advanced to Q2
+    await waitFor(() => {
+      expect(screen.getByText('Katze')).toBeTruthy()
+    })
+  })
+
+  it('last item: second tap on selected article finishes the quiz', async () => {
+    const onComplete = vi.fn()
+    // Start at index 1 (last item)
+    render(
+      <QuizFullScreen
+        widget={makeGpQuizWidget()}
+        initialIndex={1}
+        onComplete={onComplete}
+        onClose={vi.fn()}
+      />,
+    )
+
+    // Q2 visible
+    expect(screen.getByText('Katze')).toBeTruthy()
+
+    // Pick "die" (correct)
+    const dieBtn = screen.getByRole('button', { name: /^die/i })
+    await act(async () => { fireEvent.click(dieBtn) })
+
+    // Second tap on "die" → finishes quiz
+    await act(async () => { fireEvent.click(dieBtn) })
+
+    await waitFor(() => {
+      expect(onComplete).toHaveBeenCalledTimes(1)
+    })
   })
 })

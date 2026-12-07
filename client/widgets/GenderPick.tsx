@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import type {
   GenderPickWidget,
   GenderPickAnswer,
@@ -90,29 +90,48 @@ interface ActiveProps {
 export function GenderPickActive({ widget, onSubmit }: ActiveProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [answers, setAnswers] = useState<Map<string, 'der' | 'die' | 'das'>>(new Map())
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const advanceFnRef = useRef<(() => void) | null>(null)
 
   const card = widget.cards[currentIndex]
   const isLast = currentIndex === widget.cards.length - 1
   const selected = answers.get(card?.card_id)
 
   const selectArticle = (article: 'der' | 'die' | 'das') => {
+    // Double-tap on already-selected article: advance immediately
+    if (selected === article) {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current)
+        timeoutRef.current = null
+      }
+      advanceFnRef.current?.()
+      advanceFnRef.current = null
+      return
+    }
+    // Another article is already selected: do nothing
     if (selected !== undefined) return
+    // First tap: record and schedule auto-advance after 400ms
     const next = new Map(answers)
     next.set(card.card_id, article)
     setAnswers(next)
 
-    if (isLast) {
-      setTimeout(() => {
-        onSubmit(
-          widget.cards.map((c) => ({
-            card_id: c.card_id,
-            selected_article: next.get(c.card_id) || 'der',
-          })),
-        )
-      }, 400)
-    } else {
-      setTimeout(() => setCurrentIndex((i) => i + 1), 400)
-    }
+    const doAdvance = isLast
+      ? () => {
+          onSubmit(
+            widget.cards.map((c) => ({
+              card_id: c.card_id,
+              selected_article: next.get(c.card_id) || 'der',
+            })),
+          )
+        }
+      : () => setCurrentIndex((i) => i + 1)
+
+    advanceFnRef.current = doAdvance
+    timeoutRef.current = setTimeout(() => {
+      advanceFnRef.current = null
+      timeoutRef.current = null
+      doAdvance()
+    }, 400)
   }
 
   if (!card) return null
@@ -132,8 +151,10 @@ export function GenderPickActive({ widget, onSubmit }: ActiveProps) {
             key={article}
             className={`gp-option${selected === article ? ' gp-option-selected' : ''}`}
             onClick={() => selectArticle(article)}
-            disabled={selected !== undefined}
+            disabled={selected !== undefined && selected !== article}
+            style={{ touchAction: 'manipulation' }}
             aria-pressed={selected === article}
+            aria-label={selected === article ? `${article} — tap again for next` : undefined}
           >
             {article}
           </button>

@@ -409,7 +409,13 @@ export function QuizFullScreen({
     }
   }, [index, picked, handleClose])
 
+  // Guards against fast double-tap re-grading: set synchronously on first pick,
+  // cleared when advance() fires for the next item.
+  const hasPickedRef = useRef(false)
+
   const recordAndAdvance = (a: GeneratedQuizItemAnswer) => {
+    if (hasPickedRef.current) return  // fast double-tap guard
+    hasPickedRef.current = true
     const next = new Map(answers)
     next.set(a.item_id, a)
     setAnswers(next)
@@ -421,6 +427,7 @@ export function QuizFullScreen({
   }
 
   const advance = () => {
+    hasPickedRef.current = false  // reset for next item
     setPicked(null)
     setDraft('')
     if (isLast) {
@@ -484,7 +491,7 @@ export function QuizFullScreen({
 
       {/* Content area */}
       <div className="quiz-body">
-        {renderItem(item, { picked, draft, setDraft, onPick: recordAndAdvance, onKeyDown, questionHeadingRef })}
+        {renderItem(item, { picked, draft, setDraft, onPick: recordAndAdvance, onKeyDown, questionHeadingRef, onAdvance: advance })}
         {/* aria-live region: announces feedback to screen readers as it appears */}
         <div aria-live="polite" aria-atomic="true" className="quiz-feedback-live">
           {picked && (() => {
@@ -826,6 +833,8 @@ interface ItemArgs {
   onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void
   /** Ref forwarded to the question heading so QuizFullScreen can focus it on advance. */
   questionHeadingRef?: React.RefObject<HTMLHeadingElement | null>
+  /** Called when the user double-taps their selected MC option to advance immediately. */
+  onAdvance?: () => void
 }
 
 function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
@@ -846,12 +855,23 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
               else if (i === mcPicked.selected_index) state = 'quiz-opt-wrong'
               else state = 'quiz-opt-dim'
             }
+            const isSelectedOpt = answered && mcPicked?.selected_index === i
+            const isOtherOpt = answered && !isSelectedOpt
             return (
               <button
                 key={i}
                 className={`quiz-opt ${state}`}
-                disabled={answered}
-                onClick={() => args.onPick({ item_id: item.item_id, kind: 'multiple-choice', selected_index: i })}
+                disabled={isOtherOpt}
+                style={{ touchAction: 'manipulation' }}
+                aria-pressed={answered ? isSelectedOpt : undefined}
+                aria-label={isSelectedOpt ? `${opt} — tap again for next question` : undefined}
+                onClick={() => {
+                  if (!answered) {
+                    args.onPick({ item_id: item.item_id, kind: 'multiple-choice', selected_index: i })
+                  } else if (isSelectedOpt) {
+                    args.onAdvance?.()
+                  }
+                }}
               >
                 {opt}
               </button>
@@ -916,12 +936,23 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
               else if (article === gpPicked.selected_article) state = 'quiz-opt-wrong'
               else state = 'quiz-opt-dim'
             }
+            const isSelectedOpt = answered && gpPicked?.selected_article === article
+            const isOtherOpt = answered && !isSelectedOpt
             return (
               <button
                 key={article}
                 className={`quiz-opt ${state}`}
-                disabled={answered}
-                onClick={() => args.onPick({ item_id: item.item_id, kind: 'gender-pick', selected_article: article })}
+                disabled={isOtherOpt}
+                style={{ touchAction: 'manipulation' }}
+                aria-pressed={answered ? isSelectedOpt : undefined}
+                aria-label={isSelectedOpt ? `${article} — tap again for next question` : undefined}
+                onClick={() => {
+                  if (!answered) {
+                    args.onPick({ item_id: item.item_id, kind: 'gender-pick', selected_article: article })
+                  } else if (isSelectedOpt) {
+                    args.onAdvance?.()
+                  }
+                }}
               >
                 {article}
               </button>
