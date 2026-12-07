@@ -210,6 +210,18 @@ function makeTest(armName: string, armUrl: string) {
     )
     console.log(`[${armName}] WS open`)
 
+    // Reset to a fresh conversation so prior test-run state doesn't bleed in.
+    // The server processes {type:'reset'} → creates a new conversation_id;
+    // any prior Karl quest state is cleared.
+    await page.evaluate(() => (window as any).__sendToIris({ type: 'reset' }))
+    // Wait for the DOM to clear: all prior turns should disappear.
+    await page.waitForFunction(
+      () => document.querySelectorAll('.turn-assistant').length === 0,
+      undefined,
+      { timeout: 15_000 },
+    )
+    console.log(`[${armName}] conversation reset, DOM cleared`)
+
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, `${armName}-01-loaded.png`) })
 
     // -----------------------------------------------------------------------
