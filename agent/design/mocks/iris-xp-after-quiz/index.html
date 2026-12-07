@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-xp-after-quiz-mock~eb75e3d7
 kind: design
-summary: Interactive mock of XP in an Iris quiz. You take a 5-question quiz; the results screen shows the score, a one-line XP total that expands to the detailed breakdown, and a level bar that fills (with a level-up overlay (Pop + Odometer: the block pops in and the number rolls from the old level to the new one) on a solid accent circle with a feathered edge, that stays about 6 seconds or until tapped, when the gain crosses a level). XP rules: 10 per correct answer, 20 for finishing, +20 perfect-score bonus, +30 extra when the perfect score is on the first try of that quiz; Retake keeps the level but no longer earns the first-try bonus. The top bar's right side reads "Results", not "done". The exit button follows where the activity started: "Back to chat" from chat, "Back to words" from the Progress page's Words tab (#progress). Levels need 100 XP, then 25% more each level. Also: XP gain, XP breakdown expander, perfect score bonus, first try bonus, level up, quiz results, retake, gamification, experience points
+summary: Interactive mock of XP in an Iris quiz. You take a 5-question quiz; the results screen shows the score, a one-line XP total that expands to the detailed breakdown, and a level bar that fills (with a level-up overlay (the original pop over a Gaussian blur with the warm-glow gradient, option A) that stays 2 seconds or until tapped, when the gain crosses a level). XP rules: 10 per correct answer, 20 for finishing, +20 perfect-score bonus, +30 extra when the perfect score is on the first try of that quiz; Retake keeps the level but no longer earns the first-try bonus. The top bar's right side reads "Results", not "done". The exit button follows where the activity started: "Back to chat" from chat, "Back to words" from the Progress page's Words tab (#progress). Levels need 100 XP, then 25% more each level. Also: XP gain, XP breakdown expander, perfect score bonus, first try bonus, level up, quiz results, retake, gamification, experience points
 status: draft
 weight: 0.6
 tags: ["topic:iris", "iris", "topic:gamification", "gamification", "mock", "xp", "level-up", "quiz"]
@@ -56,20 +56,16 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .qq{font-size:14.5px;color:var(--dim)}.ans{font-size:16px;font-style:italic}.fix{font-size:15px;color:var(--ok);font-style:italic}
 .ic{flex-shrink:0;margin-top:3px}
 .levelup{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;opacity:0;pointer-events:none;z-index:5;transition:opacity .45s ease;
-  background:radial-gradient(circle closest-side at 50% 48%,var(--accent) 0%,var(--accent) 55%,rgba(199,93,58,.55) 70%,rgba(199,93,58,0) 92%)}
-.levelup .k{font-family:var(--sans);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:rgba(251,246,238,.85);font-weight:600}
-.levelup .n{font-size:72px;line-height:1;color:var(--accent-ink)}.levelup .s{font-size:18px;color:rgba(251,246,238,.9);font-style:italic}
-.levelup .hint{margin-top:56px;font-family:var(--sans);font-size:13px;color:rgba(240,235,225,.7)}
-.levelup.show{opacity:1;pointer-events:auto;cursor:pointer}
-.levelup .odo{height:72px;overflow:hidden}
-.levelup .odo .col{display:flex;flex-direction:column}
-.levelup .odo .col span{font-size:72px;line-height:72px;height:72px;text-align:center;color:var(--accent-ink)}
-.levelup.show .inner{animation:pop .5s cubic-bezier(.4,0,.2,1)}
-.levelup.show .odo .col{animation:roll .9s .45s cubic-bezier(.3,1.4,.5,1) forwards}
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  background:radial-gradient(circle,rgba(199,93,58,.35) 0%,rgba(17,17,17,.94) 70%)}
 .levelup .inner{display:flex;flex-direction:column;align-items:center;gap:10px}
-@keyframes roll{to{transform:translateY(-72px)}}
-@keyframes pop{0%{opacity:0;transform:scale(.6)}60%{opacity:1;transform:scale(1.08)}100%{transform:scale(1)}}
-@media (prefers-reduced-motion: reduce){.levelup.show .inner{animation:none}.levelup.show .odo .col{animation:none;transform:translateY(-72px)}.fill{transition:none!important}}
+.levelup .k{font-family:var(--sans);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:rgba(240,235,225,.8)}
+.levelup .n{font-size:72px;line-height:1}.levelup .s{font-size:18px;color:rgba(240,235,225,.85);font-style:italic}
+.levelup .hint{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom,0px));font-family:var(--sans);font-size:13px;color:rgba(240,235,225,.7)}
+.levelup.show{opacity:1;pointer-events:auto;cursor:pointer}
+.levelup.show .inner{animation:pop .5s cubic-bezier(.4,0,.2,1)}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion: reduce){.levelup{transition:none}.levelup.show .inner{animation:none}.fill{transition:none!important}}
 </style>
 <div class="app" id="app"></div>
 <script>
@@ -124,7 +120,7 @@ async function results(){
     ${QS.map((Q,i)=>{const ok=answers[i]===Q.a;return `<div class="row ${ok?'ok':''}">${ok?I.ok:I.wr}<div class="rt"><div class="qq">${plain(Q.q)}</div><div class="ans" lang="${Q.ol}">${Q.o[answers[i]]}</div>${ok?'':`<div class="fix" lang="${Q.ol}">${Q.o[Q.a]}</div>`}</div></div>`}).join('')}
   </div>
   <div class="foot"><button class="cta ghost again" type="button">Retake</button><button class="cta done" type="button">${backLabel()}</button></div>
-  <div class="levelup" aria-live="polite"><div class="inner"><span class="k">Level up</span><div class="odo"><div class="col"><span class="from"></span><span class="to"></span></div></div><span class="s">Weiter so!</span></div><span class="hint">Tap to continue</span></div>`;
+  <div class="levelup" aria-live="polite"><div class="inner"><span class="k">Level up</span><span class="n"></span><span class="s">Weiter so!</span></div><span class="hint">Tap to continue</span></div>`;
   const xpBox=app.querySelector('.xp'), sum=app.querySelector('.xp-sum');
   sum.onclick=()=>{xpOpen=!xpOpen;xpBox.dataset.open=xpOpen;sum.setAttribute('aria-expanded',xpOpen)};
   app.querySelector('.again').onclick=()=>{run++;idx=0;picked=null;answers=[];question()};
@@ -139,9 +135,9 @@ async function results(){
   let remaining=gain;
   while(curXp+remaining>=need(cur)){
     remaining-=need(cur)-curXp; set(100,500); xpn.textContent=`${need(cur)} / ${need(cur)} XP`; await sleep(700); if(myRun!==run)return;
-    lu.querySelector('.from').textContent=cur; cur++; lu.querySelector('.to').textContent=cur; lu.classList.remove('show'); void lu.offsetWidth; lu.classList.add('show');
-    // stays up about 6 seconds (3x the first version); a tap dismisses it early
-    await new Promise(res=>{const t=setTimeout(res,6000);lu.onclick=()=>{clearTimeout(t);res()}});
+    cur++; lu.querySelector('.n').textContent=cur; lu.classList.remove('show'); void lu.offsetWidth; lu.classList.add('show');
+    // stays up 2 seconds (originator's pick, 2026-12-07); a tap dismisses it early
+    await new Promise(res=>{const t=setTimeout(res,2000);lu.onclick=()=>{clearTimeout(t);res()}});
     lu.onclick=null; lu.classList.remove('show'); await sleep(450); if(myRun!==run)return;
     lv.textContent=`Level ${cur}`; curXp=0; set(0,0); xpn.textContent=`0 / ${need(cur)} XP`; await sleep(300); if(myRun!==run)return;
   }
