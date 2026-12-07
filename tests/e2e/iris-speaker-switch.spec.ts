@@ -247,12 +247,15 @@ function makeTest(armName: string, armUrl: string) {
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, `${armName}-03-karl-turns.png`) })
 
     // -----------------------------------------------------------------------
-    // Step 3: Complete the quest
+    // Step 3: Complete the quest — say a recognized goodbye phrase.
+    // The ConversationEndDetectorInjector tells Karl to call
+    // quests.complete when the user says a goodbye phrase (Tschüss, etc.).
+    // "Ich bin fertig" or "Danke" does NOT trigger it.
     // -----------------------------------------------------------------------
     const questCompleteIndex = replyCount // bubbles before completion response
     replyCount = await sendAndWait(
       page,
-      'Danke, das war alles. Ich bin fertig mit dem Üben.',
+      'Tschüss! Es war schön, bei dir einzukaufen.',
       replyCount,
     )
     console.log(`[${armName}] quest complete message sent, replies: ${replyCount}`)
