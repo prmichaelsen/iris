@@ -27,7 +27,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .body{flex:1;overflow-y:auto;overflow-x:hidden;padding:18px 16px;display:flex;flex-direction:column;gap:12px}
 .q{font-size:21px;line-height:1.4}
 .opts{display:flex;flex-direction:column;gap:8px}
-.opt{min-height:52px;border:1px solid var(--line2);border-radius:12px;padding:10px 14px;text-align:left;font-size:18px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.opt{touch-action:manipulation;min-height:52px;border:1px solid var(--line2);border-radius:12px;padding:10px 14px;text-align:left;font-size:18px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .opt.ok{border-color:var(--ok);color:var(--ok)}.opt.bad{border-color:var(--wrong);color:var(--wrong)}
 .opt[disabled]{cursor:default}
 .foot{flex:none;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);display:flex;gap:10px}
@@ -101,9 +101,12 @@ const plain=s=>s.replace(/<[^>]+>/g,'');
 function top(right,pct){return `<div class="top"><span class="tt">Quiz: Alltag</span><span class="qn">${right}</span><button class="x" type="button" aria-label="Close">${I.x}</button></div><div class="bar"><i style="width:${pct}%"></i></div>`}
 function question(){
   const Q=QS[idx];
-  app.innerHTML=top(`${idx+1} / ${QS.length}`,idx/QS.length*100)+`<div class="body"><div class="q">${Q.q}</div><div class="opts">${Q.o.map((o,i)=>{let c='',m='';if(picked!=null){if(i===Q.a){c=' ok';m=I.check}else if(i===picked){c=' bad'}}return `<button class="opt${c}" type="button" data-i="${i}" ${picked!=null?'disabled':''} lang="${Q.ol}"><span>${o}</span>${m}</button>`}).join('')}</div></div>
+  app.innerHTML=top(`${idx+1} / ${QS.length}`,idx/QS.length*100)+`<div class="body"><div class="q">${Q.q}</div><div class="opts">${Q.o.map((o,i)=>{let c='',m='';if(picked!=null){if(i===Q.a){c=' ok';m=I.check}else if(i===picked){c=' bad'}}return `<button class="opt${c}" type="button" data-i="${i}" ${picked!=null&&i!==picked?'disabled':''} ${picked===i?'aria-pressed="true" aria-label="'+o+', selected. Tap again for the next question."':''} lang="${Q.ol}"><span>${o}</span>${m}</button>`}).join('')}</div></div>
   <div class="foot"><button class="cta next" type="button" ${picked==null?'disabled':''}>${idx===QS.length-1?'See results':'Next'}</button></div>`;
-  app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(picked!=null)return;picked=+b.dataset.i;answers[idx]=picked;question()});
+  // tap an option to answer; tap the same (selected) option again to go to the next question
+  app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;
+    if(picked==null){picked=i;answers[idx]=picked;question();return}
+    if(i===picked){picked=null;idx++;idx<QS.length?question():results()}});
   app.querySelector('.next').onclick=()=>{if(picked==null)return;picked=null;idx++;idx<QS.length?question():results()};
 }
 async function results(){
