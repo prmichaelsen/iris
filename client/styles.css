@@ -465,14 +465,6 @@ header.app-header {
   }
 }
 
-/* Playing state: accent-filled ring so "currently playing" is always
-   visually distinct from idle, regardless of hover state. */
-.replay--playing {
-  color: var(--fg);
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
 .text {
   font-size: 1.05rem;
   line-height: 1.5;

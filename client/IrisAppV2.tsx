@@ -1093,7 +1093,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
                         {/* Replay button — mirrors v1 lazy TTS replay */}
                         {hasText && turn.id && (
                           <button
-                            className={`replay${playingTurnId === turn.id ? ' replay--playing' : ''}`}
+                            className="replay"
                             title={playingTurnId === turn.id ? 'Pause' : 'Play'}
                             aria-label={playingTurnId === turn.id ? 'Pause audio' : 'Play audio'}
                             onClick={async () => {

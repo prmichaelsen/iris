@@ -1820,7 +1820,7 @@ export default function App({ user, signOut }: AppProps) {
                       Badge-only turns (no text) are excluded: turn.text is empty. */}
                   {turn.role === 'assistant' && turn.text.trim() && (turn.audio || turn.messageId) && (
                     <button
-                      className={`replay${playingTurnIndex === _index ? ' replay--playing' : ''}`}
+                      className="replay"
                       onClick={async () => {
                         const turnIdx = _index
                         if (playingTurnIndex === turnIdx && playbackRef.current) {
