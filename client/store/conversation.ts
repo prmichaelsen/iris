@@ -13,7 +13,7 @@
 import { create } from 'zustand'
 import { transitionMachine } from './machine'
 import type { MachineState, MachineEvent } from './machine'
-import type { TurnRecord, ExerciseState } from '../../shared/iris-types'
+import type { TurnRecord, TurnSegment, ExerciseState } from '../../shared/iris-types'
 
 // ---- Store type ----
 
@@ -44,8 +44,31 @@ export interface ConversationStore {
   /** Start a new live assistant turn (called at turn start). */
   startLiveTurn: () => void
 
-  /** Append a text delta to the current live turn. */
+  /** Append a text delta to the current live turn.
+   *  Appends to the last text segment (or creates a new one after a badge),
+   *  matching C's partialSegmentsRef behaviour.
+   */
   appendDelta: (delta: string) => void
+
+  /** Push a badge-loading segment onto the live turn's segments.
+   *  Called when tool_start fires, before tool execution begins.
+   *  Mirrors C's tool_start handler on partialSegmentsRef.
+   */
+  addBadgeLoading: (label: string, icon: string) => void
+
+  /** Replace the last badge-loading segment with the final tool result badge.
+   *  Called when tool_badge fires after tool execution completes.
+   *  Mirrors C's tool_badge handler on partialSegmentsRef.
+   */
+  resolveBadge: (
+    label: string,
+    status: 'success' | 'error' | 'cancelled',
+    icon: string,
+    errorDetail?: string,
+    errorHeading?: string,
+    toolName?: string,
+    toolInput?: Record<string, unknown>,
+  ) => void
 
   /** Move liveTurn to the turns array and clear liveTurn. */
   commitTurn: (turn: TurnRecord) => void
@@ -115,14 +138,83 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
         status: 'streaming' as const,
         createdAt: new Date().toISOString(),
       }
-      const existing = live.segments[0]
-      const updatedText =
-        existing?.type === 'text' ? existing.text + delta : delta
-      const segments =
-        existing?.type === 'text'
-          ? [{ ...existing, text: updatedText }, ...live.segments.slice(1)]
-          : [{ type: 'text' as const, text: delta }, ...live.segments]
-      return { liveTurn: { ...live, segments } }
+      // Append to the last text segment, or push a new one after a badge.
+      // Mirrors C's partialSegmentsRef logic: appends to last-if-text,
+      // otherwise pushes a new text segment. This keeps pre-tool text and
+      // post-tool text in separate segments (separated by a badge), which
+      // prevents them from concatenating into one invisible block and
+      // avoids the double-translate-icon issue from earlier implementations.
+      const segs = live.segments
+      const lastIdx = segs.length - 1
+      const last = lastIdx >= 0 ? segs[lastIdx] : undefined
+      let newSegs: TurnSegment[]
+      if (last?.type === 'text') {
+        newSegs = [
+          ...segs.slice(0, lastIdx),
+          { ...last, text: last.text + delta },
+        ]
+      } else {
+        newSegs = [...segs, { type: 'text' as const, text: delta }]
+      }
+      return { liveTurn: { ...live, segments: newSegs } }
+    }),
+
+  addBadgeLoading: (label: string, icon: string) =>
+    set((s) => {
+      if (!s.liveTurn) return {}
+      const segs = s.liveTurn.segments
+      // Reuse existing badge-loading if present (batch tool calls).
+      const existingIdx = segs.map((seg, i) => ({ seg, i }))
+        .reverse()
+        .find(({ seg }) => seg.type === 'badge-loading')?.i ?? -1
+      let newSegs: TurnSegment[]
+      if (existingIdx >= 0) {
+        newSegs = segs.map((seg, i) =>
+          i === existingIdx
+            ? { type: 'badge-loading' as const, label, icon }
+            : seg,
+        )
+      } else {
+        newSegs = [...segs, { type: 'badge-loading' as const, label, icon }]
+      }
+      return { liveTurn: { ...s.liveTurn, segments: newSegs } }
+    }),
+
+  resolveBadge: (
+    label: string,
+    status: 'success' | 'error' | 'cancelled',
+    icon: string,
+    errorDetail?: string,
+    errorHeading?: string,
+    toolName?: string,
+    toolInput?: Record<string, unknown>,
+  ) =>
+    set((s) => {
+      if (!s.liveTurn) return {}
+      const segs = s.liveTurn.segments
+      // Find and replace the last badge-loading segment.
+      const loadingIdx = segs.map((seg, i) => ({ seg, i }))
+        .reverse()
+        .find(({ seg }) => seg.type === 'badge-loading')?.i ?? -1
+      let finalSeg: TurnSegment
+      if (status === 'cancelled') {
+        finalSeg = { type: 'badge-cancelled', label, icon }
+      } else if (status === 'error') {
+        finalSeg = {
+          type: 'badge-error',
+          label, icon,
+          ...(errorDetail  !== undefined && { error_detail: errorDetail }),
+          ...(errorHeading !== undefined && { error_heading: errorHeading }),
+          ...(toolName     !== undefined && { tool_name: toolName }),
+          ...(toolInput    !== undefined && { tool_input: toolInput }),
+        }
+      } else {
+        finalSeg = { type: 'badge', label, status, icon }
+      }
+      const newSegs: TurnSegment[] = loadingIdx >= 0
+        ? segs.map((seg, i) => (i === loadingIdx ? finalSeg : seg))
+        : [...segs, finalSeg]
+      return { liveTurn: { ...s.liveTurn, segments: newSegs } }
     }),
 
   commitTurn: (turn: TurnRecord) =>
@@ -145,12 +237,36 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
     })),
 
   commitLiveTurn: () =>
-    set((s) => ({
-      turns: s.liveTurn
-        ? [...s.turns, { ...s.liveTurn, status: 'complete' as const }]
-        : s.turns,
-      liveTurn: null,
-    })),
+    set((s) => {
+      if (!s.liveTurn) return { liveTurn: null }
+      const liveText = s.liveTurn.segments
+        .filter((seg): seg is { type: 'text'; text: string } => seg.type === 'text')
+        .map((seg) => seg.text)
+        .join('')
+      // Defensive dedup (matches C's Bug 1 fix): if the most recent assistant
+      // turn already has the same non-trivial plain text, discard this liveTurn
+      // rather than committing a duplicate. This handles the reconnect-replay
+      // scenario where loadHistory already committed the turn to turns[] while
+      // liveTurn was still streaming.
+      const lastTurn = s.turns[s.turns.length - 1]
+      const lastText = lastTurn?.role === 'assistant'
+        ? lastTurn.segments
+            .filter((seg): seg is { type: 'text'; text: string } => seg.type === 'text')
+            .map((seg) => seg.text)
+            .join('')
+        : ''
+      if (
+        liveText.trim().length > 2 &&
+        lastTurn?.role === 'assistant' &&
+        lastText.trim() === liveText.trim()
+      ) {
+        return { liveTurn: null }
+      }
+      return {
+        turns: [...s.turns, { ...s.liveTurn, status: 'complete' as const }],
+        liveTurn: null,
+      }
+    }),
 
   setLiveTurnId: (id: string) =>
     set((s) => {

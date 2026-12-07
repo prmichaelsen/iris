@@ -267,7 +267,31 @@ export function useWebSocket({
 
         case 'tool_start': {
           const activity = (msg.label as string | undefined) ?? 'Activity'
+          const icon = (msg.icon as string | undefined) ?? 'layers'
+          // Mirror C's tool_start handler: push a badge-loading segment into
+          // liveTurn so the streaming bubble shows the spinner badge between
+          // pre-tool and post-tool text. Machine state also transitions to
+          // ActivityPreparing.
+          s.addBadgeLoading(activity, icon)
           s.send({ type: 'tool_start', activity })
+          break
+        }
+
+        case 'tool_badge': {
+          // Server signals tool execution completed (success / error / cancelled).
+          // Replace the loading badge in liveTurn with the final badge,
+          // mirroring C's tool_badge handler on partialSegmentsRef.
+          const badgeLabel   = (msg.label        as string | undefined) ?? ''
+          const badgeStatus  = (msg.status       as 'success' | 'error' | 'cancelled' | undefined) ?? 'success'
+          const badgeIcon    = (msg.icon         as string | undefined) ?? 'check-circle'
+          const errorDetail  = msg.error_detail  as string | undefined
+          const errorHeading = msg.error_heading as string | undefined
+          const toolName     = msg.tool_name     as string | undefined
+          const toolInput    = msg.tool_input    as Record<string, unknown> | undefined
+          s.resolveBadge(badgeLabel, badgeStatus, badgeIcon, errorDetail, errorHeading, toolName, toolInput)
+          // Activity resolved — return machine to Thinking so post-tool text
+          // streaming is handled correctly.
+          s.send({ type: 'activity_complete' })
           break
         }
 
