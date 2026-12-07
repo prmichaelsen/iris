@@ -88,7 +88,7 @@ async function waitForAnyWidget(page: import('@playwright/test').Page, timeoutMs
 // If Iris calls the tool but it fails → tool_badge WS event proves intent.
 
 test.describe('voice — flashcard round started by voice', () => {
-  test.setTimeout(240_000)
+  test.setTimeout(360_000)
 
   test('voice turn "Lass uns eine Karteikartenrunde machen" triggers flashcard widget', async () => {
     const clips = loadClips()
@@ -100,6 +100,18 @@ test.describe('voice — flashcard round started by voice', () => {
 
     const runDir = makeRunDir('flashcard-voice')
     const browser = await launchWithClip(fcClip)
+
+    // Track data for summary (written before assertions so summary.json is always produced)
+    let audioPath = ''
+    let segmentsPath = ''
+    let segments: Array<{ index: number; speaker: string; text: string; enqueueMs: number }> = []
+    let sttText = ''
+    let fcVisible = false
+    let finalStatus = 'unknown'
+    let flashcardBadgeInWS = false
+    let diagMsgs: { types: string[]; badges: string[] } = { types: [], badges: [] }
+    let irisResponseText = ''
+    let summaryWritten = false
 
     try {
       const context = await newIrisContext(browser, runDir)
@@ -118,78 +130,67 @@ test.describe('voice — flashcard round started by voice', () => {
       })
 
       // ---- Voice turn ----
+      // turnTimeoutMs is generous (200s) because the shared test session accumulates
+      // history from multiple runs, and larger history → slower Worker + Claude response.
       console.log('[voice-fc] starting voice turn')
       await voiceTurn(page, {
         holdMs: 3_500, // hold slightly longer than 2.28s clip (fc-start is 2.28s)
-        turnTimeoutMs: 120_000,
+        turnTimeoutMs: 200_000,
       })
       console.log('[voice-fc] done received')
 
       // Wait for flashcard widget OR quiz entry (Iris may call either tool)
-      const fcVisible = await waitForAnyWidget(page, 60_000)
+      fcVisible = await waitForAnyWidget(page, 60_000)
 
       await page.screenshot({
         path: path.join(SCREENSHOTS_DIR, 'voice-fc-02-response.png'),
         fullPage: false,
       })
 
-      // Check status indicator transitioned correctly
-      const finalStatus: string = await page.evaluate(() => {
+      // Check status indicator
+      finalStatus = await page.evaluate(() => {
         const btn = document.querySelector('button.mic')
         const cls = btn?.className ?? ''
-        // e.g. "mic mic-idle"
         const m = cls.match(/mic-(\w+)/)
         return m?.[1] ?? 'unknown'
       })
       console.log('[voice-fc] final status:', finalStatus)
-      expect(
-        ['idle', 'speaking'].includes(finalStatus),
-        `Status should be idle or speaking after turn, got ${finalStatus}`,
-      ).toBe(true)
 
       // Save audio tap
-      const { audioPath, segmentsPath } = await saveTapOutput(page, runDir, 'iris-audio')
+      const tapResult = await saveTapOutput(page, runDir, 'iris-audio')
+      audioPath = tapResult.audioPath
+      segmentsPath = tapResult.segmentsPath
       console.log('[voice-fc] audio tap saved to', audioPath)
 
-      const segments = JSON.parse(fs.readFileSync(segmentsPath, 'utf-8')) as Array<{
+      segments = JSON.parse(fs.readFileSync(segmentsPath, 'utf-8')) as Array<{
         index: number
         speaker: string
         text: string
         enqueueMs: number
       }>
-      assertSegmentsOrdered(segments, 'flashcard-voice')
 
-      // ---- Verify STT ----
+      // ---- Collect STT result ----
       // The YOU bubble should contain the transcribed German text.
-      const sttText: string = await page.evaluate(() => {
+      sttText = await page.evaluate(() => {
         const userBubbles = Array.from(document.querySelectorAll('.turn-user .text'))
         return userBubbles.map((el) => el.textContent ?? '').join(' ')
       })
       console.log('[voice-fc] STT transcription in UI:', sttText.slice(0, 100))
-      expect(
-        sttText.toLowerCase().includes('karteikarte') || sttText.toLowerCase().includes('kartei'),
-        `STT must have transcribed "Karteikartenrunde" or similar — got: "${sttText.slice(0, 100)}"`,
-      ).toBe(true)
 
-      // ---- Core assertion ----
-      // Check if Iris sent any tool_badge WS event with label 'Flashcard'.
-      // This covers both: (a) tool succeeded and widget appeared, and
-      // (b) tool was called but failed (error badge) — both prove voice pipeline + intent.
-      const flashcardBadgeInWS: boolean = await page.evaluate(() => {
+      // ---- Collect diagnostics ----
+      flashcardBadgeInWS = await page.evaluate(() => {
         const msgs = (window as any).__irisMessages as Array<{ type?: string; label?: string }>
         return msgs.some(
           (m) => m.type === 'tool_badge' && (m.label ?? '').toLowerCase().includes('flashcard'),
         )
       })
-      // Diagnostic: show all WS message types + all tool badges received
-      const diagMsgs = await page.evaluate(() => {
+      diagMsgs = await page.evaluate(() => {
         const msgs = (window as any).__irisMessages as Array<{ type?: string; label?: string; status?: string; error_detail?: string }>
         const badges = msgs.filter(m => m.type === 'tool_badge').map(m => `${m.label}/${m.status}`)
-        const types = [...new Set(msgs.map(m => m.type))]
+        const types = [...new Set(msgs.map(m => m.type))] as string[]
         return { types, badges }
       })
-      // Also log Iris's response text so we can see what she said
-      const irisResponseText: string = await page.evaluate(() => {
+      irisResponseText = await page.evaluate(() => {
         const tap = (window as any).__irisTap
         const segs = tap?.segments ?? []
         return segs.map((s: { speaker: string; text: string }) => `[${s.speaker}] ${s.text}`).join('\n')
@@ -199,20 +200,46 @@ test.describe('voice — flashcard round started by voice', () => {
       console.log('[voice-fc] tool badges:', JSON.stringify(diagMsgs.badges))
       console.log('[voice-fc] fc widget visible:', fcVisible, '| flashcard badge in WS:', flashcardBadgeInWS)
 
+      const expectedTranscript = 'Lass uns eine Karteikartenrunde machen.'
+      const transcriptMatched =
+        sttText.toLowerCase().includes('karteikarte') || sttText.toLowerCase().includes('kartei')
+      const transcriptLooped =
+        (sttText.toLowerCase().match(/karteikarte/g) ?? []).length > 1
+      const pipelineWorked = fcVisible || flashcardBadgeInWS
+      const statusOk = ['idle', 'speaking'].includes(finalStatus)
+
+      // ---- Write summary BEFORE assertions ----
+      // This ensures summary.json is always produced, even when assertions fail.
       saveRunSummary(runDir, {
         test: 'flashcard-voice',
-        pass: fcVisible || flashcardBadgeInWS,
+        pass: pipelineWorked && transcriptMatched && !transcriptLooped && statusOk,
         flashcardFound: fcVisible,
         flashcardBadgeFound: flashcardBadgeInWS,
         sttText: sttText.slice(0, 200),
+        expectedTranscript,
+        transcriptMatched,
+        transcriptLooped,
         finalStatus,
+        statusOk,
         segmentCount: segments.length,
+        wsTypes: diagMsgs.types,
+        toolBadges: diagMsgs.badges,
         audioPath,
         segmentsPath,
         runDir,
       })
+      summaryWritten = true
 
-      const pipelineWorked = fcVisible || flashcardBadgeInWS
+      // ---- Assertions ----
+      expect(
+        statusOk,
+        `Status should be idle or speaking after turn, got ${finalStatus}`,
+      ).toBe(true)
+      assertSegmentsOrdered(segments, 'flashcard-voice')
+      expect(
+        transcriptMatched,
+        `STT must have transcribed "Karteikartenrunde" or similar — got: "${sttText.slice(0, 100)}"`,
+      ).toBe(true)
       expect(
         pipelineWorked,
         'Either flashcard widget or Flashcard tool_badge WS event must be present after voice turn',
@@ -220,6 +247,33 @@ test.describe('voice — flashcard round started by voice', () => {
 
       console.log('[voice-fc] PASS — voice pipeline worked; evidence at', runDir)
       await page.close()
+    } catch (err) {
+      // Write a minimal failure summary if the normal path didn't write one yet
+      if (!summaryWritten) {
+        const transcriptMatched =
+          sttText.toLowerCase().includes('karteikarte') || sttText.toLowerCase().includes('kartei')
+        try {
+          saveRunSummary(runDir, {
+            test: 'flashcard-voice',
+            pass: false,
+            error: String(err),
+            flashcardFound: fcVisible,
+            flashcardBadgeFound: flashcardBadgeInWS,
+            sttText: sttText.slice(0, 200),
+            transcriptMatched,
+            finalStatus,
+            segmentCount: segments.length,
+            wsTypes: diagMsgs.types,
+            toolBadges: diagMsgs.badges,
+            audioPath: audioPath || '(not saved)',
+            segmentsPath: segmentsPath || '(not saved)',
+            runDir,
+          })
+        } catch {
+          // If even summary write fails, let the original error propagate
+        }
+      }
+      throw err
     } finally {
       await browser.close()
     }
@@ -252,6 +306,18 @@ test.describe('voice — reload and app-switch mid flashcard set', () => {
     const runDir = makeRunDir('reload-mid-set')
     const browser = await launchWithClip(clip)
 
+    // Track data for summary (written before assertions so summary.json is always produced)
+    let preparingVisible = false
+    let widgetAppeared = false
+    let fcAfterReload = false
+    let fcAfterSwitch = false
+    let wsReady = false
+    let audioPath = ''
+    let segmentsPath = ''
+    let diagBadges: string[] = []
+    let diagTypes: string[] = []
+    let summaryWritten = false
+
     try {
       const context = await newIrisContext(browser, runDir)
       const page = await context.newPage()
@@ -268,7 +334,6 @@ test.describe('voice — reload and app-switch mid flashcard set', () => {
       await sendText(page, 'Lass uns eine Karteikartenrunde machen.')
 
       // Check "preparing activity…" status while tool runs
-      let preparingVisible = false
       const preparingDeadline = Date.now() + 30_000
       while (Date.now() < preparingDeadline) {
         preparingVisible = await page.evaluate(() => {
@@ -287,29 +352,32 @@ test.describe('voice — reload and app-switch mid flashcard set', () => {
       }
 
       // Wait for flashcard widget OR generated-quiz entry — Iris may call either tool
-      const widgetAppeared = await waitForAnyWidget(page, 90_000)
+      widgetAppeared = await waitForAnyWidget(page, 90_000)
+      // Always collect diagnostics (needed for summary whether pass or fail)
+      const diagReload = await page.evaluate(() => {
+        const msgs = (window as any).__irisMessages as Array<{ type?: string; label?: string; status?: string; error_detail?: string; balance?: number }>
+        const types = [...new Set(msgs.map(m => m.type))] as string[]
+        const badges = msgs.filter(m => m.type === 'tool_badge').map(m => `${m.label}/${m.status}`)
+        const hasWidget = msgs.some(m => m.type === 'widget')
+        const hasDone = msgs.some(m => m.type === 'done')
+        const billingMsg = msgs.find(m => m.type === 'billing_blocked')
+        const bodyText = document.body.innerText.slice(0, 500)
+        return { types, badges, hasWidget, hasDone, bodyText, billingBalance: billingMsg?.balance }
+      })
+      diagBadges = diagReload.badges
+      diagTypes = diagReload.types
       if (!widgetAppeared) {
-        // Log WS messages to help diagnose
-        const diagReload = await page.evaluate(() => {
-          const msgs = (window as any).__irisMessages as Array<{ type?: string; label?: string; status?: string; error_detail?: string }>
-          const types = msgs.map(m => m.type)
-          const badges = msgs.filter(m => m.type === 'tool_badge').map(m => `${m.label}/${m.status}`)
-          const hasWidget = msgs.some(m => m.type === 'widget')
-          const hasDone = msgs.some(m => m.type === 'done')
-          const bodyText = document.body.innerText.slice(0, 500)
-          return { types, badges, hasWidget, hasDone, bodyText }
-        })
         console.error('[reload-mid-set] no widget appeared')
         console.error('[reload-mid-set] all WS msg types:', diagReload.types.join(', '))
         console.error('[reload-mid-set] tool badges:', JSON.stringify(diagReload.badges))
         console.error('[reload-mid-set] widget msg received:', diagReload.hasWidget, '| done received:', diagReload.hasDone)
+        if (diagReload.billingBalance !== undefined) console.error('[reload-mid-set] billing_blocked balance reported:', diagReload.billingBalance)
         console.error('[reload-mid-set] body text snapshot:', diagReload.bodyText)
         await page.screenshot({
           path: path.join(SCREENSHOTS_DIR, 'reload-mid-01b-no-widget.png'),
           fullPage: true,
         })
       }
-      expect(widgetAppeared, 'Flashcard or quiz widget must appear within 90s').toBe(true)
 
       await page.screenshot({
         path: path.join(SCREENSHOTS_DIR, 'reload-mid-02-widget-appeared.png'),
@@ -345,7 +413,6 @@ test.describe('voice — reload and app-switch mid flashcard set', () => {
       await page.reload({ waitUntil: 'domcontentloaded', timeout: 30_000 })
       // Re-add cookie (reload may clear the init script)
       const deadline = Date.now() + 20_000
-      let wsReady = false
       while (Date.now() < deadline) {
         const r: number = await page.evaluate(
           () => ((window as any).__irisWS as WebSocket | null)?.readyState ?? -1,
@@ -360,10 +427,9 @@ test.describe('voice — reload and app-switch mid flashcard set', () => {
         fullPage: false,
       })
 
-      const fcAfterReload: boolean = await page.evaluate(
+      fcAfterReload = await page.evaluate(
         () => !!document.querySelector('.fc-widget') || !!document.querySelector('.quiz-entry'),
       )
-      expect(fcAfterReload, 'Flashcard or quiz widget must survive reload').toBe(true)
 
       // ---- App-switch (visibility hidden → visible) ----
       await page.evaluate(() => {
@@ -398,27 +464,63 @@ test.describe('voice — reload and app-switch mid flashcard set', () => {
         fullPage: false,
       })
 
-      const fcAfterSwitch: boolean = await page.evaluate(
+      fcAfterSwitch = await page.evaluate(
         () => !!document.querySelector('.fc-widget') || !!document.querySelector('.quiz-entry'),
       )
-      expect(fcAfterSwitch, 'Flashcard or quiz widget must survive app-switch').toBe(true)
 
       // Save audio tap
-      const { audioPath, segmentsPath } = await saveTapOutput(page, runDir, 'iris-audio')
+      const tapResult = await saveTapOutput(page, runDir, 'iris-audio')
+      audioPath = tapResult.audioPath
+      segmentsPath = tapResult.segmentsPath
+
+      // ---- Write summary BEFORE assertions ----
       saveRunSummary(runDir, {
         test: 'reload-mid-set',
-        pass: fcAfterReload && fcAfterSwitch,
+        pass: widgetAppeared && fcAfterReload && fcAfterSwitch,
         preparingStatusObserved: preparingVisible,
         wsReadyAfterReload: wsReady,
+        widgetAppeared,
         fcAfterReload,
         fcAfterSwitch,
+        wsTypes: diagTypes,
+        toolBadges: diagBadges,
         audioPath,
         segmentsPath,
         runDir,
       })
+      summaryWritten = true
+
+      // ---- Assertions ----
+      expect(widgetAppeared, 'Flashcard or quiz widget must appear within 90s').toBe(true)
+      expect(fcAfterReload, 'Flashcard or quiz widget must survive reload').toBe(true)
+      expect(fcAfterSwitch, 'Flashcard or quiz widget must survive app-switch').toBe(true)
 
       console.log('[reload-mid-set] PASS — widget survived reload and app-switch; evidence at', runDir)
       await page.close()
+    } catch (err) {
+      // Write a minimal failure summary if the normal path didn't write one yet
+      if (!summaryWritten) {
+        try {
+          saveRunSummary(runDir, {
+            test: 'reload-mid-set',
+            pass: false,
+            error: String(err),
+            preparingStatusObserved: preparingVisible,
+            wsReadyAfterReload: wsReady,
+            widgetAppeared,
+            fcAfterReload,
+            fcAfterSwitch,
+            wsTypes: diagTypes,
+            toolBadges: diagBadges,
+            audioPath: audioPath || '(not saved)',
+            segmentsPath: segmentsPath || '(not saved)',
+            runDir,
+          })
+        } catch {
+          // If even summary write fails, let the original error propagate
+        }
+      }
+      throw err
     } finally {
       await browser.close()
     }
@@ -545,14 +647,22 @@ test.describe('voice — Karl quest started by voice', () => {
       }>
       assertSegmentsOrdered(segments, 'karl-quest-voice')
 
+      const expectedKarlTranscript = 'Lass uns Karl besuchen.'
+      const karlTranscriptMatched = sttText.toLowerCase().includes('karl')
+      // Looping produces "Lass uns Karl besuchen. Lass uns Karl besu-"
+      const karlTranscriptLooped =
+        (sttText.toLowerCase().match(/karl/g) ?? []).length > 1
       saveRunSummary(runDir, {
         test: 'karl-quest-voice',
-        pass: karlVisible,
-        sttWorked: sttText.toLowerCase().includes('karl'),
+        pass: karlVisible && karlTranscriptMatched && !karlTranscriptLooped,
+        sttWorked: karlTranscriptMatched,
         irisResponsed: irisText.length > 0,
         karlBubbleFound: karlVisible,
         audioBytes: audioSize,
         segmentCount: segments.length,
+        expectedTranscript: expectedKarlTranscript,
+        transcriptMatched: karlTranscriptMatched,
+        transcriptLooped: karlTranscriptLooped,
         audioPath,
         segmentsPath,
         runDir,

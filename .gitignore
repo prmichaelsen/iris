@@ -62,6 +62,7 @@ migrations/0045_kaikki_seed.sql
 
 # DB backup snapshots
 backup-*.sql
+migrations/backups/
 
 # Agent worktrees and memory
 .claude/

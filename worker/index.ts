@@ -336,6 +336,10 @@ export default {
       return handleAdminSecretExpiry(request, env)
     }
 
+    if (url.pathname === '/api/admin/grant-credits' && request.method === 'POST') {
+      return handleAdminGrantCredits(request, env)
+    }
+
     if (url.pathname === '/healthz') {
       return Response.json({ ok: true })
     }
@@ -713,6 +717,35 @@ async function handleAdminSecretExpiry(request: Request, env: Env): Promise<Resp
   })
 
   return Response.json({ secrets, checked_at: now })
+}
+
+// ---- Admin: grant credits ----
+// POST /api/admin/grant-credits
+// Body: { user_id: string, credits: number, source?: string }
+// Protected by ADMIN_API_TOKEN. Used for test/dev account top-ups.
+
+async function handleAdminGrantCredits(request: Request, env: Env): Promise<Response> {
+  const token = env.ADMIN_API_TOKEN
+  if (!token) return jsonError('Not configured', 503)
+  const authHeader = request.headers.get('Authorization') ?? ''
+  if (!authHeader.startsWith('Bearer ') || authHeader.slice(7) !== token) {
+    return jsonError('Unauthorized', 401)
+  }
+  let body: { user_id?: unknown; credits?: unknown; source?: unknown }
+  try { body = await request.json() } catch { return jsonError('Invalid JSON', 400) }
+  const userId = typeof body.user_id === 'string' ? body.user_id : null
+  const credits = typeof body.credits === 'number' ? Math.floor(body.credits) : null
+  const source = typeof body.source === 'string' ? body.source : 'admin-grant'
+  if (!userId || !credits || credits <= 0) return jsonError('user_id and positive credits required', 400)
+  const id = `admin_grant_${nowSec()}_${Math.random().toString(36).slice(2, 8)}`
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO credit_ledger (id, user_id, type, credits, source, created_at) VALUES (?, ?, 'grant', ?, ?, ?)`
+  ).bind(id, userId, credits, source, nowSec()).run()
+  const balRow = await env.DB
+    .prepare('SELECT SUM(credits) AS total FROM credit_ledger WHERE user_id = ?')
+    .bind(userId).first<{ total: number | null }>()
+  const newBalance = balRow?.total ?? 0
+  return Response.json({ ok: true, granted: credits, new_balance: newBalance })
 }
 
 // ---- TTS replay endpoint ----
@@ -1945,7 +1978,10 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
   const send = (payload: Record<string, unknown>) => {
     try {
       server.send(JSON.stringify(payload))
-    } catch {
+    } catch (err) {
+      if (payload.type === 'widget') {
+        console.error('[iris] send: failed to deliver widget —', String(err))
+      }
       /* socket closed */
     }
   }
@@ -2068,7 +2104,7 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
     const t_turn_start = Date.now()
     // Billing preflight — block the turn if the user has insufficient credits
     const preflight = await preflightCheck(env.DB, userId)
-    console.log(`[iris-timing] preflight=${Date.now() - t_turn_start}ms`)
+    console.log(`[iris-timing] preflight=${Date.now() - t_turn_start}ms balance=${preflight.balance} ok=${preflight.ok} userId=${userId}`)
     if (!preflight.ok) {
       send({ type: 'billing_blocked', balance: preflight.balance })
       send({ type: 'done' })
@@ -2436,7 +2472,13 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
         }
         // If a cancel was received during tool execution, suppress the widget
         // so nothing arrives on the client after the cancelled badge.
-        if (activityCancelPending && payload.type === 'widget') return
+        if (activityCancelPending && payload.type === 'widget') {
+          console.log('[iris] interceptSend: suppressing widget — activityCancelPending=true')
+          return
+        }
+        if (payload.type === 'widget') {
+          console.log('[iris] interceptSend: forwarding widget widget_id=' + (payload.widget as Record<string, unknown>)?.widget_id)
+        }
         send(payload)
       }
 
@@ -2876,12 +2918,27 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
           activeQuest = null
           activeVoiceId = DEFAULT_VOICE_ID
           clearConversationState(conversationId)
-          // Best-effort DB cleanup — log errors but never let them block the ack.
-          env.DB
-            .prepare('DELETE FROM messages WHERE conversation_id = ?')
-            .bind(conversationId)
-            .run()
-            .catch((err: unknown) => console.error('[iris] reset: DB delete failed:', err))
+          // Await DB cleanup before sending reset_ack so the next connection
+          // that loads history from D1 sees a clean slate (not the stale messages
+          // from the session that just ended). The in-memory state was already
+          // cleared above; the await here only ensures D1 is consistent before
+          // the client proceeds. Session-character state is best-effort (fire-and-forget).
+          //
+          // Order matters: widget_answers → widget_sessions → messages (FK deps).
+          await env.DB.batch([
+            env.DB.prepare(
+              `DELETE FROM widget_answers
+               WHERE widget_session_id IN (
+                 SELECT id FROM widget_sessions WHERE conversation_id = ?
+               )`
+            ).bind(conversationId),
+            env.DB.prepare(
+              'DELETE FROM widget_sessions WHERE conversation_id = ?'
+            ).bind(conversationId),
+            env.DB.prepare(
+              'DELETE FROM messages WHERE conversation_id = ?'
+            ).bind(conversationId),
+          ]).catch((err: unknown) => console.error('[iris] reset: DB delete failed:', err))
           updateSessionCharacterState(env.DB, userId, {
             active_character: 'iris',
             active_quest: null,

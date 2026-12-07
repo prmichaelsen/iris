@@ -45,6 +45,10 @@ export function loadClips(): Map<string, string> {
  * --use-fake-ui-for-media-stream: suppress the browser permission dialog
  * --use-fake-device-for-media-stream: use software audio device
  * --use-file-for-fake-audio-capture: inject WAV as mic input
+ *
+ * The %noloop suffix tells Chromium to play the WAV exactly once, then
+ * silence. Without it, Chromium loops the file, causing the STT transcript
+ * to contain repeated or truncated text.
  */
 export async function launchWithClip(clipPath: string): Promise<Browser> {
   return chromium.launch({
@@ -52,7 +56,8 @@ export async function launchWithClip(clipPath: string): Promise<Browser> {
     args: [
       '--use-fake-ui-for-media-stream',
       '--use-fake-device-for-media-stream',
-      `--use-file-for-fake-audio-capture=${clipPath}`,
+      // %noloop: play the clip once only, then silence (Chromium default loops)
+      `--use-file-for-fake-audio-capture=${clipPath}%noloop`,
       // Autoplay policy: allow audio to play without user gesture in headless
       '--autoplay-policy=no-user-gesture-required',
     ],
