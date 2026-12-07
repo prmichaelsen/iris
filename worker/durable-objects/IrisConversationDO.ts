@@ -48,6 +48,7 @@ import {
 import { buildSystemPromptAsync } from '../system-prompt'
 import { openStreamingTTS, type StreamingTTSHandle } from '../streaming-tts'
 import { transcribe, streamTTSBatch } from '../transcribe'
+import { openRealtimeSTT, type RealtimeSTTHandle } from '../realtime-stt'
 import {
   preflightCheck, debitTurn, grantWelcomeCredits,
 } from '../billing'
@@ -93,6 +94,9 @@ export class IrisConversationDO extends CoreChatDO {
   private history: Anthropic.MessageParam[] = []
   private scriptMode: 'native' | 'romanized' | 'both' | null = null
   private initialized = false
+
+  // ---- Live mode (server-VAD real-time STT) ----
+  private liveSTT: RealtimeSTTHandle | null = null
 
   // ---- Per-turn in-flight state ----
   private activityCancelPending = false
@@ -154,6 +158,14 @@ export class IrisConversationDO extends CoreChatDO {
     // Store userId; first connect initializes; reconnects reload state.
     this.userId = userId
 
+    // Drop live mode on reconnect (client must re-enter it after the new WS is open).
+    const wasLive = !!this.liveSTT
+    if (this.liveSTT) {
+      const stt = this.liveSTT
+      this.liveSTT = null
+      try { stt.close() } catch { /* ignore */ }
+    }
+
     if (!this.initialized) {
       await this.loadStateFromD1()
       this.initialized = true
@@ -190,15 +202,25 @@ export class IrisConversationDO extends CoreChatDO {
             const charId = m.character || 'iris'
             const charDef = charId !== 'iris' ? getCharacter(charId) : null
             const speakerName = charDef ? charDef.name : (charId === 'iris' ? 'Iris' : charId)
+            // Deduplicate repeated text in content_blocks before sending to client.
+            // This prevents historical contaminated rows from showing doubled text.
+            const dedupedBlocks = m.content_blocks
+              ? m.content_blocks.map((b) => {
+                  if (b.type === 'text') {
+                    return { ...b, text: deduplicateRepeatedText(b.text) }
+                  }
+                  return b
+                })
+              : null
             return {
               role: m.role,
-              text: m.content_blocks
-                ? m.content_blocks
+              text: dedupedBlocks
+                ? dedupedBlocks
                     .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
                     .map((b) => b.text)
                     .join('')
                 : m.content,
-              content_blocks: m.content_blocks,
+              content_blocks: dedupedBlocks,
               speakerName: m.role === 'assistant' ? speakerName : undefined,
               messageId: m.id,
               characterId: m.role === 'assistant' ? charId : undefined,
@@ -209,6 +231,11 @@ export class IrisConversationDO extends CoreChatDO {
       } catch (err) {
         console.error('[iris DO] loadHistoryForClient failed:', err)
       }
+    }
+
+    // If live mode was dropped on this reconnect, tell the client.
+    if (wasLive) {
+      this.broadcastRaw({ type: 'live_closed' })
     }
 
     // Script mode preference.
@@ -297,11 +324,19 @@ export class IrisConversationDO extends CoreChatDO {
       return
     }
 
-    // Binary frame: audio blob (PTT).
+    // Binary frame: PCM chunk from either PTT blob or live mic stream.
     try {
       const buf = data instanceof Blob
         ? await (data as Blob).arrayBuffer()
         : (data as ArrayBuffer)
+
+      // Live mode: forward PCM to the ElevenLabs realtime STT session.
+      if (this.liveSTT && !this.liveSTT.closed) {
+        this.liveSTT.sendPCM(buf)
+        return
+      }
+
+      // PTT mode: transcribe the full audio blob and run a turn.
       const audio = new Uint8Array(buf)
       const transcript = await transcribe(audio, this.nextLanguage, this.env)
       if (!transcript.trim()) {
@@ -326,7 +361,11 @@ export class IrisConversationDO extends CoreChatDO {
     try { msg = JSON.parse(raw) as Record<string, unknown> }
     catch { return }
 
-    if (msg.type === 'activity_cancel') {
+    if (msg.type === 'live_start') {
+      await this.handleLiveStart()
+    } else if (msg.type === 'live_stop') {
+      this.handleLiveStop()
+    } else if (msg.type === 'activity_cancel') {
       this.activityCancelPending = true
       this.broadcastRaw({ type: 'activity_cancel_ack' })
     } else if (msg.type === 'text_input' && typeof msg.text === 'string' && msg.text.trim()) {
@@ -345,6 +384,56 @@ export class IrisConversationDO extends CoreChatDO {
       await this.handleWidgetFinish(msg)
     }
     // widget_cancel is a no-op (non-blocking widgets; handled client-side).
+  }
+
+  private async handleLiveStart(): Promise<void> {
+    // If already live, ignore (idempotent).
+    if (this.liveSTT && !this.liveSTT.closed) {
+      this.broadcastRaw({ type: 'live_started' })
+      return
+    }
+
+    try {
+      const stt = await openRealtimeSTT({
+        env: this.env,
+        language: this.nextLanguage,
+        onPartial: (text) => {
+          this.broadcastRaw({ type: 'live_caption', text })
+        },
+        onCommitted: (text) => {
+          // Committed utterance → run a turn (same path as PTT).
+          this.runTurn(text, 'scribe_v2_realtime').catch((err: unknown) => {
+            console.error('[iris DO] live onCommitted runTurn error:', err)
+          })
+        },
+        onError: (msg) => {
+          console.error('[iris DO] realtime STT error:', msg)
+        },
+        onClose: () => {
+          if (this.liveSTT === stt) {
+            this.liveSTT = null
+          }
+          this.broadcastRaw({ type: 'live_closed' })
+        },
+      })
+      this.liveSTT = stt
+      this.broadcastRaw({ type: 'live_started' })
+    } catch (err) {
+      console.error('[iris DO] openRealtimeSTT failed:', err)
+      this.broadcastRaw({ type: 'error', message: 'Could not start live mode' })
+      this.broadcastRaw({ type: 'live_closed' })
+    }
+  }
+
+  private handleLiveStop(): void {
+    const stt = this.liveSTT
+    if (!stt) {
+      this.broadcastRaw({ type: 'live_closed' })
+      return
+    }
+    this.liveSTT = null
+    try { stt.close() } catch { /* ignore */ }
+    this.broadcastRaw({ type: 'live_closed' })
   }
 
   private async handleWidgetAnswer(msg: Record<string, unknown>): Promise<void> {
@@ -724,7 +813,13 @@ export class IrisConversationDO extends CoreChatDO {
     }
 
     const flushTextBlock = () => {
-      if (contentBlockText.trim()) { contentBlocks.push({ type: 'text', text: contentBlockText }); contentBlockText = '' }
+      if (contentBlockText.trim()) {
+        // Deduplicate before storing to D1 — prevents "X\n\nX" cascade
+        // where a repeated LLM output is stored and fed back, amplifying.
+        const deduped = deduplicateRepeatedText(contentBlockText)
+        contentBlocks.push({ type: 'text', text: deduped })
+        contentBlockText = ''
+      }
     }
 
     // Helper: is this tool an activity that gets a spinner / cancel badge?

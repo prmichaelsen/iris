@@ -1968,12 +1968,21 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
             const charId = m.character || 'iris'
             const charDef = charId !== 'iris' ? getCharacter(charId) : null
             const speakerName = charDef ? charDef.name : (charId === 'iris' ? 'Iris' : charId)
+            // Deduplicate repeated text before sending to client.
+            const dedupedBlocks = m.content_blocks
+              ? m.content_blocks.map((b) => {
+                  if (b.type === 'text' && typeof (b as any).text === 'string') {
+                    return { ...b, text: deduplicateRepeatedText((b as any).text as string) }
+                  }
+                  return b
+                })
+              : null
             return {
               role: m.role,
-              text: m.content_blocks
-                ? m.content_blocks.filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text').map((b) => b.text).join('')
+              text: dedupedBlocks
+                ? dedupedBlocks.filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text').map((b) => b.text).join('')
                 : (isJson(m.content) || m.content === '(tool interaction)' ? '' : m.content),
-              content_blocks: m.content_blocks,
+              content_blocks: dedupedBlocks,
               speakerName: m.role === 'assistant' ? speakerName : undefined,
               messageId: m.id,
               characterId: m.role === 'assistant' ? charId : undefined,
@@ -2266,9 +2275,10 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
     }
 
     // Flush accumulated text into a TextContentBlock.
+    // Deduplicates repeated paragraphs before storing to prevent cascade.
     const flushTextBlock = () => {
       if (contentBlockText.trim()) {
-        contentBlocks.push({ type: 'text', text: contentBlockText })
+        contentBlocks.push({ type: 'text', text: deduplicateRepeatedText(contentBlockText) })
         contentBlockText = ''
       }
     }
@@ -3411,12 +3421,20 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
               const charId2 = m.character || 'iris'
               const charDef2 = charId2 !== 'iris' ? getCharacter(charId2) : null
               const speakerName2 = charDef2 ? charDef2.name : (charId2 === 'iris' ? 'Iris' : charId2)
+              const dedupedBlocks2 = m.content_blocks
+                ? m.content_blocks.map((b) => {
+                    if (b.type === 'text' && typeof (b as any).text === 'string') {
+                      return { ...b, text: deduplicateRepeatedText((b as any).text as string) }
+                    }
+                    return b
+                  })
+                : null
               return {
                 role: m.role,
-                text: m.content_blocks
-                  ? m.content_blocks.filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text').map((b) => b.text).join('')
+                text: dedupedBlocks2
+                  ? dedupedBlocks2.filter((b): b is import('../shared/types/widgets').TextContentBlock => b.type === 'text').map((b) => b.text).join('')
                   : (isJson(m.content) || m.content === '(tool interaction)' ? '' : m.content),
-                content_blocks: m.content_blocks,
+                content_blocks: dedupedBlocks2,
                 speakerName: m.role === 'assistant' ? speakerName2 : undefined,
                 messageId: m.id,
                 characterId: m.role === 'assistant' ? charId2 : undefined,

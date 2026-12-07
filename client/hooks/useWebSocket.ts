@@ -12,6 +12,65 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useConversationStore } from '../store/conversation'
 import type { AudioQueueHandle } from './useAudioQueue'
+import type {
+  ContentBlock, WidgetContentBlock, ToolBadgeContentBlock,
+} from '../../shared/types/widgets'
+import type { TurnSegment, WidgetRecord } from '../../shared/iris-types'
+
+/**
+ * Convert content_blocks from the history message to TurnSegment[].
+ * Mirrors segmentsFromContentBlocks() in IrisAppV1.tsx.
+ */
+function segmentsFromContentBlocks(blocks: ContentBlock[]): TurnSegment[] {
+  const hasBadge = blocks.some((b) => b.type === 'tool_badge')
+  if (!hasBadge) {
+    // No badges — flatten text blocks into a single text segment.
+    const text = blocks
+      .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
+      .map((b) => b.text)
+      .join('')
+    return [{ type: 'text', text }]
+  }
+  const segs: TurnSegment[] = []
+  for (const b of blocks) {
+    if (b.type === 'text') {
+      segs.push({ type: 'text', text: b.text })
+    } else if (b.type === 'tool_badge') {
+      const tb = b as ToolBadgeContentBlock
+      if (tb.status === 'cancelled') {
+        segs.push({ type: 'badge-cancelled', label: tb.label, icon: tb.icon })
+      } else if (tb.status === 'error') {
+        segs.push({
+          type: 'badge-error',
+          label: tb.label,
+          icon: tb.icon,
+          error_detail: tb.error_detail,
+          tool_name: tb.tool_name,
+          tool_input: tb.tool_input,
+        })
+      } else {
+        segs.push({ type: 'badge', label: tb.label, status: tb.status, icon: tb.icon })
+      }
+    }
+    // widget blocks rendered separately via turn.widgets
+  }
+  return segs.length > 0 ? segs : [{ type: 'text', text: '' }]
+}
+
+/**
+ * Extract WidgetRecord[] from content_blocks.
+ * Mirrors the widgetBlocks mapping in IrisAppV1.tsx history handler.
+ */
+function widgetsFromContentBlocks(blocks: ContentBlock[]): WidgetRecord[] {
+  return blocks
+    .filter((b): b is WidgetContentBlock => b.type === 'widget')
+    .map((wb) => ({
+      session_id: wb.widget_id,
+      widget: wb.payload,
+      status: (wb.status === 'completed' ? 'complete' : wb.status === 'active' ? 'in_progress' : 'abandoned') as 'in_progress' | 'complete' | 'abandoned',
+      result: wb.result ?? (wb.response ? wb.response as unknown : undefined),
+    }))
+}
 
 interface ServerMsg {
   type: string
@@ -23,9 +82,21 @@ interface UseWebSocketOpts {
   queue: AudioQueueHandle
   /** Current active speaker name (from character_state / character_switch). */
   activeSpeakerRef: React.MutableRefObject<string>
+  /** Called when live mode is confirmed started by the server. */
+  onLiveStarted?: () => void
+  /** Called when live mode ends (server closed the STT session). */
+  onLiveClosed?: () => void
+  /** Called with an interim live caption from the server. */
+  onLiveCaption?: (text: string) => void
 }
 
-export function useWebSocket({ url, queue, activeSpeakerRef }: UseWebSocketOpts) {
+export function useWebSocket({ url, queue, activeSpeakerRef, onLiveStarted, onLiveClosed, onLiveCaption }: UseWebSocketOpts) {
+  const onLiveStartedRef = useRef(onLiveStarted)
+  const onLiveClosedRef = useRef(onLiveClosed)
+  const onLiveCaptionRef = useRef(onLiveCaption)
+  onLiveStartedRef.current = onLiveStarted
+  onLiveClosedRef.current = onLiveClosed
+  onLiveCaptionRef.current = onLiveCaption
   const wsRef = useRef<WebSocket | null>(null)
   const store = useConversationStore()
   const storeRef = useRef(store)
@@ -123,24 +194,36 @@ export function useWebSocket({ url, queue, activeSpeakerRef }: UseWebSocketOpts)
 
         case 'history': {
           // Server sent historical turns on connect. Map to TurnRecord[].
-          // Phase 2 uses a simplified shape.
+          // content_blocks carries text, tool_badge, and widget blocks —
+          // process them to get segments[] and widgets[].
           const turns = (msg.turns as Array<{
             role: string
             text?: string
+            content_blocks?: ContentBlock[] | null
             messageId?: string
             speakerName?: string
             characterId?: string
+            status?: string
           }> | undefined) ?? []
-          const mapped = turns.map((t) => ({
-            id: t.messageId ?? Math.random().toString(36).slice(2),
-            role: (t.role as 'user' | 'assistant'),
-            speakerName: t.speakerName ?? (t.role === 'assistant' ? 'Iris' : 'You'),
-            characterId: t.characterId ?? 'iris',
-            segments: [{ type: 'text' as const, text: t.text ?? '' }],
-            widgets: [],
-            status: 'complete' as const,
-            createdAt: new Date().toISOString(),
-          }))
+          const mapped = turns.map((t) => {
+            const blocks = t.content_blocks ?? null
+            const segments: TurnSegment[] = blocks
+              ? segmentsFromContentBlocks(blocks)
+              : [{ type: 'text', text: t.text ?? '' }]
+            const widgets: WidgetRecord[] = blocks
+              ? widgetsFromContentBlocks(blocks)
+              : []
+            return {
+              id: t.messageId ?? Math.random().toString(36).slice(2),
+              role: (t.role as 'user' | 'assistant'),
+              speakerName: t.speakerName ?? (t.role === 'assistant' ? 'Iris' : 'You'),
+              characterId: t.characterId ?? 'iris',
+              segments,
+              widgets,
+              status: 'complete' as const,
+              createdAt: new Date().toISOString(),
+            }
+          })
           s.loadHistory(mapped)
           break
         }
@@ -190,6 +273,20 @@ export function useWebSocket({ url, queue, activeSpeakerRef }: UseWebSocketOpts)
         case 'transcript':
           // User's transcript — could be used to show user turn.
           break
+
+        case 'live_started':
+          onLiveStartedRef.current?.()
+          break
+
+        case 'live_closed':
+          onLiveClosedRef.current?.()
+          break
+
+        case 'live_caption': {
+          const caption = (msg.text as string | undefined) ?? ''
+          onLiveCaptionRef.current?.(caption)
+          break
+        }
 
         default:
           // Unknown message types are silently ignored.

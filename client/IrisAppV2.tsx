@@ -26,18 +26,27 @@ import type { AuthUser } from './AuthGate'
 import { useConversationStore } from './store/conversation'
 import { useAudioQueue } from './hooks/useAudioQueue'
 import { useWebSocket } from './hooks/useWebSocket'
-import { Recorder, unlockAudioPlayback } from './audio'
-import { FlashcardActive } from './FlashcardWidget'
-import { GenderPickActive } from './widgets/GenderPick'
-import { FillBlankActive } from './widgets/FillBlank'
-import { DefinitionActive } from './widgets/Definition'
-import { FlashcardFreeformActive } from './widgets/FlashcardFreeform'
-import { GeneratedQuizActive } from './widgets/GeneratedQuiz'
+import { Recorder, LiveRecorder, unlockAudioPlayback } from './audio'
+import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
+import {
+  FlashcardFreeformActive,
+  FlashcardFreeformResult,
+} from './widgets/FlashcardFreeform'
+import { GenderPickActive, GenderPickResult } from './widgets/GenderPick'
+import { FillBlankActive, FillBlankResult } from './widgets/FillBlank'
+import { DefinitionActive, DefinitionResult } from './widgets/Definition'
+import {
+  GeneratedQuizActive, QuizChatEntry,
+} from './widgets/GeneratedQuiz'
 import IrisAppShell from './IrisAppShell'
-import type { ExerciseState } from '../shared/iris-types'
+import type { ExerciseState, TurnSegment, WidgetRecord } from '../shared/iris-types'
 import type {
   FlashcardMatchingAnswer, GenderPickAnswer, FillBlankAnswer,
   DefinitionAnswer, GeneratedQuizItemAnswer,
+  FlashcardMatchingWidget, GenderPickWidget, FillBlankWidget,
+  DefinitionWidget, FlashcardFreeformWidget, GeneratedQuizWidget,
+  FlashcardMatchingCardResult, GenderPickCardResult, FillBlankCardResult,
+  DefinitionCardResult, FlashcardFreeformResult as FlashcardFreeformResultType,
 } from '../shared/types/widgets'
 
 function newClientAnswerId() {
@@ -109,6 +118,210 @@ function WidgetOverlay({
   )
 }
 
+/**
+ * Render past widget results (from loaded history) for a single turn.
+ * Mirrors the turn.widgets?.map(...) block in IrisAppV1.tsx.
+ */
+function WidgetHistoryItems({
+  widgets,
+  send,
+}: {
+  widgets: WidgetRecord[]
+  send: (payload: Record<string, unknown>) => void
+}) {
+  if (!widgets.length) return null
+  return (
+    <>
+      {widgets.map((wt) => {
+        const w = wt.widget
+        const result = wt.result as Record<string, unknown> | undefined
+        if (!w) return null
+
+        if (w.type === 'flashcard-matching') {
+          if (result) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const r = result as any
+            return (
+              <FlashcardResult
+                key={w.widget_id}
+                widget={w as FlashcardMatchingWidget}
+                cards={r.cards as FlashcardMatchingCardResult[]}
+                score={r.score as number}
+                total={r.total as number}
+                onRetake={() => send({ type: 'widget_retake', widget_id: w.widget_id })}
+              />
+            )
+          }
+          if (wt.status === 'abandoned') return null
+          return null
+        }
+
+        if (w.type === 'gender-pick') {
+          if (result) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const r = result as any
+            return (
+              <GenderPickResult
+                key={w.widget_id}
+                widget={w as GenderPickWidget}
+                cards={r.cards as GenderPickCardResult[]}
+                score={r.score as number}
+                total={r.total as number}
+                xpAward={r.xp_award}
+                onRetake={() => send({ type: 'widget_retake', widget_id: w.widget_id })}
+              />
+            )
+          }
+          return null
+        }
+
+        if (w.type === 'fill-blank') {
+          if (result) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const r = result as any
+            return (
+              <FillBlankResult
+                key={w.widget_id}
+                widget={w as FillBlankWidget}
+                cards={r.cards as FillBlankCardResult[]}
+                score={r.score as number}
+                total={r.total as number}
+                xpAward={r.xp_award}
+                onRetake={() => send({ type: 'widget_retake', widget_id: w.widget_id })}
+              />
+            )
+          }
+          return null
+        }
+
+        if (w.type === 'definition') {
+          if (result) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const r = result as any
+            return (
+              <DefinitionResult
+                key={w.widget_id}
+                widget={w as DefinitionWidget}
+                cards={r.cards as DefinitionCardResult[]}
+                score={r.score as number}
+                total={r.total as number}
+                onRetake={() => send({ type: 'widget_retake', widget_id: w.widget_id })}
+              />
+            )
+          }
+          return null
+        }
+
+        if (w.type === 'flashcard-freeform') {
+          if (result) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const r = result as any
+            return (
+              <FlashcardFreeformResult
+                key={w.widget_id}
+                result={r as FlashcardFreeformResultType}
+                xpAward={r.xp_award}
+                onRetake={() => send({ type: 'widget_retake', widget_id: w.widget_id })}
+              />
+            )
+          }
+          return null
+        }
+
+        if (w.type === 'generated-quiz') {
+          return (
+            <QuizChatEntry
+              key={w.widget_id}
+              widget={w as GeneratedQuizWidget}
+              result={result ? { score: result.score as number, total: result.total as number } : null}
+              currentIndex={0}
+              onOpen={() => {
+                /* quiz fullscreen not yet wired in v2 */
+              }}
+            />
+          )
+        }
+
+        return null
+      })}
+    </>
+  )
+}
+
+/** Inline badge chip — mirrors BadgeChip in IrisAppV1. */
+function BadgeChip({ label, status, icon: _icon }: { label: string; status: 'success' | 'error'; icon: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: '4px',
+        padding: '2px 8px', borderRadius: '10px', border: '1px solid #4a453e',
+        fontSize: '11px', lineHeight: '1.4',
+        color: status === 'error' ? '#c8784b' : '#a39b8e',
+        fontFamily: 'Georgia, serif', userSelect: 'none', whiteSpace: 'nowrap',
+      }}
+    >
+      {label}
+    </span>
+  )
+}
+
+/** Muted badge chip for cancelled badges. */
+function CancelledBadgeChip({ label }: { label: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: '4px',
+        padding: '2px 8px', borderRadius: '10px', border: '1px solid #4a453e',
+        fontSize: '11px', lineHeight: '1.4', color: '#a39b8e',
+        fontFamily: 'Georgia, serif', userSelect: 'none', whiteSpace: 'nowrap',
+      }}
+    >
+      {label}
+    </span>
+  )
+}
+
+/** Render TurnSegment[] as JSX (badges + text). */
+function TurnSegments({ segments }: { segments: TurnSegment[] }) {
+  return (
+    <>
+      {segments.map((seg, i) => {
+        if (seg.type === 'badge') {
+          return (
+            <div key={i} style={{ display: 'block', margin: '4px 0' }}>
+              <BadgeChip label={seg.label} status={seg.status} icon={seg.icon} />
+            </div>
+          )
+        }
+        if (seg.type === 'badge-cancelled') {
+          return (
+            <div key={i} style={{ display: 'block', margin: '4px 0' }}>
+              <CancelledBadgeChip label={seg.label} />
+            </div>
+          )
+        }
+        if (seg.type === 'badge-error') {
+          return (
+            <div key={i} style={{ display: 'block', margin: '4px 0' }}>
+              <CancelledBadgeChip label={seg.label} />
+            </div>
+          )
+        }
+        if (seg.type === 'badge-loading') {
+          return (
+            <div key={i} style={{ display: 'block', margin: '4px 0' }}>
+              <CancelledBadgeChip label={seg.label} />
+            </div>
+          )
+        }
+        return <span key={i}>{seg.text}</span>
+      })}
+    </>
+  )
+}
+
 /** Map v2 machine status to v1 mic CSS class suffix (lowercase). */
 function micClass(status: string): string {
   switch (status) {
@@ -130,6 +343,12 @@ export default function IrisAppV2({ user, signOut }: Props) {
   const store = useConversationStore()
   const activeSpeakerRef = useRef<string>('Iris')
 
+  // Live mode state.
+  const [liveActive, setLiveActive] = useState(false)
+  const [liveStarting, setLiveStarting] = useState(false)
+  const [liveCaption, setLiveCaption] = useState('')
+  const liveRecorderRef = useRef<LiveRecorder | null>(null)
+
   // Wire AudioQueue → state machine.
   const queue = useAudioQueue({
     onPlayStart: (name) => {
@@ -146,6 +365,18 @@ export default function IrisAppV2({ user, signOut }: Props) {
     url: '/api/voice-v2',
     queue,
     activeSpeakerRef,
+    onLiveStarted: () => {
+      setLiveActive(true)
+      setLiveStarting(false)
+    },
+    onLiveClosed: () => {
+      setLiveActive(false)
+      setLiveStarting(false)
+      setLiveCaption('')
+      liveRecorderRef.current?.stop()
+      liveRecorderRef.current = null
+    },
+    onLiveCaption: (text) => setLiveCaption(text),
   })
 
   // PTT recording state.
@@ -181,30 +412,70 @@ export default function IrisAppV2({ user, signOut }: Props) {
     send({ type: 'cancel' })
   }, [store, send])
 
+  const enterLive = useCallback(async () => {
+    if (liveActive || liveStarting) return
+    await unlockAudioPlayback()
+    setLiveStarting(true)
+    setLiveCaption('')
+    send({ type: 'live_start' })
+    const lr = new LiveRecorder()
+    liveRecorderRef.current = lr
+    await lr.start((pcm: ArrayBuffer) => sendBinary(pcm))
+  }, [liveActive, liveStarting, send, sendBinary])
+
+  const exitLive = useCallback(() => {
+    send({ type: 'live_stop' })
+    liveRecorderRef.current?.stop()
+    liveRecorderRef.current = null
+    setLiveActive(false)
+    setLiveStarting(false)
+    setLiveCaption('')
+  }, [send])
+
   const { status } = store.machineState
   const { activeExercise } = store
   const disabled = status === 'Thinking' || status === 'Speaking' || status === 'ActivityPreparing'
 
   const talkButton = (
-    <button
-      data-testid="v2-talk-button"
-      className={`mic mic-${micClass(status)}`}
-      onMouseDown={() => { startTalk().catch(console.error) }}
-      onTouchStart={() => { startTalk().catch(console.error) }}
-      onMouseUp={() => { if (recording) stopTalk().catch(console.error) }}
-      onTouchEnd={() => { if (recording) stopTalk().catch(console.error) }}
-      onMouseLeave={() => { if (recording) cancelTalk() }}
-      disabled={disabled}
-      aria-label={recording ? 'Release to send' : 'Hold to talk'}
-    >
-      {status === 'Idle' && 'hold to talk'}
-      {status === 'Listening' && 'listening…'}
-      {status === 'Thinking' && 'thinking…'}
-      {status === 'Speaking' && 'speaking…'}
-      {status === 'ActivityPreparing' && 'preparing activity…'}
-      {status !== 'Idle' && status !== 'Listening' && status !== 'Thinking'
-        && status !== 'Speaking' && status !== 'ActivityPreparing' && 'connecting…'}
-    </button>
+    <div className="mic-row" style={{ display: 'flex', alignItems: 'center', gap: '12px', justifyContent: 'center' }}>
+      <button
+        data-testid="v2-talk-button"
+        className={`mic mic-${micClass(status)}`}
+        onMouseDown={() => { startTalk().catch(console.error) }}
+        onTouchStart={() => { startTalk().catch(console.error) }}
+        onMouseUp={() => { if (recording) stopTalk().catch(console.error) }}
+        onTouchEnd={() => { if (recording) stopTalk().catch(console.error) }}
+        onMouseLeave={() => { if (recording) cancelTalk() }}
+        disabled={disabled || liveActive || liveStarting}
+        aria-label={recording ? 'Release to send' : 'Hold to talk'}
+      >
+        {status === 'Idle' && 'hold to talk'}
+        {status === 'Listening' && 'listening…'}
+        {status === 'Thinking' && 'thinking…'}
+        {status === 'Speaking' && 'speaking…'}
+        {status === 'ActivityPreparing' && 'preparing activity…'}
+        {status !== 'Idle' && status !== 'Listening' && status !== 'Thinking'
+          && status !== 'Speaking' && status !== 'ActivityPreparing' && 'connecting…'}
+      </button>
+      {liveActive ? (
+        <button
+          className="mic mic-live mic-live-active"
+          onClick={exitLive}
+          aria-label="End live call"
+        >
+          end call
+        </button>
+      ) : (
+        <button
+          className="mic mic-live"
+          onClick={() => { enterLive().catch(console.error) }}
+          disabled={disabled || liveStarting}
+          aria-label="Go live"
+        >
+          {liveStarting ? 'starting…' : 'go live'}
+        </button>
+      )}
+    </div>
   )
 
   return (
@@ -232,33 +503,48 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
       {/* Conversation history */}
       <div className="transcript conversation-scroll-v2">
-        {store.turns.map((turn) => (
-          <div
-            key={turn.id}
-            className={`turn turn-${turn.role}`}
-            data-character={turn.characterId}
-          >
-            {turn.role === 'assistant' && (
-              <span className="turn-speaker">{turn.speakerName ?? 'Iris'}</span>
-            )}
-            <div className="turn-text">
-              {turn.segments
-                .filter((s) => s.type === 'text')
-                .map((s, i) => (
-                  <span key={i}>{s.type === 'text' ? s.text : ''}</span>
-                ))}
+        {store.turns.map((turn) => {
+          // Skip turns with no visible content (no text, no widgets).
+          const hasText = turn.segments.some((s) => s.type !== 'text' || s.text.trim() !== '')
+          const hasWidgets = turn.widgets && turn.widgets.length > 0
+          if (!hasText && !hasWidgets) return null
+          return (
+            <div
+              key={turn.id}
+              className={`turn turn-${turn.role}`}
+              data-character={turn.characterId}
+            >
+              {turn.role === 'assistant' && (
+                <span className="turn-speaker">{turn.speakerName ?? 'Iris'}</span>
+              )}
+              {turn.role === 'user' && (
+                <span className="turn-speaker">You</span>
+              )}
+              {hasText && (
+                <div className="turn-text">
+                  <TurnSegments segments={turn.segments} />
+                </div>
+              )}
+              {hasWidgets && (
+                <WidgetHistoryItems widgets={turn.widgets} send={send} />
+              )}
+            </div>
+          )
+        })}
+        {/* Live mode caption (interim transcript while mic is open) */}
+        {liveCaption && (
+          <div className="turn turn-user turn-live-caption">
+            <span className="turn-speaker">You</span>
+            <div className="turn-text" style={{ color: '#a39b8e', fontStyle: 'italic' }}>
+              {liveCaption}
             </div>
           </div>
-        ))}
+        )}
         {store.liveTurn && (
           <div className="turn turn-assistant turn-streaming">
             <span className="turn-speaker">{store.liveTurn.speakerName ?? 'Iris'}</span>
             <div className="turn-text">
-              {store.liveTurn.segments
-                .filter((s) => s.type === 'text')
-                .map((s, i) => (
-                  <span key={i}>{s.type === 'text' ? s.text : ''}</span>
-                ))}
+              <TurnSegments segments={store.liveTurn.segments} />
             </div>
           </div>
         )}
