@@ -1,5 +1,7 @@
 # Dependencies
 node_modules/
+# Also ignore the symlink form (worktree uses a symlink for speed)
+node_modules
 .pnp
 .pnp.js
 
@@ -71,3 +73,6 @@ agent/memory/
 # E2E test run artifacts (video, audio, JSON — ephemeral, can be large)
 test-results/
 playwright-report/
+
+# Visual regression gate: generated C/T1/diff PNGs (runtime output, not committed)
+tests/e2e/screenshots/visual-gate/

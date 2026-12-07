@@ -1,0 +1,394 @@
+/**
+ * C vs T1 visual regression gate.
+ *
+ * Captures the same screen in C (IrisAppV1) and T1 (IrisAppV2) using
+ * Playwright's iPhone 14 WebKit profile, then diffs them pixel-by-pixel
+ * with pixelmatch. C is the reference. A diff > MAX_DIFF_RATIO is a
+ * T1 visual regression.
+ *
+ * BROWSER: WebKit, iPhone 14 device descriptor (390×844 logical, 3× pixel
+ * ratio → 1170×2532 actual screenshot pixels). This matches iOS Safari's
+ * rendering pipeline rather than a resized desktop Chrome viewport.
+ *
+ * THRESHOLD: pixelmatch colour-difference threshold 0.1 (10 / 255 per
+ * channel — tight, but tolerates subpixel antialiasing rounding).
+ *
+ * MAX_DIFF_RATIO: 2% of total pixels before the test is considered
+ * failed. Permissive enough for rendering noise, strict enough to catch
+ * layout regressions.
+ *
+ * MASKS applied (content that legitimately differs between arms):
+ *   NONE. C and T1 share D1 storage, load the same conversation history,
+ *   and should render identically. The only v2-only DOM node
+ *   (data-testid="v2-status") has display:none so it is invisible.
+ *   If anything renders differently it is a regression.
+ *
+ * MODE controlled by IRIS_VISUAL_GATE_BLOCKING env var:
+ *   unset / "0" = report-only (default): spec always passes. Writes C,
+ *                 T1, and diff PNGs to tests/e2e/screenshots/visual-gate/.
+ *                 Use to establish baselines and confirm diffs look correct.
+ *   "1"          = blocking: fails when diffRatio > MAX_DIFF_RATIO.
+ *                 Add this once the parallel T1 regression fixes have
+ *                 landed and all screen diffs are clean.
+ *
+ * SWITCHING TO BLOCKING:
+ *   Set IRIS_VISUAL_GATE_BLOCKING=1 in iris-worker's land sequence
+ *   (wake.md "Visual regression gate" section). Flip only after a full
+ *   report-only run shows every screen at 0% diff.
+ *
+ * Run:
+ *   npx playwright test tests/e2e/c-vs-t1-visual-gate.spec.ts
+ *   IRIS_VISUAL_GATE_BLOCKING=1 npx playwright test …
+ */
+
+import { test, expect, webkit, chromium, devices, type Browser } from '@playwright/test'
+import pixelmatch from 'pixelmatch'
+import { PNG } from 'pngjs'
+import path from 'path'
+import fs from 'fs'
+import { SITE, SESSION_COOKIE, wsAndAudioTapScript } from './voice-helpers.js'
+
+// ── constants ──────────────────────────────────────────────────────────────
+
+const IPHONE14 = devices['iPhone 14']
+const C_URL = SITE
+const T1_URL = `${SITE}/?v2=1`
+
+const OUT_DIR = path.resolve('tests/e2e/screenshots/visual-gate')
+
+// pixelmatch per-channel colour threshold (0-1). 0.1 ≈ 10/255 per channel.
+// Tight enough to catch layout changes; loose enough for subpixel AA noise.
+const PX_THRESHOLD = 0.1
+
+// Maximum fraction of pixels that may differ before we call it a regression.
+const MAX_DIFF_RATIO = 0.02
+
+// true = assert diff ≤ MAX_DIFF_RATIO; false = report and always pass.
+const BLOCKING = process.env.IRIS_VISUAL_GATE_BLOCKING === '1'
+
+fs.mkdirSync(OUT_DIR, { recursive: true })
+
+// ── helpers ────────────────────────────────────────────────────────────────
+
+/**
+ * Launch WebKit if available; fall back to Chromium with a warning.
+ *
+ * WebKit requires system libraries (libgstaudio, libgsvideo, liblcms2 etc.)
+ * that are not installed on this machine without root access. The gate still
+ * catches layout regressions in Chromium. For production use, install WebKit
+ * deps: `sudo npx playwright install-deps webkit` on the CI/dev box.
+ */
+async function launchBrowser(): Promise<{ browser: Browser; browserName: string }> {
+  try {
+    const browser = await webkit.launch({ headless: true })
+    return { browser, browserName: 'webkit-iphone14' }
+  } catch (e: any) {
+    // Missing system libraries → fall back to Chromium + iPhone profile.
+    console.warn(
+      '[visual-gate] ⚠ WebKit unavailable — falling back to Chromium.\n' +
+      '  For true iOS Safari rendering: sudo npx playwright install-deps webkit',
+    )
+    const browser = await chromium.launch({ headless: true })
+    return { browser, browserName: 'chromium-iphone14-fallback' }
+  }
+}
+
+/** Open a WebKit (or Chromium fallback) iPhone 14 context with the session cookie. */
+async function openPage(url: string) {
+  const { browser, browserName } = await launchBrowser()
+  const ctx = await browser.newContext({
+    ...IPHONE14,
+    // IPHONE14: viewport 390×844, deviceScaleFactor 3, isMobile, hasTouch,
+    // Safari UA. Applied in Chromium fallback too for consistent viewport size.
+  })
+  await ctx.addCookies([{
+    name: 'iris_session',
+    value: SESSION_COOKIE,
+    domain: 'askiris.site',
+    path: '/',
+    httpOnly: true,
+    secure: true,
+    sameSite: 'Lax',
+  }])
+  const page = await ctx.newPage()
+  await page.addInitScript(wsAndAudioTapScript)
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 35_000 })
+  await page.waitForSelector('.app-header', { timeout: 25_000 })
+  return { browser, browserName, ctx, page }
+}
+
+/**
+ * Take screenshots for one screen in both arms, diff them, write images.
+ * Returns { diffRatio, cPath, t1Path, diffPath }.
+ */
+async function captureAndDiff(
+  screenName: string,
+  captureC: () => Promise<Buffer>,
+  captureT1: () => Promise<Buffer>,
+): Promise<{ diffRatio: number; cPath: string; t1Path: string; diffPath: string }> {
+  const cBuf = await captureC()
+  const t1Buf = await captureT1()
+
+  const imgC = PNG.sync.read(cBuf)
+  const imgT1 = PNG.sync.read(t1Buf)
+
+  // Both arms use the same device profile → same resolution.
+  // If sizes differ, something is wrong with the page load; log it.
+  const { width, height } = imgC
+  if (imgT1.width !== width || imgT1.height !== height) {
+    console.error(
+      `[${screenName}] SIZE MISMATCH: C=${width}×${height} T1=${imgT1.width}×${imgT1.height}`,
+    )
+  }
+
+  const diff = new PNG({ width, height })
+  const diffPixels = pixelmatch(imgC.data, imgT1.data, diff.data, width, height, {
+    threshold: PX_THRESHOLD,
+  })
+  const diffRatio = diffPixels / (width * height)
+
+  const cPath = path.join(OUT_DIR, `${screenName}-C.png`)
+  const t1Path = path.join(OUT_DIR, `${screenName}-T1.png`)
+  const diffPath = path.join(OUT_DIR, `${screenName}-diff.png`)
+
+  fs.writeFileSync(cPath, cBuf)
+  fs.writeFileSync(t1Path, t1Buf)
+  fs.writeFileSync(diffPath, PNG.sync.write(diff))
+
+  return { diffRatio, cPath, t1Path, diffPath }
+}
+
+/**
+ * Assert or log the diff result depending on BLOCKING mode.
+ * Always returns so report-only tests can continue.
+ */
+function assertDiff(screenName: string, diffRatio: number): void {
+  const pct = (diffRatio * 100).toFixed(2)
+  const status = diffRatio <= MAX_DIFF_RATIO ? 'MATCH' : 'DIFF'
+  console.log(`[visual-gate:${screenName}] ${status} — ${pct}% pixels differ`)
+
+  if (BLOCKING) {
+    expect(
+      diffRatio,
+      `${screenName}: T1 diff ${pct}% exceeds ${(MAX_DIFF_RATIO * 100).toFixed(0)}% threshold — visual regression detected`,
+    ).toBeLessThanOrEqual(MAX_DIFF_RATIO)
+  }
+}
+
+// ── tests ─────────────────────────────────────────────────────────────────
+
+test.describe('C vs T1 visual regression gate (report-only until IRIS_VISUAL_GATE_BLOCKING=1)', () => {
+
+  // ── Screen 1: idle ──────────────────────────────────────────────────────
+  // Full page at load — header, bottom bar, any loaded history.
+  // No interaction required; captures the first visible state.
+  test('idle — full page at load', async () => {
+    test.setTimeout(90_000)
+
+    const { diffRatio } = await captureAndDiff(
+      'idle',
+      async () => {
+        const { browser, ctx, page } = await openPage(C_URL)
+        await page.waitForTimeout(2_000)
+        const buf = await page.screenshot({ fullPage: false })
+        await ctx.close(); await browser.close()
+        return buf
+      },
+      async () => {
+        const { browser, ctx, page } = await openPage(T1_URL)
+        await page.waitForTimeout(2_000)
+        const buf = await page.screenshot({ fullPage: false })
+        await ctx.close(); await browser.close()
+        return buf
+      },
+    )
+    assertDiff('idle', diffRatio)
+  })
+
+  // ── Screen 2: bottom-bar ────────────────────────────────────────────────
+  // The hold-to-talk / go-live footer area.
+  // Scrolls to the bottom to ensure the footer is fully visible.
+  test('bottom-bar — idle footer area', async () => {
+    test.setTimeout(90_000)
+
+    async function captureBottomBar(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      await page.waitForTimeout(1_000)
+      const buf = await page.screenshot({ fullPage: false })
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'bottom-bar',
+      () => captureBottomBar(C_URL),
+      () => captureBottomBar(T1_URL),
+    )
+    assertDiff('bottom-bar', diffRatio)
+  })
+
+  // ── Screen 3: history-loaded ────────────────────────────────────────────
+  // After WebSocket history message arrives; scrolled to the bottom so the
+  // most recent turns are visible. This is the most common view in production.
+  test('history-loaded — WS connected, scrolled to bottom', async () => {
+    test.setTimeout(90_000)
+
+    async function captureHistory(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      // Wait for WS history message (proves DO delivered past turns).
+      await page.waitForFunction(
+        () => ((window as any).__irisMessages as Array<{ type?: string }>)
+          .some((m) => m.type === 'history'),
+        { timeout: 20_000 },
+      ).catch(() => {
+        // history message may not arrive on fresh account; continue.
+      })
+      await page.waitForTimeout(1_500)
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      await page.waitForTimeout(500)
+      const buf = await page.screenshot({ fullPage: false })
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'history-loaded',
+      () => captureHistory(C_URL),
+      () => captureHistory(T1_URL),
+    )
+    assertDiff('history-loaded', diffRatio)
+  })
+
+  // ── Screen 4: menu-open ─────────────────────────────────────────────────
+  // The "…" overflow menu. Contains: Progress, Letters, Billing,
+  // Change language, Sign out. Must NOT contain "New chat" (regression guard).
+  test('menu-open — overflow menu', async () => {
+    test.setTimeout(90_000)
+
+    async function captureMenu(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      await page.locator('[data-testid="more-btn"]').click()
+      await page.waitForSelector('[data-testid="more-menu"]', { timeout: 8_000 })
+      await page.waitForTimeout(500)
+      const buf = await page.screenshot({ fullPage: false })
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'menu-open',
+      () => captureMenu(C_URL),
+      () => captureMenu(T1_URL),
+    )
+    assertDiff('menu-open', diffRatio)
+  })
+
+  // ── Screen 5: voice-turn ────────────────────────────────────────────────
+  // A completed voice turn showing the user's voice bubble and Karl's reply.
+  // Captured from existing history; no new turn is triggered.
+  // If history has no voice turns the screenshot shows the latest turns.
+  test('voice-turn — user voice bubble and assistant reply', async () => {
+    test.setTimeout(90_000)
+
+    async function captureVoiceTurn(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      await page.waitForFunction(
+        () => ((window as any).__irisMessages as Array<{ type?: string }>)
+          .some((m) => m.type === 'history'),
+        { timeout: 20_000 },
+      ).catch(() => {})
+      await page.waitForTimeout(1_500)
+      // Try to scroll to a voice turn if one exists.
+      const voiceTurn = page.locator('.turn-user').first()
+      const voiceCount = await voiceTurn.count()
+      if (voiceCount > 0) {
+        await voiceTurn.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+      } else {
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      }
+      const buf = await page.screenshot({ fullPage: false })
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'voice-turn',
+      () => captureVoiceTurn(C_URL),
+      () => captureVoiceTurn(T1_URL),
+    )
+    assertDiff('voice-turn', diffRatio)
+  })
+
+  // ── Screen 6: tool-badge ────────────────────────────────────────────────
+  // Quest / tool call badge (success state). Captured from history.
+  // If history has no tool badges, screenshots the latest history state.
+  test('tool-badge — quest or tool badge in history', async () => {
+    test.setTimeout(90_000)
+
+    async function captureToolBadge(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      await page.waitForFunction(
+        () => ((window as any).__irisMessages as Array<{ type?: string }>)
+          .some((m) => m.type === 'history'),
+        { timeout: 20_000 },
+      ).catch(() => {})
+      await page.waitForTimeout(1_500)
+      // Scroll to tool badge if present.
+      const badge = page.locator('.tool-badge, .quest-badge, [class*="badge-chip"]').first()
+      if (await badge.count() > 0) {
+        await badge.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+      } else {
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      }
+      const buf = await page.screenshot({ fullPage: false })
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'tool-badge',
+      () => captureToolBadge(C_URL),
+      () => captureToolBadge(T1_URL),
+    )
+    assertDiff('tool-badge', diffRatio)
+  })
+
+  // ── Screen 7: quiz ──────────────────────────────────────────────────────
+  // A quiz widget in progress or quiz results, captured from history.
+  // If no quiz exists in history, screenshots the latest history state.
+  test('quiz — quiz widget or results from history', async () => {
+    test.setTimeout(90_000)
+
+    async function captureQuiz(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      await page.waitForFunction(
+        () => ((window as any).__irisMessages as Array<{ type?: string }>)
+          .some((m) => m.type === 'history'),
+        { timeout: 20_000 },
+      ).catch(() => {})
+      await page.waitForTimeout(1_500)
+      // Scroll to quiz if present.
+      const quiz = page.locator('.quiz-entry, .fc-widget, .widget-overlay, [class*="quiz"]').first()
+      if (await quiz.count() > 0) {
+        await quiz.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+      } else {
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+      }
+      const buf = await page.screenshot({ fullPage: false })
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'quiz',
+      () => captureQuiz(C_URL),
+      () => captureQuiz(T1_URL),
+    )
+    assertDiff('quiz', diffRatio)
+  })
+
+})
