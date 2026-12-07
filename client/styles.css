@@ -115,8 +115,10 @@ header.app-header {
   flex-shrink: 0;
 }
 
-.more-btn:hover {
-  background: var(--user-bg);
+@media (hover: hover) {
+  .more-btn:hover {
+    background: var(--user-bg);
+  }
 }
 
 /* Remove browser default focus background — use focus-visible for keyboard nav */
@@ -455,10 +457,20 @@ header.app-header {
   transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
 
-.replay:hover {
+@media (hover: hover) {
+  .replay:hover {
+    color: var(--fg);
+    border-color: var(--fg);
+    background: var(--user-bg);
+  }
+}
+
+/* Playing state: accent-filled ring so "currently playing" is always
+   visually distinct from idle, regardless of hover state. */
+.replay--playing {
   color: var(--fg);
-  border-color: var(--fg);
-  background: var(--user-bg);
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
 .text {
@@ -2050,8 +2062,10 @@ footer {
   cursor: help;
   transition: background-color 0.1s ease;
 }
-.word-token:hover {
-  background: var(--token-hover-bg);
+@media (hover: hover) {
+  .word-token:hover {
+    background: var(--token-hover-bg);
+  }
 }
 
 .word-popover {
@@ -2233,9 +2247,11 @@ footer {
   transition: background-color 0.1s, color 0.1s;
   user-select: none;
 }
-.translate-swap-toggle:hover {
-  background: var(--token-hover-bg);
-  color: var(--popover-fg);
+@media (hover: hover) {
+  .translate-swap-toggle:hover {
+    background: var(--token-hover-bg);
+    color: var(--popover-fg);
+  }
 }
 .translate-swap-toggle.active {
   background: var(--token-hover-bg);
@@ -2282,8 +2298,10 @@ footer {
   transition: background-color 0.1s, color 0.1s;
   flex-shrink: 0;
 }
-.translate-swap-btn:hover {
-  background: rgba(255, 255, 255, 0.07);
+@media (hover: hover) {
+  .translate-swap-btn:hover {
+    background: rgba(255, 255, 255, 0.07);
+  }
 }
 .translate-swap-btn.active {
   color: var(--accent);
@@ -2343,8 +2361,10 @@ footer {
   text-decoration-color: var(--token-hover-underline);
   transition: background-color 0.1s;
 }
-.english-word-token:hover {
-  background: var(--token-hover-bg);
+@media (hover: hover) {
+  .english-word-token:hover {
+    background: var(--token-hover-bg);
+  }
 }
 
 @media (hover: none) {

@@ -36,7 +36,11 @@ function createWordDb(): D1Database {
   raw.pragma('journal_mode = WAL')
   raw.pragma('foreign_keys = ON')
 
-  const migrations = ['0013_word_definitions.sql', '0044_word_definitions_examples2.sql']
+  const migrations = [
+    '0013_word_definitions.sql',
+    '0044_word_definitions_examples2.sql',
+    '0054_word_defs_display_lemma.sql',
+  ]
   for (const file of migrations) {
     const sql = readFileSync(join(MIGRATIONS_DIR, file), 'utf-8')
     raw.exec(sql)

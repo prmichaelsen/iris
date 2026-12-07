@@ -29,6 +29,36 @@ export function normalizeWord(word: string): string {
   return word.trim().toLowerCase().replace(NORMALIZE_RE, '').trim()
 }
 
+/**
+ * Compute the display lemma for a cached word definition.
+ *
+ * Rules:
+ * - German nouns (langCode='de', article non-null): always capitalise the
+ *   first character of cacheKey.  We do this deterministically rather than
+ *   relying on Claude, which sometimes returns lowercase for noun inputs.
+ * - Everything else: use def.lemma when it differs from cacheKey (e.g.
+ *   Claude returned a specifically-cased form like a proper noun), or null
+ *   to signal "fall back to cacheKey on read".
+ *
+ * Exported for unit testing.
+ */
+/** Returns true when langCode indicates German (accepts 'de' and 'deu'). */
+function isGerman(langCode: string): boolean {
+  return langCode === 'de' || langCode === 'deu'
+}
+
+export function computeDisplayLemma(
+  cacheKey: string,
+  langCode: string,
+  article: string | null,
+  defLemma: string,
+): string | null {
+  if (isGerman(langCode) && article && cacheKey.length > 0) {
+    return cacheKey.charAt(0).toUpperCase() + cacheKey.slice(1)
+  }
+  return defLemma !== cacheKey ? defLemma : null
+}
+
 export async function lookupWord(
   db: D1Database,
   anthropicApiKey: string | undefined,
@@ -145,10 +175,7 @@ async function cacheResult(
   def: WordDefinition,
 ): Promise<void> {
   const now = Math.floor(Date.now() / 1000)
-  // def.lemma carries the correctly-cased display form (e.g. "Quiz" not "quiz").
-  // We store it separately so the lookup key (cacheKey = lowercase) never changes
-  // while the displayed lemma is correct.
-  const displayLemma = def.lemma !== cacheKey ? def.lemma : null
+  const displayLemma = computeDisplayLemma(cacheKey, langCode, def.article, def.lemma)
   try {
     await db
       .prepare(
