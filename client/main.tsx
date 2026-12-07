@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App'
+import IrisApp from './IrisApp'
 import AuthGate from './AuthGate'
 import TermsPage from './TermsPage'
 import PrivacyPage from './PrivacyPage'
@@ -15,7 +15,7 @@ function Root() {
   if (path === '/sign-up') return <SignUpPage />
   if (path === '/sign-in') return <SignInPage />
   return (
-    <AuthGate>{(user, signOut) => <App user={user} signOut={signOut} />}</AuthGate>
+    <AuthGate>{(user, signOut) => <IrisApp user={user} signOut={signOut} />}</AuthGate>
   )
 }
 

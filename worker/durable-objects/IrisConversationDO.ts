@@ -2,90 +2,1043 @@
 /**
  * IrisConversationDO — Iris v2 conversation Durable Object.
  *
- * Phase 1 stub: class skeleton, wrangler.toml binding, and v2 route
- * in worker/index.ts are all in place. No conversation logic yet.
+ * One instance per USER, keyed by idFromName(userId).
+ * Extends CoreChatDO (sessions map, handleConnect, stream-after-close).
  *
- * Phase 2 will implement:
- *   - fetch(request) → WebSocket upgrade + auth
- *   - onConnect(socket, userId) → history_load from D1
- *   - onMessage(socket, userId, data) → runTurn, tools, STT, TTS
+ * State lives in memory across reconnects (DO instance stays alive while
+ * connections exist). D1 is the durable backing store.
  *
- * Architecture (§2.6 of design.iris-chat-architecture):
- *   - One DO per USER, keyed by idFromName(userId)
- *   - Extends CoreChatDO (sessions map, broadcastMessage, sendTo,
- *     handleConnect, stream-after-close, generation_in_progress)
- *   - Iris-specific additions: activeTurnId, currentSpeakerVoiceId,
- *     sttSocket (Scribe), ttsSocket (ElevenLabs)
- *   - History loaded from D1 on every connect (no in-memory cache)
+ * Phase 2: full conversation logic — fetch with auth, onConnect with D1
+ * state load + history send, onMessage dispatcher (PTT + string handlers),
+ * runTurn (LLM streaming + TTS + tools).
  */
 
+import Anthropic from '@anthropic-ai/sdk'
+import type {
+  WidgetContentBlock,
+  ToolBadgeContentBlock,
+  ContentBlock,
+} from '../../shared/types/widgets'
 import { CoreChatDO } from '@prmichaelsen/chat-core/server'
+import { getCurrentUser, newId, nowSec } from '../auth'
+import {
+  getTools, executeToolCall, pickVocab, ensureUserProgress,
+  storeQuizAttempt,
+  type Env, type QuizItemSpec,
+} from '../tools'
+import { awardActivityXp } from '../xp'
+import { computeActivityXp } from '../../shared/xp'
+import {
+  gradeWidgetItem, computeFinalScore, buildWidgetResult,
+  type WidgetSessionRow,
+} from '../widget-helpers'
+import type { GeneratedQuizItemResult } from '../../shared/types/widgets'
+import { getCharacter, type Character } from '../characters'
+import {
+  getOrCreateConversationState, recordUserResponse,
+  characterUsesTimer, getCharacterTimerConfig,
+  clearConversationState, resetStrikes,
+} from '../conversation-state'
+import {
+  loadHistory, loadHistoryForClient, persistMessage,
+  completeMessage, abandonMessage, appendMessageContent,
+  getOrCreateConversationForLanguage, sendUserChats,
+  deduplicateRepeatedText, markVocabSeen,
+} from '../db-helpers'
+import { buildSystemPromptAsync } from '../system-prompt'
+import { openStreamingTTS, type StreamingTTSHandle } from '../streaming-tts'
+import { transcribe, streamTTSBatch } from '../transcribe'
+import {
+  preflightCheck, debitTurn, grantWelcomeCredits,
+} from '../billing'
+import { sanitizeToolMessages } from '../sanitize-tool-messages'
+import {
+  IrisProviderError, classifyAnthropicError, friendlyMessage,
+} from '../provider-errors'
+import { findLanguage } from '../../client/languages'
 
-// Minimal Env shape for the DO (full Env from tools/shared.ts not
-// imported here to avoid circular dependency; will be refined in Phase 2).
-interface DOEnv {
+const DEFAULT_VOICE_ID = 'XB0fDUnXU5powFXDhCwa'
+const MODEL = 'claude-opus-4-7'
+const MAX_TOOL_ITERATIONS = 10
+
+// ---- Env shape (subset of full Env) ----
+interface DOEnv extends Env {
   DB: D1Database
   ANTHROPIC_API_KEY: string
   ELEVENLABS_API_KEY: string
 }
 
 export class IrisConversationDO extends CoreChatDO {
-  // ---- Iris-specific in-flight state ----
+  // ---- Cloudflare DO plumbing ----
+  declare private state: DurableObjectState
+  declare private env: DOEnv
 
-  /** D1 turn ID for the current in-flight LLM generation. Null between turns. */
-  activeTurnId: string | null = null
+  constructor(state: DurableObjectState, env: DOEnv) {
+    super()
+    this.state = state
+    this.env = env
+  }
 
-  /** Voice ID for the current turn's speaker. Read from D1 sessions on each turn start. */
-  currentSpeakerVoiceId: string | null = null
+  // ---- Per-user session state (loaded from D1 on connect) ----
 
-  /** Upstream WebSocket to ElevenLabs Scribe v3 STT. Null when no turn active. */
-  sttSocket: WebSocket | null = null
+  private userId = ''
+  private targetLang: { code: string; name: string; english: string } | null = null
+  private nextLanguage: string | undefined = undefined
+  private activeCharacterId = 'iris'
+  private activeCharacter: Character = getCharacter('iris')!
+  private activeVoiceId = DEFAULT_VOICE_ID
+  private activeQuest: string | null = null
+  private currentRegion = 'berlin'
+  private conversationId = ''
+  private history: Anthropic.MessageParam[] = []
+  private scriptMode: 'native' | 'romanized' | 'both' | null = null
+  private initialized = false
 
-  /** Upstream WebSocket to ElevenLabs TTS. Null when no turn active. */
-  ttsSocket: WebSocket | null = null
+  // ---- Per-turn in-flight state ----
+  private activityCancelPending = false
+  private lastFailedActivityTool: string | null = null
 
-  // ---- CoreChatDO abstract method stubs ----
+  // ---- Widget answer write tracking (widget_finish waits for these) ----
+  private pendingAnswerWrites: Map<string, Promise<void>[]> = new Map()
 
-  /**
-   * Handle WebSocket upgrade or HTTP request.
-   * Phase 2 will add auth cookie validation and session resolution.
-   */
+  // ---- Helpers ----
+
+  /** Lazily-created Anthropic client (shared across the DO instance). */
+  private get anthropic(): Anthropic {
+    return new Anthropic({ apiKey: this.env.ANTHROPIC_API_KEY })
+  }
+
+  /** Send a JSON payload to all connected sockets. */
+  private broadcastRaw(payload: Record<string, unknown>): void {
+    const data = JSON.stringify(payload)
+    for (const ws of this.sessions.keys()) {
+      try { ws.send(data) } catch { /* socket closed */ }
+    }
+  }
+
+  // ---- fetch() — WebSocket upgrade + auth ----
+
   async fetch(request: Request): Promise<Response> {
-    const upgradeHeader = request.headers.get('Upgrade')
-    if (!upgradeHeader || upgradeHeader.toLowerCase() !== 'websocket') {
+    if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected WebSocket upgrade', { status: 426 })
     }
 
-    // Phase 2: validate auth cookie, resolve userId from D1 sessions.
-    // For now, extract userId from the query string (dev/test mode only).
-    const url = new URL(request.url)
-    const userId = url.searchParams.get('userId') ?? 'anonymous'
+    // Auth: validate session cookie.
+    const session = await getCurrentUser(this.env.DB, request)
+    if (!session) {
+      return new Response('Unauthorized', { status: 401 })
+    }
+    const userId = session.user.id
+
+    await ensureUserProgress(this.env.DB, userId)
+    grantWelcomeCredits(this.env.DB, userId).catch((err: unknown) =>
+      console.warn('[iris DO] welcome-credits retry failed:', err),
+    )
 
     const { 0: client, 1: server } = new WebSocketPair()
     server.accept()
+
+    // Message listener — must be attached BEFORE handleConnect calls onConnect.
+    server.addEventListener('message', (event: MessageEvent) => {
+      void this.onMessage(server, userId, event.data)
+    })
+
     this.handleConnect(server, userId)
 
     return new Response(null, { status: 101, webSocket: client })
   }
 
-  /**
-   * Called after a socket is registered. Send history_load from D1.
-   * Phase 2 implementation: query D1 messages for this userId, translate
-   * to TurnRecord[], send history_load message.
-   */
-  protected onConnect(_socket: WebSocket, _userId: string): void {
-    // Phase 2: load history from D1 and send history_load
+  // ---- onConnect() — load state from D1, send initial messages ----
+
+  protected async onConnect(_socket: WebSocket, userId: string): Promise<void> {
+    // Store userId; first connect initializes; reconnects reload state.
+    this.userId = userId
+
+    if (!this.initialized) {
+      await this.loadStateFromD1()
+      this.initialized = true
+    }
+
+    // Notify client of current character and voice.
+    this.broadcastRaw({
+      type: 'character_state',
+      character_id: this.activeCharacterId,
+      character_name: this.activeCharacter.name,
+      voice_id: this.activeVoiceId,
+      quest_id: this.activeQuest,
+      region: this.currentRegion,
+    })
+
+    // Send user chats (for the language picker).
+    await sendUserChats(this.env.DB, userId, {
+      send: (data: string) => this.broadcastRaw(JSON.parse(data) as Record<string, unknown>),
+    } as unknown as WebSocket)
+
+    // Timer config.
+    const timerDuration = getCharacterTimerConfig(this.activeCharacterId)
+    if (timerDuration !== null) {
+      this.broadcastRaw({ type: 'timer_config', enabled: true, duration_ms: timerDuration })
+    }
+
+    // History.
+    if (this.history.length > 0) {
+      try {
+        const clientHistory = await loadHistoryForClient(this.env.DB, this.conversationId)
+        this.broadcastRaw({
+          type: 'history',
+          turns: clientHistory.map((m) => {
+            const charId = m.character || 'iris'
+            const charDef = charId !== 'iris' ? getCharacter(charId) : null
+            const speakerName = charDef ? charDef.name : (charId === 'iris' ? 'Iris' : charId)
+            return {
+              role: m.role,
+              text: m.content_blocks
+                ? m.content_blocks
+                    .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
+                    .map((b) => b.text)
+                    .join('')
+                : m.content,
+              content_blocks: m.content_blocks,
+              speakerName: m.role === 'assistant' ? speakerName : undefined,
+              messageId: m.id,
+              characterId: m.role === 'assistant' ? charId : undefined,
+              status: m.status || 'complete',
+            }
+          }),
+        })
+      } catch (err) {
+        console.error('[iris DO] loadHistoryForClient failed:', err)
+      }
+    }
+
+    // Script mode preference.
+    if (this.targetLang?.code) {
+      const langMeta = findLanguage(this.targetLang.code)
+      if (langMeta?.romanization) {
+        const prefRow = await this.env.DB
+          .prepare('SELECT script_mode FROM user_script_preferences WHERE user_id = ? AND lang_code = ?')
+          .bind(userId, this.targetLang.code)
+          .first<{ script_mode: string }>()
+        if (prefRow) {
+          this.scriptMode = prefRow.script_mode as 'native' | 'romanized' | 'both'
+        } else {
+          this.broadcastRaw({
+            type: 'script_preference_prompt',
+            lang_code: this.targetLang.code,
+            lang_name: this.targetLang.name,
+            romanization_system: langMeta.romanization.system,
+            example_native: langMeta.romanization.example_native,
+            example_roman: langMeta.romanization.example_roman,
+          })
+        }
+      }
+    }
   }
 
-  /**
-   * Handle client messages (start, stop, cancel, audio_chunk, etc.).
-   * Phase 2 implementation: parse ClientMessage, dispatch to runTurn.
-   */
-  protected onMessage(
+  // ---- Helpers ----
+
+  private async loadStateFromD1(): Promise<void> {
+    const userId = this.userId
+
+    // Target language.
+    const savedLang = await this.env.DB
+      .prepare('SELECT target_lang_code AS code, target_lang_name AS name, target_lang_english AS english FROM users WHERE id = ?')
+      .bind(userId)
+      .first<{ code: string | null; name: string | null; english: string | null }>()
+    this.targetLang = savedLang && savedLang.code && savedLang.name && savedLang.english
+      ? { code: savedLang.code, name: savedLang.name, english: savedLang.english }
+      : null
+    this.nextLanguage = this.targetLang?.code
+
+    // Character / quest state.
+    const ss = await this.env.DB
+      .prepare('SELECT active_character, active_quest, current_region, active_voice_id FROM sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 1')
+      .bind(userId)
+      .first<{ active_character: string | null; active_quest: string | null; current_region: string | null; active_voice_id: string | null }>()
+
+    this.activeCharacterId = ss?.active_character || 'iris'
+    this.activeQuest = ss?.active_quest || null
+    this.currentRegion = ss?.current_region || 'berlin'
+    this.activeVoiceId = ss?.active_voice_id || DEFAULT_VOICE_ID
+    this.activeCharacter = getCharacter(this.activeCharacterId) || getCharacter('iris')!
+
+    // Heal inconsistent session state.
+    if (!this.activeQuest && this.activeCharacterId !== 'iris') {
+      this.activeCharacterId = 'iris'
+      this.activeCharacter = getCharacter('iris')!
+      this.activeVoiceId = DEFAULT_VOICE_ID
+    }
+
+    // Sync voice ID with character.
+    if (this.activeCharacter.voice_id !== this.activeVoiceId) {
+      this.activeVoiceId = this.activeCharacter.voice_id
+    }
+
+    // Conversation.
+    this.conversationId = await getOrCreateConversationForLanguage(
+      this.env.DB, userId, this.targetLang?.code ?? null,
+    )
+    getOrCreateConversationState(this.conversationId, this.activeCharacterId, this.activeQuest || undefined)
+
+    // History (cap at most recent 100 turns).
+    const full = await loadHistory(this.env.DB, this.conversationId)
+    this.history = full.slice(-100)
+  }
+
+  // ---- onMessage() dispatcher ----
+
+  protected async onMessage(
     _socket: WebSocket,
-    _userId: string,
-    _data: ArrayBuffer | string,
-  ): void {
-    // Phase 2: parse ClientMessage and handle
+    userId: string,
+    data: ArrayBuffer | string,
+  ): Promise<void> {
+    if (typeof data === 'string') {
+      await this.handleStringMessage(userId, data)
+      return
+    }
+
+    // Binary frame: audio blob (PTT).
+    try {
+      const buf = data instanceof Blob
+        ? await (data as Blob).arrayBuffer()
+        : (data as ArrayBuffer)
+      const audio = new Uint8Array(buf)
+      const transcript = await transcribe(audio, this.nextLanguage, this.env)
+      if (!transcript.trim()) {
+        this.broadcastRaw({ type: 'error', message: 'No speech detected' })
+        this.broadcastRaw({ type: 'done' })
+        return
+      }
+      if (/^\[.+\]$/.test(transcript.trim())) return
+      await this.runTurn(transcript, 'scribe_v3')
+    } catch (err) {
+      console.error('[iris DO] binary handler error:', err)
+      const msg = err instanceof IrisProviderError
+        ? friendlyMessage(err.kind, err.source)
+        : friendlyMessage(classifyAnthropicError(err), 'ai')
+      this.broadcastRaw({ type: 'error', message: msg })
+      this.broadcastRaw({ type: 'done' })
+    }
+  }
+
+  private async handleStringMessage(userId: string, raw: string): Promise<void> {
+    let msg: Record<string, unknown>
+    try { msg = JSON.parse(raw) as Record<string, unknown> }
+    catch { return }
+
+    if (msg.type === 'activity_cancel') {
+      this.activityCancelPending = true
+      this.broadcastRaw({ type: 'activity_cancel_ack' })
+    } else if (msg.type === 'text_input' && typeof msg.text === 'string' && msg.text.trim()) {
+      await this.runTurn(msg.text.trim())
+    } else if (msg.type === 'script_mode' && typeof msg.mode === 'string') {
+      this.scriptMode = msg.mode as 'native' | 'romanized' | 'both'
+      await this.env.DB
+        .prepare('INSERT OR REPLACE INTO user_script_preferences (user_id, lang_code, script_mode) VALUES (?, ?, ?)')
+        .bind(userId, this.targetLang?.code ?? '', msg.mode)
+        .run()
+    } else if (msg.type === 'language_change' && typeof msg.language_code === 'string') {
+      await this.handleLanguageChange(userId, msg.language_code as string)
+    } else if (msg.type === 'widget_answer') {
+      await this.handleWidgetAnswer(msg)
+    } else if (msg.type === 'widget_finish') {
+      await this.handleWidgetFinish(msg)
+    }
+    // widget_cancel is a no-op (non-blocking widgets; handled client-side).
+  }
+
+  private async handleWidgetAnswer(msg: Record<string, unknown>): Promise<void> {
+    const widgetId = typeof msg.widget_id === 'string' ? msg.widget_id : null
+    const itemIndex = typeof msg.item_index === 'number' ? msg.item_index : null
+    const clientAnswerId = typeof msg.client_answer_id === 'string' ? msg.client_answer_id : null
+    if (!widgetId || itemIndex === null || !clientAnswerId) return
+
+    const session = await this.env.DB
+      .prepare(`SELECT * FROM widget_sessions WHERE id = ? AND status = 'in_progress'`)
+      .bind(widgetId)
+      .first<WidgetSessionRow>()
+    if (!session) return
+
+    let content: Record<string, unknown>
+    try { content = JSON.parse(session.content) as Record<string, unknown> }
+    catch { content = {} }
+
+    const { isCorrect, gradingData } = await gradeWidgetItem(
+      session.type, content, itemIndex, msg.answer, this.anthropic,
+    )
+
+    const writeP: Promise<void> = this.env.DB.batch([
+      this.env.DB
+        .prepare(
+          `INSERT INTO widget_answers
+           (id, widget_session_id, item_index, client_answer_id, answer, is_correct, grading_data, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT DO NOTHING`,
+        )
+        .bind(
+          newId(), widgetId, itemIndex, clientAnswerId,
+          JSON.stringify(msg.answer),
+          isCorrect === null ? null : isCorrect ? 1 : 0,
+          gradingData ? JSON.stringify(gradingData) : null,
+          nowSec(),
+        ),
+      this.env.DB
+        .prepare(
+          `UPDATE widget_sessions
+           SET current_item = COALESCE(
+                 (SELECT MAX(item_index) + 1 FROM widget_answers
+                  WHERE widget_session_id = ?1), 0),
+               running_score = (
+                 SELECT CAST(SUM(is_correct) AS REAL) /
+                        NULLIF(COUNT(is_correct), 0)
+                 FROM widget_answers WHERE widget_session_id = ?1)
+           WHERE id = ?1 AND status = 'in_progress'`,
+        )
+        .bind(widgetId),
+    ]).then(() => { /* void */ })
+
+    if (!this.pendingAnswerWrites.has(widgetId)) this.pendingAnswerWrites.set(widgetId, [])
+    this.pendingAnswerWrites.get(widgetId)!.push(writeP)
+    await writeP
+
+    if (session.type === 'generated-quiz' && gradingData) {
+      this.broadcastRaw({
+        type: 'widget_item_graded',
+        widget_id: widgetId,
+        item_index: itemIndex,
+        client_answer_id: clientAnswerId,
+        is_correct: isCorrect,
+        grading_data: gradingData,
+      })
+    }
+  }
+
+  private async handleWidgetFinish(msg: Record<string, unknown>): Promise<void> {
+    const widgetId = typeof msg.widget_id === 'string' ? msg.widget_id : null
+    if (!widgetId) return
+
+    // Wait for in-flight widget_answer writes before querying.
+    const pending = this.pendingAnswerWrites.get(widgetId) ?? []
+    if (pending.length > 0) {
+      await Promise.allSettled(pending)
+      this.pendingAnswerWrites.delete(widgetId)
+    }
+
+    const session = await this.env.DB
+      .prepare(`SELECT * FROM widget_sessions WHERE id = ? AND conversation_id = ?`)
+      .bind(widgetId, this.conversationId)
+      .first<WidgetSessionRow>()
+    if (!session || session.status !== 'in_progress') return
+
+    const finalScore = await computeFinalScore(this.env.DB, widgetId)
+    await this.env.DB
+      .prepare(`UPDATE widget_sessions SET status = 'finished', score = ?, finished_at = ? WHERE id = ?`)
+      .bind(finalScore, nowSec(), widgetId)
+      .run()
+
+    const widgetResult = await buildWidgetResult(this.env.DB, session, finalScore)
+
+    // For generated-quiz: generate "To work on" note from almost+wrong items.
+    if (session.type === 'generated-quiz' && widgetResult.items) {
+      type ItemLike = { kind: string; correct: boolean; almost?: boolean; typed_answer?: string; expected?: string; reason?: string; replacement?: string; feedback?: string }
+      const items = widgetResult.items as ItemLike[]
+      const imperfect = items.filter((it) =>
+        (it.kind === 'fill-blank' || it.kind === 'freeform') && (!it.correct || it.almost)
+      )
+      if (imperfect.length > 0) {
+        try {
+          const mistakeLines = imperfect.map((it) => {
+            const verdict = it.almost ? 'almost' : 'wrong'
+            const detail = it.reason
+              ? `reason: "${it.reason}"`
+              : it.feedback ? `feedback: "${it.feedback}"` : ''
+            const correction = it.replacement
+              ? `typed "${it.typed_answer}", correct "${it.replacement}"`
+              : `typed "${it.typed_answer}", expected "${it.expected}"`
+            return `- ${verdict}: ${correction}${detail ? '; ' + detail : ''}`
+          }).join('\n')
+          const workOnPrompt = `A German learner just finished a quiz with these mistakes:\n\n${mistakeLines}\n\nWrite a short "to work on" note for the learner.\nRules:\n- If there are 2+ distinct error types: use a bulleted list (max 3 bullets, start each with "- ").\n- If only one error type or one item: write a single plain sentence (no bullet).\n- Each point is concrete with the corrected example in quotes.\n- Write in English.\n- Be brief and actionable. No praise. No "you should".\n\nReturn JSON only: {"work_on": "..."}\nNo prose, no markdown fences.`
+          const workOnResp = await this.anthropic.messages.create({
+            model: 'claude-haiku-4-5',
+            max_tokens: 300,
+            messages: [{ role: 'user', content: workOnPrompt }],
+          })
+          const workOnText = workOnResp.content
+            .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+            .map((b) => b.text).join('').trim()
+            .replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim()
+          const parsed = JSON.parse(workOnText) as { work_on?: string }
+          if (typeof parsed.work_on === 'string' && parsed.work_on.trim()) {
+            widgetResult.work_on = parsed.work_on.trim()
+          }
+        } catch (err) {
+          console.warn('[iris DO] work_on generation failed:', err)
+        }
+      }
+    }
+
+    // Award XP for the finished activity.
+    try {
+      const wr = widgetResult as Record<string, unknown>
+      const wScore = typeof wr.score === 'number' ? wr.score : 0
+      const wTotal = typeof wr.total === 'number' ? wr.total : 0
+      const isFirstAttempt = !widgetId.endsWith('-retake')
+      const { breakdown: xpBreakdown } = computeActivityXp({ score: wScore, total: wTotal, isFirstAttempt })
+      const xpResult = await awardActivityXp(this.env.DB, this.userId, widgetId, xpBreakdown)
+      if (xpResult.earned > 0) {
+        widgetResult.xp_award = {
+          earned: xpResult.earned,
+          breakdown: xpResult.breakdown,
+          old_level: xpResult.oldLevel,
+          new_level: xpResult.newLevel,
+          old_xp: xpResult.oldXp,
+          new_xp: xpResult.newXp,
+          xp_to_next: xpResult.xpToNext,
+          leveled_up: xpResult.leveledUp,
+          levels_gained: xpResult.levelsGained,
+          level_steps: xpResult.levelSteps,
+        }
+      }
+    } catch (err) {
+      console.warn('[iris DO] widget_finish: XP award failed:', err)
+    }
+
+    this.broadcastRaw(widgetResult)
+
+    // Persist quiz attempt to quiz_attempts for Progress page history.
+    if (session.type === 'generated-quiz' && this.targetLang) {
+      try {
+        const quizContent = JSON.parse(session.content) as {
+          title?: string
+          topic_hint?: string
+          cefr_level?: string
+          specs?: QuizItemSpec[]
+        }
+        const quizItems = widgetResult.items as GeneratedQuizItemResult[] | undefined
+        if (quizContent.specs && quizItems && quizItems.length > 0) {
+          storeQuizAttempt(
+            this.env.DB,
+            this.userId,
+            this.targetLang.code,
+            quizContent.topic_hint,
+            quizContent.cefr_level ?? 'A2',
+            session.created_at,
+            quizContent.specs,
+            quizItems,
+            quizContent.title,
+          ).catch((err) => {
+            console.warn('[iris DO] widget_finish: storeQuizAttempt failed:', err)
+          })
+        }
+      } catch (err) {
+        console.warn('[iris DO] widget_finish: failed to parse session content for quiz storage:', err)
+      }
+    }
+
+    // Persist result into message content_blocks so it survives reload.
+    try {
+      const msgRow = await this.env.DB
+        .prepare(`SELECT content FROM messages WHERE id = ?`)
+        .bind(session.message_id)
+        .first<{ content: string }>()
+      if (msgRow?.content?.startsWith('[')) {
+        const blocks = JSON.parse(msgRow.content) as ContentBlock[]
+        const updated = blocks.map((b) => {
+          if (b.type === 'widget' && (b as WidgetContentBlock).widget_id === widgetId) {
+            return { ...b, result: widgetResult, status: 'completed' } as unknown as WidgetContentBlock
+          }
+          return b
+        })
+        await this.env.DB
+          .prepare(`UPDATE messages SET content = ?, updated_at = ? WHERE id = ?`)
+          .bind(JSON.stringify(updated), nowSec(), session.message_id)
+          .run()
+      }
+    } catch (err) {
+      console.warn('[iris DO] widget_finish: failed to update message content_blocks:', err)
+    }
+
+    // Debrief turn.
+    const debriefScore = (widgetResult as Record<string, unknown>).score as number ?? 0
+    const debriefTotal = (widgetResult as Record<string, unknown>).total as number ?? 0
+    const debriefText = `[widget_finished: ${JSON.stringify({ widget_id: widgetId, score: debriefScore, total: debriefTotal })}]`
+    await this.runTurn(debriefText, 'widget', { silent: true, msgCharacter: '__widget_finish__' })
+  }
+
+  private async handleLanguageChange(userId: string, langCode: string): Promise<void> {
+    const { findLanguage } = await import('../../client/languages')
+    const langMeta = findLanguage(langCode)
+    if (!langMeta) return
+
+    this.targetLang = { code: langMeta.code, name: langMeta.name, english: langMeta.english }
+    this.nextLanguage = langCode
+    this.conversationId = await getOrCreateConversationForLanguage(this.env.DB, this.userId, langCode)
+
+    const full = await loadHistory(this.env.DB, this.conversationId)
+    this.history = full.slice(-100)
+
+    await this.env.DB
+      .prepare('UPDATE users SET target_lang_code = ?, target_lang_name = ?, target_lang_english = ? WHERE id = ?')
+      .bind(langMeta.code, langMeta.name, langMeta.english, userId)
+      .run()
+
+    this.broadcastRaw({ type: 'language_changed', language_code: langCode, language_name: langMeta.name })
+    await sendUserChats(this.env.DB, userId, {
+      send: (data: string) => this.broadcastRaw(JSON.parse(data) as Record<string, unknown>),
+    } as unknown as WebSocket)
+  }
+
+  // ---- Broadcast WebSocket shim ----
+
+  /**
+   * Returns a fake WebSocket whose `.send(data)` fans out to all connected
+   * sessions. Used to pass a single WS to openStreamingTTS / streamTTSBatch
+   * when the DO may have multiple connected clients (e.g. two tabs).
+   */
+  private makeBroadcastWS(): WebSocket {
+    const self = this
+    return {
+      send(data: ArrayBuffer | string) {
+        for (const ws of self.sessions.keys()) {
+          try { ws.send(data) } catch { /* socket closed */ }
+        }
+      },
+    } as unknown as WebSocket
+  }
+
+  // ---- runTurn: LLM + TTS + tools pipeline ----
+
+  private async runTurn(
+    transcript: string,
+    sttModel = 'scribe_v2_realtime',
+    opts: { silent?: boolean; msgCharacter?: string } = {},
+  ): Promise<void> {
+    const { env, userId, conversationId, targetLang } = this
+
+    // Billing preflight — block the turn if user has insufficient credits.
+    const preflight = await preflightCheck(env.DB, userId)
+    if (!preflight.ok) {
+      this.broadcastRaw({ type: 'billing_blocked', balance: preflight.balance })
+      this.broadcastRaw({ type: 'done' })
+      return
+    }
+
+    if (!opts.silent) {
+      this.broadcastRaw({ type: 'transcript', text: transcript })
+    }
+    this.history.push({ role: 'user', content: transcript })
+    await persistMessage(
+      env.DB, conversationId, 'user', transcript,
+      opts.msgCharacter ?? 'user',
+    )
+
+    // Open a streaming assistant row; heartbeat keeps updated_at fresh.
+    let currentAssistantMsgId = newId()
+    {
+      const t = nowSec()
+      await env.DB
+        .prepare(
+          `INSERT INTO messages
+             (id, conversation_id, role, content, character, status, created_at, updated_at)
+           VALUES (?, ?, 'assistant', '', ?, 'streaming', ?, ?)`,
+        )
+        .bind(currentAssistantMsgId, conversationId, this.activeCharacterId, t, t)
+        .run()
+    }
+    let heartbeatTimer: ReturnType<typeof setInterval> | null = setInterval(() => {
+      env.DB
+        .prepare(`UPDATE messages SET updated_at = ? WHERE id = ? AND status = 'streaming'`)
+        .bind(nowSec(), currentAssistantMsgId)
+        .run().catch(() => {})
+    }, 30_000)
+    const stopHeartbeat = () => {
+      if (heartbeatTimer !== null) { clearInterval(heartbeatTimer); heartbeatTimer = null }
+    }
+
+    recordUserResponse(conversationId)
+    let turnInputTokens = 0
+    let turnOutputTokens = 0
+
+    if (characterUsesTimer(this.activeCharacterId)) {
+      this.broadcastRaw({ type: 'timer_stop' })
+    }
+
+    const vocab = targetLang
+      ? await pickVocab(env.DB, userId, targetLang.code, 5)
+      : []
+
+    const tools = getTools(targetLang)
+    let fullAssistantText = ''
+    const turnWidgetBlocks: WidgetContentBlock[] = []
+
+    let contentBlocks: ContentBlock[] = []
+    let contentBlockText = ''
+    let voiceSegmentText = ''
+    const voiceSegments: { text: string; voiceId: string }[] = []
+
+    // ---- Streaming TTS state ----
+    let streamingTTSHandle: StreamingTTSHandle | null = null
+    let streamingTTSBuffer = ''
+    let streamingTTSOpenPromise: Promise<StreamingTTSHandle | null> | null = null
+    let streamingTTSFailed = false
+    const ttsStartedAt = Date.now()
+    const broadcastWS = this.makeBroadcastWS()
+
+    const openSTTS = (voiceId: string): void => {
+      if (streamingTTSFailed || streamingTTSHandle || streamingTTSOpenPromise) return
+      streamingTTSOpenPromise = openStreamingTTS(broadcastWS, voiceId, env)
+        .then((handle) => {
+          streamingTTSHandle = handle
+          if (streamingTTSBuffer) { handle.sendText(streamingTTSBuffer); streamingTTSBuffer = '' }
+          return handle
+        })
+        .catch((err) => {
+          console.warn('[iris DO] streaming TTS unavailable:', err?.message ?? err)
+          streamingTTSFailed = true
+          streamingTTSBuffer = ''
+          return null
+        })
+    }
+
+    const FLUSH_TIMEOUT_MS = 15_000
+    const flushSTTS = async (): Promise<void> => {
+      const withTimeout = (p: Promise<void>): Promise<void> =>
+        Promise.race([p, new Promise<void>((_, rej) =>
+          setTimeout(() => rej(new Error('flushSTTS timeout')), FLUSH_TIMEOUT_MS),
+        )])
+      try {
+        if (streamingTTSOpenPromise) {
+          const h = await streamingTTSOpenPromise
+          streamingTTSOpenPromise = null
+          if (h) await withTimeout(h.finish())
+          streamingTTSHandle = null
+        } else if (streamingTTSHandle) {
+          const h = streamingTTSHandle
+          streamingTTSHandle = null
+          await withTimeout(h.finish())
+        }
+      } catch (err) {
+        console.warn('[iris DO] flushSTTS:', err instanceof Error ? err.message : err)
+        streamingTTSHandle?.abort(); streamingTTSHandle = null; streamingTTSOpenPromise = null
+      }
+    }
+
+    const flushTextBlock = () => {
+      if (contentBlockText.trim()) { contentBlocks.push({ type: 'text', text: contentBlockText }); contentBlockText = '' }
+    }
+
+    // Helper: is this tool an activity that gets a spinner / cancel badge?
+    const isActivityTool = (n: string): boolean =>
+      n === 'flashcard' || n === 'flashcard_freeform' || n === 'generate_quiz' ||
+      n === 'definition' || n === 'fill_blank'
+    const activityLabel = (n: string): string => {
+      if (n === 'flashcard' || n === 'flashcard_freeform') return 'Flashcard'
+      if (n === 'generate_quiz') return 'Quiz'
+      if (n === 'definition') return 'Definition card'
+      if (n === 'fill_blank') return 'Fill-in-the-blank'
+      return 'Activity'
+    }
+    const activityIcon = (n: string): string => {
+      if (n === 'flashcard' || n === 'flashcard_freeform') return 'layers'
+      if (n === 'generate_quiz') return 'list-checks'
+      if (n === 'definition') return 'book-open'
+      if (n === 'fill_blank') return 'pen-line'
+      return 'layers'
+    }
+
+    // Build a tool_badge content block from a tool result, or null for internal tools.
+    const makeBadge = (
+      toolName: string,
+      toolInput: Record<string, unknown>,
+      resultJson: string,
+    ): ToolBadgeContentBlock | null => {
+      let resultObj: Record<string, unknown> = {}
+      try { resultObj = JSON.parse(resultJson) } catch {}
+      const isErr = !!(resultObj.error)
+      const errDetail = isErr && typeof resultObj.error === 'string' ? resultObj.error : undefined
+
+      if (toolName === 'quests') {
+        const action = toolInput.action as string
+        if (action === 'activate') {
+          if (isErr) return { type: 'tool_badge', label: 'Could not start quest', status: 'error', icon: 'alert-circle' }
+          const cn = (resultObj.character as { name?: string } | undefined)?.name ?? 'character'
+          return { type: 'tool_badge', label: `Quest started: ${cn}`, status: 'success', icon: 'play-circle' }
+        }
+        if (action === 'complete') {
+          if (isErr) return { type: 'tool_badge', label: 'Could not end quest', status: 'error', icon: 'alert-circle' }
+          if (resultObj.skipped) return null
+          return { type: 'tool_badge', label: 'Quest ended', status: 'success', icon: 'check-circle' }
+        }
+        return null
+      }
+      if (toolName === 'study_list') {
+        const action = toolInput.action as string
+        if (action === 'add') {
+          if (isErr) return { type: 'tool_badge', label: 'Could not save to study list', status: 'error', icon: 'alert-circle' }
+          return { type: 'tool_badge', label: 'Saved to study list', status: 'success', icon: 'bookmark' }
+        }
+        if (action === 'remove') return { type: 'tool_badge', label: 'Removed from study list', status: 'success', icon: 'bookmark-x' }
+        return null
+      }
+      if (toolName === 'flashcard' || toolName === 'flashcard_freeform')
+        return { type: 'tool_badge', label: 'Flashcard', status: isErr ? 'error' : 'success', icon: 'layers', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
+      if (toolName === 'generate_quiz')
+        return { type: 'tool_badge', label: isErr ? 'Could not start quiz' : 'Quiz started', status: isErr ? 'error' : 'success', icon: 'list-checks', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
+      if (toolName === 'definition')
+        return { type: 'tool_badge', label: 'Definition card', status: isErr ? 'error' : 'success', icon: 'book-open', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
+      if (toolName === 'fill_blank')
+        return { type: 'tool_badge', label: 'Fill-in-the-blank', status: isErr ? 'error' : 'success', icon: 'pen-line', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
+      return null
+    }
+
+    const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
+
+    // ---- Claude tool loop ----
+    for (let iter = 0; iter < MAX_TOOL_ITERATIONS; iter++) {
+      let iterText = ''
+      const sysprompt = await buildSystemPromptAsync(
+        targetLang, vocab, this.activeCharacter, env.DB, userId,
+        this.activeCharacterId, this.activeQuest || undefined, this.currentRegion,
+      )
+      const stream = anthropic.messages.stream({
+        model: MODEL,
+        max_tokens: 1024,
+        system: sysprompt,
+        messages: sanitizeToolMessages(this.history),
+        ...(tools.length > 0 ? { tools } : {}),
+      })
+      stream.on('error', (err) => console.error('[iris DO] stream error:', err))
+      stream.on('text', (delta) => {
+        iterText += delta; fullAssistantText += delta; contentBlockText += delta; voiceSegmentText += delta
+        this.broadcastRaw({ type: 'response_text', delta })
+        if (!streamingTTSFailed && !delta.trimStart().startsWith('[') && !delta.trimStart().startsWith('{')) {
+          if (streamingTTSHandle) { streamingTTSHandle.sendText(delta) }
+          else { streamingTTSBuffer += delta; openSTTS(opts.msgCharacter === '__widget_finish__' ? DEFAULT_VOICE_ID : this.activeVoiceId) }
+        }
+      })
+
+      const finalMsg = await stream.finalMessage()
+      turnInputTokens  += finalMsg.usage?.input_tokens  ?? 0
+      turnOutputTokens += finalMsg.usage?.output_tokens ?? 0
+      const textBlocks = finalMsg.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join('')
+      if (textBlocks && !iterText) { fullAssistantText += textBlocks; contentBlockText += textBlocks; voiceSegmentText += textBlocks }
+
+      const toolUseBlocks = finalMsg.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use')
+      if (finalMsg.stop_reason !== 'tool_use' || toolUseBlocks.length === 0) break
+
+      flushTextBlock()
+      for (const sb of toolUseBlocks) {
+        if (isActivityTool(sb.name))
+          this.broadcastRaw({ type: 'tool_start', label: activityLabel(sb.name), icon: activityIcon(sb.name) })
+      }
+      await flushSTTS()
+      streamingTTSFailed = false; streamingTTSOpenPromise = null
+
+      this.history.push({ role: 'assistant', content: finalMsg.content })
+      await persistMessage(env.DB, conversationId, 'assistant',
+        JSON.stringify(finalMsg.content) as unknown as ContentBlock[], '__tool_use__')
+
+      // Intercept character_state events emitted by tools so local state
+      // updates immediately without a stale D1 re-read.
+      let interceptedCharSwitch: { characterId: string; voiceId: string; questId: string | null; region: string } | null = null
+      const interceptSend = (payload: Record<string, unknown>) => {
+        if (payload.type === 'character_state') {
+          interceptedCharSwitch = {
+            characterId: (payload.character_id as string) || this.activeCharacterId,
+            voiceId:     (payload.voice_id as string)     || this.activeVoiceId,
+            questId:     (payload.quest_id as string | null) ?? null,
+            region:      (payload.region as string)       || this.currentRegion,
+          }
+        }
+        if (this.activityCancelPending && payload.type === 'widget') return
+        this.broadcastRaw(payload)
+      }
+
+      const toolResults: Anthropic.ToolResultBlockParam[] = []
+      let activityCancelled = false
+      for (const block of toolUseBlocks) {
+        const result = await executeToolCall(
+          block.name, block.input as Record<string, unknown>,
+          { env, userId, server: {} as unknown as WebSocket, send: interceptSend,
+            targetLang, turnWidgetBlocks, conversationId, currentAssistantMsgId,
+            conversationHistory: this.history },
+        )
+        if (this.activityCancelPending && isActivityTool(block.name)) {
+          this.activityCancelPending = false; activityCancelled = true
+          const cb: ToolBadgeContentBlock = { type: 'tool_badge', label: activityLabel(block.name) + ' · cancelled', status: 'cancelled', icon: activityIcon(block.name) }
+          this.broadcastRaw({ type: 'tool_badge', label: cb.label, status: cb.status, icon: cb.icon })
+          contentBlocks.push(cb); continue
+        }
+        const badge = makeBadge(block.name, block.input as Record<string, unknown>, result)
+        if (badge) {
+          this.broadcastRaw({ type: 'tool_badge', label: badge.label, status: badge.status, icon: badge.icon,
+            ...(badge.error_detail !== undefined && { error_detail: badge.error_detail }),
+            ...(badge.tool_name   !== undefined && { tool_name:   badge.tool_name   }),
+            ...(badge.tool_input  !== undefined && { tool_input:  badge.tool_input  }),
+          })
+          contentBlocks.push(badge)
+          if (badge.status === 'error' && isActivityTool(block.name)) this.lastFailedActivityTool = block.name
+        }
+        toolResults.push({ type: 'tool_result', tool_use_id: block.id, content: result })
+      }
+
+      if (activityCancelled) break
+
+      this.history.push({ role: 'user', content: toolResults })
+      await persistMessage(env.DB, conversationId, 'user',
+        JSON.stringify(toolResults) as unknown as ContentBlock[], '__tool_result__')
+
+      // ---- Character switch (or D1 state refresh) ----
+      if (interceptedCharSwitch) {
+        const { characterId, voiceId, questId, region } = interceptedCharSwitch
+        // Persist outgoing speaker's accumulated content blocks before the switch.
+        if (contentBlocks.length > 0) {
+          const hasSpecial = contentBlocks.some((b) => b.type !== 'text')
+          const spkrText = contentBlocks
+            .filter((b): b is import('../../shared/types/widgets').TextContentBlock => b.type === 'text')
+            .map((b) => b.text).join('')
+          if (spkrText.trim() || hasSpecial) {
+            const spkrContent: ContentBlock[] | string = hasSpecial ? contentBlocks : spkrText
+            if (characterId !== this.activeCharacterId) {
+              await completeMessage(env.DB, conversationId, currentAssistantMsgId, spkrContent)
+              this.broadcastRaw({ type: 'bubble_message_id', id: currentAssistantMsgId })
+              currentAssistantMsgId = newId()
+              const t2 = nowSec()
+              await env.DB
+                .prepare(
+                  `INSERT INTO messages (id, conversation_id, role, content, character, status, created_at, updated_at)
+                   VALUES (?, ?, 'assistant', '', ?, 'streaming', ?, ?)`,
+                )
+                .bind(currentAssistantMsgId, conversationId, characterId, t2, t2).run()
+            } else {
+              await appendMessageContent(env.DB, currentAssistantMsgId, spkrContent)
+            }
+          }
+          contentBlocks = []
+        }
+        // Push current voice segment with outgoing speaker's voice.
+        if (voiceSegmentText.trim()) voiceSegments.push({ text: voiceSegmentText, voiceId: this.activeVoiceId })
+        voiceSegmentText = ''
+        // Flush streaming TTS audio for outgoing speaker.
+        await flushSTTS()
+        if (!streamingTTSFailed) this.broadcastRaw({ type: 'bubble_audio_flush' })
+        streamingTTSFailed = false; streamingTTSOpenPromise = null
+        // Update quest state.
+        if (questId && questId !== this.activeQuest) resetStrikes(conversationId)
+        if (!questId && this.activeQuest) { clearConversationState(conversationId); getOrCreateConversationState(conversationId, characterId, undefined) }
+        // Update character state.
+        if (characterId !== this.activeCharacterId) {
+          this.activeCharacter = getCharacter(characterId) || getCharacter('iris')!
+          this.activeCharacterId = characterId; this.activeVoiceId = voiceId
+        } else if (voiceId !== this.activeVoiceId) { this.activeVoiceId = voiceId }
+        this.activeQuest = questId; this.currentRegion = region
+      } else {
+        // No character_state event: re-read D1 for region/quest updates that
+        // tools may have committed without sending a character_state event.
+        const refreshed = await env.DB
+          .prepare('SELECT active_character, active_quest, current_region, active_voice_id FROM sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 1')
+          .bind(userId)
+          .first<{ active_character: string | null; active_quest: string | null; current_region: string | null; active_voice_id: string | null }>()
+        if (refreshed) {
+          const nextCid = refreshed.active_character || 'iris'
+          const nextQ   = refreshed.active_quest
+          const nextR   = refreshed.current_region || this.currentRegion
+          if (nextQ && nextQ !== this.activeQuest) resetStrikes(conversationId)
+          if (!nextQ && this.activeQuest) { clearConversationState(conversationId); getOrCreateConversationState(conversationId, nextCid, undefined) }
+          if (nextCid !== this.activeCharacterId) {
+            this.activeCharacter = getCharacter(nextCid) || getCharacter('iris')!
+            this.activeCharacterId = nextCid
+            this.activeVoiceId = refreshed.active_voice_id || this.activeCharacter.voice_id
+          } else if (refreshed.active_voice_id && refreshed.active_voice_id !== this.activeVoiceId) {
+            this.activeVoiceId = refreshed.active_voice_id
+          }
+          this.activeQuest = nextQ; this.currentRegion = nextR
+        }
+      }
+    } // end tool loop
+
+    // ---- Post-loop: flush text, finalize history & D1 ----
+
+    flushTextBlock()
+    if (voiceSegmentText.trim()) {
+      voiceSegments.push({
+        text: voiceSegmentText,
+        voiceId: opts.msgCharacter === '__widget_finish__' ? DEFAULT_VOICE_ID : this.activeVoiceId,
+      })
+    }
+    stopHeartbeat()
+    console.log(`[iris DO] turn complete: text=${fullAssistantText.length}chars ttsStarted=${Date.now() - ttsStartedAt}ms`)
+
+    if (fullAssistantText.trim() || turnWidgetBlocks.length > 0) {
+      this.history.push({
+        role: 'assistant',
+        content: deduplicateRepeatedText(fullAssistantText) || '(widget interaction)',
+      })
+      const persistBlocks: ContentBlock[] = [...contentBlocks, ...turnWidgetBlocks]
+      if (persistBlocks.length > 0) {
+        const hasSpecialBlocks = persistBlocks.some((b) => b.type !== 'text')
+        const finalText = persistBlocks
+          .filter((b): b is import('../../shared/types/widgets').TextContentBlock => b.type === 'text')
+          .map((b) => b.text).join('')
+        if (finalText.trim() || hasSpecialBlocks) {
+          const finalContent: ContentBlock[] | string = hasSpecialBlocks ? persistBlocks : finalText
+          await completeMessage(env.DB, conversationId, currentAssistantMsgId, finalContent)
+          this.broadcastRaw({ type: 'bubble_message_id', id: currentAssistantMsgId })
+        } else {
+          await abandonMessage(env.DB, currentAssistantMsgId)
+        }
+      } else {
+        await abandonMessage(env.DB, currentAssistantMsgId)
+      }
+    } else {
+      await abandonMessage(env.DB, currentAssistantMsgId)
+    }
+
+    // ---- TTS path ----
+    if (!streamingTTSFailed) {
+      try {
+        await flushSTTS()
+      } catch (ttsErr) {
+        console.error('[iris DO] streaming TTS flush failed:', ttsErr)
+        const kind = ttsErr instanceof IrisProviderError ? ttsErr.kind : 'temporary'
+        this.broadcastRaw({ type: 'error', message: friendlyMessage(kind, 'tts') })
+      }
+    } else if (voiceSegments.length > 0) {
+      for (let i = 0; i < voiceSegments.length; i++) {
+        const seg = voiceSegments[i]
+        if (!seg.text.trim()) continue
+        if (seg.text.trimStart().startsWith('[') || seg.text.trimStart().startsWith('{')) continue
+        try {
+          await streamTTSBatch(seg.text, broadcastWS, env, seg.voiceId)
+        } catch (ttsErr) {
+          console.error('[iris DO] TTS batch failed:', ttsErr)
+          const kind = ttsErr instanceof IrisProviderError ? ttsErr.kind : 'temporary'
+          this.broadcastRaw({ type: 'error', message: friendlyMessage(kind, 'tts') })
+        }
+        if (i < voiceSegments.length - 1) this.broadcastRaw({ type: 'bubble_audio_flush' })
+      }
+    }
+
+    // ---- Billing ----
+    const sttSecondsEst = (transcript.trim().split(/\s+/).length / 150) * 60
+    debitTurn(env.DB, userId, conversationId, targetLang?.code, {
+      claudeModel:        MODEL,
+      claudeInputTokens:  turnInputTokens,
+      claudeOutputTokens: turnOutputTokens,
+      ttsChars:           fullAssistantText.length,
+      ttsModel:           'eleven_v4_turbo',
+      sttSeconds:         sttSecondsEst,
+      sttModel,
+    }).catch((err) => console.warn('[iris DO] billing debit failed:', err))
+
+    if (characterUsesTimer(this.activeCharacterId)) this.broadcastRaw({ type: 'timer_start' })
+
+    if (vocab.length > 0) {
+      await markVocabSeen(env.DB, userId, vocab).catch((err) =>
+        console.warn('[iris DO] markVocabSeen failed:', err),
+      )
+    }
+
+    this.broadcastRaw({ type: 'done' })
   }
 }

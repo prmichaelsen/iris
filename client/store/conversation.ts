@@ -41,6 +41,9 @@ export interface ConversationStore {
    *  change machineState.status. */
   send: (event: MachineEvent) => void
 
+  /** Start a new live assistant turn (called at turn start). */
+  startLiveTurn: () => void
+
   /** Append a text delta to the current live turn. */
   appendDelta: (delta: string) => void
 
@@ -76,17 +79,41 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
       machineState: transitionMachine(s.machineState, event),
     })),
 
+  startLiveTurn: () =>
+    set((s) => ({
+      liveTurn: {
+        id: Math.random().toString(36).slice(2),
+        role: 'assistant' as const,
+        speakerName: s.speakerName,
+        characterId: s.speakerId || 'iris',
+        segments: [],
+        widgets: [],
+        status: 'streaming' as const,
+        createdAt: new Date().toISOString(),
+      },
+    })),
+
   appendDelta: (delta: string) =>
     set((s) => {
-      if (!s.liveTurn) return {}
-      const existing = s.liveTurn.segments[0]
+      // Auto-create liveTurn if not yet started (defensive).
+      const live = s.liveTurn ?? {
+        id: Math.random().toString(36).slice(2),
+        role: 'assistant' as const,
+        speakerName: s.speakerName,
+        characterId: s.speakerId || 'iris',
+        segments: [],
+        widgets: [],
+        status: 'streaming' as const,
+        createdAt: new Date().toISOString(),
+      }
+      const existing = live.segments[0]
       const updatedText =
         existing?.type === 'text' ? existing.text + delta : delta
       const segments =
         existing?.type === 'text'
-          ? [{ ...existing, text: updatedText }, ...s.liveTurn.segments.slice(1)]
-          : [{ type: 'text' as const, text: delta }, ...s.liveTurn.segments]
-      return { liveTurn: { ...s.liveTurn, segments } }
+          ? [{ ...existing, text: updatedText }, ...live.segments.slice(1)]
+          : [{ type: 'text' as const, text: delta }, ...live.segments]
+      return { liveTurn: { ...live, segments } }
     }),
 
   commitTurn: (turn: TurnRecord) =>

@@ -56,4 +56,8 @@ export interface TurnRecord {
 export interface ExerciseState {
   session_id: string
   widget_type: string
+  /** Full widget payload (available when server sent the widget message). */
+  widget?: Widget
+  /** Widget result, once the server sends widget_result. */
+  result?: Record<string, unknown>
 }
