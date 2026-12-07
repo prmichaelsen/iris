@@ -24,6 +24,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { findLanguage } from './languages'
+import { WordHoverText } from './WordHoverText'
+import { TranslateSwapBlock } from './TranslateSwap'
 import type { AuthUser } from './AuthGate'
 import { useConversationStore } from './store/conversation'
 import { useAudioQueue } from './hooks/useAudioQueue'
@@ -285,8 +287,19 @@ function CancelledBadgeChip({ label }: { label: string }) {
   )
 }
 
-/** Render TurnSegment[] as JSX (badges + text). */
-function TurnSegments({ segments }: { segments: TurnSegment[] }) {
+/** Render TurnSegment[] as JSX (badges + text with word-hover / translate-swap). */
+function TurnSegments({
+  segments,
+  lang,
+  messageId,
+  role,
+}: {
+  segments: TurnSegment[]
+  lang?: string
+  messageId?: string
+  role?: 'user' | 'assistant'
+}) {
+  let textBlockIndex = 0
   return (
     <>
       {segments.map((seg, i) => {
@@ -318,6 +331,23 @@ function TurnSegments({ segments }: { segments: TurnSegment[] }) {
             </div>
           )
         }
+        // Text segment — wrap in word-hover or translate-swap if lang is set.
+        const blockIndex = textBlockIndex++
+        if (lang && lang !== 'auto') {
+          if (role === 'assistant' && messageId) {
+            return (
+              <span key={i}>
+                <TranslateSwapBlock
+                  text={seg.text}
+                  lang={lang}
+                  messageId={messageId}
+                  blockIndex={blockIndex}
+                />
+              </span>
+            )
+          }
+          return <span key={i}><WordHoverText text={seg.text} lang={lang} /></span>
+        }
         return <span key={i}>{seg.text}</span>
       })}
     </>
@@ -344,6 +374,9 @@ interface Props {
 export default function IrisAppV2({ user, signOut }: Props) {
   const store = useConversationStore()
   const activeSpeakerRef = useRef<string>('Iris')
+
+  // Target language (mirrors v1's lang state).
+  const [lang, setLang] = useState<string>(user.targetLang?.code ?? 'auto')
 
   // Error display (mirrors v1's error state).
   const [error, setError] = useState<string | null>(null)
@@ -511,7 +544,23 @@ export default function IrisAppV2({ user, signOut }: Props) {
   )
 
   return (
-    <IrisAppShell user={user} signOut={signOut} footer={talkButton}>
+    <IrisAppShell
+      user={user}
+      signOut={signOut}
+      lang={lang}
+      onLangChange={(code) => {
+        setLang(code)
+        setError(null)
+        store.loadHistory([])
+        const meta = findLanguage(code)
+        if (code === 'auto') {
+          send({ type: 'language', code: 'auto' })
+        } else if (meta) {
+          send({ type: 'language', code: meta.code, name: meta.name, english: meta.english })
+        }
+      }}
+      footer={talkButton}
+    >
       {/* Status indicator — read by voice e2e harness */}
       <span
         data-testid="v2-status"
@@ -567,7 +616,6 @@ export default function IrisAppV2({ user, signOut }: Props) {
           items.push({ type: 'streaming', key: '__streaming__' })
         }
 
-        const lang = user.targetLang?.code ?? 'auto'
         const emptyHint = (() => {
           if (!lang || lang === 'auto') return 'Hold the button (or Space) and say something.'
           const meta = findLanguage(lang)
@@ -622,7 +670,12 @@ export default function IrisAppV2({ user, signOut }: Props) {
                     <div className="turn turn-assistant turn-streaming">
                       <span className="turn-speaker">{lt.speakerName ?? 'Iris'}</span>
                       <div className="turn-text">
-                        <TurnSegments segments={lt.segments} />
+                        <TurnSegments
+                          segments={lt.segments}
+                          lang={lang}
+                          messageId={lt.id}
+                          role="assistant"
+                        />
                       </div>
                     </div>
                   </div>
@@ -647,7 +700,12 @@ export default function IrisAppV2({ user, signOut }: Props) {
                     )}
                     {hasText && (
                       <div className="turn-text">
-                        <TurnSegments segments={turn.segments} />
+                        <TurnSegments
+                          segments={turn.segments}
+                          lang={lang}
+                          messageId={turn.id}
+                          role={turn.role}
+                        />
                       </div>
                     )}
                     {hasWidgets && (
