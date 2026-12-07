@@ -16,6 +16,27 @@ import type { MachineState, MachineEvent } from './machine'
 import type { TurnRecord, TurnSegment, ExerciseState, WidgetRecord } from '../../shared/iris-types'
 import type { Widget } from '../../shared/types/widgets'
 
+/**
+ * Remove duplicate adjacent text segments separated by a tool badge.
+ * When the LLM repeats its lead-in after a tool call ("X → badge → X"),
+ * only the first text occurrence is kept.
+ */
+function dedupeAdjacentTextSegments(segs: TurnSegment[]): TurnSegment[] {
+  const out: TurnSegment[] = []
+  let lastTextTrimmed = ''
+  for (const seg of segs) {
+    if (seg.type === 'text') {
+      if (seg.text.trim() && seg.text.trim() === lastTextTrimmed) {
+        // Same text as the previous text segment — skip this duplicate.
+        continue
+      }
+      lastTextTrimmed = seg.text.trim()
+    }
+    out.push(seg)
+  }
+  return out
+}
+
 // ---- Store type ----
 
 export interface ConversationStore {
@@ -293,8 +314,12 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
       ) {
         return { liveTurn: null }
       }
+      // Deduplicate adjacent text segments that have the same text
+      // (the LLM sometimes repeats its lead-in after a tool call, producing
+      // segments like [{text:'X'}, {badge}, {text:'X'}]; keep only first 'X').
+      const dedupedSegments = dedupeAdjacentTextSegments(s.liveTurn.segments)
       return {
-        turns: [...s.turns, { ...s.liveTurn, status: 'complete' as const }],
+        turns: [...s.turns, { ...s.liveTurn, segments: dedupedSegments, status: 'complete' as const }],
         liveTurn: null,
       }
     }),

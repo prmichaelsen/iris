@@ -31,16 +31,16 @@ function segmentsFromContentBlocks(blocks: ContentBlock[]): TurnSegment[] {
       .join('')
     return [{ type: 'text', text }]
   }
-  const segs: TurnSegment[] = []
+  const rawSegs: TurnSegment[] = []
   for (const b of blocks) {
     if (b.type === 'text') {
-      segs.push({ type: 'text', text: b.text })
+      rawSegs.push({ type: 'text', text: b.text })
     } else if (b.type === 'tool_badge') {
       const tb = b as ToolBadgeContentBlock
       if (tb.status === 'cancelled') {
-        segs.push({ type: 'badge-cancelled', label: tb.label, icon: tb.icon })
+        rawSegs.push({ type: 'badge-cancelled', label: tb.label, icon: tb.icon })
       } else if (tb.status === 'error') {
-        segs.push({
+        rawSegs.push({
           type: 'badge-error',
           label: tb.label,
           icon: tb.icon,
@@ -50,10 +50,22 @@ function segmentsFromContentBlocks(blocks: ContentBlock[]): TurnSegment[] {
           tool_input: tb.tool_input,
         })
       } else {
-        segs.push({ type: 'badge', label: tb.label, status: tb.status, icon: tb.icon })
+        rawSegs.push({ type: 'badge', label: tb.label, status: tb.status, icon: tb.icon })
       }
     }
     // widget blocks rendered separately via turn.widgets
+  }
+  // Deduplicate adjacent text segments with the same content.
+  // Stored rows may have [{text:'X'}, {badge}, {text:'X'}] when the LLM
+  // repeated its lead-in after a tool call; only the first 'X' is shown.
+  const segs: TurnSegment[] = []
+  let lastTextTrimmed = ''
+  for (const seg of rawSegs) {
+    if (seg.type === 'text') {
+      if (seg.text.trim() && seg.text.trim() === lastTextTrimmed) continue
+      lastTextTrimmed = seg.text.trim()
+    }
+    segs.push(seg)
   }
   return segs.length > 0 ? segs : [{ type: 'text', text: '' }]
 }
