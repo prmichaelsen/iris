@@ -30,7 +30,7 @@ import type { AuthUser } from './AuthGate'
 import { useConversationStore } from './store/conversation'
 import { useAudioQueue } from './hooks/useAudioQueue'
 import { useWebSocket } from './hooks/useWebSocket'
-import { Recorder, LiveRecorder, unlockAudioPlayback } from './audio'
+import { Recorder, LiveRecorder, unlockAudioPlayback, playBlob, type PlaybackHandle } from './audio'
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
 import {
   FlashcardFreeformActive,
@@ -407,6 +407,11 @@ export default function IrisAppV2({ user, signOut }: Props) {
     scrollToBottom()
   }, [store.turns.length, scrollToBottom])
 
+  // Audio replay state (mirrors v1 replay/playback).
+  const [playingTurnId, setPlayingTurnId] = useState<string | null>(null)
+  const playbackRef = useRef<PlaybackHandle | null>(null)
+  const ttsAudioCacheRef = useRef<Map<string, Blob>>(new Map())
+
   // Live mode state.
   const [liveActive, setLiveActive] = useState(false)
   const [liveStarting, setLiveStarting] = useState(false)
@@ -725,7 +730,61 @@ export default function IrisAppV2({ user, signOut }: Props) {
                     data-character={turn.characterId}
                   >
                     {turn.role === 'assistant' && (
-                      <span className="turn-speaker">{turn.speakerName ?? 'Iris'}</span>
+                      <span className="turn-speaker">
+                        {turn.speakerName ?? 'Iris'}
+                        {/* Replay button — mirrors v1 lazy TTS replay */}
+                        {hasText && turn.id && (
+                          <button
+                            className="replay"
+                            title={playingTurnId === turn.id ? 'Pause' : 'Play'}
+                            aria-label={playingTurnId === turn.id ? 'Pause audio' : 'Play audio'}
+                            onClick={async () => {
+                              if (playingTurnId === turn.id && playbackRef.current) {
+                                if (playbackRef.current.playing) {
+                                  playbackRef.current.pause()
+                                  setPlayingTurnId(null)
+                                } else {
+                                  playbackRef.current.resume()
+                                  setPlayingTurnId(turn.id)
+                                }
+                                return
+                              }
+                              let blob = ttsAudioCacheRef.current.get(turn.id)
+                              if (!blob) {
+                                try {
+                                  const r = await fetch(`/api/tts?message_id=${encodeURIComponent(turn.id)}`)
+                                  if (r.ok) {
+                                    blob = await r.blob()
+                                    ttsAudioCacheRef.current.set(turn.id, blob)
+                                  }
+                                } catch { /* ignore */ }
+                              }
+                              if (!blob) return
+                              try {
+                                const handle = await playBlob(blob)
+                                playbackRef.current = handle
+                                setPlayingTurnId(turn.id)
+                                handle.done.then(() => {
+                                  if (playbackRef.current === handle) {
+                                    playbackRef.current = null
+                                    setPlayingTurnId(null)
+                                  }
+                                })
+                              } catch { /* ignore */ }
+                            }}
+                          >
+                            {playingTurnId === turn.id ? (
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" />
+                              </svg>
+                            ) : (
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                <polygon points="5,3 19,12 5,21" />
+                              </svg>
+                            )}
+                          </button>
+                        )}
+                      </span>
                     )}
                     {turn.role === 'user' && (
                       <span className="turn-speaker">You</span>
