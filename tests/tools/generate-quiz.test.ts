@@ -4,7 +4,7 @@ import type {
   GeneratedQuizItemAnswer,
 } from '../../shared/types/widgets'
 
-const { parseItem, gradeItems, normalizeGerman, matchesFreeform } = __test__
+const { parseItem, validateOne, gradeItems, normalizeGerman, matchesFreeform } = __test__
 
 describe('generate_quiz: parseItem', () => {
   it('accepts a well-formed multiple-choice item', () => {
@@ -62,6 +62,50 @@ describe('generate_quiz: parseItem', () => {
         expected: 'nach',
       }),
     ).toBeNull()
+  })
+
+  it('normalises 5-underscore blank to ___ so the client split works', () => {
+    const out = parseItem({
+      kind: 'fill-blank',
+      sentence: 'Er möchte das Haus _____ verkaufen.',
+      expected: 'kaufen',
+    })
+    expect(out?.kind).toBe('fill-blank')
+    if (out?.kind === 'fill-blank') {
+      // After normalisation the sentence must contain exactly '___', no more.
+      expect(out.sentence).toBe('Er möchte das Haus ___ verkaufen.')
+      // Split must produce exactly two parts (no stray text after the gap).
+      const parts = out.sentence.split('___')
+      expect(parts).toHaveLength(2)
+      expect(parts[1].trim()).not.toMatch(/^_+/)
+    }
+  })
+
+  it('normalises 4-underscore blank to ___ (parseItem)', () => {
+    // 4 underscores → normalised to ___ → parseItem accepts it
+    const single = parseItem({
+      kind: 'fill-blank',
+      sentence: 'Ich ____ Hunger.',
+      expected: 'habe',
+    })
+    expect(single?.kind).toBe('fill-blank')
+    if (single?.kind === 'fill-blank') {
+      expect(single.sentence).toBe('Ich ___ Hunger.')
+    }
+  })
+
+  it('two-blank sentence is rejected by validateOne even after normalisation', async () => {
+    // After normalisation, two separate blanks each become ___ → blankCount=2 → rejected
+    const parsed = parseItem({
+      kind: 'fill-blank',
+      sentence: '___ möchte ___ kaufen.',
+      expected: 'Ich',
+    })
+    // parseItem accepts it (just checks presence of ___)
+    expect(parsed).not.toBeNull()
+    // but validateOne rejects the two-blank item
+    const valid = await validateOne(parsed!, null as any, 'de')
+    expect(valid).toBe(false)
   })
 
   it('accepts gender-pick with valid article', () => {

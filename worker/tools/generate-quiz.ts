@@ -339,7 +339,10 @@ function parseItem(raw: unknown): QuizItemSpec | null {
     return { item_id, kind: 'multiple-choice', prompt, options, correct_index, explanation, target_lemma }
   }
   if (kind === 'fill-blank') {
-    const sentence = typeof r.sentence === 'string' ? r.sentence.trim() : ''
+    // Normalise any run of 3+ underscores to exactly '___' so the client's
+    // split-on-'___' always works and no stray characters leak after the gap.
+    const rawSentence = typeof r.sentence === 'string' ? r.sentence.trim() : ''
+    const sentence = rawSentence.replace(/_{3,}/g, '___')
     const expected = typeof r.expected === 'string' ? r.expected.trim() : ''
     if (!sentence || !sentence.includes('___') || !expected) return null
     const hint = typeof r.hint === 'string' ? r.hint : undefined
