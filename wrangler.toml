@@ -22,6 +22,8 @@ not_found_handling = "single-page-application"
 # Non-secret config. Real secrets go via `wrangler secret put`.
 [vars]
 ELEVENLABS_VOICE_ID = "XB0fDUnXU5powFXDhCwa"
+# Comma-separated user IDs allowed to send 'reset' messages (E2E test accounts only).
+IRIS_E2E_USER_IDS = "ueMp24XdpXPou_GH,ccc7VS1QVYFMSMyD,_TffQXiUyCXJiDA2,ix6fyME9U7iiaXY4,_6sXp_q404uaQKj8,Jq1vgmt7T6ep0zCY"
 
 [[d1_databases]]
 binding = "DB"

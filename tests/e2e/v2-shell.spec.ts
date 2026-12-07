@@ -122,3 +122,33 @@ test('v2 shell: header, menu, and talk button are present', async () => {
     await browser.close()
   }
 })
+
+test('v2 shell: menu has no reset or new-chat item', async () => {
+  // Regression guard: "New chat" / reset was added erroneously (commit 128e47a)
+  // and removed by originator decision 2026-12-07. This test ensures it
+  // never re-appears. The menu must NOT contain a new-chat-btn or any
+  // element whose text includes "New chat".
+  test.setTimeout(60_000)
+  const { browser, ctx, page } = await openV2ShellPage()
+
+  try {
+    await page.waitForSelector('.app-header', { timeout: 30_000 })
+
+    // Open the ... menu.
+    await page.locator('[data-testid="more-btn"]').click()
+    await page.waitForSelector('[data-testid="more-menu"]', { timeout: 5_000 })
+
+    // No new-chat-btn testid.
+    const newChatById = await page.locator('[data-testid="new-chat-btn"]').count()
+    expect(newChatById, 'menu must have no new-chat-btn element').toBe(0)
+
+    // No element in the menu contains the text "New chat" (case-insensitive).
+    const newChatByText = await page.locator('[data-testid="more-menu"]', { hasText: 'New chat' }).count()
+    expect(newChatByText, 'menu must contain no "New chat" text').toBe(0)
+
+    console.log('[v2-shell] no-new-chat PASS')
+  } finally {
+    await ctx.close()
+    await browser.close()
+  }
+})

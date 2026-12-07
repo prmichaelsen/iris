@@ -786,7 +786,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
         </button>
       ) : (
         <button
-          className="mic mic-live"
+          className="live-toggle"
           onClick={() => { enterLive().catch(console.error) }}
           disabled={disabled || liveStarting}
           aria-label="Go live"
@@ -812,11 +812,6 @@ export default function IrisAppV2({ user, signOut }: Props) {
         } else if (meta) {
           send({ type: 'language', code: meta.code, name: meta.name, english: meta.english })
         }
-      }}
-      onReset={() => {
-        setError(null)
-        store.loadHistory([])
-        send({ type: 'reset' })
       }}
       footer={talkButton}
     >

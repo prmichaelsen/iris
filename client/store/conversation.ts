@@ -64,6 +64,12 @@ export interface ConversationStore {
 
   /** Attach romanization to the current live turn (called on 'romanization' server message). */
   setLiveTurnRomanization: (text: string) => void
+
+  /** Promote liveTurn → turns[] and clear liveTurn (called on 'done' server message). */
+  commitLiveTurn: () => void
+
+  /** Update the D1 message ID on the current live turn (called on 'bubble_message_id'). */
+  setLiveTurnId: (id: string) => void
 }
 
 // ---- Store ----
@@ -136,5 +142,18 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
   setLiveTurnRomanization: (text: string) =>
     set((s) => ({
       liveTurn: s.liveTurn ? { ...s.liveTurn, romanization: text } : s.liveTurn,
+    })),
+
+  commitLiveTurn: () =>
+    set((s) => ({
+      turns: s.liveTurn
+        ? [...s.turns, { ...s.liveTurn, status: 'complete' as const }]
+        : s.turns,
+      liveTurn: null,
+    })),
+
+  setLiveTurnId: (id: string) =>
+    set((s) => ({
+      liveTurn: s.liveTurn ? { ...s.liveTurn, id } : s.liveTurn,
     })),
 }))

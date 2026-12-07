@@ -29,15 +29,13 @@ interface AppShellProps {
   lang?: string
   /** Called when the user confirms a language change from the language sheet. */
   onLangChange?: (code: string) => void
-  /** Called when the user taps "New chat" in the menu. */
-  onReset?: () => void
   /** Content for the footer area (the talk button). */
   footer: React.ReactNode
   children: React.ReactNode
 }
 
 export default function IrisAppShell({
-  user, signOut, lang: langProp, onLangChange, onReset, footer, children,
+  user, signOut, lang: langProp, onLangChange, footer, children,
 }: AppShellProps) {
   const [lang, setLang] = useState<string>(langProp ?? user.targetLang?.code ?? 'auto')
 
@@ -180,21 +178,6 @@ export default function IrisAppShell({
                 <span className="more-menu-balance">{balance.toLocaleString()} cr</span>
               )}
             </button>
-            {onReset && (
-              <>
-                <div className="more-menu-divider" />
-                <button
-                  className="more-menu-item"
-                  data-testid="new-chat-btn"
-                  onClick={() => { setMenuOpen(false); onReset() }}
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <polyline points="1 4 1 10 7 10" /><path d="M3.51 15a9 9 0 1 0 .49-3.74" />
-                  </svg>
-                  New chat
-                </button>
-              </>
-            )}
             <div className="more-menu-divider" />
             <button className="more-menu-item" onClick={openLangSheet} data-testid="change-language-btn">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

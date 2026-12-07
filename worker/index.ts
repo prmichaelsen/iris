@@ -2935,6 +2935,13 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
       try {
         const msg = JSON.parse(data)
         if (msg.type === 'reset') {
+          // Item 10: gate reset to E2E test accounts only.
+          const allowedIds = (env.IRIS_E2E_USER_IDS ?? '')
+            .split(',').map((s: string) => s.trim()).filter(Boolean)
+          if (!allowedIds.includes(userId)) {
+            console.warn(`[iris] reset rejected for userId=${userId} — not a test account`)
+            return
+          }
           // Reset in-memory state immediately — this is the critical part.
           history.length = 0
           activeCharacterId = 'iris'

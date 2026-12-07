@@ -23,6 +23,12 @@ export interface Env {
   DB: D1Database
   /** Durable Object namespace for v2 conversation DOs (one per user). */
   IRIS_CONVERSATION: DurableObjectNamespace
+  /**
+   * Comma-separated list of userId values that are allowed to send 'reset'
+   * messages. Only E2E test accounts should be in this list. Absent or
+   * empty → reset is rejected for all users.
+   */
+  IRIS_E2E_USER_IDS?: string
 }
 
 export interface VocabCard {

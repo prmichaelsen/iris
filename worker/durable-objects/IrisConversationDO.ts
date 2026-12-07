@@ -418,8 +418,44 @@ export class IrisConversationDO extends CoreChatDO {
           this.broadcastRaw({ type: 'quest_failed', reason: 'timeout', strikes: state.strikes })
         }
       }
+    } else if (msg.type === 'reset') {
+      // Item 10: gate reset to E2E test accounts only.
+      const allowedIds = (this.env.IRIS_E2E_USER_IDS ?? '')
+        .split(',').map((s: string) => s.trim()).filter(Boolean)
+      if (!allowedIds.includes(userId)) {
+        console.warn(`[iris DO] reset rejected for userId=${userId} — not a test account`)
+        return
+      }
+      await this.handleReset()
     }
     // widget_cancel is a no-op (non-blocking widgets; handled client-side).
+  }
+
+  private async handleReset(): Promise<void> {
+    // Clear in-memory state.
+    this.history.length = 0
+    this.activeCharacterId = 'iris'
+    this.activeCharacter = getCharacter('iris')!
+    this.activeQuest = null
+    this.activeVoiceId = DEFAULT_VOICE_ID
+    clearConversationState(this.conversationId)
+    // Clear D1 conversation data (order: widget_answers → widget_sessions → messages).
+    await this.env.DB.batch([
+      this.env.DB.prepare(
+        `DELETE FROM widget_answers
+         WHERE widget_session_id IN (
+           SELECT id FROM widget_sessions WHERE conversation_id = ?
+         )`
+      ).bind(this.conversationId),
+      this.env.DB.prepare(
+        'DELETE FROM widget_sessions WHERE conversation_id = ?'
+      ).bind(this.conversationId),
+      this.env.DB.prepare(
+        'DELETE FROM messages WHERE conversation_id = ?'
+      ).bind(this.conversationId),
+    ]).catch((err: unknown) => console.error('[iris DO] reset: DB delete failed:', err))
+    this.broadcastRaw({ type: 'reset_ack', active_character: this.activeCharacterId })
+    console.log(`[iris DO] reset complete: userId=${this.userId}`)
   }
 
   private async handleLiveStart(): Promise<void> {

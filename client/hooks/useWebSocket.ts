@@ -227,6 +227,9 @@ export function useWebSocket({
           break
 
         case 'done':
+          // Item 4: promote the streaming liveTurn → turns[] so it
+          // gets a TTS replay button.
+          s.commitLiveTurn()
           // Turn finished. If no audio was sent, fire turn_done so the machine
           // leaves Thinking. If audio was streamed, markEOS (tts_end should have
           // already fired, but be defensive).
@@ -236,6 +239,13 @@ export function useWebSocket({
             queue.markEOS()
           }
           break
+
+        case 'bubble_message_id': {
+          // Item 4: attach real D1 message ID so TTS fetch works.
+          const bubbleId = msg.id as string | undefined
+          if (bubbleId) s.setLiveTurnId(bubbleId)
+          break
+        }
 
         case 'generation_in_progress':
           // Reconnected while a stream is active — machine should stay in
@@ -386,9 +396,24 @@ export function useWebSocket({
           break
         }
 
-        case 'transcript':
-          // User's transcript — could be used to show user turn.
+        case 'transcript': {
+          // Item 6: render the user's voice turn as a bubble.
+          const text = (msg.text as string | undefined) ?? ''
+          if (text.trim()) {
+            s.commitTurn({
+              id: Math.random().toString(36).slice(2),
+              role: 'user' as const,
+              speakerName: 'You',
+              characterId: '',
+              segments: [{ type: 'text', text }],
+              widgets: [],
+              status: 'complete' as const,
+              createdAt: new Date().toISOString(),
+            })
+          }
+          onLiveCaptionRef.current?.('')
           break
+        }
 
         case 'live_started':
           onLiveStartedRef.current?.()

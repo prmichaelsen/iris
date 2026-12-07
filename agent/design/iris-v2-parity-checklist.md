@@ -146,7 +146,7 @@ behavior, with a Playwright test (or screenshot) proving it.
 | O1 | Error display (red banner)                   | [x] done | error state + .error div; useWebSocket onError handles error_code |
 | O2 | Timer countdown (timed quests)               | [x] done | TimerCountdown overlay + timerEnabled/timerDuration/timerActive state; wired to onTimerConfig/Start/Stop |
 | O3 | Language change fully wired to DO backend    | [x] done | onLangChange sends language msg to DO + clears history for reload |
-| O4 | Reset conversation                           | [x] done | "New chat" in menu (IrisAppShell onReset prop) sends reset + clears history |
+| O4 | Reset conversation                           | [x] n/a  | Not a v1 feature: v1 `reset()` was unreachable code (never called from any v1 UI). Removed from v2 by originator 2026-12-07. |
 | O5 | Quiz retake (widget retake message)          | [x] done | QuizResultsScreen onRetake sends { type: 'widget_retake', widget_id } |
 | O6 | XP / level-up screen                        | [x] done | XpBlock + LevelUpOverlay built into widget result components; r.xp_award wired via WidgetHistoryItems |
 

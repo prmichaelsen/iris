@@ -89,6 +89,36 @@ library search is blocked on an ElevenLabs API key with
 
 ---
 
+## NEVER ADD: User-facing conversation reset / "New chat"
+
+**Permanent prohibition — originator decision 2026-12-07.**
+
+Originator verbatim: "what is this new chat button? this was never
+asked for."
+
+Iris keeps one ongoing chat per language. There is no user-facing
+control to reset, clear, or start a new conversation. This includes:
+
+- A "New chat" menu item
+- A "Clear history" button
+- Any client-side reset/clear-history action visible to real users
+
+**Why:** A single tap sends a `reset` message that permanently deletes
+all conversation messages, widget sessions, and widget answers from
+D1 — with no confirmation dialog. This is a destructive, unrecoverable
+action. The originator has never asked for it and considers it a bug
+when it appears.
+
+**E2E test accounts only:** The `reset` message is accepted on the
+server only for user IDs listed in `IRIS_E2E_USER_IDS` (wrangler.toml).
+The E2E harness's `resetConversation()` helper continues to work for
+those accounts. No other users can trigger a reset.
+
+Do not add, re-add, or propose this feature without explicit originator
+direction. The originator's answer, if asked, is no.
+
+---
+
 ## Multiplayer / shared sessions
 
 Two learners in the same conversation scene, each practicing
