@@ -1,0 +1,146 @@
+# Stage 4a skim — originator review
+# DEU A2: 20 words sampled from 150 labeled
+# Review each entry. If you disagree, write to 04-reference-skim-reviewed.yaml:
+#   - lemma: <word>
+#     architect_chapter: <chapter from this file>
+#     originator_chapter: <your preferred chapter>
+#     note: <optional reason>
+# Omitting a word = architect label accepted.
+
+- lemma: wünschen
+  chapter: Personalien und Familie
+  reason: Wünschen as expressing wishes and desires is fundamental to social and personal
+    communication within family and interpersonal contexts.
+  confidence: 0.6
+  second_choice: Kommunikation und Medien
+  provenance: architect
+- lemma: Licht
+  chapter: Wohnen und Haushalt
+  reason: Light relates to household environment and home context rather than weather
+    phenomena.
+  confidence: 0.6
+  second_choice: Natur und Umwelt
+  provenance: architect
+- lemma: neben
+  chapter: Wohnen und Haushalt
+  reason: Spatial prepositions describing room layouts and neighbourhood positioning
+    are housing-related.
+  confidence: 0.75
+  second_choice: Reisen und Verkehr
+  provenance: architect
+- lemma: Sache [noun] (die Sache, -n)
+  chapter: Alltagsroutinen und Gewohnheiten
+  reason: Sache is a general noun for things or matters encountered in everyday routines
+    and situations.
+  confidence: 0.5
+  second_choice: null
+  provenance: architect
+- lemma: voll
+  chapter: Lebensmittel und Ernährung
+  reason: Voll describes fullness of containers or plates, commonly used in food and
+    beverage contexts.
+  confidence: 0.6
+  second_choice: Alltagsroutinen und Gewohnheiten
+  provenance: architect
+- lemma: Pizza
+  chapter: Lebensmittel und Ernährung
+  reason: Pizza is a food item and dish category within food vocabulary.
+  confidence: 0.8
+  second_choice: Restaurants und Mahlzeiten
+  provenance: architect
+- lemma: empfehlen
+  chapter: Restaurants und Mahlzeiten
+  reason: To recommend is a key interaction verb used when suggesting menu items in
+    dining contexts.
+  confidence: 0.8
+  second_choice: Einkaufen und Bezahlen
+  provenance: architect
+- lemma: beschweren
+  chapter: Einkaufen und Bezahlen
+  reason: Sich beschweren (to complain) is part of shopping vocabulary covering complaints
+    and returns.
+  confidence: 0.7
+  second_choice: Restaurants und Mahlzeiten
+  provenance: architect
+- lemma: dick
+  chapter: Kleidung und Aussehen
+  reason: Dick is an adjective for describing physical appearance and body characteristics.
+  confidence: 0.8
+  second_choice: Gesundheit und Körper
+  provenance: architect
+- lemma: sterben
+  chapter: Gesundheit und Körper
+  reason: Sterben relates to mortality and the medical/health context of human life
+    and death as a health-related reality.
+  confidence: 0.8
+  second_choice: Personalien und Familie
+  provenance: architect
+- lemma: fit sein
+  chapter: Gesundheit und Körper
+  reason: Fit sein describes physical fitness and wellness, core health and body-related
+    vocabulary.
+  confidence: 0.9
+  second_choice: Freizeit, Sport und Hobbys
+  provenance: architect
+- lemma: dort
+  chapter: Reisen und Verkehr
+  reason: Locational adverb used for giving directions and describing travel destinations.
+  confidence: 0.6
+  second_choice: Wohnen und Haushalt
+  provenance: architect
+- lemma: daneben
+  chapter: Reisen und Verkehr
+  reason: Daneben is a spatial adverb used for giving directions and describing location
+    relationships.
+  confidence: 0.6
+  second_choice: Wohnen und Haushalt
+  provenance: architect
+- lemma: schade
+  chapter: Kommunikation und Medien
+  reason: Schade as an interjection expresses regret in communication exchanges.
+  confidence: 0.6
+  second_choice: Freizeit, Sport und Hobbys
+  provenance: architect
+- lemma: was
+  chapter: Bildung und Schule
+  reason: Interrogative pronouns are foundational language learning content typically
+    taught in beginner courses.
+  confidence: 0.6
+  second_choice: null
+  provenance: architect
+- lemma: war erlaubt
+  chapter: Arbeit und Beruf
+  reason: This past tense permission phrase relates to workplace rules, permissions,
+    and working conditions.
+  confidence: 0.5
+  second_choice: Bildung und Schule
+  provenance: architect
+- lemma: Erfahrung
+  chapter: Arbeit und Beruf
+  reason: Experience is key vocabulary for job applications, CVs, and professional
+    qualifications.
+  confidence: 0.8
+  second_choice: Bildung und Schule
+  provenance: architect
+- lemma: lustig (lustig)
+  chapter: Freizeit, Sport und Hobbys
+  reason: This adjective describes entertaining or amusing things, commonly used when
+    discussing leisure activities and fun.
+  confidence: 0.65
+  second_choice: null
+  provenance: architect
+- lemma: interessieren (sich), interessiert, hat interessiert (interessieren (sich),
+    interessiert, hat interessiert)
+  chapter: Freizeit, Sport und Hobbys
+  reason: The verb interessieren is essential for expressing interest in leisure activities,
+    sports, and hobbies.
+  confidence: 0.8
+  second_choice: Bildung und Schule
+  provenance: architect
+- lemma: scheinen, scheint
+  chapter: Natur und Umwelt
+  reason: The verb scheinen in the weather context means to shine, describing how
+    the sun appears in natural conditions.
+  confidence: 0.6
+  second_choice: Kommunikation und Medien
+  provenance: architect

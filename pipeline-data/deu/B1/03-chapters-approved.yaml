@@ -1,0 +1,296 @@
+# Approved chapter scheme — German B1
+# Pipeline stage 3 output. Originator-approved on 2026-12-07.
+#
+# Source: Goethe-Zertifikat B1 / ÖSD Zertifikat B1 Wortliste (Hueber 2013)
+# Themen: derived (B1 PDF organises by Wortgruppen + alphabetical, no Themen page)
+# Wortgruppen: Abkürzungen, Anglizismen, Anweisungssprache, Bildungseinrichtungen,
+#   Schulfächer, Schulnoten, Farben, Himmelsrichtungen, Länder/Kontinente/
+#   Nationalitäten/Sprachen, Politische Begriffe, Tiere, and more (104-page PDF)
+# Lemma count: 2792 (from D1 vocab_items WHERE language='deu' AND cefr_level='B1')
+#
+# Design rationale:
+#   - B1 has ~2792 words. With 15-60 word chapter targets this implies 47-186
+#     chapters — clearly too many. For B1, the upper bound is extended to ~80
+#     words per chapter; the target is 25-30 chapters total.
+#   - 2792 / 27 ≈ 103 words/chapter. Some chapters may run up to 120 words for
+#     thematically dense areas.
+#   - "Persönliches und Gesellschaft" is the largest B1 thema (~428 words
+#     per design spec); it is split into four sub-chapters here.
+#   - Wortgruppen that are small closed sets (Farben, Himmelsrichtungen,
+#     Jahreszeiten, Monate, Wochentage) are kept as chapters.
+#   - New at B1: Politische Begriffe, Anglizismen, extended Berufe,
+#     Bildungseinrichtungen — these become their own chapters.
+
+chapters:
+
+  # ── Wortgruppen (locked, from PDF) ──────────────────────────────────────
+
+  - name: Farben
+    source: wortgruppe
+    description: >
+      Complete set of colour names at B1 level, including less common
+      colours (beige, lila, rosa, türkis) and colour-derived adjectives.
+    examples: [rot, blau, grün, lila, beige]
+    expected_words: 15
+
+  - name: Himmelsrichtungen
+    source: wortgruppe
+    description: >
+      The four cardinal directions and their derived adjectives and
+      compounds (nördlich, südöstlich, nordwestlich).
+    examples: [Norden, Süden, Westen, Osten, nördlich]
+    expected_words: 12
+
+  - name: Jahreszeiten, Monate und Wochentage
+    source: wortgruppe
+    description: >
+      Names of the four seasons, twelve months, seven weekdays, and
+      Wochenende. Foundational time vocabulary, locked from Wortgruppen.
+    examples: [Januar, Frühling, Montag, Herbst, Wochenende]
+    expected_words: 25
+
+  - name: Länder, Kontinente und Nationalitäten
+    source: wortgruppe
+    description: >
+      Country names, continent names (Europa, Asien, Afrika, Amerika),
+      demonym nouns and adjectives, language names, and expressions for
+      origin and nationality (kommen aus, stammen aus).
+    examples: [Deutschland, Österreich, Europa, Asien, Nationalität]
+    expected_words: 40
+
+  - name: Politische Begriffe
+    source: wortgruppe
+    description: >
+      Political and civic vocabulary from the B1 Wortgruppe: state and
+      government terms (Regierung, Parlament, Partei, Gesetz, Demokratie),
+      political participation (wählen, Wahl, Recht), and international
+      relations vocabulary.
+    examples: [Regierung, Partei, Gesetz, Demokratie, wählen]
+    expected_words: 30
+
+  - name: Tiere
+    source: wortgruppe
+    description: >
+      Animal vocabulary from the B1 Wortgruppe: domestic animals,
+      wild animals, birds, and animals relevant to everyday German life
+      and culture. Covers both common pets and farm/wild animals.
+    examples: [Hund, Katze, Pferd, Vogel, Fisch]
+    expected_words: 25
+
+  # ── Themen chapters (stage-4 assignment) ─────────────────────────────────
+
+  - name: Persönlichkeit und Gefühle
+    source: thema
+    description: >
+      Character traits and personality adjectives (geduldig, zuverlässig,
+      kreativ, neugierig), emotions and states (Angst, Freude, Stress,
+      Enttäuschung), and verbs for inner states (sich freuen, ärgern,
+      hoffen, fürchten).
+    examples: [geduldig, Freude, Stress, sich ärgern, hoffen]
+    expected_words: 80
+
+  - name: Soziale Beziehungen und Familie
+    source: thema
+    description: >
+      Family relationships (extended family, in-laws), partnership and
+      marriage vocabulary (heiraten, Ehe, Scheidung), friendship and
+      social networks, and verbs for social interaction (sich treffen,
+      einladen, streiten, versöhnen).
+    examples: [Ehe, Scheidung, einladen, Freundschaft, Schwiegermutter]
+    expected_words: 75
+
+  - name: Gesellschaft und Soziales
+    source: thema
+    description: >
+      Social issues and community life: integration and immigration
+      vocabulary, volunteer work (Ehrenamt, Hilfe), social welfare
+      (Rente, Sozialhilfe), and terms for social change and inequality.
+    examples: [Integration, Ehrenamt, Rente, Gesellschaft, Solidarität]
+    expected_words: 80
+
+  - name: Werte und Normen
+    source: thema
+    description: >
+      Abstract values and norms vocabulary: ethical concepts (Gerechtigkeit,
+      Verantwortung, Respekt), rights and duties (Recht, Pflicht, Freiheit),
+      and interpersonal norms (höflich, ehrlich, fair).
+    examples: [Gerechtigkeit, Verantwortung, Freiheit, Pflicht, ehrlich]
+    expected_words: 60
+
+  - name: Wohnen und Haushalt
+    source: thema
+    description: >
+      Housing at B1 level: buying and renting (kaufen, Hypothek, Makler),
+      renovation and repairs (renovieren, reparieren, bauen), household
+      management, neighbourhood relations, and home technology.
+    examples: [Hypothek, renovieren, Makler, Waschmaschine, Nachbar]
+    expected_words: 85
+
+  - name: Alltagsleben und Routinen
+    source: thema
+    description: >
+      Daily life routines, time management (Termin, pünktlich, rechtzeitig),
+      administrative tasks (Formular, Antrag, Behörde), and common
+      everyday verbs at B1 level (erledigen, organisieren, planen).
+    examples: [Termin, pünktlich, Formular, Behörde, erledigen]
+    expected_words: 85
+
+  - name: Lebensmittel und Ernährung
+    source: thema
+    description: >
+      Food and nutrition at B1: food categories, preparation methods
+      (kochen, braten, grillen, dünsten), nutrition vocabulary
+      (Kalorien, Vitamine, Protein, Diät), and food culture.
+    examples: [Kalorien, Diät, grillen, Zutaten, Rezept]
+    expected_words: 75
+
+  - name: Restaurants und Esskultur
+    source: thema
+    description: >
+      Dining out vocabulary (Speisekarte, Vorspeise, Hauptgericht,
+      Nachspeise, Trinkgeld), food preferences and intolerances
+      (vegetarisch, vegan, Allergie), and German food culture.
+    examples: [Vorspeise, Nachspeise, Trinkgeld, vegetarisch, Allergie]
+    expected_words: 45
+
+  - name: Einkaufen und Konsum
+    source: thema
+    description: >
+      Consumer vocabulary: shopping channels (Online-Shopping, Markt,
+      Kaufhaus), comparing products (Qualität, Preis-Leistung), returns
+      and complaints (reklamieren, umtauschen, Garantie), and sustainable
+      consumption vocabulary.
+    examples: [Qualität, reklamieren, Garantie, Online-Shopping, umtauschen]
+    expected_words: 75
+
+  - name: Kleidung, Mode und Stil
+    source: thema
+    description: >
+      Clothing items and fashion vocabulary (Mode, Trend, Stil, Marke),
+      describing and evaluating appearance (elegant, sportlich, auffällig),
+      and clothing care (waschen, bügeln, Waschmaschine).
+    examples: [Mode, Trend, Marke, bügeln, sportlich]
+    expected_words: 55
+
+  - name: Körper und Gesundheit
+    source: thema
+    description: >
+      Body vocabulary, illness and symptoms at B1 level (Entzündung,
+      Allergie, chronisch), medical appointments and procedures
+      (Behandlung, Untersuchung, Operation), and health/fitness lifestyle.
+    examples: [Entzündung, Behandlung, Allergie, Fitness, Operation]
+    expected_words: 85
+
+  - name: Reisen und Tourismus
+    source: thema
+    description: >
+      Travel planning (buchen, reservieren, Reiseführer), tourism
+      vocabulary (Sehenswürdigkeit, Ausflug, Rundreise), accommodation
+      types, travel problems (Verspätung, Streik, stornieren), and
+      cultural tourism vocabulary.
+    examples: [reservieren, Sehenswürdigkeit, Verspätung, stornieren, Ausflug]
+    expected_words: 85
+
+  - name: Verkehr und Transport
+    source: thema
+    description: >
+      Transport infrastructure and modes at B1: driving vocabulary
+      (Führerschein, Verkehr, Stau, Parkplatz, tanken), public transport
+      system (Linie, Haltestelle, Verbindung), and traffic regulations.
+    examples: [Führerschein, Stau, Haltestelle, Verbindung, tanken]
+    expected_words: 65
+
+  - name: Kommunikation und digitale Medien
+    source: thema
+    description: >
+      Digital communication tools (App, Internet, soziale Medien, Blog,
+      Podcast), formal and informal written communication (E-Mail,
+      Bewerbungsschreiben, Beschwerdebrief), and media literacy vocabulary.
+    examples: [App, soziale Medien, Podcast, Bewerbungsschreiben, Beschwerdebrief]
+    expected_words: 80
+
+  - name: Medien und Information
+    source: thema
+    description: >
+      Traditional and digital media (Zeitung, Zeitschrift, Nachrichten,
+      Dokumentation), information literacy (Quelle, recherchieren,
+      glaubwürdig), advertising (Werbung, Reklame, Anzeige), and
+      media criticism vocabulary.
+    examples: [Zeitung, Nachrichten, Quelle, Werbung, recherchieren]
+    expected_words: 65
+
+  - name: Bildung und Schule
+    source: thema
+    description: >
+      School system vocabulary (Gymnasium, Realschule, Abitur, Zeugnis),
+      learning and study vocabulary (prüfen, vorbereiten, wiederholen),
+      school subjects at B1 level, and educational outcomes.
+    examples: [Gymnasium, Abitur, Zeugnis, prüfen, vorbereiten]
+    expected_words: 75
+
+  - name: Ausbildung und Studium
+    source: thema
+    description: >
+      Vocational training and university vocabulary (Ausbildung, Azubi,
+      Studium, Universität, Semester, Prüfung, Abschluss), academic
+      vocabulary (Vortrag, Referat, Seminar), and career entry.
+    examples: [Ausbildung, Azubi, Studium, Semester, Abschluss]
+    expected_words: 65
+
+  - name: Arbeit und Beruf
+    source: thema
+    description: >
+      Professional vocabulary at B1: job search (Stellenanzeige,
+      Bewerbung, Vorstellungsgespräch, Lebenslauf), workplace dynamics
+      (Vertrag, Kündigung, Überstunden, Betriebsrat), and career
+      development.
+    examples: [Stellenanzeige, Bewerbung, Kündigung, Überstunden, Betriebsrat]
+    expected_words: 90
+
+  - name: Wirtschaft und Finanzen
+    source: thema
+    description: >
+      Economic and financial vocabulary: banking (Konto, Kredit, Zinsen,
+      überweisen), business terms (Unternehmen, Produkt, Markt, Konkurrenz),
+      and personal finance (Ausgaben, Einnahmen, sparen, investieren).
+    examples: [Kredit, überweisen, Unternehmen, Markt, sparen]
+    expected_words: 75
+
+  - name: Natur und Umwelt
+    source: thema
+    description: >
+      Environment and ecology vocabulary (Umwelt, Natur, Klima,
+      Klimawandel, Verschmutzung, recyceln), natural features (Wald,
+      Küste, Gebirge, Fluss), and environmental behaviour (sparen,
+      schützen, vermeiden).
+    examples: [Klimawandel, Verschmutzung, recyceln, Wald, Gebirge]
+    expected_words: 80
+
+  - name: Kultur, Kunst und Freizeit
+    source: thema
+    description: >
+      Cultural life: art forms (Malerei, Skulptur, Fotografie, Literatur,
+      Theater, Oper), leisure activities, cultural events (Ausstellung,
+      Festival, Konzert), and appreciation vocabulary (beeindruckend,
+      kreativ, originell).
+    examples: [Ausstellung, Festival, Malerei, beeindruckend, Literatur]
+    expected_words: 80
+
+  - name: Sport und Fitness
+    source: thema
+    description: >
+      Sports vocabulary at B1: team sports and individual sports,
+      fitness and wellness (trainieren, Ausdauer, Kraft, Ernährung),
+      competitive sport (Wettkampf, Meisterschaft, Ergebnis), and
+      sports infrastructure (Stadion, Sporthalle, Fitnessstudio).
+    examples: [trainieren, Wettkampf, Meisterschaft, Ausdauer, Fitnessstudio]
+    expected_words: 65
+
+# ── Summary ────────────────────────────────────────────────────────────────
+# Total chapters: 27
+# Wortgruppen chapters (locked): 6
+# Themen chapters (stage-4 assignment): 21
+# Expected total word coverage: ~2792 (all B1 vocab_items)
+# Note: B1 "Persönliches und Gesellschaft" (~428 words) is split into:
+#   Persönlichkeit und Gefühle + Soziale Beziehungen und Familie +
+#   Gesellschaft und Soziales + Werte und Normen

@@ -1,0 +1,146 @@
+# Stage 4a skim — originator review
+# DEU B1: 20 words sampled from 150 labeled
+# Review each entry. If you disagree, write to 04-reference-skim-reviewed.yaml:
+#   - lemma: <word>
+#     architect_chapter: <chapter from this file>
+#     originator_chapter: <your preferred chapter>
+#     note: <optional reason>
+# Omitting a word = architect label accepted.
+
+- lemma: bloß
+  chapter: Persönlichkeit und Gefühle
+  reason: bloß as an adverb meaning mere or only functions as an intensifier in emotional
+    or emphatic contexts
+  confidence: 0.6
+  second_choice: Alltagsleben und Routinen
+  provenance: architect
+- lemma: jemand
+  chapter: Soziale Beziehungen und Familie
+  reason: The indefinite pronoun for someone is essential to social reference and
+    interpersonal communication.
+  confidence: 0.7
+  second_choice: Alltagsleben und Routinen
+  provenance: architect
+- lemma: beeinflussen
+  chapter: Gesellschaft und Soziales
+  reason: beeinflussen describes social influence and impact on community and interpersonal
+    dynamics
+  confidence: 0.65
+  second_choice: Wirtschaft und Finanzen
+  provenance: architect
+- lemma: Tat, -en [noun]
+  chapter: Werte und Normen
+  reason: Tat (deed/action) relates to ethical conduct and behavior evaluation within
+    values and norms.
+  confidence: 0.6
+  second_choice: Persönlichkeit und Gefühle
+  provenance: architect
+- lemma: Zünder (A) (Pl.) → Streichholz; Zündholz [noun]
+  chapter: Wohnen und Haushalt
+  reason: Matches are household items used in domestic contexts for lighting fires.
+  confidence: 0.8
+  second_choice: null
+  provenance: architect
+- lemma: nun
+  chapter: Alltagsleben und Routinen
+  reason: This temporal/discourse adverb is a foundational everyday communication
+    element.
+  confidence: 0.5
+  second_choice: null
+  provenance: architect
+- lemma: gießen
+  chapter: Lebensmittel und Ernährung
+  reason: gießen as a food preparation method (pouring, watering plants for food crops)
+    fits nutrition and food preparation vocabulary
+  confidence: 0.6
+  second_choice: Natur und Umwelt
+  provenance: architect
+- lemma: Buffet [noun] (das Buffet(1))
+  chapter: Restaurants und Esskultur
+  reason: Dining service style and food service vocabulary in restaurant and dining
+    contexts.
+  confidence: 0.9
+  second_choice: Lebensmittel und Ernährung
+  provenance: architect
+- lemma: Auswahl
+  chapter: Einkaufen und Konsum
+  reason: Auswahl refers to product selection and choice, central to consumer and
+    shopping vocabulary.
+  confidence: 0.8
+  second_choice: Restaurants und Esskultur
+  provenance: architect
+- lemma: Bürste
+  chapter: Kleidung, Mode und Stil
+  reason: Brushes are tools for clothing care and personal grooming.
+  confidence: 0.75
+  second_choice: Körper und Gesundheit
+  provenance: architect
+- lemma: riechen, riecht, roch, hat gerochen
+  chapter: Körper und Gesundheit
+  reason: The sense of smell is a bodily sense and perception ability relevant to
+    physical health and sensation vocabulary.
+  confidence: 0.6
+  second_choice: Lebensmittel und Ernährung
+  provenance: architect
+- lemma: Ausgang
+  chapter: Reisen und Tourismus
+  reason: Ausgang refers to an exit or outing, relevant to tourism, travel planning,
+    and excursion contexts.
+  confidence: 0.6
+  second_choice: Alltagsleben und Routinen
+  provenance: architect
+- lemma: Mechaniker
+  chapter: Verkehr und Transport
+  reason: Vehicle mechanics are essential to driving and transport infrastructure
+    vocabulary.
+  confidence: 0.9
+  second_choice: Arbeit und Beruf
+  provenance: architect
+- lemma: Programm, -e [noun]
+  chapter: Kommunikation und digitale Medien
+  reason: Programm refers to software, apps, or digital content schedules, fitting
+    digital communication and media contexts.
+  confidence: 0.6
+  second_choice: Medien und Information
+  provenance: architect
+- lemma: einerseits
+  chapter: Medien und Information
+  reason: einerseits is a discourse marker for presenting multiple perspectives, essential
+    to information literacy and media criticism
+  confidence: 0.65
+  second_choice: Kommunikation und digitale Medien
+  provenance: architect
+- lemma: lesen, liest, las, hat gelesen
+  chapter: Bildung und Schule
+  reason: Lesen (to read) is a fundamental academic and learning verb at B1 level.
+  confidence: 0.7
+  second_choice: Kommunikation und digitale Medien
+  provenance: architect
+- lemma: Fähigkeit [noun]
+  chapter: Ausbildung und Studium
+  reason: Fähigkeit (ability/skill) is relevant to vocational training, competencies,
+    and academic context.
+  confidence: 0.7
+  second_choice: Persönlichkeit und Gefühle
+  provenance: architect
+- lemma: erfordern
+  chapter: Arbeit und Beruf
+  reason: Erfordern means to require or demand, commonly used in professional and
+    academic contexts describing job demands.
+  confidence: 0.75
+  second_choice: Ausbildung und Studium
+  provenance: architect
+- lemma: Mehrwertsteuer [noun]
+  chapter: Wirtschaft und Finanzen
+  reason: VAT is economic and financial vocabulary relevant to business and personal
+    finance.
+  confidence: 0.9
+  second_choice: Einkaufen und Konsum
+  provenance: architect
+- lemma: schaden, schadet, schadete, hat geschadet
+  chapter: Natur und Umwelt
+  reason: Schaden in the context of environmental vocabulary describes harm to nature
+    and ecosystem damage.
+  confidence: 0.75
+  second_choice: Wirtschaft und Finanzen
+  provenance: architect

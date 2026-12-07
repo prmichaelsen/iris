@@ -1,0 +1,137 @@
+# Stage 4a skim — originator review
+# DEU A1: 20 words sampled from 150 labeled
+# Review each entry. If you disagree, write to 04-reference-skim-reviewed.yaml:
+#   - lemma: <word>
+#     architect_chapter: <chapter from this file>
+#     originator_chapter: <your preferred chapter>
+#     note: <optional reason>
+# Omitting a word = architect label accepted.
+
+- lemma: Jugendliche
+  chapter: Personalien und Identität
+  reason: Term for a demographic group relevant to personal identification and life
+    stage classification.
+  confidence: 0.65
+  second_choice: Familie und Beziehungen
+  provenance: architect
+- lemma: Junge [noun] (der Junge, -n)
+  chapter: Personalien und Identität
+  reason: Boy is a descriptor of personal identity and demographic category in self-description.
+  confidence: 0.7
+  second_choice: Familie und Beziehungen
+  provenance: architect
+- lemma: gestorben
+  chapter: Familie und Beziehungen
+  reason: This past participle describes a state relevant to describing family members
+    and relationships.
+  confidence: 0.75
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: Eingang [noun] (der Eingang)
+  chapter: Wohnen und Einrichten
+  reason: Entrance is a structural element of houses and buildings covered in housing
+    vocabulary.
+  confidence: 0.8
+  second_choice: Reisen und Verkehr
+  provenance: architect
+- lemma: Garten
+  chapter: Wohnen und Einrichten
+  reason: Outdoor space associated with housing and residential property features.
+  confidence: 0.85
+  second_choice: Natur, Tiere und Wetter
+  provenance: architect
+- lemma: Wind
+  chapter: Natur, Tiere und Wetter
+  reason: Wind is explicitly listed as weather vocabulary in the chapter description.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: Straße [noun] (die Straße, -n)
+  chapter: Reisen und Verkehr
+  reason: Street terminology is fundamental to travel navigation and transport vocabulary.
+  confidence: 0.6
+  second_choice: Wohnen und Einrichten
+  provenance: architect
+- lemma: Platz
+  chapter: Reisen und Verkehr
+  reason: Platz (place/seat) commonly refers to seating in transportation contexts,
+    fitting travel vocabulary.
+  confidence: 0.6
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: empfehlen (empfehlen)
+  chapter: Essen und Trinken
+  reason: Recommending food/drinks is a standard restaurant and café interaction vocabulary.
+  confidence: 0.6
+  second_choice: Freizeit und Hobbys
+  provenance: architect
+- lemma: Gast
+  chapter: Essen und Trinken
+  reason: Guest/visitor vocabulary most naturally fits the restaurant and café context
+    where guests are served and dining occurs.
+  confidence: 0.65
+  second_choice: Reisen und Verkehr
+  provenance: architect
+- lemma: Tasche
+  chapter: Einkaufen und Kleidung
+  reason: Everyday consumer good and clothing accessory fitting shopping vocabulary.
+  confidence: 0.8
+  second_choice: Reisen und Verkehr
+  provenance: architect
+- lemma: Kasse [noun] (die Kasse)
+  chapter: Einkaufen und Kleidung
+  reason: Checkout point in retail context is explicitly listed in shopping vocabulary.
+  confidence: 1.0
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: danken
+  chapter: Kommunikation und Dienstleistungen
+  reason: Polite communicative verb essential to social interaction and service contexts.
+  confidence: 0.7
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: Geld [noun] (das Geld)
+  chapter: Kommunikation und Dienstleistungen
+  reason: Money and financial transactions are covered under banking vocabulary in
+    this chapter.
+  confidence: 0.7
+  second_choice: Einkaufen und Kleidung
+  provenance: architect
+- lemma: Fehler
+  chapter: Bildung und Sprache
+  reason: Errors and mistakes are central to language learning and educational contexts.
+  confidence: 0.7
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: Beamte [noun] (der Beamte, -n)
+  chapter: Arbeit und Beruf
+  reason: This is a job title/professional role in public service.
+  confidence: 0.9
+  second_choice: null
+  provenance: architect
+- lemma: Foto
+  chapter: Freizeit und Hobbys
+  reason: Photography and sharing photos are leisure and hobby activities in everyday
+    German contexts.
+  confidence: 0.65
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: Bild
+  chapter: Freizeit und Hobbys
+  reason: Images and pictures relate to visual media, art, and cultural activities
+    in leisure contexts.
+  confidence: 0.65
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: oder (oder)
+  chapter: Alltag und Routinen
+  reason: Functional conjunction used across all contexts in everyday communication.
+  confidence: 0.5
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: nein (nein)
+  chapter: Alltag und Routinen
+  reason: Common functional word used across all everyday situations and interactions.
+  confidence: 0.5
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect

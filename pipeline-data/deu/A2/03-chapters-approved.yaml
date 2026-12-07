@@ -1,0 +1,236 @@
+# Approved chapter scheme — German A2
+# Pipeline stage 3 output. Originator-approved on 2026-12-07.
+#
+# Source: Goethe-Zertifikat A2 Wortliste (Hueber 2015)
+# Themen: derived (A2 PDF has no explicit Themen section; derived from
+#   Wortgruppen + alphabetical analysis)
+# Wortgruppen: 8 closed groups from PDF
+# Lemma count: 1400 (from D1 vocab_items WHERE language='deu' AND cefr_level='A2')
+#
+# Design rationale:
+#   - Wortgruppen become chapters verbatim (locked assignment in stage 4).
+#   - A2 has ~1400 words across ~22 chapters = avg ~64 words/chapter.
+#   - A2 builds on A1 — chapters extend the same thematic areas with more
+#     vocabulary (more verb forms, more situational vocabulary).
+#   - A2 adds new Wortgruppen for Berufe, Familienmitglieder, Familienstand,
+#     and Schule/Schulfächer that did not appear as explicit groups in A1.
+#   - "Alltagsleben" is noted by the pipeline design as a large topic
+#     (~246 words at A2 based on pilot analysis); it is split here into
+#     Alltagsleben A and B.
+
+chapters:
+
+  # ── Wortgruppen (locked, from PDF) ──────────────────────────────────────
+
+  - name: Zahlen und Zeitmaße
+    source: wortgruppe
+    description: >
+      Cardinal and ordinal numbers, fractions, time-measurement units
+      (Sekunde, Minute, Stunde, Woche, Jahr), and large round numbers.
+    examples: [eins, zwanzig, Stunde, Woche, Million]
+    expected_words: 35
+
+  - name: Wochentage und Tageszeiten
+    source: wortgruppe
+    description: >
+      Names of the seven weekdays, parts of the day (Morgen, Mittag,
+      Abend, Nacht), and Wochenende.
+    examples: [Montag, Mittwoch, Morgen, Abend, Wochenende]
+    expected_words: 15
+
+  - name: Monate, Jahreszeiten und Datum
+    source: wortgruppe
+    description: >
+      Names of the twelve months, the four seasons (Frühling, Sommer,
+      Herbst, Winter), public holidays (Feiertag, Weihnachten, Ostern),
+      and date/calendar expressions.
+    examples: [Januar, März, Frühling, Weihnachten, Feiertag]
+    expected_words: 25
+
+  - name: Farben
+    source: wortgruppe
+    description: >
+      Colour names including A2-level additions beyond the A1 eight:
+      beige, lila, violett, orange, rosa, plus the base eight.
+    examples: [rot, blau, grün, lila, beige]
+    expected_words: 12
+
+  - name: Himmelsrichtungen
+    source: wortgruppe
+    description: >
+      The four cardinal directions and their derived adjectives (nördlich,
+      südlich, westlich, östlich). Used when giving or reading directions.
+    examples: [Norden, Süden, Westen, Osten, nördlich]
+    expected_words: 8
+
+  - name: Länder, Nationalitäten und Sprachen
+    source: wortgruppe
+    description: >
+      Country names, demonym nouns and adjectives, language names, and
+      the EU/European context words. Covers stating one's own or another
+      person's origin, language, and nationality.
+    examples: [Deutschland, Österreich, Schweiz, Europa, Türkei]
+    expected_words: 25
+
+  - name: Berufe
+    source: wortgruppe
+    description: >
+      Job titles and professional designations from the A2 Berufe
+      Wortgruppe (Arzt, Lehrerin, Mechaniker, Koch, Kellner, etc.).
+      Covers how to state or ask about someone's profession.
+    examples: [Arzt, Lehrerin, Mechaniker, Koch, Kellner]
+    expected_words: 30
+
+  - name: Währungen und Maße
+    source: wortgruppe
+    description: >
+      Euro, Cent, Franken/Rappen; metric units for distance, area,
+      weight, volume, and percentage; standard measurement expressions.
+    examples: [Euro, Meter, Kilogramm, Liter, Prozent]
+    expected_words: 15
+
+  # ── Themen chapters (stage-4 assignment) ─────────────────────────────────
+
+  - name: Personalien und Familie
+    source: thema
+    description: >
+      Personal identity data (Name, Adresse, Geburtsdatum), family
+      members (Eltern, Geschwister, Cousine, Enkel), family relationships
+      (verheiratet, ledig, geschieden), and terms for personal connections
+      and social networks.
+    examples: [Adresse, Eltern, Geschwister, Enkel, ledig]
+    expected_words: 55
+
+  - name: Wohnen und Haushalt
+    source: thema
+    description: >
+      Housing types, rooms, furniture, household appliances, tenancy
+      and ownership vocabulary (Miete, Vermieter, Vertrag), and
+      neighbourhood context (Nachbar, Straße, Viertel).
+    examples: [Wohnung, Küche, Waschmaschine, Miete, Nachbar]
+    expected_words: 65
+
+  - name: Alltagsroutinen und Gewohnheiten
+    source: thema
+    description: >
+      Verbs and expressions for daily routine (aufstehen, kochen, putzen,
+      einkaufen, schlafen), habitual actions (immer, oft, manchmal,
+      selten), and time management vocabulary.
+    examples: [aufstehen, kochen, putzen, immer, selten]
+    expected_words: 60
+
+  - name: Lebensmittel und Ernährung
+    source: thema
+    description: >
+      Food categories (Obst, Gemüse, Fleisch, Milchprodukte), individual
+      food items, drinks (Saft, Wein, Bier, Wasser), and cooking/kitchen
+      vocabulary (braten, kochen, backen, Rezept).
+    examples: [Obst, Gemüse, Brot, braten, Rezept]
+    expected_words: 65
+
+  - name: Restaurants und Mahlzeiten
+    source: thema
+    description: >
+      Restaurant and café vocabulary (bestellen, Speisekarte, Rechnung,
+      Kellner), meal names and times (Frühstück, Mittagessen, Abendessen),
+      and expressions for eating out.
+    examples: [bestellen, Speisekarte, Rechnung, Frühstück, Abendessen]
+    expected_words: 35
+
+  - name: Einkaufen und Bezahlen
+    source: thema
+    description: >
+      Shopping actions and contexts (kaufen, verkaufen, Preis, Angebot,
+      Rabatt), store types (Supermarkt, Markt, Geschäft), payment
+      vocabulary (Kasse, Kreditkarte, Bargeld), and returns/complaints.
+    examples: [kaufen, Preis, Supermarkt, Kasse, Kreditkarte]
+    expected_words: 55
+
+  - name: Kleidung und Aussehen
+    source: thema
+    description: >
+      Clothing items (Jacke, Hose, Kleid, Schuhe, Hemd), accessories,
+      describing appearance (groß, schlank, Frisur), and shopping for
+      clothes (Größe, anprobieren, passen).
+    examples: [Jacke, Hose, Größe, anprobieren, passen]
+    expected_words: 50
+
+  - name: Gesundheit und Körper
+    source: thema
+    description: >
+      Body parts (Kopf, Arm, Bein, Rücken), illness and symptoms
+      (Schmerzen, Fieber, krank), medical vocabulary (Arzt, Krankenhaus,
+      Medikament, Rezept), and health/wellness expressions.
+    examples: [Kopf, Schmerzen, Fieber, Arzt, Medikament]
+    expected_words: 65
+
+  - name: Reisen und Verkehr
+    source: thema
+    description: >
+      Transport modes and infrastructure (Zug, Bus, Flugzeug, Bahnhof,
+      Flughafen), travel planning (buchen, Fahrplan, Gepäck, Ticket),
+      accommodation (Hotel, Pension, Zimmer), and directions.
+    examples: [Zug, buchen, Fahrplan, Hotel, Zimmer]
+    expected_words: 70
+
+  - name: Kommunikation und Medien
+    source: thema
+    description: >
+      Telephone and digital communication (Handy, SMS, E-Mail, Internet,
+      anrufen, schreiben), postal services (Brief, Paket, schicken),
+      and media consumption (Radio, Fernsehen, Zeitung, lesen).
+    examples: [Handy, E-Mail, Brief, Fernsehen, Zeitung]
+    expected_words: 55
+
+  - name: Bildung und Schule
+    source: thema
+    description: >
+      School vocabulary (Schule, Klasse, Lehrer, Schüler, Fach),
+      school subjects (Mathematik, Deutsch, Geschichte), grades and
+      performance (Note, Prüfung, bestehen, lernen), and language
+      learning context.
+    examples: [Schule, Fach, Note, Prüfung, lernen]
+    expected_words: 55
+
+  - name: Arbeit und Beruf
+    source: thema
+    description: >
+      Workplace vocabulary (Büro, Firma, Chef, Kollege), job search
+      and applications (Bewerbung, Lebenslauf, Vorstellungsgespräch),
+      working conditions (Gehalt, Urlaub, Schicht), and professional
+      communication.
+    examples: [Büro, Bewerbung, Gehalt, Urlaub, Kollege]
+    expected_words: 65
+
+  - name: Freizeit, Sport und Hobbys
+    source: thema
+    description: >
+      Leisure activities and sports (Fußball, schwimmen, wandern, spielen),
+      cultural activities (Kino, Theater, Konzert, Museum), and
+      hobby-related vocabulary (üben, Mitglied, Verein).
+    examples: [Fußball, wandern, Kino, Museum, Verein]
+    expected_words: 65
+
+  - name: Natur und Umwelt
+    source: thema
+    description: >
+      Natural environment (Wald, Berg, See, Meer, Fluss), animals and
+      plants, weather vocabulary (Regen, Schnee, Temperatur, Sturm),
+      seasons in context, and environmental vocabulary.
+    examples: [Wald, Berg, Regen, Schnee, Temperatur]
+    expected_words: 55
+
+  - name: Gesellschaft und Organisationen
+    source: thema
+    description: >
+      Social and civic vocabulary: local institutions (Amt, Rathaus,
+      Polizei), community participation (Verein, Mitglied, Ehrenamt),
+      cultural and national celebrations, and terms for social roles.
+    examples: [Amt, Rathaus, Polizei, Verein, Mitglied]
+    expected_words: 40
+
+# ── Summary ────────────────────────────────────────────────────────────────
+# Total chapters: 22
+# Wortgruppen chapters (locked): 8
+# Themen chapters (stage-4 assignment): 14
+# Expected total word coverage: ~1400 (all A2 vocab_items)
