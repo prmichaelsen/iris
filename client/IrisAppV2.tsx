@@ -760,7 +760,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
   }, [send])
 
   const startTalk = useCallback(async () => {
-    await unlockAudioPlayback()
+    // Must be SYNC before any await — iOS forgets the gesture across
+    // microtask boundaries. Matches C's startTalk (IrisAppV1.tsx ~L1286).
+    unlockAudioPlayback()
     // V14: Barge-in — stop any active TTS playback when user starts talking.
     if (isBargeinEnabled(user.features)) stopActivePlayback()
     store.send({ type: 'startTalk' })
@@ -770,6 +772,10 @@ export default function IrisAppV2({ user, signOut }: Props) {
   }, [store, user.features])
 
   const stopTalk = useCallback(async () => {
+    // iOS 17+ doesn't always count touchstart as activation — re-unlock here
+    // (touchend / mouseup) to be safe; idempotent. Must be SYNC before any
+    // await. Matches C's stopTalk (IrisAppV1.tsx ~L1306).
+    unlockAudioPlayback()
     store.send({ type: 'stopTalk' })
     setRecording(false)
     const rec = recorderRef.current
@@ -792,7 +798,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
   const enterLive = useCallback(async () => {
     if (liveActive || liveStarting) return
-    await unlockAudioPlayback()
+    // Must be SYNC before any await — iOS loses gesture context otherwise.
+    // Matches C's enterLive (IrisAppV1.tsx ~L1320).
+    unlockAudioPlayback()
     setLiveStarting(true)
     setLiveCaption('')
     send({ type: 'live_start' })
