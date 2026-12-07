@@ -1,0 +1,37 @@
+[
+  {
+    "id": "flashcard-start",
+    "file": "flashcard-start.wav",
+    "text": "Lass uns eine Karteikartenrunde machen.",
+    "language": "de",
+    "description": "Ask Iris to start a flashcard round"
+  },
+  {
+    "id": "karl-visit",
+    "file": "karl-visit.wav",
+    "text": "Lass uns Karl besuchen.",
+    "language": "de",
+    "description": "Ask Iris to visit Karl the baker"
+  },
+  {
+    "id": "bakery-items",
+    "file": "bakery-items.wav",
+    "text": "Ich möchte drei Berliner und fünf Apfeltaschen.",
+    "language": "de",
+    "description": "Order items at the bakery (Karl quest dialog)"
+  },
+  {
+    "id": "enough",
+    "file": "enough.wav",
+    "text": "Es reicht.",
+    "language": "de",
+    "description": "Signal that the current activity is enough"
+  },
+  {
+    "id": "again",
+    "file": "again.wav",
+    "text": "Noch einmal, bitte.",
+    "language": "de",
+    "description": "Ask to repeat / do another round"
+  }
+]

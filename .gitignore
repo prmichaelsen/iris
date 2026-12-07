@@ -66,3 +66,7 @@ backup-*.sql
 # Agent worktrees and memory
 .claude/
 agent/memory/
+
+# E2E test run artifacts (video, audio, JSON — ephemeral, can be large)
+test-results/
+playwright-report/
