@@ -339,10 +339,14 @@ export async function waitForMessage(
 
 /**
  * Perform one voice turn:
- *   1. Click the mic button (mousedown)
+ *   1. Click the mic button via page.mouse (real input pipeline, user activation)
  *   2. Hold for holdMs (the fake mic WAV plays during this time)
  *   3. Release (mouseup) → app stops recording, sends blob to STT
  *   4. Wait for 'done' event (full turn complete)
+ *
+ * Uses page.mouse.down()/up() rather than dispatchEvent to create a real
+ * user activation — getUserMedia requires this in Chrome even with
+ * --use-fake-ui-for-media-stream.
  *
  * The browser must have been launched with --use-file-for-fake-audio-capture
  * pointing to the right clip. The clip should be short (< holdMs).
@@ -358,6 +362,12 @@ export async function voiceTurn(
   const micBtn = page.locator('button.mic:not([disabled])')
   await micBtn.waitFor({ timeout: 15_000 })
 
+  // Get button center coordinates for page.mouse
+  const box = await micBtn.boundingBox()
+  if (!box) throw new Error('mic button has no bounding box')
+  const cx = box.x + box.width / 2
+  const cy = box.y + box.height / 2
+
   // Clear any prior 'done' messages so we can wait for the new one
   await page.evaluate(() => {
     const msgs = (window as any).__irisMessages as Array<{ type?: string }>
@@ -366,14 +376,36 @@ export async function voiceTurn(
     }
   })
 
-  // Press the mic button (starts recording from fake mic)
-  await micBtn.dispatchEvent('mousedown')
+  // Move to button and press down — creates real user activation (isTrusted=true)
+  // so getUserMedia works without a physical gesture
+  await page.mouse.move(cx, cy)
+  await page.mouse.down()
 
   // Hold for the duration of the clip + a small buffer
   await page.waitForTimeout(holdMs)
 
-  // Release (stops recording + sends blob to worker via WS)
-  await micBtn.dispatchEvent('mouseup')
+  // Release — app stops recording + sends blob to worker via WS
+  await page.mouse.up()
+
+  // Brief wait for status to settle after mouseup before checking 'done'
+  await page.waitForTimeout(200)
+
+  // Diagnostic: check status and whether audio was sent
+  const diagInfo = await page.evaluate(() => {
+    const ws = (window as any).__irisWS as WebSocket | null
+    const msgs = (window as any).__irisMessages as Array<{ type?: string }> | undefined
+    const btn = document.querySelector('button.mic')
+    const cls = btn?.className ?? ''
+    const statusMatch = cls.match(/mic-(\w+)/)
+    return {
+      wsReadyState: ws?.readyState ?? -1,
+      msgCount: msgs?.length ?? 0,
+      status: statusMatch?.[1] ?? 'unknown',
+      hasDone: msgs?.some((m) => m.type === 'done') ?? false,
+      errorText: (document.querySelector('.error-banner, [data-testid="error"]') as HTMLElement | null)?.textContent?.trim() ?? '',
+    }
+  })
+  console.log('[voiceTurn] diag after mouseup:', JSON.stringify(diagInfo))
 
   // Wait for the full turn to complete (STT + Claude + TTS)
   await waitForMessage(page, 'done', turnTimeoutMs)

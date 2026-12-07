@@ -339,8 +339,10 @@ test.describe('voice — reload and app-switch mid flashcard set', () => {
       })
 
       // ---- Reload ----
-      await page.reload({ waitUntil: 'domcontentloaded', timeout: 30_000 })
+      // addInitScript must be called BEFORE the reload — it registers a script
+      // to inject on the NEXT navigation, not the current one.
       await page.addInitScript(wsAndAudioTapScript)
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 30_000 })
       // Re-add cookie (reload may clear the init script)
       const deadline = Date.now() + 20_000
       let wsReady = false

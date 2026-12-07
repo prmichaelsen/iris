@@ -2869,27 +2869,24 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
       try {
         const msg = JSON.parse(data)
         if (msg.type === 'reset') {
+          // Reset in-memory state immediately — this is the critical part.
           history.length = 0
-          await env.DB
-            .prepare('DELETE FROM messages WHERE conversation_id = ?')
-            .bind(conversationId)
-            .run()
-          // Clear conversation state on reset
-          clearConversationState(conversationId)
-          // Also reset session character state so the next turn starts as Iris
-          // in tutor mode — prevents a stale active_quest / active_character
-          // from a previous session bleeding into the next test or fresh start.
-          await updateSessionCharacterState(env.DB, userId, {
-            active_character: 'iris',
-            active_quest: null,
-            active_voice_id: DEFAULT_VOICE_ID,
-          }).catch((err) => console.error('[iris] reset: failed to clear session state:', err))
-          // Also update the LOCAL variables for the current WS connection so
-          // the NEXT turn in this same connection uses Iris, not the old character.
           activeCharacterId = 'iris'
           activeCharacter = getCharacter('iris')!
           activeQuest = null
           activeVoiceId = DEFAULT_VOICE_ID
+          clearConversationState(conversationId)
+          // Best-effort DB cleanup — log errors but never let them block the ack.
+          env.DB
+            .prepare('DELETE FROM messages WHERE conversation_id = ?')
+            .bind(conversationId)
+            .run()
+            .catch((err: unknown) => console.error('[iris] reset: DB delete failed:', err))
+          updateSessionCharacterState(env.DB, userId, {
+            active_character: 'iris',
+            active_quest: null,
+            active_voice_id: DEFAULT_VOICE_ID,
+          }).catch((err) => console.error('[iris] reset: failed to clear session state:', err))
           // Notify client that reset is complete, including the resulting character.
           // This allows tests to wait for confirmation instead of using a blind timeout.
           send({ type: 'reset_ack', active_character: activeCharacterId })
@@ -3405,7 +3402,9 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
           ctx.waitUntil(textTurn)
           await textTurn
         }
-      } catch {}
+      } catch (msgErr) {
+        console.error('[iris] string message handler error:', msgErr)
+      }
       return
     }
 
