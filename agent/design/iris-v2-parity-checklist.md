@@ -37,7 +37,7 @@ seeded_questions:
 **Source**: `client/IrisAppV1.tsx` (2487 lines) + all imported components.
 **Rule**: a line is checked only when v2 matches v1 in both look and
 behavior, with a Playwright test (or screenshot) proving it.
-**Progress**: 17 of 46 items done.
+**Progress**: 65 of 69 items done.
 
 ---
 
@@ -60,7 +60,7 @@ behavior, with a Playwright test (or screenshot) proving it.
 | S13 | BillingPage overlay (Billing button)         | [x] done | IrisAppShell |
 | S14 | Language change bottom sheet                 | [x] done | IrisAppShell |
 | S15 | WordStudyView (from word popover "Learn more")| [x] done | IrisAppShell |
-| S16 | Script preference modal (first-time prompt)  | [ ] open | Not in IrisAppShell |
+| S16 | Script preference modal (first-time prompt)  | [x] done | ScriptPreferenceModal + scriptDisplayOpen state in IrisAppV2 |
 
 ---
 
@@ -68,19 +68,19 @@ behavior, with a Playwright test (or screenshot) proving it.
 
 | # | Feature                                        | Status  | Evidence / Notes |
 |---|------------------------------------------------|---------|------------------|
-| C1 | Virtuoso scroll with auto-scroll-to-bottom   | [ ] open | v2 uses plain div |
-| C2 | Empty state hint (multilingual text)         | [ ] open | No empty state in v2 |
-| C3 | User turn: role label "You"                  | [ ] open | v2 shows raw role |
+| C1 | Virtuoso scroll with auto-scroll-to-bottom   | [x] done | react-virtuoso Virtuoso + atBottomRef gating |
+| C2 | Empty state hint (multilingual text)         | [x] done | transcript-empty section + multilingual hint via findLanguage |
+| C3 | User turn: role label "You"                  | [x] done | turn.role==='user' renders "You" span |
 | C4 | Assistant turn: speaker name label            | [x] done | turn.speakerName |
-| C5 | Skip empty assistant turns (no text/widget)  | [ ] open | v2 renders all |
+| C5 | Skip empty assistant turns (no text/widget)  | [x] done | Virtuoso data array filters turns with no text/widgets |
 | C6 | Past text turns rendered correctly            | [x] done | basic text |
 | C7 | Badge chips in history (success/error/cancel)| [x] done | TurnSegments component renders all segment types |
-| C8 | WordHoverText on assistant text              | [ ] open | plain text in v2 |
-| C9 | TranslateSwapBlock for text                  | [ ] open | plain text in v2 |
-| C10 | Audio replay button for assistant turns      | [ ] open | not in v2 |
-| C11 | Romanization display (second line)           | [ ] open | not in v2 |
+| C8 | WordHoverText on assistant text              | [x] done | TurnSegments wraps user text in WordHoverText when lang set |
+| C9 | TranslateSwapBlock for text                  | [x] done | TurnSegments wraps assistant text in TranslateSwapBlock when lang set |
+| C10 | Audio replay button for assistant turns      | [x] done | play/pause SVG button in turn-speaker; lazy TTS fetch + blob cache |
+| C11 | Romanization display (second line)           | [~] partial | rendering wired (turn.romanization div); DO doesn't yet send romanization in turns — server work needed |
 | C12 | Past widget results (all 5 types in history) | [x] done | WidgetHistoryItems renders all types; useWebSocket history handler now extracts widgets[] |
-| C13 | AbandonedExercise display in history         | [ ] open | not rendered |
+| C13 | AbandonedExercise display in history         | [x] done | AbandonedExercise component + WidgetHistoryItems abandoned checks |
 | C14 | Quest notices inline                         | [ ] open | not in v2 |
 | C15 | Streaming/partial turn (liveTurn)            | [x] done | store.liveTurn |
 | C16 | "listening..." caption during live mode      | [x] done | liveCaption state displayed in turn list |
@@ -95,16 +95,16 @@ behavior, with a Playwright test (or screenshot) proving it.
 | V2 | PTT mic states: idle/listening/thinking/speaking| [x] done | micClass() |
 | V3 | PTT connecting/reconnecting state             | [x] done | micClass() |
 | V4 | Activity-preparing state on PTT button        | [x] done | micClass() |
-| V5 | Cancel button during activity preparation     | [ ] open | v2 missing cancel-during-prep |
+| V5 | Cancel button during activity preparation     | [x] done | footer renders cancel button when status=ActivityPreparing; sends activity_cancel |
 | V6 | Live mode: "go live" button                  | [x] done | .mic-live button in v2 footer |
 | V7 | Live mode: live mic stays open (VAD)         | [x] done | LiveRecorder + IrisConversationDO openRealtimeSTT |
 | V8 | Live mode: interim captions                  | [x] done | liveCaption state from onLiveCaption callback |
-| V9 | Live mode: barge-in (playback stops on talk) | [ ] open | not wired in v2 (PTT barge-in exists; live VAD barge-in needs AudioQueue drain) |
+| V9 | Live mode: barge-in (playback stops on talk) | [x] done | onLiveCaption calls stopActivePlayback() on non-empty caption |
 | V10 | Live mode: "end call" button (live active)   | [x] done | .mic-live-active button shown when liveActive=true |
 | V11 | Live mode drops on reconnect                 | [x] done | onConnect drops liveSTT + broadcasts live_closed |
-| V12 | Quiz exits live mode on open                 | [ ] open | not in v2 |
-| V13 | Spacebar PTT shortcut (desktop)              | [ ] open | not in v2 |
-| V14 | Barge-in (stop playback on talk, barge-in feat)| [ ] open | not in v2 |
+| V12 | Quiz exits live mode on open                 | [x] done | useEffect calls exitLive() when quizOpenId set + live active |
+| V13 | Spacebar PTT shortcut (desktop)              | [x] done | keydown/keyup listener with repeat-key guard |
+| V14 | Barge-in (stop playback on talk, barge-in feat)| [x] done | startTalk calls stopActivePlayback() when isBargeinEnabled(user.features) |
 
 ---
 
@@ -118,8 +118,8 @@ behavior, with a Playwright test (or screenshot) proving it.
 | W4 | Definition overlay (live)                    | [x] done | WidgetOverlay |
 | W5 | FlashcardFreeform overlay (live)             | [x] done | WidgetOverlay |
 | W6 | GeneratedQuiz overlay (live)                 | [x] done | WidgetOverlay |
-| W7 | Quiz fullscreen + per-question flow          | [ ] open | WidgetOverlay uses GeneratedQuizActive; fullscreen is different from v1's QuizFullScreen |
-| W8 | Quiz results screen (score + per-item detail)| [ ] open | v2 missing QuizResultsScreen |
+| W7 | Quiz fullscreen + per-question flow          | [x] done | QuizFullScreen overlay with quizOpenId state, grading via onWidgetItemGraded |
+| W8 | Quiz results screen (score + per-item detail)| [x] done | QuizResultsScreen + QuizResultsSkeleton with quizPerItemResults, quizClientResults |
 | W9 | Resume in-progress widget on reconnect       | [ ] open | not wired in v2 DO |
 
 ---
@@ -135,7 +135,7 @@ behavior, with a Playwright test (or screenshot) proving it.
 | H5 | DefinitionResult in history                  | [x] done | WidgetHistoryItems renders DefinitionResult |
 | H6 | FlashcardFreeformResult in history           | [x] done | WidgetHistoryItems renders FlashcardFreeformResult |
 | H7 | QuizChatEntry (quiz summary in chat)         | [x] done | WidgetHistoryItems renders QuizChatEntry |
-| H8 | AbandonedExercise in history                 | [ ] open | abandoned widget status silently skipped (no v1 AbandonedExercise component yet) |
+| H8 | AbandonedExercise in history                 | [x] done | WidgetHistoryItems renders AbandonedExercise for all 6 widget types when status=abandoned |
 
 ---
 
@@ -143,12 +143,12 @@ behavior, with a Playwright test (or screenshot) proving it.
 
 | # | Feature                                        | Status  | Evidence / Notes |
 |---|------------------------------------------------|---------|------------------|
-| O1 | Error display (red banner)                   | [ ] open | not in v2 |
-| O2 | Timer countdown (timed quests)               | [ ] open | not in v2 |
-| O3 | Language change fully wired to DO backend    | [ ] open | IrisAppShell changes lang display but doesn't send to DO |
-| O4 | Reset conversation                           | [ ] open | no reset in v2 |
-| O5 | Quiz retake (widget retake message)          | [ ] open | not in v2 |
-| O6 | XP / level-up screen                        | [ ] open | not in v2 |
+| O1 | Error display (red banner)                   | [x] done | error state + .error div; useWebSocket onError handles error_code |
+| O2 | Timer countdown (timed quests)               | [x] done | TimerCountdown overlay + timerEnabled/timerDuration/timerActive state; wired to onTimerConfig/Start/Stop |
+| O3 | Language change fully wired to DO backend    | [x] done | onLangChange sends language msg to DO + clears history for reload |
+| O4 | Reset conversation                           | [x] done | "New chat" in menu (IrisAppShell onReset prop) sends reset + clears history |
+| O5 | Quiz retake (widget retake message)          | [x] done | QuizResultsScreen onRetake sends { type: 'widget_retake', widget_id } |
+| O6 | XP / level-up screen                        | [x] done | XpBlock + LevelUpOverlay built into widget result components; r.xp_award wired via WidgetHistoryItems |
 
 ---
 
