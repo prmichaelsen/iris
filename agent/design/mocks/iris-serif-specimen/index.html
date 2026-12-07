@@ -1,0 +1,110 @@
+<!-- @scry.entry
+id: design.iris-serif-specimen-mock~70e4b965
+kind: design
+summary: Interactive typeface specimen for Iris. One phone-sized screen shows real Iris pieces (app header, a chat exchange in German, a quiz question with options, the word study title and conjugation table, the Progress header and tabs) and a switcher swaps the serif between Georgia (current) and four Google Fonts candidates: Literata, Source Serif 4, Newsreader and Fraunces. The interface sans (the phone's system font) stays the same in every option. Also: typeface specimen, font comparison, serif options, Georgia vs Literata, Source Serif, Newsreader, Fraunces, iris fonts, font tokens
+status: draft
+weight: 0.4
+tags: ["topic:iris", "iris", "mock", "typography", "fonts"]
+rationale: The originator asked to see candidate serifs for Iris's voice next to the current Georgia before deciding whether to change typeface.
+applies: choosing iris's serif typeface, comparing fonts in real screens, setting the --font-serif token
+seeded_questions: ["Which serif typefaces were considered for Iris?", "iris font specimen Georgia Literata Source Serif Newsreader Fraunces"]
+@scry.entry.end -->
+<title>Iris Serif Specimen</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400;1,9..144,700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400;1,7..72,700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,700;1,6..72,400;1,6..72,700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,700;1,8..60,400;1,8..60,700&display=swap">
+<style>
+:root{--page:#111;--bg:#1a1816;--surface:#24211e;--row:#2a2622;--line:#3a3631;--fg:#f0ebe1;--dim:#a39b8e;--accent:#c75d3a;--ok:#7fa86a;
+  --font-sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-serif:Georgia,'Iowan Old Style',Palatino,serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--page);color:var(--fg)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:430px;margin:0 auto;min-height:100%;background:var(--bg);display:flex;flex-direction:column}
+/* font switcher (interface sans) */
+.sw{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 12px;display:flex;gap:6px;overflow-x:auto;font-family:var(--font-sans);scrollbar-width:none}
+.sw::-webkit-scrollbar{display:none}
+.sw button{flex:none;height:36px;padding:0 12px;border-radius:999px;border:1px solid #4a453e;font-size:14px;color:var(--dim)}
+.sw button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.app{font-family:var(--font-serif);display:flex;flex-direction:column}
+/* header */
+.hd{height:60px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line)}
+.logo{font-size:28px;font-style:italic;font-weight:700}
+.pill{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-style:italic;color:var(--dim);font-size:16px}
+.sec{padding:16px;display:flex;flex-direction:column;gap:12px;border-bottom:1px solid var(--line)}
+.cap{font-family:var(--font-sans);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+/* chat */
+.msg{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;max-width:92%}
+.msg.you{align-self:flex-end;background:var(--surface)}
+.who{font-size:13px;letter-spacing:.12em;color:var(--dim)}
+.txt{font-size:19px;line-height:1.45}
+/* quiz */
+.q{font-size:21px;line-height:1.35}
+.opt{border:1px solid #4a453e;border-radius:12px;padding:12px 14px;font-size:18px;display:flex;justify-content:space-between}
+.opt.ok{border-color:var(--ok);color:var(--ok)}
+.cta{height:48px;border-radius:999px;background:var(--accent);color:#fbf6ee;font-style:italic;font-size:18px;width:100%}
+/* word study */
+.wt{font-size:20px;font-style:italic;display:flex;align-items:center;gap:10px}
+.lvl{font-family:var(--font-sans);font-size:12px;font-weight:700;color:#7fd08a;background:#1f3324;border-radius:999px;padding:2px 8px;font-style:normal}
+.gl{font-size:18px;color:var(--dim)}
+table{border-collapse:collapse;width:100%;font-size:17px}
+td{padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.06)}
+td:first-child{color:var(--dim);width:1%;white-space:nowrap;padding-right:16px}
+.irr{background:#3a2e1c;color:#d9a54a;padding:0 5px;border-radius:4px;font-style:italic}
+/* progress header (title serif, tabs sans) */
+.ph{display:flex;align-items:center;gap:10px}
+.ph h2{margin:0;font-size:26px;font-style:italic;font-weight:700;flex:1}
+.tabs{display:flex;font-family:var(--font-sans);border-bottom:1px solid var(--line)}
+.tabs span{flex:1;text-align:center;padding:10px 0;font-size:15px;color:var(--dim)}
+.tabs span.on{color:var(--fg);border-bottom:2px solid var(--accent)}
+.note{font-family:var(--font-sans);font-size:13px;color:var(--dim);line-height:1.45;padding:12px 16px 24px}
+</style>
+<div class="wrap">
+  <div class="sw" role="group" aria-label="Serif typeface" id="sw"></div>
+  <div class="app" id="app" lang="de">
+    <div class="hd"><span class="logo">Iris</span><span class="pill">Deutsch</span></div>
+    <div class="sec">
+      <div class="msg you"><span class="who" lang="en">YOU</span><span class="txt">Hallo, lass uns ein Quiz machen.</span></div>
+      <div class="msg"><span class="who" lang="en">IRIS</span><span class="txt">Klar! Zuerst eine Frage: Wohin fährst du am Wochenende? Ich höre, dass München im Dezember wunderschön ist.</span></div>
+    </div>
+    <div class="sec">
+      <span class="cap" lang="en">Quiz</span>
+      <div class="q" lang="en">Which article? <i lang="de">___ Geschwindigkeitsbegrenzung</i></div>
+      <div class="opt"><span>der</span></div>
+      <div class="opt ok"><span>die</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="correct"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
+      <button class="cta" type="button" lang="en">Next</button>
+    </div>
+    <div class="sec">
+      <span class="cap" lang="en">Word details</span>
+      <div class="wt">fahren <span class="lvl">A1</span></div>
+      <div class="gl" lang="en">to drive, to go (by vehicle)</div>
+      <table><tr><td>ich</td><td>fahre</td></tr><tr><td>du</td><td><span class="irr">fährst</span></td></tr><tr><td>er / sie / es</td><td><span class="irr">fährt</span></td></tr><tr><td>wir</td><td>fahren</td></tr></table>
+    </div>
+    <div class="sec" style="gap:0;padding-bottom:0">
+      <div class="ph"><h2 lang="en">Progress</h2><span class="pill" lang="en">German</span></div>
+      <div class="tabs" lang="en" style="margin-top:12px"><span>Overview</span><span class="on">Words</span><span>Lessons</span><span>World</span></div>
+    </div>
+    <p class="note" lang="en" id="note"></p>
+  </div>
+</div>
+<script>
+(function(){
+const F=[
+ ['georgia','Georgia (current)',"Georgia,'Iowan Old Style',Palatino,serif",'Built into every device, nothing to load. Warm and familiar; the italic is strong.'],
+ ['literata','Literata',"'Literata',Georgia,serif",'Made for long reading on screens (Google Play Books). Calm, slightly bookish; a clear umlaut and ß.'],
+ ['source','Source Serif 4',"'Source Serif 4',Georgia,serif",'Crisp and neutral, pairs closely with system sans. The most modern of the five.'],
+ ['newsreader','Newsreader',"'Newsreader',Georgia,serif",'Editorial and compact; fits long German words a little better. Elegant italic.'],
+ ['fraunces','Fraunces',"'Fraunces',Georgia,serif",'Soft, rounded, with personality. The most distinctive, best for headings and the logo.']
+];
+const sw=document.getElementById('sw'),app=document.getElementById('app'),note=document.getElementById('note');
+sw.innerHTML=F.map(([id,n])=>`<button type="button" data-f="${id}" aria-pressed="false">${n}</button>`).join('');
+function pick(id){const f=F.find(x=>x[0]===id)||F[0];app.style.setProperty('--font-serif',f[2]);note.textContent=f[1]+': '+f[3]+' The interface labels (tabs, captions, this note) use the phone’s own sans in every option.';
+  sw.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f[0]));if(location.hash!=='#'+f[0])history.replaceState(null,'','#'+f[0])}
+sw.querySelectorAll('button').forEach(b=>b.onclick=()=>pick(b.dataset.f));
+pick((location.hash||'#georgia').slice(1));
+})();
+</script>
