@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-level-up-animations-mock~00a650ce
 kind: design
-summary: Ten playable level-up animation options for Iris, each in its own phone-sized screen over a dimmed quiz results card, in the app's dark theme and accent orange. Options: 1 Pop (current), 2 Bar burst, 3 Odometer roll, 4 Ring fill, 5 Sunburst, 6 Confetti, 7 Badge flip, 8 Shimmer, 9 Stamp, 10 Banner (non-blocking). Tap a screen or its Play button to replay; Play all runs them in sequence. CSS and canvas only; reduced-motion shows the end state. Also: level up animation options, level-up celebration, XP level up effect, odometer, progress ring, confetti, badge flip, stamp, banner toast, gamification animation
+summary: Ten playable level-up animation options for Iris, each in its own phone-sized screen over a dimmed quiz results card, in the app's dark theme and accent orange. Options: 1 Pop (current), 2 Bar burst, 3 Odometer roll, 4 Ring fill, 5 Sunburst, 6 Confetti, 7 Badge flip, 8 Shimmer, 9 Stamp, 10 Banner (non-blocking). Each stays up about 6 seconds (3x the first version) and a tap dismisses it early; tap again or use Play to replay. The center is a solid accent circle with a feathered edge so the screen stays visible around it. CSS and canvas only; reduced-motion shows the end state. Also: level up animation options, level-up celebration, XP level up effect, odometer, progress ring, confetti, badge flip, stamp, banner toast, gamification animation
 status: draft
 weight: 0.5
 tags: ["topic:iris", "iris", "topic:gamification", "gamification", "mock", "level-up", "animation"]
@@ -39,79 +39,85 @@ h1{margin:0;font-family:var(--serif);font-size:24px;flex:1}
 .bgcard .tr{height:6px;border-radius:999px;background:var(--line);overflow:hidden}
 .bgcard .tr i{display:block;height:100%;width:100%;background:var(--accent);border-radius:999px}
 .bgcard .r{height:34px;border-radius:8px;background:#242a20}
-.fx{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;pointer-events:none}
-.veil{position:absolute;inset:0;background:radial-gradient(circle,rgba(58,36,26,.98) 0%,rgba(31,27,24,.97) 40%,rgba(17,17,17,.93) 100%);opacity:0}
-.k{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
-.n{font-family:var(--serif);font-size:64px;line-height:1}
-.s{font-family:var(--serif);font-style:italic;font-size:15px;color:var(--dim)}
+.fx{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;pointer-events:none;transition:opacity .45s ease}
+.screen.out .fx{opacity:0}
+/* veil: a solid accent circle in the center, feathered at its edge, transparent beyond so the screen stays visible */
+.veil{position:absolute;inset:0;background:radial-gradient(circle closest-side at 50% 48%,var(--accent) 0%,var(--accent) 55%,rgba(199,93,58,.55) 70%,rgba(199,93,58,0) 92%);opacity:0}
+.k{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:rgba(251,246,238,.85);font-weight:600}
+.n{font-family:var(--serif);font-size:64px;line-height:1;color:#fbf6ee}
+.s{font-family:var(--serif);font-style:italic;font-size:15px;color:rgba(251,246,238,.9)}
 .layer{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;opacity:0}
+.go .veil{animation:veilin .3s ease-out forwards}
+@keyframes veilin{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
 /* 1 Pop */
-.v1.go .veil{animation:veilio 2.2s forwards}.v1.go .layer{animation:pop 2.2s cubic-bezier(.4,0,.2,1) forwards}
-@keyframes veilio{0%{opacity:0}10%{opacity:1}85%{opacity:1}100%{opacity:0}}
-@keyframes pop{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.08)}45%{transform:scale(1)}85%{opacity:1}100%{opacity:0}}
+.v1.go .layer{animation:pop .5s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes pop{0%{opacity:0;transform:scale(.6)}60%{opacity:1;transform:scale(1.08)}100%{opacity:1;transform:scale(1)}}
 /* 2 Bar burst: the XP bar flashes, the number rises out of it */
-.v2 .burstbar{position:absolute;left:14px;right:14px;top:96px;height:6px;border-radius:999px;background:var(--accent);opacity:0}
-.v2.go .burstbar{animation:flash 2.4s forwards}
-@keyframes flash{0%{opacity:0;transform:scaleX(.6)}10%{opacity:1;transform:scaleX(1);box-shadow:0 0 0 rgba(199,93,58,0)}25%{box-shadow:0 0 24px 6px rgba(199,93,58,.7)}40%{opacity:1}55%{opacity:0}100%{opacity:0}}
-.v2.go .veil{animation:veilio 2.4s .25s forwards}
-.v2.go .layer{animation:rise 2.4s .25s cubic-bezier(.2,.8,.2,1) forwards}
-@keyframes rise{0%{opacity:0;transform:translateY(-110px) scale(.5)}25%{opacity:1;transform:translateY(0) scale(1)}85%{opacity:1}100%{opacity:0}}
+.v2 .burstbar{position:absolute;left:14px;right:14px;top:96px;height:6px;border-radius:999px;background:#fbf6ee;opacity:0}
+.v2.go .burstbar{animation:flash .9s forwards}
+@keyframes flash{0%{opacity:0;transform:scaleX(.6)}25%{opacity:1;transform:scaleX(1);box-shadow:0 0 24px 6px rgba(199,93,58,.8)}100%{opacity:0}}
+.v2.go .veil{animation:veilin .3s .25s ease-out forwards}
+.v2.go .layer{animation:rise .6s .25s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes rise{from{opacity:0;transform:translateY(-110px) scale(.5)}to{opacity:1;transform:translateY(0) scale(1)}}
 /* 3 Odometer */
-.odo{height:64px;overflow:hidden}.odo .col{display:flex;flex-direction:column;transition:transform 0s}
-.odo .col span{font-family:var(--serif);font-size:64px;line-height:64px;height:64px;text-align:center}
-.v3.go .veil{animation:veilio 2.6s forwards}.v3.go .layer{animation:fade 2.6s forwards}
+.odo{height:64px;overflow:hidden}.odo .col{display:flex;flex-direction:column}
+.odo .col span{font-family:var(--serif);font-size:64px;line-height:64px;height:64px;text-align:center;color:#fbf6ee}
+.v3.go .layer{animation:fadein .3s forwards}
 .v3.go .odo .col{animation:roll 1s .35s cubic-bezier(.3,1.4,.5,1) forwards}
 @keyframes roll{to{transform:translateY(-64px)}}
-@keyframes fade{0%{opacity:0}10%{opacity:1}85%{opacity:1}100%{opacity:0}}
 /* 4 Ring fill */
 .ring{position:relative;width:120px;height:120px}
 .ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
 .ring .n{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:48px;opacity:0}
 .ring circle.fg{stroke-dasharray:339;stroke-dashoffset:339}
-.v4.go .veil{animation:veilio 2.6s forwards}.v4.go .layer{animation:fade 2.6s forwards}
+.v4.go .layer{animation:fadein .3s forwards}
 .v4.go .ring circle.fg{animation:ringfill .9s .2s ease-out forwards}
 .v4.go .ring .n{animation:fadein .3s 1.1s forwards}
 .v4.go .ring{animation:pulse .5s 1.1s ease-out}
-@keyframes ringfill{to{stroke-dashoffset:0}}@keyframes fadein{to{opacity:1}}
+@keyframes ringfill{to{stroke-dashoffset:0}}
 @keyframes pulse{50%{transform:scale(1.08)}}
 /* 5 Sunburst */
 .rays{position:absolute;width:260px;height:260px;opacity:0}
-.v5.go .veil{animation:veilio 2.6s forwards}.v5.go .layer{animation:pop 2.6s cubic-bezier(.4,0,.2,1) forwards}
-.v5.go .rays{animation:rays 2.6s linear forwards}
-@keyframes rays{0%{opacity:0;transform:rotate(0) scale(.6)}15%{opacity:.55}80%{opacity:.4}100%{opacity:0;transform:rotate(60deg) scale(1.1)}}
+.v5.go .layer{animation:pop .5s cubic-bezier(.4,0,.2,1) forwards}
+.v5.go .rays{animation:raysin .5s forwards,spin 14s linear infinite}
+@keyframes raysin{to{opacity:.5}}
+@keyframes spin{to{transform:rotate(360deg)}}
 /* 6 Confetti (canvas) */
 .v6 canvas{position:absolute;inset:0;width:100%;height:100%}
-.v6.go .veil{animation:veilio 2.8s forwards}.v6.go .layer{animation:pop 2.8s cubic-bezier(.4,0,.2,1) forwards}
+.v6.go .layer{animation:pop .5s cubic-bezier(.4,0,.2,1) forwards}
 /* 7 Badge flip */
 .flip{width:110px;height:110px;perspective:600px}
 .flip .card{position:relative;width:100%;height:100%;transform-style:preserve-3d}
-.flip .face{position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;font-family:var(--serif);font-size:52px;border:3px solid var(--accent);background:#2a221d}
+.flip .face{position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;font-family:var(--serif);font-size:52px;border:3px solid #fbf6ee;background:#2a221d;color:#fbf6ee}
 .flip .back{transform:rotateY(180deg);border-color:var(--gold);color:var(--gold)}
-.v7.go .veil{animation:veilio 2.6s forwards}.v7.go .layer{animation:fade 2.6s forwards}
+.v7.go .layer{animation:fadein .3s forwards}
 .v7.go .card{animation:flipit .8s .45s cubic-bezier(.4,0,.2,1) forwards}
 @keyframes flipit{to{transform:rotateY(180deg)}}
 /* 8 Shimmer */
-.shim{font-family:var(--serif);font-size:44px;background:linear-gradient(100deg,var(--fg) 40%,#fff3d6 50%,var(--fg) 60%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
-.v8.go .veil{animation:veilio 2.6s forwards}.v8.go .layer{animation:fade 2.6s forwards}
-.v8.go .shim{animation:sweep 1.2s .3s ease-in-out 2}
+.shim{font-family:var(--serif);font-size:44px;background:linear-gradient(100deg,#fbf6ee 40%,#ffd9a8 50%,#fbf6ee 60%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+.v8.go .layer{animation:fadein .3s forwards}
+.v8.go .shim{animation:sweep 1.4s .3s ease-in-out 3}
 @keyframes sweep{from{background-position:100% 0}to{background-position:-60% 0}}
 /* 9 Stamp */
-.v9 .ripple{position:absolute;width:90px;height:90px;border-radius:50%;border:2px solid var(--accent);opacity:0}
-.v9.go .veil{animation:veilio 2.4s forwards}
-.v9.go .layer{animation:stamp 2.4s cubic-bezier(.2,.9,.3,1) forwards}
+.v9 .ripple{position:absolute;width:90px;height:90px;border-radius:50%;border:2px solid #fbf6ee;opacity:0}
+.v9.go .layer{animation:stamp .45s cubic-bezier(.2,.9,.3,1) forwards}
 .v9.go .ripple{animation:rip .7s .32s ease-out forwards}
 .v9.go .fx{animation:shake .25s .3s}
-@keyframes stamp{0%{opacity:0;transform:scale(2.6)}14%{opacity:1;transform:scale(.94)}20%{transform:scale(1)}85%{opacity:1}100%{opacity:0}}
+@keyframes stamp{0%{opacity:0;transform:scale(2.6)}70%{opacity:1;transform:scale(.94)}100%{opacity:1;transform:scale(1)}}
 @keyframes rip{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(2.4)}}
 @keyframes shake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
 /* 10 Banner (non-blocking) */
-.banner{position:absolute;left:10px;right:10px;top:10px;background:var(--surface);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;transform:translateY(-130%);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.banner{position:absolute;left:10px;right:10px;top:10px;background:var(--surface);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;transform:translateY(-130%);box-shadow:0 8px 24px rgba(0,0,0,.4);transition:transform .4s cubic-bezier(.2,.9,.3,1)}
 .banner .bn{width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fbf6ee;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:20px;flex:none}
 .banner .bt{display:flex;flex-direction:column;gap:2px;min-width:0}
 .banner .bt b{font-family:var(--serif);font-weight:400;font-size:16px}
 .banner .bt span{font-size:12px;color:var(--dim)}
-.v10.go .banner{animation:drop 3s cubic-bezier(.2,.9,.3,1) forwards}
-@keyframes drop{0%{transform:translateY(-130%)}14%{transform:translateY(0)}85%{transform:translateY(0)}100%{transform:translateY(-130%)}}
+.v10.go .banner{transform:translateY(0)}
+.v10.out .banner{transform:translateY(-130%)}
+.v10.out .fx{opacity:1}
+.hint{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:11px;color:rgba(240,235,225,.6);opacity:0;transition:opacity .3s}
+.screen.go:not(.out) .hint{opacity:1}
 @media (prefers-reduced-motion: reduce){
   .go .veil,.go .layer{animation:none!important;opacity:1!important}
   .go *{animation-duration:1ms!important;animation-delay:0s!important}
@@ -125,12 +131,12 @@ h1{margin:0;font-family:var(--serif);font-size:24px;flex:1}
 (function(){
 const bg=`<div class="bgcard" aria-hidden="true"><div class="sc">5 / 5</div><div class="xpbox"><span class="xpg">+120 XP</span><div class="lv"><span>Level 2</span><span>125 / 125 XP</span></div><div class="tr"><i></i></div></div><div class="r"></div><div class="r"></div><div class="r"></div></div>`;
 const std=`<span class="k">Level up</span><span class="n">3</span><span class="s">Weiter so!</span>`;
-const rays=`<svg class="rays" viewBox="-130 -130 260 260" aria-hidden="true">${Array.from({length:16},(_,i)=>`<path d="M0 0 L${Math.cos(i*Math.PI/8-.08)*130} ${Math.sin(i*Math.PI/8-.08)*130} L${Math.cos(i*Math.PI/8+.08)*130} ${Math.sin(i*Math.PI/8+.08)*130}Z" fill="#c75d3a" opacity=".5"/>`).join('')}</svg>`;
+const rays=`<svg class="rays" viewBox="-130 -130 260 260" aria-hidden="true">${Array.from({length:16},(_,i)=>`<path d="M0 0 L${Math.cos(i*Math.PI/8-.08)*130} ${Math.sin(i*Math.PI/8-.08)*130} L${Math.cos(i*Math.PI/8+.08)*130} ${Math.sin(i*Math.PI/8+.08)*130}Z" fill="#fbf6ee" opacity=".35"/>`).join('')}</svg>`;
 const V=[
  ['Pop','The current one: the number scales in with a slight overshoot.',`<div class="veil"></div><div class="layer">${std}</div>`],
  ['Bar burst','The XP bar flashes, and the new level rises out of it.',`<div class="burstbar"></div><div class="veil"></div><div class="layer">${std}</div>`],
  ['Odometer','The level number rolls from 2 to 3 like a counter.',`<div class="veil"></div><div class="layer"><span class="k">Level up</span><div class="odo"><div class="col"><span>2</span><span>3</span></div></div><span class="s">Weiter so!</span></div>`],
- ['Ring fill','A ring fills all the way around, then the new level appears inside.',`<div class="veil"></div><div class="layer"><span class="k">Level up</span><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="none" stroke="#3a3631" stroke-width="7"/><circle class="fg" cx="60" cy="60" r="54" fill="none" stroke="#c75d3a" stroke-width="7" stroke-linecap="round"/></svg><span class="n">3</span></div><span class="s">Weiter so!</span></div>`],
+ ['Ring fill','A ring fills all the way around, then the new level appears inside.',`<div class="veil"></div><div class="layer"><span class="k">Level up</span><div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="none" stroke="rgba(251,246,238,.25)" stroke-width="7"/><circle class="fg" cx="60" cy="60" r="54" fill="none" stroke="#fbf6ee" stroke-width="7" stroke-linecap="round"/></svg><span class="n">3</span></div><span class="s">Weiter so!</span></div>`],
  ['Sunburst','Soft orange rays turn slowly behind the number.',`<div class="veil"></div>${rays}<div class="layer">${std}</div>`],
  ['Confetti','Orange and gold pieces burst out and fall.',`<div class="veil"></div><canvas aria-hidden="true"></canvas><div class="layer">${std}</div>`],
  ['Badge flip','A level badge flips over from 2 to 3.',`<div class="veil"></div><div class="layer"><span class="k">Level up</span><div class="flip"><div class="card"><div class="face">2</div><div class="face back">3</div></div></div><span class="s">Weiter so!</span></div>`],
@@ -140,26 +146,34 @@ const V=[
 ];
 const grid=document.getElementById('grid');
 grid.innerHTML=V.map(([n,d,fx],i)=>`<div class="tile"><div class="tl"><b><span>${i+1}</span>${n}</b><button class="play" type="button" data-i="${i}" aria-label="Play ${n}">Play</button></div>
-  <div class="screen v${i+1}" data-i="${i}" role="button" tabindex="0" aria-label="${n}: ${d} Tap to play.">${bg}<div class="fx">${fx}</div></div>
+  <div class="screen v${i+1}" data-i="${i}" role="button" tabindex="0" aria-label="${n}: ${d} Tap to play.">${bg}<div class="fx">${fx}</div><span class="hint">Tap to dismiss</span></div>
   <div style="font-size:13px;color:var(--dim);line-height:1.4">${d}</div></div>`).join('');
 function confetti(sc){
   const c=sc.querySelector('canvas'); if(!c)return;
   const r=sc.getBoundingClientRect(), dpr=window.devicePixelRatio||1; c.width=r.width*dpr; c.height=r.height*dpr;
   const g=c.getContext('2d'); g.scale(dpr,dpr);
-  const cols=['#c75d3a','#d9a54a','#f0ebe1','#e08a62'];
+  const cols=['#fbf6ee','#d9a54a','#2a221d','#ffd9a8'];
   const P=Array.from({length:70},()=>({x:r.width/2,y:r.height/2,vx:(Math.random()-.5)*7,vy:-Math.random()*7-2,s:4+Math.random()*5,a:Math.random()*6,va:(Math.random()-.5)*.3,c:cols[Math.random()*4|0]}));
   const t0=performance.now();
   (function f(t){const el=t-t0; g.clearRect(0,0,r.width,r.height);
-    P.forEach(p=>{p.vy+=.18;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;g.save();g.globalAlpha=Math.max(0,1-el/2600);g.translate(p.x,p.y);g.rotate(p.a);g.fillStyle=p.c;g.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);g.restore()});
-    if(el<2700&&sc.classList.contains('go'))requestAnimationFrame(f); else g.clearRect(0,0,r.width,r.height);})(t0);
+    P.forEach(p=>{p.vy+=.18;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;g.save();g.globalAlpha=Math.max(0,1-el/3200);g.translate(p.x,p.y);g.rotate(p.a);g.fillStyle=p.c;g.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);g.restore()});
+    if(el<3200&&sc.classList.contains('go')&&!sc.classList.contains('out'))requestAnimationFrame(f); else g.clearRect(0,0,r.width,r.height);})(t0);
+}
+const HOLD=6000; const timers={};
+function dismiss(i){
+  const sc=grid.querySelector(`.screen[data-i="${i}"]`); if(!sc.classList.contains('go'))return;
+  clearTimeout(timers[i]); sc.classList.add('out');
+  timers[i]=setTimeout(()=>sc.classList.remove('go','out'),450);
 }
 function play(i){
   const sc=grid.querySelector(`.screen[data-i="${i}"]`);
-  sc.classList.remove('go'); void sc.offsetWidth; sc.classList.add('go');
+  clearTimeout(timers[i]); sc.classList.remove('go','out'); void sc.offsetWidth; sc.classList.add('go');
   if(i===5)confetti(sc);
+  timers[i]=setTimeout(()=>dismiss(i),HOLD);
 }
 grid.querySelectorAll('[data-i]').forEach(el=>{
-  el.addEventListener('click',()=>play(+el.dataset.i));
+  el.addEventListener('click',()=>{const i=+el.dataset.i,sc=grid.querySelector(`.screen[data-i="${i}"]`);
+    if(el.classList.contains('screen')&&sc.classList.contains('go')&&!sc.classList.contains('out'))dismiss(i); else play(i);});
   if(el.classList.contains('screen'))el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();play(+el.dataset.i)}});
 });
 document.getElementById('all').onclick=async()=>{for(let i=0;i<V.length;i++){play(i);await new Promise(r=>setTimeout(r,700))}};
