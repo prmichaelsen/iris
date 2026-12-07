@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-level-up-blur-mock~572cd0a4
 kind: design
-summary: The original Iris level-up animation (scale pop with a slight overshoot, about 2 seconds, then fades) re-done with a Gaussian blur of the screen behind the gradient, in three gradient versions side by side over the same quiz results screen. A Warm glow (the original gradient), B Light vignette, C Orange core. Tap any screen to replay its animation; all three play once on load. Also: level up animation, backdrop blur, gaussian blur overlay, radial gradient options, level-up overlay, tap to replay, gamification
+summary: The original Iris level-up animation (scale pop with a slight overshoot), held about 6 seconds or until tapped, re-done with a Gaussian blur of the screen behind the gradient, in three gradient versions side by side over the same quiz results screen. A Warm glow (the original gradient), B Light vignette, C Orange core. Tap to dismiss early and tap again to replay; all three play once on load. Also: level up animation, backdrop blur, gaussian blur overlay, radial gradient options, level-up overlay, tap to replay, gamification
 status: draft
 weight: 0.5
 tags: ["topic:iris", "iris", "topic:gamification", "gamification", "mock", "level-up", "animation"]
@@ -40,10 +40,11 @@ main{max-width:1240px;margin:0 auto;padding-block:20px 40px;padding-left:max(16p
 .lu .n{font-size:64px;line-height:1}
 .lu .s{font-size:17px;color:rgba(240,235,225,.85);font-style:italic}
 .lu .inner{display:flex;flex-direction:column;align-items:center;gap:10px}
-.lu.show{animation:lu 2s cubic-bezier(.4,0,.2,1) forwards}
-.lu.show .inner{animation:pop 2s cubic-bezier(.4,0,.2,1) forwards}
-@keyframes lu{0%{opacity:0}12%{opacity:1}85%{opacity:1}100%{opacity:0}}
-@keyframes pop{0%{transform:scale(.6)}12%{transform:scale(1.08)}45%{transform:scale(1)}100%{transform:scale(1)}}
+.lu{transition:opacity .45s ease}
+.lu.show{opacity:1}
+.lu.show .inner{animation:pop .5s cubic-bezier(.4,0,.2,1)}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+.lu .dis{position:absolute;bottom:22px;font-family:var(--sans);font-size:13px;color:rgba(240,235,225,.7)}
 /* A Warm glow: the original gradient */
 .ga{background:radial-gradient(circle,rgba(199,93,58,.35) 0%,rgba(17,17,17,.94) 70%)}
 /* B Light vignette: lighter edges so more of the blurred screen shows */
@@ -52,7 +53,7 @@ main{max-width:1240px;margin:0 auto;padding-block:20px 40px;padding-left:max(16p
 .gc{background:radial-gradient(circle closest-side at 50% 50%,rgba(199,93,58,.9) 0%,rgba(199,93,58,.6) 45%,rgba(199,93,58,.15) 80%,rgba(17,17,17,.2) 100%)}
 .gc .n,.gc .s,.gc .k{color:#fbf6ee}
 .hint{font-family:var(--sans);font-size:13px;color:var(--dim)}
-@media (prefers-reduced-motion: reduce){.lu.show{animation:none;opacity:1}.lu.show .inner{animation:none}}
+@media (prefers-reduced-motion: reduce){.lu{transition:none}.lu.show .inner{animation:none}}
 </style>
 <main id="m"></main>
 <script>
@@ -66,9 +67,13 @@ ${rows.map(([q,a])=>`<div class="row">${OK}<div class="rt"><div class="qq">${q}<
 const V=[['A','Warm glow','the original gradient','ga'],['B','Light vignette','lighter edges, more of the screen shows through','gb'],['C','Orange core','a strong orange center fading to clear','gc']];
 const m=document.getElementById('m');
 m.innerHTML=V.map(([k,n,d,c])=>`<div class="col"><div class="lab"><b>${k} · ${n}</b><span>${d}</span></div>
-<div class="phone" role="button" tabindex="0" aria-label="${n}: tap to replay the level-up">${screen}<div class="lu ${c}" aria-live="polite"><div class="inner"><span class="k">Level up</span><span class="n">3</span><span class="s">Weiter so!</span></div></div></div>
-<span class="hint">Tap the screen to replay</span></div>`).join('');
-function play(ph){const lu=ph.querySelector('.lu');lu.classList.remove('show');void lu.offsetWidth;lu.classList.add('show')}
-m.querySelectorAll('.phone').forEach((ph,i)=>{ph.addEventListener('click',()=>play(ph));ph.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();play(ph)}});setTimeout(()=>play(ph),400+i*300)});
+<div class="phone" role="button" tabindex="0" aria-label="${n}: tap to replay the level-up">${screen}<div class="lu ${c}" aria-live="polite"><div class="inner"><span class="k">Level up</span><span class="n">3</span><span class="s">Weiter so!</span></div><span class="dis">Tap to dismiss</span></div></div>
+<span class="hint">Tap to dismiss early; tap again to replay</span></div>`).join('');
+// stays up about 6 seconds (3x the original 2s); a tap dismisses it early, the next tap replays
+const HOLD=6000;
+function hide(ph){const lu=ph.querySelector('.lu');clearTimeout(ph._t);lu.classList.remove('show')}
+function play(ph){const lu=ph.querySelector('.lu');clearTimeout(ph._t);lu.classList.remove('show');void lu.offsetWidth;lu.classList.add('show');ph._t=setTimeout(()=>hide(ph),HOLD)}
+function tap(ph){ph.querySelector('.lu').classList.contains('show')?hide(ph):play(ph)}
+m.querySelectorAll('.phone').forEach((ph,i)=>{ph.addEventListener('click',()=>tap(ph));ph.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tap(ph)}});setTimeout(()=>play(ph),400+i*300)});
 })();
 </script>
