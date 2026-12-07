@@ -21,7 +21,9 @@
  *   data-testid="more-btn"        — header ... menu button (shell test)
  */
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
+import { findLanguage } from './languages'
 import type { AuthUser } from './AuthGate'
 import { useConversationStore } from './store/conversation'
 import { useAudioQueue } from './hooks/useAudioQueue'
@@ -343,6 +345,35 @@ export default function IrisAppV2({ user, signOut }: Props) {
   const store = useConversationStore()
   const activeSpeakerRef = useRef<string>('Iris')
 
+  // Error display (mirrors v1's error state).
+  const [error, setError] = useState<string | null>(null)
+
+  // Virtualized chat list (mirrors v1's Virtuoso setup).
+  const virtuosoRef = useRef<VirtuosoHandle>(null)
+  const atBottomRef = useRef(true)
+
+  const scrollToBottom = useCallback(() => {
+    requestAnimationFrame(() => {
+      virtuosoRef.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'auto' })
+    })
+  }, [])
+
+  // Scroll to bottom when streaming delta arrives.
+  useEffect(() => {
+    if (!store.liveTurn) return
+    if (!atBottomRef.current) return
+    const id = requestAnimationFrame(() => {
+      virtuosoRef.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'auto' })
+    })
+    return () => cancelAnimationFrame(id)
+  }, [store.liveTurn])
+
+  // Scroll to bottom when a completed turn is added.
+  useEffect(() => {
+    if (!atBottomRef.current) return
+    scrollToBottom()
+  }, [store.turns.length, scrollToBottom])
+
   // Live mode state.
   const [liveActive, setLiveActive] = useState(false)
   const [liveStarting, setLiveStarting] = useState(false)
@@ -377,6 +408,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
       liveRecorderRef.current = null
     },
     onLiveCaption: (text) => setLiveCaption(text),
+    onError: (msg) => setError(msg),
   })
 
   // PTT recording state.
@@ -501,54 +533,133 @@ export default function IrisAppV2({ user, signOut }: Props) {
         />
       )}
 
-      {/* Conversation history */}
-      <div className="transcript conversation-scroll-v2">
-        {store.turns.map((turn) => {
-          // Skip turns with no visible content (no text, no widgets).
-          const hasText = turn.segments.some((s) => s.type !== 'text' || s.text.trim() !== '')
-          const hasWidgets = turn.widgets && turn.widgets.length > 0
-          if (!hasText && !hasWidgets) return null
+      {/* Error display (mirrors v1 .error class) */}
+      {error && (
+        <div className="error">
+          {error.includes('\n\n')
+            ? error.split('\n\n').map((para, i) => (
+                <p key={i} style={{ margin: i === 0 ? '0' : '0.5em 0 0' }}>{para}</p>
+              ))
+            : error}
+        </div>
+      )}
+
+      {/* Conversation history — Virtuoso virtualized list */}
+      {(() => {
+        // Build display items: completed turns + optional partial / live-caption.
+        type DisplayItem =
+          | { type: 'turn'; key: string; turn: typeof store.turns[number] }
+          | { type: 'live-caption'; key: string }
+          | { type: 'streaming'; key: string }
+
+        const items: DisplayItem[] = store.turns
+          .filter((turn) => {
+            const hasText = turn.segments.some((s) => s.type !== 'text' || s.text.trim() !== '')
+            const hasWidgets = turn.widgets && turn.widgets.length > 0
+            return hasText || hasWidgets
+          })
+          .map((turn) => ({ type: 'turn' as const, key: turn.id, turn }))
+
+        if (liveCaption) {
+          items.push({ type: 'live-caption', key: '__live-caption__' })
+        }
+        if (store.liveTurn) {
+          items.push({ type: 'streaming', key: '__streaming__' })
+        }
+
+        const lang = user.targetLang?.code ?? 'auto'
+        const emptyHint = (() => {
+          if (!lang || lang === 'auto') return 'Hold the button (or Space) and say something.'
+          const meta = findLanguage(lang)
+          if (!meta) return 'Hold the button (or Space) and say something.'
+          if (lang === 'eng') return 'Hold the button (or Space) and say something. Try mixing English with your own language.'
+          return `Hold the button (or Space) and say something. Try mixing ${meta.english} and English.`
+        })()
+
+        if (items.length === 0 && status === 'Idle') {
           return (
-            <div
-              key={turn.id}
-              className={`turn turn-${turn.role}`}
-              data-character={turn.characterId}
-            >
-              {turn.role === 'assistant' && (
-                <span className="turn-speaker">{turn.speakerName ?? 'Iris'}</span>
-              )}
-              {turn.role === 'user' && (
-                <span className="turn-speaker">You</span>
-              )}
-              {hasText && (
-                <div className="turn-text">
-                  <TurnSegments segments={turn.segments} />
-                </div>
-              )}
-              {hasWidgets && (
-                <WidgetHistoryItems widgets={turn.widgets} send={send} />
-              )}
-            </div>
+            <section className="transcript transcript-empty">
+              <p className="hint">{emptyHint}</p>
+            </section>
           )
-        })}
-        {/* Live mode caption (interim transcript while mic is open) */}
-        {liveCaption && (
-          <div className="turn turn-user turn-live-caption">
-            <span className="turn-speaker">You</span>
-            <div className="turn-text" style={{ color: '#a39b8e', fontStyle: 'italic' }}>
-              {liveCaption}
-            </div>
-          </div>
-        )}
-        {store.liveTurn && (
-          <div className="turn turn-assistant turn-streaming">
-            <span className="turn-speaker">{store.liveTurn.speakerName ?? 'Iris'}</span>
-            <div className="turn-text">
-              <TurnSegments segments={store.liveTurn.segments} />
-            </div>
-          </div>
-        )}
-      </div>
+        }
+
+        return (
+          <Virtuoso
+            ref={virtuosoRef}
+            className="transcript"
+            data={items}
+            initialTopMostItemIndex={Math.max(items.length - 1, 0)}
+            atBottomStateChange={(b) => { atBottomRef.current = b }}
+            atBottomThreshold={100}
+            followOutput={(isAtBottom) => (isAtBottom ? 'auto' : false)}
+            components={{
+              Header: () => <div style={{ height: '0.75rem' }} />,
+            }}
+            computeItemKey={(_index, item) => item.key}
+            itemContent={(_index, item) => {
+              const isLast = _index === items.length - 1
+              const pb = isLast ? '1.5rem' : '0.75rem'
+
+              if (item.type === 'live-caption') {
+                return (
+                  <div style={{ paddingBottom: pb }}>
+                    <div className="turn turn-user turn-live-caption">
+                      <span className="turn-speaker">You</span>
+                      <div className="turn-text" style={{ color: '#a39b8e', fontStyle: 'italic' }}>
+                        {liveCaption}
+                      </div>
+                    </div>
+                  </div>
+                )
+              }
+
+              if (item.type === 'streaming') {
+                const lt = store.liveTurn
+                if (!lt) return <div style={{ paddingBottom: pb }} />
+                return (
+                  <div style={{ paddingBottom: pb }}>
+                    <div className="turn turn-assistant turn-streaming">
+                      <span className="turn-speaker">{lt.speakerName ?? 'Iris'}</span>
+                      <div className="turn-text">
+                        <TurnSegments segments={lt.segments} />
+                      </div>
+                    </div>
+                  </div>
+                )
+              }
+
+              // item.type === 'turn'
+              const turn = item.turn
+              const hasText = turn.segments.some((s) => s.type !== 'text' || s.text.trim() !== '')
+              const hasWidgets = turn.widgets && turn.widgets.length > 0
+              return (
+                <div style={{ paddingBottom: pb }}>
+                  <div
+                    className={`turn turn-${turn.role}`}
+                    data-character={turn.characterId}
+                  >
+                    {turn.role === 'assistant' && (
+                      <span className="turn-speaker">{turn.speakerName ?? 'Iris'}</span>
+                    )}
+                    {turn.role === 'user' && (
+                      <span className="turn-speaker">You</span>
+                    )}
+                    {hasText && (
+                      <div className="turn-text">
+                        <TurnSegments segments={turn.segments} />
+                      </div>
+                    )}
+                    {hasWidgets && (
+                      <WidgetHistoryItems widgets={turn.widgets} send={send} />
+                    )}
+                  </div>
+                </div>
+              )
+            }}
+          />
+        )
+      })()}
     </IrisAppShell>
   )
 }

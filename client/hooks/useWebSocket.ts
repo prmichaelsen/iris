@@ -88,15 +88,19 @@ interface UseWebSocketOpts {
   onLiveClosed?: () => void
   /** Called with an interim live caption from the server. */
   onLiveCaption?: (text: string) => void
+  /** Called when the server sends an error message (out_of_credits, etc.). */
+  onError?: (message: string) => void
 }
 
-export function useWebSocket({ url, queue, activeSpeakerRef, onLiveStarted, onLiveClosed, onLiveCaption }: UseWebSocketOpts) {
+export function useWebSocket({ url, queue, activeSpeakerRef, onLiveStarted, onLiveClosed, onLiveCaption, onError }: UseWebSocketOpts) {
   const onLiveStartedRef = useRef(onLiveStarted)
   const onLiveClosedRef = useRef(onLiveClosed)
   const onLiveCaptionRef = useRef(onLiveCaption)
+  const onErrorRef = useRef(onError)
   onLiveStartedRef.current = onLiveStarted
   onLiveClosedRef.current = onLiveClosed
   onLiveCaptionRef.current = onLiveCaption
+  onErrorRef.current = onError
   const wsRef = useRef<WebSocket | null>(null)
   const store = useConversationStore()
   const storeRef = useRef(store)
@@ -285,6 +289,18 @@ export function useWebSocket({ url, queue, activeSpeakerRef, onLiveStarted, onLi
         case 'live_caption': {
           const caption = (msg.text as string | undefined) ?? ''
           onLiveCaptionRef.current?.(caption)
+          break
+        }
+
+        case 'error_code': {
+          // Server-signalled error (e.g. out_of_credits).
+          const code = msg.code as string | undefined
+          const serverMsg = msg.message as string | undefined
+          if (code === 'out_of_credits') {
+            onErrorRef.current?.("You've run out of credits. Visit Billing to top up.")
+          } else if (serverMsg) {
+            onErrorRef.current?.(serverMsg)
+          }
           break
         }
 
