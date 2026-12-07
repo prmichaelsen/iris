@@ -244,11 +244,15 @@ export default function IrisAppV2({ user, signOut }: Props) {
       <button
         data-testid="v2-talk-button"
         className={`talk-button talk-button-${status.toLowerCase()}`}
-        onPointerDown={() => { startTalk().catch(console.error) }}
-        onPointerUp={() => {
+        onMouseDown={() => { startTalk().catch(console.error) }}
+        onTouchStart={() => { startTalk().catch(console.error) }}
+        onMouseUp={() => {
           if (recording) stopTalk().catch(console.error)
         }}
-        onPointerLeave={() => {
+        onTouchEnd={() => {
+          if (recording) stopTalk().catch(console.error)
+        }}
+        onMouseLeave={() => {
           if (recording) cancelTalk()
         }}
         disabled={status === 'Thinking' || status === 'Speaking' || status === 'ActivityPreparing'}
