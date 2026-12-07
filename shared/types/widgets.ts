@@ -444,6 +444,8 @@ export interface TextContentBlock {
  *    error     — activity failed; badge tappable, opens error popover.
  *    cancelled — user cancelled; badge reads "X · cancelled", muted.
  *  `error_detail` — human-readable error shown in the failed-badge popover.
+ *  `error_heading` — heading for the error popover (e.g. "Couldn't start the quest").
+ *    Defaults to a generic "Couldn't create the <label>" when absent.
  *  `tool_name` / `tool_input` — stored on error badges to enable "Try again". */
 export interface ToolBadgeContentBlock {
   type: 'tool_badge'
@@ -451,6 +453,7 @@ export interface ToolBadgeContentBlock {
   status: 'success' | 'error' | 'cancelled'
   icon: string
   error_detail?: string
+  error_heading?: string
   tool_name?: string
   tool_input?: Record<string, unknown>
 }

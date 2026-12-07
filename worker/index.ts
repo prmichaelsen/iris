@@ -42,6 +42,7 @@ import { lookupWord, regenStaleWordDefinition } from './word-lookup'
 import { getWordForms } from './word-forms'
 import { openRealtimeSTT, type RealtimeSTTHandle } from './realtime-stt'
 import { openStreamingTTS, type StreamingTTSHandle } from './streaming-tts'
+import { EmojiStripBuffer, stripEmoji } from './emoji-strip'
 import {
   preflightCheck,
   debitTurn,
@@ -2317,15 +2318,37 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
       try { resultObj = JSON.parse(resultJson) } catch { /* non-JSON */ }
       const isError = !!(resultObj.error)
 
+      // Extract a user-readable error string from either a plain string error
+      // or the nested {code, message} shape returned by quests/study_list.
+      const extractErrDetail = (err: unknown): string | undefined => {
+        if (typeof err === 'string') return err
+        if (err && typeof err === 'object' && 'message' in err && typeof (err as Record<string, unknown>).message === 'string') {
+          return (err as Record<string, unknown>).message as string
+        }
+        return undefined
+      }
+
       if (toolName === 'quests') {
         const action = toolInput.action as string
         if (action === 'activate') {
-          if (isError) return { type: 'tool_badge', label: 'Could not start quest', status: 'error', icon: 'alert-circle' }
+          if (isError) {
+            const errDetail = extractErrDetail(resultObj.error)
+            return { type: 'tool_badge', label: 'Could not start quest', status: 'error', icon: 'alert-circle',
+              error_heading: "Couldn't start the quest",
+              ...(errDetail && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }),
+            }
+          }
           const charName = (resultObj.character as { name?: string } | undefined)?.name ?? 'character'
           return { type: 'tool_badge', label: `Quest started: ${charName}`, status: 'success', icon: 'play-circle' }
         }
         if (action === 'complete') {
-          if (isError) return { type: 'tool_badge', label: 'Could not end quest', status: 'error', icon: 'alert-circle' }
+          if (isError) {
+            const errDetail = extractErrDetail(resultObj.error)
+            return { type: 'tool_badge', label: 'Could not end quest', status: 'error', icon: 'alert-circle',
+              error_heading: "Couldn't end the quest",
+              ...(errDetail && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }),
+            }
+          }
           // Silent no-op when no active quest — skipped flag set by completeQuest
           if (resultObj.skipped) return null
           return { type: 'tool_badge', label: 'Quest ended', status: 'success', icon: 'check-circle' }
@@ -2335,7 +2358,13 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
       if (toolName === 'study_list') {
         const action = toolInput.action as string
         if (action === 'add') {
-          if (isError) return { type: 'tool_badge', label: 'Could not save to study list', status: 'error', icon: 'alert-circle' }
+          if (isError) {
+            const errDetail = extractErrDetail(resultObj.error)
+            return { type: 'tool_badge', label: 'Could not save to study list', status: 'error', icon: 'alert-circle',
+              error_heading: "Couldn't save to study list",
+              ...(errDetail && { error_detail: errDetail }),
+            }
+          }
           return { type: 'tool_badge', label: 'Saved to study list', status: 'success', icon: 'bookmark' }
         }
         if (action === 'remove') {
@@ -2378,6 +2407,7 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
       let iterationText = ''
       let t_first_token = 0
       const t_sys_start = Date.now()
+      const emojiStrip = new EmojiStripBuffer()
       const systemPrompt = await buildSystemPromptAsync(targetLang, vocab, activeCharacter, env.DB, userId, activeCharacterId, activeQuest || undefined, currentRegion)
       console.log(`[iris-timing] sysprompt=${Date.now() - t_turn_start}ms (sysbuild=${Date.now() - t_sys_start}ms) iter=${iteration}`)
       const stream = anthropic.messages.stream({
@@ -2391,14 +2421,18 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
       stream.on('error', (err) => {
         console.error('[iris] stream error (tool-loop path):', err)
       })
-      stream.on('text', (delta) => {
+      stream.on('text', (rawDelta) => {
         if (!t_first_token) {
           t_first_token = Date.now()
           console.log(`[iris-timing] first-token=${t_first_token - t_turn_start}ms iter=${iteration}`)
         }
-        // Strip inline markdown (* and **) before display, TTS, and storage —
-        // the system prompt says no asterisks but the LLM occasionally outputs them.
-        const stripped = stripInlineMarkdown(delta)
+        // Strip emoji first (streaming-safe; EmojiStripBuffer buffers partial
+        // multi-codepoint sequences), then strip inline markdown (* and **).
+        // The system prompt says no emoji and no asterisks, but the LLM
+        // occasionally outputs them anyway.
+        const emojiStripped = emojiStrip.push(rawDelta)
+        if (!emojiStripped) return  // entire delta held as partial sequence tail
+        const stripped = stripInlineMarkdown(emojiStripped)
         iterationText += stripped
         fullAssistantText += stripped
         contentBlockText += stripped
@@ -2427,6 +2461,18 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
 
       const finalMessage = await stream.finalMessage()
 
+      // Flush any held partial sequence from the emoji stripper.
+      {
+        const tail = emojiStrip.flush()
+        if (tail) {
+          iterationText += tail
+          fullAssistantText += tail
+          contentBlockText += tail
+          voiceSegmentText += tail
+          send({ type: 'response_text', delta: tail })
+        }
+      }
+
       // Accumulate token usage for end-of-turn debit
       turnInputTokens  += finalMessage.usage?.input_tokens  ?? 0
       turnOutputTokens += finalMessage.usage?.output_tokens ?? 0
@@ -2436,9 +2482,11 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
         .map((b) => b.text)
         .join('')
       if (textBlocks && !iterationText) {
-        fullAssistantText += textBlocks
-        contentBlockText += textBlocks
-        voiceSegmentText += textBlocks
+        // Strip emoji from non-streamed fallback text too.
+        const stripped = stripEmoji(textBlocks)
+        fullAssistantText += stripped
+        contentBlockText += stripped
+        voiceSegmentText += stripped
       }
 
       const toolUseBlocks = finalMessage.content.filter(
@@ -2542,9 +2590,10 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
             label: badge.label,
             status: badge.status,
             icon: badge.icon,
-            ...(badge.error_detail !== undefined && { error_detail: badge.error_detail }),
-            ...(badge.tool_name !== undefined && { tool_name: badge.tool_name }),
-            ...(badge.tool_input !== undefined && { tool_input: badge.tool_input }),
+            ...(badge.error_detail   !== undefined && { error_detail:   badge.error_detail }),
+            ...(badge.error_heading  !== undefined && { error_heading:  badge.error_heading }),
+            ...(badge.tool_name      !== undefined && { tool_name:      badge.tool_name }),
+            ...(badge.tool_input     !== undefined && { tool_input:     badge.tool_input }),
           })
           contentBlocks.push(badge)
           if (badge.status === 'error' && isActivityTool(block.name)) {

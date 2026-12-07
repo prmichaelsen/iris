@@ -78,7 +78,7 @@ type TurnSegment =
   /** Cancelled badge: "X · cancelled", muted. Persisted. */
   | { kind: 'badge-cancelled'; label: string; icon: string }
   /** Failed badge: tappable, opens error popover. Persisted. */
-  | { kind: 'badge-error'; label: string; icon: string; error_detail?: string; tool_name?: string; tool_input?: Record<string, unknown> }
+  | { kind: 'badge-error'; label: string; icon: string; error_detail?: string; error_heading?: string; tool_name?: string; tool_input?: Record<string, unknown> }
 
 type Turn = {
   role: 'user' | 'assistant'
@@ -251,11 +251,12 @@ function CancelledBadgeChip({ label, icon }: { label: string; icon: string }) {
  * claimPopover / usePopoverPosition hooks from WordHoverText.
  */
 function FailedBadgeChip({
-  label, icon, errorDetail, toolName, onRetry,
+  label, icon, errorDetail, errorHeading, toolName, onRetry,
 }: {
   label: string
   icon: string
   errorDetail?: string
+  errorHeading?: string
   toolName?: string
   onRetry?: () => void
 }) {
@@ -327,7 +328,6 @@ function FailedBadgeChip({
     >
       <ToolBadgeSvg name={icon} />
       {label}
-      <ToolBadgeSvg name="alert-circle" />
       {open && createPortal(
         <span
           ref={popoverRef}
@@ -342,7 +342,7 @@ function FailedBadgeChip({
           aria-label="Activity error details"
         >
           <p style={{ color: 'var(--err, #c8784b)', margin: '0 0 3px', fontSize: '0.875rem', lineHeight: '1.3' }}>
-            {`Couldn't create the ${activityName}`}
+            {errorHeading ?? `Couldn't create the ${activityName}`}
           </p>
           {errorDetail && (
             <p style={{ color: 'var(--popover-muted, #a8a099)', margin: '0 0 8px', fontSize: '0.8rem', lineHeight: '1.35' }}>
@@ -394,6 +394,7 @@ function segmentsFromContentBlocks(blocks: ContentBlock[]): TurnSegment[] | unde
           label: tb.label,
           icon: tb.icon,
           error_detail: tb.error_detail,
+          error_heading: tb.error_heading,
           tool_name: tb.tool_name,
           tool_input: tb.tool_input,
         })
@@ -659,6 +660,7 @@ export default function App({ user, signOut }: AppProps) {
           const badgeStatus = msg.status as 'success' | 'error' | 'cancelled'
           const badgeIcon = msg.icon as string
           const errorDetail = msg.error_detail as string | undefined
+          const errorHeading = msg.error_heading as string | undefined
           const toolName = msg.tool_name as string | undefined
           const toolInput = msg.tool_input as Record<string, unknown> | undefined
 
@@ -671,7 +673,7 @@ export default function App({ user, signOut }: AppProps) {
           if (badgeStatus === 'cancelled') {
             finalSeg = { kind: 'badge-cancelled', label: badgeLabel, icon: badgeIcon }
           } else if (badgeStatus === 'error') {
-            finalSeg = { kind: 'badge-error', label: badgeLabel, icon: badgeIcon, error_detail: errorDetail, tool_name: toolName, tool_input: toolInput }
+            finalSeg = { kind: 'badge-error', label: badgeLabel, icon: badgeIcon, error_detail: errorDetail, error_heading: errorHeading, tool_name: toolName, tool_input: toolInput }
           } else {
             finalSeg = { kind: 'badge', label: badgeLabel, status: badgeStatus, icon: badgeIcon }
           }
@@ -1774,6 +1776,7 @@ export default function App({ user, signOut }: AppProps) {
                                   label={seg.label}
                                   icon={seg.icon}
                                   errorDetail={seg.error_detail}
+                                  errorHeading={seg.error_heading}
                                   toolName={seg.tool_name}
                                   onRetry={seg.tool_name ? () => retryActivity(seg.tool_name!) : undefined}
                                 />
@@ -1905,6 +1908,7 @@ export default function App({ user, signOut }: AppProps) {
                               label={seg.label}
                               icon={seg.icon}
                               errorDetail={seg.error_detail}
+                              errorHeading={seg.error_heading}
                               toolName={seg.tool_name}
                               onRetry={seg.tool_name ? () => retryActivity(seg.tool_name!) : undefined}
                             />

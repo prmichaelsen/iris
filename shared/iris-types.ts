@@ -17,6 +17,7 @@ export type TurnSegment =
       label: string
       icon: string
       error_detail?: string
+      error_heading?: string
       tool_name?: string
       tool_input?: Record<string, unknown>
     }

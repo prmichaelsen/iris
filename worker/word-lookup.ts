@@ -67,16 +67,17 @@ async function lookupWordCore(
   // 1. Cache hit
   const cached = await db
     .prepare(
-      `SELECT lemma, article, gloss, cefr_level, example_de, example_en,
+      `SELECT display_lemma, lemma, article, gloss, cefr_level, example_de, example_en,
               example_de_2, example_en_2, source
        FROM word_definitions WHERE lemma = ? AND target_lang_code = ?`,
     )
     .bind(lemma, targetLangCode)
-    .first<Omit<WordDefinition, 'source' | 'dialect_note'> & { source: string }>()
+    .first<Omit<WordDefinition, 'source' | 'dialect_note'> & { source: string; display_lemma: string | null }>()
 
   if (cached) {
     return {
       ...cached,
+      lemma: cached.display_lemma ?? cached.lemma,
       example_de_2: cached.example_de_2 ?? null,
       example_en_2: cached.example_en_2 ?? null,
       dialect_note: null,
@@ -139,18 +140,22 @@ async function lookupWordCore(
 
 async function cacheResult(
   db: D1Database,
-  lemma: string,
+  cacheKey: string,  // lowercase lookup key (from normalizeWord)
   langCode: string,
   def: WordDefinition,
 ): Promise<void> {
   const now = Math.floor(Date.now() / 1000)
+  // def.lemma carries the correctly-cased display form (e.g. "Quiz" not "quiz").
+  // We store it separately so the lookup key (cacheKey = lowercase) never changes
+  // while the displayed lemma is correct.
+  const displayLemma = def.lemma !== cacheKey ? def.lemma : null
   try {
     await db
       .prepare(
         `INSERT INTO word_definitions
            (lemma, target_lang_code, article, gloss, cefr_level,
-            example_de, example_en, example_de_2, example_en_2, source, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            example_de, example_en, example_de_2, example_en_2, source, display_lemma, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (lemma, target_lang_code) DO UPDATE SET
            article = excluded.article,
            gloss = excluded.gloss,
@@ -159,10 +164,11 @@ async function cacheResult(
            example_en = excluded.example_en,
            example_de_2 = excluded.example_de_2,
            example_en_2 = excluded.example_en_2,
-           source = excluded.source`,
+           source = excluded.source,
+           display_lemma = excluded.display_lemma`,
       )
       .bind(
-        lemma,
+        cacheKey,
         langCode,
         def.article,
         def.gloss,
@@ -172,6 +178,7 @@ async function cacheResult(
         def.example_de_2 ?? null,
         def.example_en_2 ?? null,
         def.source === 'cache' ? 'claude' : def.source, // never store 'cache' as source
+        displayLemma,
         now,
       )
       .run()

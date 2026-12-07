@@ -46,6 +46,7 @@ import {
   deduplicateRepeatedText, markVocabSeen,
 } from '../db-helpers'
 import { buildSystemPromptAsync } from '../system-prompt'
+import { EmojiStripBuffer, stripEmoji } from '../emoji-strip'
 import { openStreamingTTS, type StreamingTTSHandle } from '../streaming-tts'
 import { transcribe, streamTTSBatch } from '../transcribe'
 import { openRealtimeSTT, type RealtimeSTTHandle } from '../realtime-stt'
@@ -925,15 +926,37 @@ export class IrisConversationDO extends CoreChatDO {
       const isErr = !!(resultObj.error)
       const errDetail = isErr && typeof resultObj.error === 'string' ? resultObj.error : undefined
 
+      // Extract a user-readable error string from either a plain string error
+      // or the nested {code, message} shape returned by quests/study_list.
+      const extractErrDetail = (err: unknown): string | undefined => {
+        if (typeof err === 'string') return err
+        if (err && typeof err === 'object' && 'message' in err && typeof (err as Record<string, unknown>).message === 'string') {
+          return (err as Record<string, unknown>).message as string
+        }
+        return undefined
+      }
+
       if (toolName === 'quests') {
         const action = toolInput.action as string
         if (action === 'activate') {
-          if (isErr) return { type: 'tool_badge', label: 'Could not start quest', status: 'error', icon: 'alert-circle' }
+          if (isErr) {
+            const errMsg = extractErrDetail(resultObj.error)
+            return { type: 'tool_badge', label: 'Could not start quest', status: 'error', icon: 'alert-circle',
+              error_heading: "Couldn't start the quest",
+              ...(errMsg && { error_detail: errMsg, tool_name: toolName, tool_input: toolInput }),
+            }
+          }
           const cn = (resultObj.character as { name?: string } | undefined)?.name ?? 'character'
           return { type: 'tool_badge', label: `Quest started: ${cn}`, status: 'success', icon: 'play-circle' }
         }
         if (action === 'complete') {
-          if (isErr) return { type: 'tool_badge', label: 'Could not end quest', status: 'error', icon: 'alert-circle' }
+          if (isErr) {
+            const errMsg = extractErrDetail(resultObj.error)
+            return { type: 'tool_badge', label: 'Could not end quest', status: 'error', icon: 'alert-circle',
+              error_heading: "Couldn't end the quest",
+              ...(errMsg && { error_detail: errMsg, tool_name: toolName, tool_input: toolInput }),
+            }
+          }
           if (resultObj.skipped) return null
           return { type: 'tool_badge', label: 'Quest ended', status: 'success', icon: 'check-circle' }
         }
@@ -942,7 +965,13 @@ export class IrisConversationDO extends CoreChatDO {
       if (toolName === 'study_list') {
         const action = toolInput.action as string
         if (action === 'add') {
-          if (isErr) return { type: 'tool_badge', label: 'Could not save to study list', status: 'error', icon: 'alert-circle' }
+          if (isErr) {
+            const errMsg = extractErrDetail(resultObj.error)
+            return { type: 'tool_badge', label: 'Could not save to study list', status: 'error', icon: 'alert-circle',
+              error_heading: "Couldn't save to study list",
+              ...(errMsg && { error_detail: errMsg }),
+            }
+          }
           return { type: 'tool_badge', label: 'Saved to study list', status: 'success', icon: 'bookmark' }
         }
         if (action === 'remove') return { type: 'tool_badge', label: 'Removed from study list', status: 'success', icon: 'bookmark-x' }
@@ -964,6 +993,7 @@ export class IrisConversationDO extends CoreChatDO {
     // ---- Claude tool loop ----
     for (let iter = 0; iter < MAX_TOOL_ITERATIONS; iter++) {
       let iterText = ''
+      const emojiStrip = new EmojiStripBuffer()
       const sysprompt = await buildSystemPromptAsync(
         targetLang, vocab, this.activeCharacter, env.DB, userId,
         this.activeCharacterId, this.activeQuest || undefined, this.currentRegion,
@@ -976,9 +1006,11 @@ export class IrisConversationDO extends CoreChatDO {
         ...(tools.length > 0 ? { tools } : {}),
       })
       stream.on('error', (err) => console.error('[iris DO] stream error:', err))
-      stream.on('text', (delta) => {
-        // Strip inline markdown (* and **) before display, TTS, and storage.
-        const stripped = stripInlineMarkdown(delta)
+      stream.on('text', (rawDelta) => {
+        // Strip emoji first (streaming-safe), then inline markdown (* and **).
+        const emojiStripped = emojiStrip.push(rawDelta)
+        if (!emojiStripped) return  // entire delta held as partial sequence tail
+        const stripped = stripInlineMarkdown(emojiStripped)
         iterText += stripped; fullAssistantText += stripped; contentBlockText += stripped; voiceSegmentText += stripped
         if (stripped) this.broadcastRaw({ type: 'response_text', delta: stripped })
         if (stripped && !streamingTTSFailed && !stripped.trimStart().startsWith('[') && !stripped.trimStart().startsWith('{')) {
@@ -988,9 +1020,17 @@ export class IrisConversationDO extends CoreChatDO {
       })
 
       const finalMsg = await stream.finalMessage()
+      // Flush any held partial sequence from the streaming buffer.
+      {
+        const tail = emojiStrip.flush()
+        if (tail) {
+          iterText += tail; fullAssistantText += tail; contentBlockText += tail; voiceSegmentText += tail
+          this.broadcastRaw({ type: 'response_text', delta: tail })
+        }
+      }
       turnInputTokens  += finalMsg.usage?.input_tokens  ?? 0
       turnOutputTokens += finalMsg.usage?.output_tokens ?? 0
-      const textBlocks = finalMsg.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join('')
+      const textBlocks = stripEmoji(finalMsg.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join(''))
       if (textBlocks && !iterText) { fullAssistantText += textBlocks; contentBlockText += textBlocks; voiceSegmentText += textBlocks }
 
       const toolUseBlocks = finalMsg.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use')
@@ -1042,9 +1082,10 @@ export class IrisConversationDO extends CoreChatDO {
         const badge = makeBadge(block.name, block.input as Record<string, unknown>, result)
         if (badge) {
           this.broadcastRaw({ type: 'tool_badge', label: badge.label, status: badge.status, icon: badge.icon,
-            ...(badge.error_detail !== undefined && { error_detail: badge.error_detail }),
-            ...(badge.tool_name   !== undefined && { tool_name:   badge.tool_name   }),
-            ...(badge.tool_input  !== undefined && { tool_input:  badge.tool_input  }),
+            ...(badge.error_detail  !== undefined && { error_detail:  badge.error_detail  }),
+            ...(badge.error_heading !== undefined && { error_heading: badge.error_heading }),
+            ...(badge.tool_name     !== undefined && { tool_name:     badge.tool_name     }),
+            ...(badge.tool_input    !== undefined && { tool_input:    badge.tool_input    }),
           })
           contentBlocks.push(badge)
           if (badge.status === 'error' && isActivityTool(block.name)) this.lastFailedActivityTool = block.name

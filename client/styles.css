@@ -197,7 +197,7 @@ header.app-header {
 }
 
 .more-menu-legal {
-  padding: 0.4rem 0.75rem 0.2rem;
+  padding: 0.4rem 0.75rem 0.5rem;
   font-size: 0.75rem;
   color: var(--muted);
 }

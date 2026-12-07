@@ -45,6 +45,7 @@ function segmentsFromContentBlocks(blocks: ContentBlock[]): TurnSegment[] {
           label: tb.label,
           icon: tb.icon,
           error_detail: tb.error_detail,
+          error_heading: tb.error_heading,
           tool_name: tb.tool_name,
           tool_input: tb.tool_input,
         })

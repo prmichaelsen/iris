@@ -22,9 +22,10 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { findLanguage } from './languages'
-import { WordHoverText } from './WordHoverText'
+import { WordHoverText, claimPopover, usePopoverPosition } from './WordHoverText'
 import { TranslateSwapBlock } from './TranslateSwap'
 import type { AuthUser } from './AuthGate'
 import { useConversationStore } from './store/conversation'
@@ -382,6 +383,98 @@ function CancelledBadgeChip({ label }: { label: string }) {
   )
 }
 
+/** Error badge — tappable, opens a word-popover with error detail. */
+function FailedBadgeChip({
+  label, errorDetail, errorHeading,
+}: {
+  label: string
+  errorDetail?: string
+  errorHeading?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const anchorRef = useRef<HTMLSpanElement>(null)
+  const popoverRef = useRef<HTMLSpanElement>(null)
+  const releaseClaim = useRef<(() => void) | null>(null)
+
+  const closePopover = useCallback(() => {
+    setOpen(false)
+    releaseClaim.current?.()
+    releaseClaim.current = null
+  }, [])
+
+  const openPopover = useCallback(() => {
+    releaseClaim.current?.()
+    releaseClaim.current = claimPopover(closePopover)
+    setOpen(true)
+  }, [closePopover])
+
+  useEffect(() => () => { releaseClaim.current?.() }, [])
+
+  useEffect(() => {
+    if (!open) return
+    const onDocClick = (e: MouseEvent) => {
+      if (anchorRef.current?.contains(e.target as Node)) return
+      if (popoverRef.current?.contains(e.target as Node)) return
+      closePopover()
+    }
+    document.addEventListener('click', onDocClick)
+    return () => document.removeEventListener('click', onDocClick)
+  }, [open, closePopover])
+
+  const pos = usePopoverPosition(open, anchorRef, popoverRef, closePopover, [errorDetail])
+  const activityName = label.toLowerCase()
+
+  return (
+    <span
+      ref={anchorRef}
+      style={{
+        display: 'inline-flex', alignItems: 'center', gap: '4px',
+        padding: '2px 8px', borderRadius: '10px', border: '1px solid #6b4a3a',
+        fontSize: '11px', lineHeight: '1.4', color: '#c8784b',
+        fontFamily: 'Georgia, serif', userSelect: 'none', whiteSpace: 'nowrap',
+        cursor: 'pointer',
+      }}
+      role="button"
+      tabIndex={0}
+      aria-label={`${label} failed — tap for details`}
+      aria-expanded={open}
+      onClick={() => open ? closePopover() : openPopover()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          open ? closePopover() : openPopover()
+        }
+      }}
+    >
+      {label}
+      {open && createPortal(
+        <span
+          ref={popoverRef}
+          className={`word-popover word-popover-${pos?.placement ?? 'above'}`}
+          style={{
+            position: 'fixed',
+            left: pos?.left ?? -9999,
+            top: pos?.top ?? -9999,
+            ['--arrow-left' as string]: `${pos?.arrowLeft ?? 0}px`,
+          } as React.CSSProperties}
+          role="dialog"
+          aria-label="Activity error details"
+        >
+          <p style={{ color: 'var(--err, #c8784b)', margin: '0 0 3px', fontSize: '0.875rem', lineHeight: '1.3' }}>
+            {errorHeading ?? `Couldn't create the ${activityName}`}
+          </p>
+          {errorDetail && (
+            <p style={{ color: 'var(--popover-muted, #a8a099)', margin: '0 0 8px', fontSize: '0.8rem', lineHeight: '1.35' }}>
+              {errorDetail}
+            </p>
+          )}
+        </span>,
+        document.body,
+      )}
+    </span>
+  )
+}
+
 /** Render TurnSegment[] as JSX (badges + text with word-hover / translate-swap). */
 function TurnSegments({
   segments,
@@ -415,7 +508,11 @@ function TurnSegments({
         if (seg.type === 'badge-error') {
           return (
             <div key={i} style={{ display: 'block', margin: '4px 0' }}>
-              <CancelledBadgeChip label={seg.label} />
+              <FailedBadgeChip
+                label={seg.label}
+                errorDetail={seg.error_detail}
+                errorHeading={seg.error_heading}
+              />
             </div>
           )
         }
@@ -479,6 +576,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
   // Virtualized chat list (mirrors v1's Virtuoso setup).
   const virtuosoRef = useRef<VirtuosoHandle>(null)
   const atBottomRef = useRef(true)
+  // Tracks the last seen turns length so we can detect the initial history load
+  // (transition from 0 → N) separately from incremental additions.
+  const prevTurnsLengthRef = useRef(0)
 
   const scrollToBottom = useCallback(() => {
     requestAnimationFrame(() => {
@@ -497,7 +597,19 @@ export default function IrisAppV2({ user, signOut }: Props) {
   }, [store.liveTurn])
 
   // Scroll to bottom when a completed turn is added.
+  // On the initial history load (0 → N), always scroll regardless of atBottomRef,
+  // mirroring v1 which calls scrollToBottom() directly in the history handler.
+  // Also do a secondary scroll ~150 ms later so variable-height widget items
+  // settle before we pin to the absolute bottom.
   useEffect(() => {
+    const prev = prevTurnsLengthRef.current
+    prevTurnsLengthRef.current = store.turns.length
+    if (prev === 0 && store.turns.length > 0) {
+      // Initial history load — always scroll, bypass atBottomRef.
+      scrollToBottom()
+      const tid = setTimeout(scrollToBottom, 150)
+      return () => clearTimeout(tid)
+    }
     if (!atBottomRef.current) return
     scrollToBottom()
   }, [store.turns.length, scrollToBottom])
