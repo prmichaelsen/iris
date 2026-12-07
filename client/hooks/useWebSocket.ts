@@ -132,6 +132,24 @@ interface UseWebSocketOpts {
   onQuestCompleted?: (questName: string) => void
   /** Called when a quest fails (C14). */
   onQuestFailed?: (reason: string) => void
+  /**
+   * Called when widget_sessions arrives (server resume path).
+   * Provides in-progress session data for seeding quiz progress and
+   * resuming mid-exercise state after reconnect.
+   */
+  onWidgetSessions?: (sessions: Array<{
+    widget_id: string
+    session_type: string
+    current_item: number
+    message_id?: string
+    widget_payload?: unknown
+    answers: Array<{ item_index: number; answer: unknown; is_correct: boolean | null }>
+  }>) => void
+  /**
+   * Called when widget_abandoned arrives (server marks sessions as abandoned).
+   * The IDs should be marked as abandoned in history and inline rendering.
+   */
+  onWidgetAbandoned?: (widgetIds: string[]) => void
 }
 
 export function useWebSocket({
@@ -139,6 +157,7 @@ export function useWebSocket({
   onLiveStarted, onLiveClosed, onLiveCaption, onError,
   onTimerConfig, onTimerStart, onTimerStop, onScriptPrompt, onWidgetItemGraded,
   onWidgetResult, onRomanization, onQuestCompleted, onQuestFailed,
+  onWidgetSessions, onWidgetAbandoned,
 }: UseWebSocketOpts) {
   const onLiveStartedRef = useRef(onLiveStarted)
   const onLiveClosedRef = useRef(onLiveClosed)
@@ -153,6 +172,8 @@ export function useWebSocket({
   const onRomanizationRef = useRef(onRomanization)
   const onQuestCompletedRef = useRef(onQuestCompleted)
   const onQuestFailedRef = useRef(onQuestFailed)
+  const onWidgetSessionsRef = useRef(onWidgetSessions)
+  const onWidgetAbandonedRef = useRef(onWidgetAbandoned)
   onLiveStartedRef.current = onLiveStarted
   onLiveClosedRef.current = onLiveClosed
   onLiveCaptionRef.current = onLiveCaption
@@ -166,6 +187,8 @@ export function useWebSocket({
   onRomanizationRef.current = onRomanization
   onQuestCompletedRef.current = onQuestCompleted
   onQuestFailedRef.current = onQuestFailed
+  onWidgetSessionsRef.current = onWidgetSessions
+  onWidgetAbandonedRef.current = onWidgetAbandoned
   const wsRef = useRef<WebSocket | null>(null)
   const store = useConversationStore()
   const storeRef = useRef(store)
@@ -341,10 +364,20 @@ export function useWebSocket({
           // Server sent a widget to present to the user.
           const w = msg.widget as { type?: string; widget_id?: string } | undefined
           if (w && w.widget_id) {
+            const widgetPayload = msg.widget as import('../../shared/types/widgets').Widget
             s.setActiveExercise({
               session_id: w.widget_id,
               widget_type: w.type ?? 'unknown',
-              widget: msg.widget as import('../../shared/types/widgets').Widget,
+              widget: widgetPayload,
+            })
+            // Also add to history so the exercise renders inline in the
+            // conversation (matches C's setHistory widget-add logic).
+            // For generated-quiz: QuizChatEntry appears inline; user opens it.
+            // For other types: active exercise renders inline, not as an overlay.
+            s.addLiveWidget({
+              session_id: w.widget_id,
+              widget: widgetPayload,
+              status: 'in_progress',
             })
           }
           break
@@ -357,8 +390,12 @@ export function useWebSocket({
         }
 
         case 'widget_result': {
-          // Widget finished — store result on active exercise then clear it.
+          // Widget finished — persist result in history turns and clear activeExercise.
           const result = msg as Record<string, unknown>
+          if (result.widget_id) {
+            // Persist result in the history turn so it survives after activeExercise clears.
+            s.setWidgetResult(result.widget_id as string, result)
+          }
           s.setActiveExercise(
             s.activeExercise
               ? { ...s.activeExercise, result }
@@ -376,6 +413,42 @@ export function useWebSocket({
         case 'widget_item_graded':
           onWidgetItemGradedRef.current?.(msg as unknown as WidgetItemGradedMsg)
           break
+
+        case 'widget_sessions': {
+          // Server sends in-progress session data on reconnect for resume.
+          // Notify IrisAppV2 so it can seed quiz progress and handle inline resume.
+          // Also inject widget payloads into history turns for the new sessions path.
+          const sessions = (msg.sessions as Array<{
+            widget_id: string
+            session_type: string
+            current_item: number
+            message_id?: string
+            widget_payload?: unknown
+            answers: Array<{ item_index: number; answer: unknown; is_correct: boolean | null }>
+          }> | undefined) ?? []
+          onWidgetSessionsRef.current?.(sessions)
+          // Inject widget payload into existing turns that have no widget data yet.
+          for (const sess of sessions) {
+            if (sess.widget_payload && sess.message_id) {
+              const payload = sess.widget_payload as { type?: string; widget_id?: string } & Record<string, unknown>
+              if (payload?.type) {
+                const widget = { ...payload, widget_id: sess.widget_id } as import('../../shared/types/widgets').Widget
+                s.injectWidgetIntoTurn(sess.message_id, widget)
+              }
+            }
+          }
+          break
+        }
+
+        case 'widget_abandoned': {
+          // Server marks sessions as abandoned (new exercise started while another in progress).
+          const ids = (msg as { widget_ids?: string[] }).widget_ids ?? []
+          if (ids.length) {
+            s.abandonWidgets(ids)
+            onWidgetAbandonedRef.current?.(ids)
+          }
+          break
+        }
 
         case 'timer_config':
           onTimerConfigRef.current?.(

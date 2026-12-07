@@ -13,7 +13,8 @@
 import { create } from 'zustand'
 import { transitionMachine } from './machine'
 import type { MachineState, MachineEvent } from './machine'
-import type { TurnRecord, TurnSegment, ExerciseState } from '../../shared/iris-types'
+import type { TurnRecord, TurnSegment, ExerciseState, WidgetRecord } from '../../shared/iris-types'
+import type { Widget } from '../../shared/types/widgets'
 
 // ---- Store type ----
 
@@ -93,6 +94,36 @@ export interface ConversationStore {
 
   /** Update the D1 message ID on the current live turn (called on 'bubble_message_id'). */
   setLiveTurnId: (id: string) => void
+
+  /**
+   * Add a widget to the current live turn's widgets list.
+   * If liveTurn exists, the widget is appended to it so it commits with the
+   * text when 'done' fires. If no liveTurn, a completed widget-only stub
+   * turn is added immediately.
+   * Mirrors C's setHistory widget-add logic (spec C, widget handling).
+   */
+  addLiveWidget: (record: WidgetRecord) => void
+
+  /**
+   * Update the result for a widget across all turns.
+   * Finds the turn containing the matching widget_id and sets its result
+   * and status to 'complete'. Called on widget_result.
+   */
+  setWidgetResult: (widgetId: string, result: Record<string, unknown>) => void
+
+  /**
+   * Mark widgets as abandoned by their session IDs.
+   * Called on widget_abandoned. Finds each matching widget across turns
+   * and sets its status to 'abandoned'.
+   */
+  abandonWidgets: (widgetIds: string[]) => void
+
+  /**
+   * Inject a widget into an existing turn by its message ID.
+   * Used for the resume path: server sends widget_sessions with the
+   * widget payload and the message_id of the turn that owns it.
+   */
+  injectWidgetIntoTurn: (messageId: string, widget: Widget) => void
 }
 
 // ---- Store ----
@@ -284,5 +315,77 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
         }
       }
       return {}
+    }),
+
+  addLiveWidget: (record: WidgetRecord) =>
+    set((s) => {
+      if (s.liveTurn) {
+        // Widget arrived while Iris is streaming text — attach to live turn
+        // so they commit together as one bubble (matches C's merge logic).
+        return {
+          liveTurn: { ...s.liveTurn, widgets: [...s.liveTurn.widgets, record] },
+        }
+      }
+      // No live turn — create a widget-only completed stub turn.
+      const stub: TurnRecord = {
+        id: `widget-stub-${record.widget.widget_id}`,
+        role: 'assistant',
+        speakerName: s.speakerName,
+        characterId: s.speakerId || 'iris',
+        segments: [],
+        widgets: [record],
+        status: 'complete',
+        createdAt: new Date().toISOString(),
+      }
+      return { turns: [...s.turns, stub] }
+    }),
+
+  setWidgetResult: (widgetId: string, result: Record<string, unknown>) =>
+    set((s) => {
+      const turns = s.turns.map((turn) => {
+        const idx = turn.widgets.findIndex(
+          (w) => w.widget?.widget_id === widgetId,
+        )
+        if (idx === -1) return turn
+        const updated = turn.widgets.map((w, i) =>
+          i === idx
+            ? { ...w, status: 'complete' as const, result }
+            : w,
+        )
+        return { ...turn, widgets: updated }
+      })
+      return { turns }
+    }),
+
+  abandonWidgets: (widgetIds: string[]) =>
+    set((s) => {
+      const idSet = new Set(widgetIds)
+      const turns = s.turns.map((turn) => {
+        const anyMatch = turn.widgets.some((w) => idSet.has(w.widget?.widget_id ?? ''))
+        if (!anyMatch) return turn
+        const updated = turn.widgets.map((w) =>
+          idSet.has(w.widget?.widget_id ?? '')
+            ? { ...w, status: 'abandoned' as const }
+            : w,
+        )
+        return { ...turn, widgets: updated }
+      })
+      return { turns }
+    }),
+
+  injectWidgetIntoTurn: (messageId: string, widget: Widget) =>
+    set((s) => {
+      const turns = s.turns.map((turn) => {
+        if (turn.id !== messageId) return turn
+        // Skip turns that already carry widget data (old path, pre-cfd46e3).
+        if (turn.widgets.length > 0) return turn
+        const record: WidgetRecord = {
+          session_id: widget.widget_id,
+          widget,
+          status: 'in_progress',
+        }
+        return { ...turn, widgets: [record] }
+      })
+      return { turns }
     }),
 }))

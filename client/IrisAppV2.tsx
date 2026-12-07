@@ -193,20 +193,37 @@ function WidgetOverlay({
   )
 }
 
+/** In-progress session data for a widget (from widget_sessions server message). */
+export interface WidgetInProgressData {
+  currentItem: number
+  answers: Array<{ item_index: number; answer: unknown; is_correct: boolean | null }>
+  widgetPayload?: unknown
+  messageId?: string
+}
+
 /**
- * Render past widget results (from loaded history) for a single turn.
- * Mirrors the turn.widgets?.map(...) block in IrisAppV1.tsx.
+ * Render widget items for a single turn — both active (in-progress) and
+ * finished (result / abandoned) states.
+ *
+ * Active rendering matches C (IrisAppV1.tsx): exercises are rendered inline
+ * in the conversation bubble, not as floating overlays. The interactive
+ * component (FlashcardActive, GenderPickActive, etc.) renders directly.
+ *
+ * Generated-quiz renders a QuizChatEntry card — the user opens it to get
+ * the full-screen QuizFullScreen, same as C.
  */
 function WidgetHistoryItems({
   widgets,
   send,
   quizProgress,
   onOpenQuiz,
+  widgetInProgress,
 }: {
   widgets: WidgetRecord[]
   send: (payload: Record<string, unknown>) => void
   quizProgress: Map<string, number>
   onOpenQuiz: (widgetId: string) => void
+  widgetInProgress?: Map<string, WidgetInProgressData>
 }) {
   if (!widgets.length) return null
   return (
@@ -216,6 +233,7 @@ function WidgetHistoryItems({
         const result = wt.result as Record<string, unknown> | undefined
         if (!w) return null
         const isAbandoned = wt.status === 'abandoned'
+        const isInProgress = wt.status === 'in_progress' && !result
 
         if (w.type === 'flashcard-matching') {
           if (isAbandoned && !result) {
@@ -233,6 +251,36 @@ function WidgetHistoryItems({
                 score={r.score as number}
                 total={r.total as number}
                 onRetake={() => send({ type: 'widget_retake', widget_id: w.widget_id })}
+              />
+            )
+          }
+          if (isInProgress) {
+            // Inline active rendering — mirrors C's FlashcardActive path.
+            const inProgress = widgetInProgress?.get(w.widget_id)
+            const fcCards = (w as FlashcardMatchingWidget).cards
+            let savedAnswersMap: Map<string, number> | undefined
+            if (inProgress?.answers?.length) {
+              savedAnswersMap = new Map()
+              inProgress.answers.forEach((a) => {
+                const card = fcCards[a.item_index]
+                if (card) {
+                  savedAnswersMap!.set(card.card_id, (a.answer as { selected_index: number }).selected_index)
+                }
+              })
+            }
+            const resumeIndex = inProgress?.currentItem ?? 0
+            return (
+              <FlashcardActive
+                key={`${w.widget_id}-${resumeIndex}`}
+                widget={w as FlashcardMatchingWidget}
+                initialIndex={resumeIndex}
+                savedAnswers={savedAnswersMap}
+                onSubmit={(answers: FlashcardMatchingAnswer[]) => {
+                  answers.forEach((a, i) => {
+                    send({ type: 'widget_answer', widget_id: w.widget_id, item_index: i, client_answer_id: newClientAnswerId(), answer: a })
+                  })
+                  send({ type: 'widget_finish', widget_id: w.widget_id })
+                }}
               />
             )
           }
@@ -259,6 +307,20 @@ function WidgetHistoryItems({
               />
             )
           }
+          if (isInProgress) {
+            return (
+              <GenderPickActive
+                key={w.widget_id}
+                widget={w as GenderPickWidget}
+                onSubmit={(answers: GenderPickAnswer[]) => {
+                  answers.forEach((a, i) => {
+                    send({ type: 'widget_answer', widget_id: w.widget_id, item_index: i, client_answer_id: newClientAnswerId(), answer: a })
+                  })
+                  send({ type: 'widget_finish', widget_id: w.widget_id })
+                }}
+              />
+            )
+          }
           return null
         }
 
@@ -279,6 +341,20 @@ function WidgetHistoryItems({
                 total={r.total as number}
                 xpAward={r.xp_award}
                 onRetake={() => send({ type: 'widget_retake', widget_id: w.widget_id })}
+              />
+            )
+          }
+          if (isInProgress) {
+            return (
+              <FillBlankActive
+                key={w.widget_id}
+                widget={w as FillBlankWidget}
+                onSubmit={(answers: FillBlankAnswer[]) => {
+                  answers.forEach((a, i) => {
+                    send({ type: 'widget_answer', widget_id: w.widget_id, item_index: i, client_answer_id: newClientAnswerId(), answer: { typed_answer: (a as unknown as { typed_answer: string }).typed_answer } })
+                  })
+                  send({ type: 'widget_finish', widget_id: w.widget_id })
+                }}
               />
             )
           }
@@ -303,6 +379,20 @@ function WidgetHistoryItems({
               />
             )
           }
+          if (isInProgress) {
+            return (
+              <DefinitionActive
+                key={w.widget_id}
+                widget={w as DefinitionWidget}
+                onSubmit={(answers: DefinitionAnswer[]) => {
+                  answers.forEach((a, i) => {
+                    send({ type: 'widget_answer', widget_id: w.widget_id, item_index: i, client_answer_id: newClientAnswerId(), answer: a })
+                  })
+                  send({ type: 'widget_finish', widget_id: w.widget_id })
+                }}
+              />
+            )
+          }
           return null
         }
 
@@ -322,6 +412,18 @@ function WidgetHistoryItems({
               />
             )
           }
+          if (isInProgress) {
+            return (
+              <FlashcardFreeformActive
+                key={w.widget_id}
+                widget={w as FlashcardFreeformWidget}
+                onSubmit={(answer: string) => {
+                  send({ type: 'widget_answer', widget_id: w.widget_id, item_index: 0, client_answer_id: newClientAnswerId(), answer: { typed_answer: answer } })
+                  send({ type: 'widget_finish', widget_id: w.widget_id })
+                }}
+              />
+            )
+          }
           return null
         }
 
@@ -331,6 +433,8 @@ function WidgetHistoryItems({
           if (isAbandoned && !result) {
             return <AbandonedExercise key={w.widget_id} widgetClass="quiz-widget" title="Quiz" count={qWidget.items.length} />
           }
+          // QuizChatEntry — shown for both in-progress and completed quiz.
+          // Clicking it opens QuizFullScreen (or QuizResultsScreen if done).
           return (
             <QuizChatEntry
               key={w.widget_id}
@@ -635,6 +739,10 @@ export default function IrisAppV2({ user, signOut }: Props) {
   const [quizPerItemResults, setQuizPerItemResults] = useState<Map<string, Map<string, PerItemServerResult>>>(new Map())
   const [quizSubmittedIds, setQuizSubmittedIds] = useState<Set<string>>(new Set())
 
+  // Widget in-progress resume state (from widget_sessions server message).
+  // Mirrors v1's widgetInProgress — carries saved answers + current item for reconnect.
+  const [widgetInProgress, setWidgetInProgress] = useState<Map<string, WidgetInProgressData>>(new Map())
+
   // Timer state (Karl timer — from DO timer_config/timer_start/timer_stop).
   const [timerEnabled, setTimerEnabled] = useState(false)
   const [timerDuration, setTimerDuration] = useState(5000)
@@ -749,6 +857,29 @@ export default function IrisAppV2({ user, signOut }: Props) {
         break
       }
     },
+    onWidgetSessions: (sessions) => {
+      // Seed quiz progress from server resume data (mirrors C's widget_sessions handler).
+      setQuizProgress((m) => {
+        const n = new Map(m)
+        for (const s of sessions) {
+          if (s.session_type === 'generated-quiz') n.set(s.widget_id, s.current_item)
+        }
+        return n
+      })
+      // Store in-progress resume data for inline exercise rendering.
+      setWidgetInProgress((m) => {
+        const n = new Map(m)
+        for (const s of sessions) {
+          n.set(s.widget_id, {
+            currentItem: s.current_item,
+            answers: s.answers,
+            widgetPayload: s.widget_payload,
+            messageId: s.message_id,
+          })
+        }
+        return n
+      })
+    },
   })
 
   // PTT recording state.
@@ -825,6 +956,26 @@ export default function IrisAppV2({ user, signOut }: Props) {
     }
   }, [quizOpenId, liveActive, liveStarting, exitLive])
 
+  // Auto-open generated-quiz when a live quiz widget arrives.
+  // Mirrors C's onOpen callback triggered immediately after the QuizChatEntry
+  // renders — the quiz card appears in chat AND the full-screen opens at once.
+  // Triggered by activeExercise.session_id changing to a generated-quiz widget.
+  const { activeExercise } = store
+  const prevActiveQuizIdRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!activeExercise?.widget || activeExercise.widget.type !== 'generated-quiz') {
+      prevActiveQuizIdRef.current = null
+      return
+    }
+    const widgetId = activeExercise.session_id
+    if (prevActiveQuizIdRef.current === widgetId) return
+    prevActiveQuizIdRef.current = widgetId
+    // Load saved progress (localStorage) and open the quiz fullscreen.
+    const idx = loadProgress(widgetId)
+    setQuizProgress((m) => { const n = new Map(m); n.set(widgetId, idx); return n })
+    setQuizOpenId(widgetId)
+  }, [activeExercise?.session_id, activeExercise?.widget])
+
   // Spacebar PTT shortcut (desktop) — mirrors v1 keyboard handling.
   useEffect(() => {
     let spaceHeld = false
@@ -853,7 +1004,6 @@ export default function IrisAppV2({ user, signOut }: Props) {
   }, [startTalk, stopTalk, cancelTalk])
 
   const { status } = store.machineState
-  const { activeExercise } = store
   const disabled = status === 'Thinking' || status === 'Speaking' || status === 'ActivityPreparing'
 
   // Footer matches C (IrisAppV1) DOM structure exactly: left button + right button.
@@ -955,18 +1105,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
         {status}
       </span>
 
-      {/* Widget overlay — shown when server pushes a widget exercise */}
-      {/* generated-quiz opens full-screen via QuizFullScreen; no overlay needed */}
-      {activeExercise?.widget && activeExercise.widget.type !== 'generated-quiz' && (
-        <WidgetOverlay
-          exercise={activeExercise}
-          send={send}
-          onDismiss={() => {
-            store.setActiveExercise(null)
-            send({ type: 'widget_cancel', widget_id: activeExercise.session_id })
-          }}
-        />
-      )}
+      {/* Widget overlay removed — exercises now render inline in history turns,
+          matching C (IrisAppV1). WidgetHistoryItems handles both active (in-progress)
+          and finished (result/abandoned) states for all widget types. */}
 
       {/* Error display (mirrors v1 .error class) */}
       {error && (
@@ -1179,6 +1320,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
                           setQuizProgress((m) => { const n = new Map(m); n.set(widgetId, idx); return n })
                           setQuizOpenId(widgetId)
                         }}
+                        widgetInProgress={widgetInProgress}
                       />
                     )}
                   </div>
