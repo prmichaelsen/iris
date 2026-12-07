@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-level-up-blur-mock~572cd0a4
 kind: design
-summary: The original Iris level-up animation (scale pop with a slight overshoot), held about 6 seconds or until tapped, re-done with a Gaussian blur of the screen behind the gradient, in three gradient versions side by side over the same quiz results screen. A Warm glow (the original gradient), B Light vignette, C Orange core. Tap to dismiss early and tap again to replay; all three play once on load. Also: level up animation, backdrop blur, gaussian blur overlay, radial gradient options, level-up overlay, tap to replay, gamification
+summary: The original Iris level-up animation (scale pop with a slight overshoot), held about 6 seconds or until tapped, re-done with a Gaussian blur of the screen behind the gradient, in three gradient versions side by side over the same quiz results screen. A Warm glow (the original gradient), B Light vignette, C Orange core. Tap to dismiss early and tap again to replay. A slider sets the time on screen in half-second steps (1 to 12 s); all three play once on load. Also: level up animation, backdrop blur, gaussian blur overlay, radial gradient options, level-up overlay, tap to replay, gamification
 status: draft
 weight: 0.5
 tags: ["topic:iris", "iris", "topic:gamification", "gamification", "mock", "level-up", "animation"]
@@ -17,6 +17,10 @@ seeded_questions: ["Which level-up gradient options with blur were mocked?", "le
   --serif:Georgia,'Iowan Old Style',Palatino,serif;--sans:system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--fg);font-family:var(--serif)}
+.ctl{max-width:1240px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-family:var(--sans)}
+.ctl label{font-size:16px}
+.ctl output{font-size:16px;font-variant-numeric:tabular-nums;min-width:56px;color:var(--accent);font-weight:700}
+.ctl input[type=range]{flex:1;min-width:180px;max-width:420px;accent-color:var(--accent);height:32px}
 main{max-width:1240px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
 .col{display:flex;flex-direction:column;gap:8px;min-width:0}
 .lab{font-family:var(--sans);font-size:15px;display:flex;flex-direction:column;gap:2px;min-height:44px}
@@ -55,6 +59,7 @@ main{max-width:1240px;margin:0 auto;padding-block:20px 40px;padding-left:max(16p
 .hint{font-family:var(--sans);font-size:13px;color:var(--dim)}
 @media (prefers-reduced-motion: reduce){.lu{transition:none}.lu.show .inner{animation:none}}
 </style>
+<div class="ctl"><label for="hold">Time on screen</label><input id="hold" type="range" min="1" max="12" step="0.5" value="6" aria-describedby="holdv"><output id="holdv" for="hold">6.0 s</output></div>
 <main id="m"></main>
 <script>
 (function(){
@@ -70,10 +75,13 @@ m.innerHTML=V.map(([k,n,d,c])=>`<div class="col"><div class="lab"><b>${k} · ${n
 <div class="phone" role="button" tabindex="0" aria-label="${n}: tap to replay the level-up">${screen}<div class="lu ${c}" aria-live="polite"><div class="inner"><span class="k">Level up</span><span class="n">3</span><span class="s">Weiter so!</span></div><span class="dis">Tap to dismiss</span></div></div>
 <span class="hint">Tap to dismiss early; tap again to replay</span></div>`).join('');
 // stays up about 6 seconds (3x the original 2s); a tap dismisses it early, the next tap replays
-const HOLD=6000;
+let HOLD=6000;
 function hide(ph){const lu=ph.querySelector('.lu');clearTimeout(ph._t);lu.classList.remove('show')}
 function play(ph){const lu=ph.querySelector('.lu');clearTimeout(ph._t);lu.classList.remove('show');void lu.offsetWidth;lu.classList.add('show');ph._t=setTimeout(()=>hide(ph),HOLD)}
 function tap(ph){ph.querySelector('.lu').classList.contains('show')?hide(ph):play(ph)}
 m.querySelectorAll('.phone').forEach((ph,i)=>{ph.addEventListener('click',()=>tap(ph));ph.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tap(ph)}});setTimeout(()=>play(ph),400+i*300)});
+// half-second steps; changing the slider replays all three at the new length
+const hold=document.getElementById('hold'),hv=document.getElementById('holdv');let rt;
+hold.addEventListener('input',()=>{HOLD=hold.value*1000;hv.textContent=(+hold.value).toFixed(1)+' s';clearTimeout(rt);rt=setTimeout(()=>m.querySelectorAll('.phone').forEach(play),250)});
 })();
 </script>
