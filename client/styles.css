@@ -119,6 +119,17 @@ header.app-header {
   background: var(--user-bg);
 }
 
+/* Remove browser default focus background — use focus-visible for keyboard nav */
+.more-btn:focus:not(:focus-visible) {
+  background: transparent;
+  outline: none;
+}
+
+.more-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* "..." popover menu */
 .more-menu {
   position: absolute;

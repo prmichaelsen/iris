@@ -737,7 +737,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
   const disabled = status === 'Thinking' || status === 'Speaking' || status === 'ActivityPreparing'
 
   const talkButton = (
-    <div className="mic-row" style={{ display: 'flex', alignItems: 'center', gap: '12px', justifyContent: 'center' }}>
+    <>
       {status === 'ActivityPreparing' ? (
         <button
           className="mic mic-preparing"
@@ -794,7 +794,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
           {liveStarting ? 'starting…' : 'go live'}
         </button>
       )}
-    </div>
+    </>
   )
 
   return (
@@ -825,7 +825,8 @@ export default function IrisAppV2({ user, signOut }: Props) {
       </span>
 
       {/* Widget overlay — shown when server pushes a widget exercise */}
-      {activeExercise?.widget && (
+      {/* generated-quiz opens full-screen via QuizFullScreen; no overlay needed */}
+      {activeExercise?.widget && activeExercise.widget.type !== 'generated-quiz' && (
         <WidgetOverlay
           exercise={activeExercise}
           send={send}

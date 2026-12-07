@@ -123,6 +123,7 @@ function targetPrompt(nativeName: string, englishName: string): string {
 
 import type { VocabCard } from './tools'
 import { getCharacter, type Character } from './characters'
+import { stripInlineMarkdown } from './char-label-strip'
 
 function vocabBlock(cards: VocabCard[]): string {
   if (cards.length === 0) return ''
@@ -2395,24 +2396,28 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
           t_first_token = Date.now()
           console.log(`[iris-timing] first-token=${t_first_token - t_turn_start}ms iter=${iteration}`)
         }
-        iterationText += delta
-        fullAssistantText += delta
-        contentBlockText += delta
-        voiceSegmentText += delta
-        send({ type: 'response_text', delta })
+        // Strip inline markdown (* and **) before display, TTS, and storage —
+        // the system prompt says no asterisks but the LLM occasionally outputs them.
+        const stripped = stripInlineMarkdown(delta)
+        iterationText += stripped
+        fullAssistantText += stripped
+        contentBlockText += stripped
+        voiceSegmentText += stripped
+        if (stripped) send({ type: 'response_text', delta: stripped })
 
         // Feed text delta to streaming TTS — skip JSON-shaped content that
         // must never be spoken (widget blocks, leftover DB artefacts).
         if (
+          stripped &&
           !streamingTTSFailed &&
-          !delta.trimStart().startsWith('[') &&
-          !delta.trimStart().startsWith('{')
+          !stripped.trimStart().startsWith('[') &&
+          !stripped.trimStart().startsWith('{')
         ) {
           if (streamingTTSHandle) {
-            streamingTTSHandle.sendText(delta)
+            streamingTTSHandle.sendText(stripped)
           } else {
             // Buffer until WS opens; open lazily on first text.
-            streamingTTSBuffer += delta
+            streamingTTSBuffer += stripped
             // widget_finish debrief is always Iris speaking (results recap),
             // even when an NPC character is currently active.
             openSTTS(opts.msgCharacter === '__widget_finish__' ? DEFAULT_VOICE_ID : activeVoiceId)

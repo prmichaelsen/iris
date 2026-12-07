@@ -57,6 +57,7 @@ import {
   IrisProviderError, classifyAnthropicError, friendlyMessage,
 } from '../provider-errors'
 import { findLanguage } from '../../client/languages'
+import { stripInlineMarkdown } from '../char-label-strip'
 
 const DEFAULT_VOICE_ID = 'XB0fDUnXU5powFXDhCwa'
 const MODEL = 'claude-opus-4-7'
@@ -976,11 +977,13 @@ export class IrisConversationDO extends CoreChatDO {
       })
       stream.on('error', (err) => console.error('[iris DO] stream error:', err))
       stream.on('text', (delta) => {
-        iterText += delta; fullAssistantText += delta; contentBlockText += delta; voiceSegmentText += delta
-        this.broadcastRaw({ type: 'response_text', delta })
-        if (!streamingTTSFailed && !delta.trimStart().startsWith('[') && !delta.trimStart().startsWith('{')) {
-          if (streamingTTSHandle) { streamingTTSHandle.sendText(delta) }
-          else { streamingTTSBuffer += delta; openSTTS(opts.msgCharacter === '__widget_finish__' ? DEFAULT_VOICE_ID : this.activeVoiceId) }
+        // Strip inline markdown (* and **) before display, TTS, and storage.
+        const stripped = stripInlineMarkdown(delta)
+        iterText += stripped; fullAssistantText += stripped; contentBlockText += stripped; voiceSegmentText += stripped
+        if (stripped) this.broadcastRaw({ type: 'response_text', delta: stripped })
+        if (stripped && !streamingTTSFailed && !stripped.trimStart().startsWith('[') && !stripped.trimStart().startsWith('{')) {
+          if (streamingTTSHandle) { streamingTTSHandle.sendText(stripped) }
+          else { streamingTTSBuffer += stripped; openSTTS(opts.msgCharacter === '__widget_finish__' ? DEFAULT_VOICE_ID : this.activeVoiceId) }
         }
       })
 
