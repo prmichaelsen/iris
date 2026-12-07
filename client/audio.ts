@@ -16,9 +16,13 @@ function ctx(): AudioContext {
 // Call this from a user gesture handler (button mousedown/touchstart/touchend
 // or click). Must run BEFORE any await — Safari forgets the activation if a
 // promise resolves between the gesture and resume().
+//
+// Called on EVERY gesture, not just the first. iOS WebKit can re-suspend the
+// AudioContext after mic capture or backgrounding; the audioUnlocked flag
+// tracks whether we have ever unlocked, but resume() must fire on every
+// gesture where the context is found suspended.
 export function unlockAudioPlayback(): void {
-  if (audioUnlocked) return
-  audioUnlocked = true
+  if (!audioUnlocked) audioUnlocked = true
   const c = ctx()
   if (c.state === 'suspended') {
     // Fire and forget — we cannot await here without losing the gesture.
@@ -226,6 +230,13 @@ export class StreamingPlayer {
     let isFirst = false
     let decoded: AudioBuffer | null = null
     const c = ctx()
+    // If the AudioContext was re-suspended (e.g. after backgrounding or mic
+    // capture on iOS), try to resume it here. This mirrors playBlob's approach
+    // and handles the case where the user-gesture unlock already fired but iOS
+    // suspended the context again before audio chunks arrived.
+    if (c.state === 'suspended') {
+      try { await c.resume() } catch {}
+    }
     console.debug('[iris:tts] enqueue chunk', { seq: mySeq, pendingDecodes: this.pendingDecodes, ctxState: c.state })
     try {
       if (c.state === 'running') {
