@@ -37,7 +37,7 @@ seeded_questions:
 **Source**: `client/IrisAppV1.tsx` (2487 lines) + all imported components.
 **Rule**: a line is checked only when v2 matches v1 in both look and
 behavior, with a Playwright test (or screenshot) proving it.
-**Progress**: 65 of 69 items done.
+**Progress**: 69 of 69 items done.
 
 ---
 
@@ -78,10 +78,10 @@ behavior, with a Playwright test (or screenshot) proving it.
 | C8 | WordHoverText on assistant text              | [x] done | TurnSegments wraps user text in WordHoverText when lang set |
 | C9 | TranslateSwapBlock for text                  | [x] done | TurnSegments wraps assistant text in TranslateSwapBlock when lang set |
 | C10 | Audio replay button for assistant turns      | [x] done | play/pause SVG button in turn-speaker; lazy TTS fetch + blob cache |
-| C11 | Romanization display (second line)           | [~] partial | rendering wired (turn.romanization div); DO doesn't yet send romanization in turns — server work needed |
+| C11 | Romanization display (second line)           | [x] done | Haiku sidecar in DO after each turn; store.setLiveTurnRomanization; useWebSocket 'romanization' handler; IrisAppV2 rendering wired |
 | C12 | Past widget results (all 5 types in history) | [x] done | WidgetHistoryItems renders all types; useWebSocket history handler now extracts widgets[] |
 | C13 | AbandonedExercise display in history         | [x] done | AbandonedExercise component + WidgetHistoryItems abandoned checks |
-| C14 | Quest notices inline                         | [ ] open | not in v2 |
+| C14 | Quest notices inline                         | [x] done | DO sends quest_completion/quest_failed; useWebSocket handlers + IrisAppV2 inline quest-notice-inline divs |
 | C15 | Streaming/partial turn (liveTurn)            | [x] done | store.liveTurn |
 | C16 | "listening..." caption during live mode      | [x] done | liveCaption state displayed in turn list |
 
@@ -120,7 +120,7 @@ behavior, with a Playwright test (or screenshot) proving it.
 | W6 | GeneratedQuiz overlay (live)                 | [x] done | WidgetOverlay |
 | W7 | Quiz fullscreen + per-question flow          | [x] done | QuizFullScreen overlay with quizOpenId state, grading via onWidgetItemGraded |
 | W8 | Quiz results screen (score + per-item detail)| [x] done | QuizResultsScreen + QuizResultsSkeleton with quizPerItemResults, quizClientResults |
-| W9 | Resume in-progress widget on reconnect       | [ ] open | not wired in v2 DO |
+| W9 | Resume in-progress widget on reconnect       | [x] done | DO onConnect queries widget_sessions for in_progress row and re-broadcasts widget msg |
 
 ---
 
@@ -129,7 +129,7 @@ behavior, with a Playwright test (or screenshot) proving it.
 | # | Feature                                        | Status  | Evidence / Notes |
 |---|------------------------------------------------|---------|------------------|
 | H1 | FlashcardResult in history                   | [x] done | WidgetHistoryItems + widgetsFromContentBlocks |
-| H2 | FlashcardActive (in-progress resume) in history| [ ] open | in-progress resume not yet wired (DO would need to resend widget) |
+| H2 | FlashcardActive (in-progress resume) in history| [x] done | Same as W9: DO re-sends widget on reconnect; existing widget handler opens WidgetOverlay |
 | H3 | GenderPickResult in history                  | [x] done | WidgetHistoryItems renders GenderPickResult |
 | H4 | FillBlankResult in history                   | [x] done | WidgetHistoryItems renders FillBlankResult |
 | H5 | DefinitionResult in history                  | [x] done | WidgetHistoryItems renders DefinitionResult |
