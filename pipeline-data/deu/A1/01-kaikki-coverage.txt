@@ -1,0 +1,3 @@
+kaikki coverage — A1
+  coverage: 28%
+  note: below 40% threshold; kaikki signal excluded from stage 4 prompts.

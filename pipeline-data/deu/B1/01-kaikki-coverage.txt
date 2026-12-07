@@ -1,0 +1,3 @@
+kaikki coverage — B1
+  coverage: 25%
+  note: below 40% threshold; kaikki signal excluded from stage 4 prompts.

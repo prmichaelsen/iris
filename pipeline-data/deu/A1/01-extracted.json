@@ -1,0 +1,3539 @@
+{
+  "level": "A1",
+  "source": "goethe",
+  "lemma_count": 678,
+  "themen": [
+    "Person",
+    "Wohnen",
+    "Umwelt",
+    "Reisen und Verkehr",
+    "Essen und Trinken",
+    "Einkaufen und Kleidung",
+    "Dienstleistungen",
+    "Erziehung, Ausbildung und Lernen",
+    "Arbeit und Beruf",
+    "Freizeit und Unterhaltung"
+  ],
+  "themen_source": "explicit-pdf",
+  "wortgruppen": {
+    "Zahlen": [
+      "eins",
+      "zwei",
+      "drei",
+      "vier",
+      "fünf",
+      "sechs",
+      "sieben",
+      "acht",
+      "neun",
+      "zehn",
+      "elf",
+      "zwölf",
+      "dreizehn",
+      "vierzehn",
+      "fünfzehn",
+      "sechzehn",
+      "siebzehn",
+      "achtzehn",
+      "neunzehn",
+      "zwanzig",
+      "einundzwanzig",
+      "dreißig",
+      "vierzig",
+      "fünfzig",
+      "sechzig",
+      "siebzig",
+      "achtzig",
+      "neunzig",
+      "hundert",
+      "hunderteins",
+      "zweihundert",
+      "tausend",
+      "Million",
+      "Milliarde",
+      "erste",
+      "zweite",
+      "dritte",
+      "vierte",
+      "halb",
+      "Viertel"
+    ],
+    "Uhrzeit": [
+      "Sekunde",
+      "Minute",
+      "Stunde"
+    ],
+    "Wochentage": [
+      "Wochentag",
+      "Sonntag",
+      "Montag",
+      "Dienstag",
+      "Mittwoch",
+      "Donnerstag",
+      "Freitag",
+      "Samstag",
+      "Sonnabend",
+      "Wochenende"
+    ],
+    "Tageszeiten": [
+      "Morgen",
+      "Vormittag",
+      "Mittag",
+      "Nachmittag",
+      "Abend",
+      "Nacht",
+      "Tag"
+    ],
+    "Monatsnamen": [
+      "Januar",
+      "Februar",
+      "März",
+      "April",
+      "Mai",
+      "Juni",
+      "Juli",
+      "August",
+      "September",
+      "Oktober",
+      "November",
+      "Dezember"
+    ],
+    "Jahreszeiten": [
+      "Frühling",
+      "Frühjahr",
+      "Sommer",
+      "Herbst",
+      "Winter"
+    ],
+    "Währungen": [
+      "Euro",
+      "Cent"
+    ],
+    "Maße und Gewichte": [
+      "Meter",
+      "Zentimeter",
+      "Kilometer",
+      "Quadratmeter",
+      "Grad",
+      "Prozent",
+      "Liter",
+      "Gramm",
+      "Pfund",
+      "Kilogramm"
+    ],
+    "Farben": [
+      "schwarz",
+      "grau",
+      "blau",
+      "grün",
+      "weiß",
+      "rot",
+      "gelb",
+      "braun"
+    ],
+    "Himmelsrichtungen": [
+      "Norden",
+      "Süden",
+      "Westen",
+      "Osten"
+    ],
+    "Länder und Nationalitäten": [
+      "Deutschland",
+      "Deutsch",
+      "Europa",
+      "Europäer"
+    ]
+  },
+  "lemmata": [
+    {
+      "lemma": "(Kredit)-Karte",
+      "display": "(Kredit)-Karte, -n",
+      "pos": null
+    },
+    {
+      "lemma": "(sich) anmelden",
+      "display": "(sich) anmelden",
+      "pos": null
+    },
+    {
+      "lemma": "(sich) anziehen",
+      "display": "(sich) anziehen",
+      "pos": null
+    },
+    {
+      "lemma": "(sich) ausziehen",
+      "display": "(sich) ausziehen",
+      "pos": null
+    },
+    {
+      "lemma": "(sich) duschen",
+      "display": "(sich) duschen",
+      "pos": null
+    },
+    {
+      "lemma": "(sich) freuen",
+      "display": "(sich) freuen",
+      "pos": null
+    },
+    {
+      "lemma": "(sich) treffen",
+      "display": "(sich) treffen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "(sich) vorstellen",
+      "display": "(sich) vorstellen",
+      "pos": null
+    },
+    {
+      "lemma": "(sich) waschen",
+      "display": "(sich) waschen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "Abfahrt",
+      "display": "die Abfahrt",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Abflug",
+      "display": "der Abflug",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Absender",
+      "display": "der Absender",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Achtung",
+      "display": "Achtung",
+      "pos": null
+    },
+    {
+      "lemma": "Adresse",
+      "display": "die Adresse,-en",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Alter",
+      "display": "das Alter",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Anfang",
+      "display": "der Anfang",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Angebot",
+      "display": "das Angebot, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ankunft",
+      "display": "die Ankunft",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Anmeldung",
+      "display": "die Anmeldung",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Anrede",
+      "display": "die Anrede",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Anruf",
+      "display": "der Anruf, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Anrufbeantworter",
+      "display": "der Anrufbeantworter",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ansage",
+      "display": "die Ansage, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Anschluss",
+      "display": "der Anschluss(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Antwort",
+      "display": "die Antwort, -en",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Anzeige",
+      "display": "die Anzeige, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Apartment",
+      "display": "das Apartment, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Apfel",
+      "display": "der Apfel, -Ä",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Appetit",
+      "display": "der Appetit",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Arbeit",
+      "display": "die Arbeit, -en",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Arbeitsplatz, -ä",
+      "display": "der Arbeitsplatz, -ä, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Arm",
+      "display": "der Arm, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Arzt, -Ä",
+      "display": "der Arzt, -Ä, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Aufzug, -ü",
+      "display": "der Aufzug, -ü, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Auge",
+      "display": "das Auge, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ausflug",
+      "display": "der Ausflug",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ausgang",
+      "display": "der Ausgang",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Auskunft, -ü",
+      "display": "die Auskunft, -ü, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ausland",
+      "display": "das Ausland",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ausländer",
+      "display": "der Ausländer, -",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Aussage",
+      "display": "die Aussage, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ausweis",
+      "display": "der Ausweis",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Auto",
+      "display": "das Auto, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Autobahn",
+      "display": "die Autobahn, -en",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Automat",
+      "display": "der Automat",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Baby",
+      "display": "das Baby, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bad",
+      "display": "das Bad",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bahn",
+      "display": "die Bahn(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bahnhof",
+      "display": "der Bahnhof",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bahnsteig",
+      "display": "der Bahnsteig",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Balkon",
+      "display": "der Balkon",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Banane",
+      "display": "die Banane, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bank",
+      "display": "die Bank(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bauch",
+      "display": "der Bauch",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Baum, -ä",
+      "display": "der Baum, -ä, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Beamte",
+      "display": "der Beamte, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bein",
+      "display": "das Bein, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Beispiel",
+      "display": "das Beispiel, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Beruf",
+      "display": "der Beruf, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bett",
+      "display": "das Bett, -en",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bier",
+      "display": "das Bier",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bild",
+      "display": "das Bild, -er",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Birne",
+      "display": "die Birne, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bitte",
+      "display": "die Bitte, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bleistift",
+      "display": "der Bleistift, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Blick",
+      "display": "der Blick",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Blume",
+      "display": "die Blume, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bogen",
+      "display": "der Bogen",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Brief",
+      "display": "der Brief, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Briefmarke",
+      "display": "die Briefmarke, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Brot, -e",
+      "display": "das Brot, -e(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bruder",
+      "display": "der Bruder, -ü",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Brötchen",
+      "display": "das Brötchen",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Buch, -ü, er",
+      "display": "das Buch, -ü, er(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Buchstabe",
+      "display": "der Buchstabe, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bus",
+      "display": "der Bus, -se",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Butter",
+      "display": "die Butter",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Bäckerei",
+      "display": "die Bäckerei",
+      "pos": "noun"
+    },
+    {
+      "lemma": "CD",
+      "display": "die CD, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Café",
+      "display": "das Café, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Chef",
+      "display": "der Chef",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Computer",
+      "display": "der Computer",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Dame, -n",
+      "display": "die Dame, -n(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Dank",
+      "display": "der Dank(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Datum",
+      "display": "das Datum",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Disco",
+      "display": "die Disco",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Doktor",
+      "display": "der Doktor",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Doppelzimmer",
+      "display": "das Doppelzimmer",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Dorf, -ö",
+      "display": "das Dorf, -ö, er",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Drucker",
+      "display": "der Drucker",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Durchsage",
+      "display": "die Durchsage, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Durst",
+      "display": "der Durst",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Dusche",
+      "display": "die Dusche",
+      "pos": "noun"
+    },
+    {
+      "lemma": "E-Mail",
+      "display": "die E-Mail, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ecke",
+      "display": "die Ecke, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ehefrau, -en/der Ehemann, -ä",
+      "display": "die Ehefrau, -en/der Ehemann, -ä, er",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ei",
+      "display": "das Ei, -er",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Eingang",
+      "display": "der Eingang",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Einladung",
+      "display": "die Einladung",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Eintritt",
+      "display": "der Eintritt",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Einzelzimmer",
+      "display": "das Einzelzimmer",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Eltern (pl.)",
+      "display": "die Eltern (pl.)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Empfänger, –",
+      "display": "der Empfänger, –",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ende",
+      "display": "das Ende(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Entschuldigung",
+      "display": "die Entschuldigung",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ergebnis",
+      "display": "das Ergebnis, -se",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Erwachsene",
+      "display": "der Erwachsene, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Essen",
+      "display": "das Essen",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Fahrer",
+      "display": "der Fahrer",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Fahrkarte",
+      "display": "die Fahrkarte, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Fahrrad, -ä",
+      "display": "das Fahrrad, -ä, er",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Familie",
+      "display": "die Familie, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Familienname",
+      "display": "der Familienname",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Familienstand",
+      "display": "der Familienstand",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Farbe",
+      "display": "die Farbe, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Fax",
+      "display": "das Fax, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Fehler, –",
+      "display": "der Fehler, –",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Feier-",
+      "display": "Feier-(1)",
+      "pos": null
+    },
+    {
+      "lemma": "Feuer",
+      "display": "das Feuer",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Fieber",
+      "display": "das Fieber",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Film",
+      "display": "der Film, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Firma",
+      "display": "die Firma",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Fisch",
+      "display": "der Fisch, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Flasche",
+      "display": "die Flasche, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Fleisch",
+      "display": "das Fleisch",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Flughafen",
+      "display": "der Flughafen",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Flugzeug",
+      "display": "das Flugzeug",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Formular",
+      "display": "das Formular, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Foto",
+      "display": "das Foto, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Frage",
+      "display": "die Frage, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Frau, -en",
+      "display": "die Frau, -en(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Freizeit",
+      "display": "die Freizeit",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Freund, -e",
+      "display": "der Freund, -e(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Frühstück",
+      "display": "das Frühstück",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Fuß, -ü",
+      "display": "der Fuß, -ü, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Fußball",
+      "display": "der Fußball",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Führung",
+      "display": "die Führung",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Garten",
+      "display": "der Garten",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Gast, -ä",
+      "display": "der Gast, -ä, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Geburtsjahr",
+      "display": "das Geburtsjahr",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Geburtsort",
+      "display": "der Geburtsort",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Geburtstag",
+      "display": "der Geburtstag",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Geld",
+      "display": "das Geld",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Gemüse",
+      "display": "das Gemüse",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Gepäck",
+      "display": "das Gepäck",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Geschenk",
+      "display": "das Geschenk, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Geschwister (pl.)",
+      "display": "die Geschwister (pl.)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Geschäft",
+      "display": "das Geschäft, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Gespräch",
+      "display": "das Gespräch, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Getränk",
+      "display": "das Getränk, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Gewicht",
+      "display": "das Gewicht",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Glas, -ä",
+      "display": "das Glas, -ä, er",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Gleis",
+      "display": "das Gleis, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Glück",
+      "display": "das Glück",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Glückwunsch",
+      "display": "der Glückwunsch",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Grad (Celsius)",
+      "display": "Grad (Celsius)",
+      "pos": null
+    },
+    {
+      "lemma": "Großeltern (pl.)",
+      "display": "die Großeltern (pl.)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Großmutter",
+      "display": "die Großmutter",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Großvater",
+      "display": "der Großvater",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Gruppe",
+      "display": "die Gruppe, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Gruß, -ü, e",
+      "display": "der Gruß, -ü, e(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Größe",
+      "display": "die Größe",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Haar",
+      "display": "das Haar, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Halbpension",
+      "display": "die Halbpension",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Halle",
+      "display": "die Halle",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Haltestelle",
+      "display": "die Haltestelle",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Hand, -ä",
+      "display": "die Hand, -ä, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Handy",
+      "display": "das Handy, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Haus, -ä, er",
+      "display": "das Haus, -ä, er(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Hausaufgabe",
+      "display": "die Hausaufgabe, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Hausfrau, -en/der Hausmann",
+      "display": "die Hausfrau, -en/der Hausmann",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Heimat",
+      "display": "die Heimat",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Herd",
+      "display": "der Herd",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Herr",
+      "display": "der Herr, -en",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Hilfe",
+      "display": "die Hilfe(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Hobby",
+      "display": "das Hobby, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Hochzeit",
+      "display": "die Hochzeit",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Hotel",
+      "display": "das Hotel, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Hund",
+      "display": "der Hund, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Hunger",
+      "display": "der Hunger",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Hähnchen",
+      "display": "das Hähnchen, -",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Information, -en",
+      "display": "die Information, -en(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Internet",
+      "display": "das Internet",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Jacke",
+      "display": "die Jacke, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Job",
+      "display": "der Job, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Jugendliche",
+      "display": "der Jugendliche, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Junge",
+      "display": "der Junge, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kaffee",
+      "display": "der Kaffee",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Karte, -n",
+      "display": "die Karte, -n(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kartoffel",
+      "display": "die Kartoffel, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kasse",
+      "display": "die Kasse",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kind",
+      "display": "das Kind, -er",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kindergarten",
+      "display": "der Kindergarten",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kino",
+      "display": "das Kino, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kiosk",
+      "display": "der Kiosk",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Klasse",
+      "display": "die Klasse(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kleidung",
+      "display": "die Kleidung",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Koffer",
+      "display": "der Koffer",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kollege",
+      "display": "der Kollege, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Konto",
+      "display": "das Konto",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kopf",
+      "display": "der Kopf",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kuchen",
+      "display": "der Kuchen",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kugelschreiber",
+      "display": "der Kugelschreiber",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kunde",
+      "display": "der Kunde, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kurs",
+      "display": "der Kurs, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Küche",
+      "display": "die Küche",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Kühlschrank",
+      "display": "der Kühlschrank",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Laden",
+      "display": "der Laden, -ä",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Land, -ä",
+      "display": "das Land, -ä, er",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Leben",
+      "display": "das Leben",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Lebensmittel (pl.)",
+      "display": "die Lebensmittel (pl.)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Lehrer, –",
+      "display": "der Lehrer, –",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Leute (pl.)",
+      "display": "die Leute (pl.)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Licht",
+      "display": "das Licht",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Lieblings-",
+      "display": "Lieblings-",
+      "pos": null
+    },
+    {
+      "lemma": "Lied",
+      "display": "das Lied, -er",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Lkw",
+      "display": "der Lkw, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Lokal",
+      "display": "das Lokal",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Lösung",
+      "display": "die Lösung, -en",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Mann, -ä",
+      "display": "der Mann, -ä, er",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Maschine",
+      "display": "die Maschine, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Meer",
+      "display": "das Meer",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Mensch",
+      "display": "der Mensch, -en",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Miete",
+      "display": "die Miete",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Milch",
+      "display": "die Milch",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Mitte",
+      "display": "die Mitte",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Moment",
+      "display": "der Moment(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Mund",
+      "display": "der Mund",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Mutter",
+      "display": "die Mutter, -ü",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Mädchen, –",
+      "display": "das Mädchen, –",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Möbel (pl.)",
+      "display": "die Möbel (pl.)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Name, -n",
+      "display": "der Name, -n(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Nummer, -n",
+      "display": "die Nummer, -n(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Obst",
+      "display": "das Obst",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Oma",
+      "display": "die Oma, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Opa",
+      "display": "der Opa, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ordnung",
+      "display": "die Ordnung",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ort",
+      "display": "der Ort, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Papier",
+      "display": "das Papier",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Papiere (pl.)",
+      "display": "die Papiere (pl.)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Partner, -/ die Partnerin",
+      "display": "der Partner, -/ die Partnerin, -nen",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Party",
+      "display": "die Party",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Pass, -ä",
+      "display": "der Pass, -ä, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Pause",
+      "display": "die Pause, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Plan, -ä",
+      "display": "der Plan, -ä, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Platz, -ä, e",
+      "display": "der Platz, -ä, e(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Polizei",
+      "display": "die Polizei",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Pommes frites (pl.)",
+      "display": "die Pommes frites (pl.)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Post",
+      "display": "die Post(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Postleitzahl",
+      "display": "die Postleitzahl",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Praktikum",
+      "display": "das Praktikum",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Praxis",
+      "display": "die Praxis",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Preis",
+      "display": "der Preis, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Problem",
+      "display": "das Problem, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Prospekt",
+      "display": "der Prospekt, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Prüfung",
+      "display": "die Prüfung",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Rad fahren",
+      "display": "Rad fahren",
+      "pos": null
+    },
+    {
+      "lemma": "Raum, -ä",
+      "display": "der Raum, -ä, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Rechnung",
+      "display": "die Rechnung, -en",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Regen",
+      "display": "der Regen",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Reis",
+      "display": "der Reis",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Reise",
+      "display": "die Reise",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Reisebüro",
+      "display": "das Reisebüro, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Reiseführer",
+      "display": "der Reiseführer(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Reparatur",
+      "display": "die Reparatur",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Restaurant",
+      "display": "das Restaurant, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Rezeption",
+      "display": "die Rezeption",
+      "pos": "noun"
+    },
+    {
+      "lemma": "S-Bahn",
+      "display": "die S-Bahn",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Saft",
+      "display": "der Saft",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Salat",
+      "display": "der Salat",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Salz",
+      "display": "das Salz",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Satz, -ä",
+      "display": "der Satz, -ä, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Schalter",
+      "display": "der Schalter",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Schild",
+      "display": "das Schild, -er",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Schinken, –",
+      "display": "der Schinken, –",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Schluss",
+      "display": "der Schluss(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Schlüssel, –",
+      "display": "der Schlüssel, –",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Schrank, -ä",
+      "display": "der Schrank, -ä, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Schuh",
+      "display": "der Schuh, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Schule",
+      "display": "die Schule(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Schwester",
+      "display": "die Schwester, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Schwimmbad",
+      "display": "das Schwimmbad",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Schüler, –",
+      "display": "der Schüler, –",
+      "pos": "noun"
+    },
+    {
+      "lemma": "See",
+      "display": "der See",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Sehenswürdigkeit",
+      "display": "die Sehenswürdigkeit, -en",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Sie",
+      "display": "Sie(2)",
+      "pos": null
+    },
+    {
+      "lemma": "Sofa",
+      "display": "das Sofa",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Sohn, -ö",
+      "display": "der Sohn, -ö, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Sonne",
+      "display": "die Sonne",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Speisekarte",
+      "display": "die Speisekarte",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Sport",
+      "display": "der Sport",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Sprache",
+      "display": "die Sprache, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Stadt, -ä",
+      "display": "die Stadt, -ä, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Stelle",
+      "display": "die Stelle, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Stock",
+      "display": "der Stock",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Straße",
+      "display": "die Straße, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Straßenbahn",
+      "display": "die Straßenbahn",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Student",
+      "display": "der Student, -en",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Studium",
+      "display": "das Studium",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Stunde",
+      "display": "die Stunde, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Tasche",
+      "display": "die Tasche, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Taxi",
+      "display": "das Taxi, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Tee",
+      "display": "der Tee",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Teil",
+      "display": "der Teil, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Telefon",
+      "display": "das Telefon",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Termin",
+      "display": "der Termin, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Test",
+      "display": "der Test",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Text",
+      "display": "der Text, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Thema",
+      "display": "das Thema",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Ticket",
+      "display": "das Ticket, -s",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Tisch",
+      "display": "der Tisch, -e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Tochter",
+      "display": "die Tochter, -ö",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Toilette",
+      "display": "die Toilette, -en",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Tomate",
+      "display": "die Tomate, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Treppe",
+      "display": "die Treppe, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Uhr",
+      "display": "die Uhr",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Unterricht",
+      "display": "der Unterricht",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Unterschrift",
+      "display": "die Unterschrift",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Urlaub",
+      "display": "der Urlaub",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Vater",
+      "display": "der Vater, -ä",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Verein",
+      "display": "der Verein",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Verkäufer, –",
+      "display": "der Verkäufer, –",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Vermieter",
+      "display": "der Vermieter",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Verwandte",
+      "display": "der Verwandte, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Vorname",
+      "display": "der Vorname, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Vorsicht",
+      "display": "die Vorsicht",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Vorwahl",
+      "display": "die Vorwahl",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Wasser",
+      "display": "das Wasser",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Wein",
+      "display": "der Wein",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Welt",
+      "display": "die Welt",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Wetter",
+      "display": "das Wetter",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Wiederhören",
+      "display": "das Wiederhören",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Wiedersehen",
+      "display": "das Wiedersehen",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Wind",
+      "display": "der Wind",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Wohnung",
+      "display": "die Wohnung, -en",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Wort, -ö, er/-e",
+      "display": "das Wort, -ö, er/-e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Zeit",
+      "display": "die Zeit",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Zeitung",
+      "display": "die Zeitung, -en",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Zigarette",
+      "display": "die Zigarette, -n",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Zimmer",
+      "display": "das Zimmer(1)",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Zoll",
+      "display": "der Zoll",
+      "pos": "noun"
+    },
+    {
+      "lemma": "Zug, -ü",
+      "display": "der Zug, -ü, e",
+      "pos": "noun"
+    },
+    {
+      "lemma": "ab",
+      "display": "ab",
+      "pos": null
+    },
+    {
+      "lemma": "aber",
+      "display": "aber",
+      "pos": null
+    },
+    {
+      "lemma": "abfahren",
+      "display": "abfahren",
+      "pos": null
+    },
+    {
+      "lemma": "abfliegen",
+      "display": "abfliegen",
+      "pos": null
+    },
+    {
+      "lemma": "abgeben",
+      "display": "abgeben",
+      "pos": null
+    },
+    {
+      "lemma": "abholen",
+      "display": "abholen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "all-",
+      "display": "all-(1)",
+      "pos": null
+    },
+    {
+      "lemma": "allein",
+      "display": "allein",
+      "pos": null
+    },
+    {
+      "lemma": "also",
+      "display": "also(1)",
+      "pos": null
+    },
+    {
+      "lemma": "alt",
+      "display": "alt(1)",
+      "pos": null
+    },
+    {
+      "lemma": "an",
+      "display": "an(1)",
+      "pos": null
+    },
+    {
+      "lemma": "an sein",
+      "display": "an sein",
+      "pos": null
+    },
+    {
+      "lemma": "anbieten",
+      "display": "anbieten",
+      "pos": null
+    },
+    {
+      "lemma": "ander-",
+      "display": "ander-",
+      "pos": null
+    },
+    {
+      "lemma": "anfangen",
+      "display": "anfangen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "anklicken",
+      "display": "anklicken",
+      "pos": null
+    },
+    {
+      "lemma": "ankommen",
+      "display": "ankommen",
+      "pos": null
+    },
+    {
+      "lemma": "ankreuzen",
+      "display": "ankreuzen",
+      "pos": null
+    },
+    {
+      "lemma": "anmachen",
+      "display": "anmachen",
+      "pos": null
+    },
+    {
+      "lemma": "anrufen",
+      "display": "anrufen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "antworten",
+      "display": "antworten",
+      "pos": null
+    },
+    {
+      "lemma": "arbeiten",
+      "display": "arbeiten",
+      "pos": null
+    },
+    {
+      "lemma": "arbeitslos",
+      "display": "arbeitslos",
+      "pos": null
+    },
+    {
+      "lemma": "auch",
+      "display": "auch",
+      "pos": null
+    },
+    {
+      "lemma": "auf",
+      "display": "auf(1)",
+      "pos": null
+    },
+    {
+      "lemma": "auf sein",
+      "display": "auf sein",
+      "pos": null
+    },
+    {
+      "lemma": "aufstehen",
+      "display": "aufstehen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "aus",
+      "display": "aus",
+      "pos": null
+    },
+    {
+      "lemma": "aus sein",
+      "display": "aus sein(1)",
+      "pos": null
+    },
+    {
+      "lemma": "ausfüllen",
+      "display": "ausfüllen",
+      "pos": null
+    },
+    {
+      "lemma": "ausländisch",
+      "display": "ausländisch",
+      "pos": null
+    },
+    {
+      "lemma": "ausmachen",
+      "display": "ausmachen",
+      "pos": null
+    },
+    {
+      "lemma": "aussehen",
+      "display": "aussehen",
+      "pos": null
+    },
+    {
+      "lemma": "aussteigen",
+      "display": "aussteigen",
+      "pos": null
+    },
+    {
+      "lemma": "automatisch",
+      "display": "automatisch",
+      "pos": null
+    },
+    {
+      "lemma": "baden",
+      "display": "baden",
+      "pos": null
+    },
+    {
+      "lemma": "bald",
+      "display": "bald",
+      "pos": null
+    },
+    {
+      "lemma": "bar",
+      "display": "bar",
+      "pos": null
+    },
+    {
+      "lemma": "bedeuten",
+      "display": "bedeuten",
+      "pos": null
+    },
+    {
+      "lemma": "beginnen",
+      "display": "beginnen",
+      "pos": null
+    },
+    {
+      "lemma": "bei",
+      "display": "bei(1)",
+      "pos": null
+    },
+    {
+      "lemma": "beide",
+      "display": "beide",
+      "pos": null
+    },
+    {
+      "lemma": "bekannt",
+      "display": "bekannt",
+      "pos": null
+    },
+    {
+      "lemma": "bekommen",
+      "display": "bekommen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "benutzen",
+      "display": "benutzen",
+      "pos": null
+    },
+    {
+      "lemma": "besetzt",
+      "display": "besetzt(1)",
+      "pos": null
+    },
+    {
+      "lemma": "besichtigen",
+      "display": "besichtigen",
+      "pos": null
+    },
+    {
+      "lemma": "besser",
+      "display": "besser(1)",
+      "pos": null
+    },
+    {
+      "lemma": "best-",
+      "display": "best-(1)",
+      "pos": null
+    },
+    {
+      "lemma": "bestellen",
+      "display": "bestellen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "besuchen",
+      "display": "besuchen",
+      "pos": null
+    },
+    {
+      "lemma": "bezahlen",
+      "display": "bezahlen",
+      "pos": null
+    },
+    {
+      "lemma": "billig",
+      "display": "billig(1)",
+      "pos": null
+    },
+    {
+      "lemma": "bis",
+      "display": "bis(1)",
+      "pos": null
+    },
+    {
+      "lemma": "bisschen",
+      "display": "bisschen",
+      "pos": null
+    },
+    {
+      "lemma": "bitte",
+      "display": "bitte(1)",
+      "pos": null
+    },
+    {
+      "lemma": "bitten",
+      "display": "bitten",
+      "pos": null
+    },
+    {
+      "lemma": "bitter",
+      "display": "bitter",
+      "pos": null
+    },
+    {
+      "lemma": "bleiben",
+      "display": "bleiben(1)",
+      "pos": null
+    },
+    {
+      "lemma": "brauchen",
+      "display": "brauchen",
+      "pos": null
+    },
+    {
+      "lemma": "breit",
+      "display": "breit",
+      "pos": null
+    },
+    {
+      "lemma": "bringen",
+      "display": "bringen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "buchstabieren",
+      "display": "buchstabieren",
+      "pos": null
+    },
+    {
+      "lemma": "böse",
+      "display": "böse",
+      "pos": null
+    },
+    {
+      "lemma": "circa/ca.",
+      "display": "circa/ca.",
+      "pos": null
+    },
+    {
+      "lemma": "da",
+      "display": "da(1)",
+      "pos": null
+    },
+    {
+      "lemma": "daneben",
+      "display": "daneben",
+      "pos": null
+    },
+    {
+      "lemma": "danke",
+      "display": "danke",
+      "pos": null
+    },
+    {
+      "lemma": "danken",
+      "display": "danken",
+      "pos": null
+    },
+    {
+      "lemma": "dann",
+      "display": "dann",
+      "pos": null
+    },
+    {
+      "lemma": "dauern",
+      "display": "dauern",
+      "pos": null
+    },
+    {
+      "lemma": "dein-",
+      "display": "dein-(1)",
+      "pos": null
+    },
+    {
+      "lemma": "denn",
+      "display": "denn",
+      "pos": null
+    },
+    {
+      "lemma": "der, die, das",
+      "display": "der, die, das(1)",
+      "pos": null
+    },
+    {
+      "lemma": "der/die Bekannte",
+      "display": "der/die Bekannte",
+      "pos": null
+    },
+    {
+      "lemma": "dich",
+      "display": "dich",
+      "pos": null
+    },
+    {
+      "lemma": "dies-",
+      "display": "dies-(1)",
+      "pos": null
+    },
+    {
+      "lemma": "dir",
+      "display": "dir",
+      "pos": null
+    },
+    {
+      "lemma": "dort, -her, -hin",
+      "display": "dort, -her, -hin(1)",
+      "pos": null
+    },
+    {
+      "lemma": "draußen",
+      "display": "draußen",
+      "pos": null
+    },
+    {
+      "lemma": "drucken",
+      "display": "drucken",
+      "pos": null
+    },
+    {
+      "lemma": "drücken",
+      "display": "drücken",
+      "pos": null
+    },
+    {
+      "lemma": "durch",
+      "display": "durch",
+      "pos": null
+    },
+    {
+      "lemma": "dürfen",
+      "display": "dürfen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "eilig",
+      "display": "eilig",
+      "pos": null
+    },
+    {
+      "lemma": "ein-",
+      "display": "ein-(1)",
+      "pos": null
+    },
+    {
+      "lemma": "einfach",
+      "display": "einfach(1)",
+      "pos": null
+    },
+    {
+      "lemma": "einkaufen",
+      "display": "einkaufen",
+      "pos": null
+    },
+    {
+      "lemma": "einladen",
+      "display": "einladen",
+      "pos": null
+    },
+    {
+      "lemma": "einmal",
+      "display": "einmal",
+      "pos": null
+    },
+    {
+      "lemma": "einsteigen",
+      "display": "einsteigen",
+      "pos": null
+    },
+    {
+      "lemma": "empfehlen",
+      "display": "empfehlen",
+      "pos": null
+    },
+    {
+      "lemma": "enden",
+      "display": "enden",
+      "pos": null
+    },
+    {
+      "lemma": "entschuldigen",
+      "display": "entschuldigen",
+      "pos": null
+    },
+    {
+      "lemma": "er",
+      "display": "er",
+      "pos": null
+    },
+    {
+      "lemma": "erklären",
+      "display": "erklären",
+      "pos": null
+    },
+    {
+      "lemma": "erlauben",
+      "display": "erlauben",
+      "pos": null
+    },
+    {
+      "lemma": "erzählen",
+      "display": "erzählen",
+      "pos": null
+    },
+    {
+      "lemma": "es",
+      "display": "es",
+      "pos": null
+    },
+    {
+      "lemma": "essen",
+      "display": "essen",
+      "pos": null
+    },
+    {
+      "lemma": "euer",
+      "display": "euer",
+      "pos": null
+    },
+    {
+      "lemma": "fahren",
+      "display": "fahren",
+      "pos": null
+    },
+    {
+      "lemma": "falsch",
+      "display": "falsch",
+      "pos": null
+    },
+    {
+      "lemma": "fehlen",
+      "display": "fehlen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "feiern",
+      "display": "feiern",
+      "pos": null
+    },
+    {
+      "lemma": "fernsehen",
+      "display": "fernsehen",
+      "pos": null
+    },
+    {
+      "lemma": "fertig",
+      "display": "fertig(1)",
+      "pos": null
+    },
+    {
+      "lemma": "finden",
+      "display": "finden",
+      "pos": null
+    },
+    {
+      "lemma": "fliegen",
+      "display": "fliegen",
+      "pos": null
+    },
+    {
+      "lemma": "fragen",
+      "display": "fragen",
+      "pos": null
+    },
+    {
+      "lemma": "frei",
+      "display": "frei",
+      "pos": null
+    },
+    {
+      "lemma": "fremd",
+      "display": "fremd",
+      "pos": null
+    },
+    {
+      "lemma": "früher",
+      "display": "früher",
+      "pos": null
+    },
+    {
+      "lemma": "frühstücken",
+      "display": "frühstücken",
+      "pos": null
+    },
+    {
+      "lemma": "für",
+      "display": "für",
+      "pos": null
+    },
+    {
+      "lemma": "geben",
+      "display": "geben(1)",
+      "pos": null
+    },
+    {
+      "lemma": "geboren",
+      "display": "geboren",
+      "pos": null
+    },
+    {
+      "lemma": "gefallen",
+      "display": "gefallen",
+      "pos": null
+    },
+    {
+      "lemma": "gegen",
+      "display": "gegen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "gehen",
+      "display": "gehen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "gehören",
+      "display": "gehören",
+      "pos": null
+    },
+    {
+      "lemma": "gerade",
+      "display": "gerade(1)",
+      "pos": null
+    },
+    {
+      "lemma": "gern(e)",
+      "display": "gern(e)",
+      "pos": null
+    },
+    {
+      "lemma": "geschlossen",
+      "display": "geschlossen",
+      "pos": null
+    },
+    {
+      "lemma": "gestern",
+      "display": "gestern",
+      "pos": null
+    },
+    {
+      "lemma": "gestorben",
+      "display": "gestorben",
+      "pos": null
+    },
+    {
+      "lemma": "gewinnen",
+      "display": "gewinnen",
+      "pos": null
+    },
+    {
+      "lemma": "geöffnet",
+      "display": "geöffnet",
+      "pos": null
+    },
+    {
+      "lemma": "glauben",
+      "display": "glauben(1)",
+      "pos": null
+    },
+    {
+      "lemma": "gleich",
+      "display": "gleich(1)",
+      "pos": null
+    },
+    {
+      "lemma": "glücklich",
+      "display": "glücklich",
+      "pos": null
+    },
+    {
+      "lemma": "gratulieren",
+      "display": "gratulieren",
+      "pos": null
+    },
+    {
+      "lemma": "grillen",
+      "display": "grillen",
+      "pos": null
+    },
+    {
+      "lemma": "groß",
+      "display": "groß(1)",
+      "pos": null
+    },
+    {
+      "lemma": "gut",
+      "display": "gut(1)",
+      "pos": null
+    },
+    {
+      "lemma": "gültig",
+      "display": "gültig",
+      "pos": null
+    },
+    {
+      "lemma": "günstig",
+      "display": "günstig",
+      "pos": null
+    },
+    {
+      "lemma": "haben",
+      "display": "haben",
+      "pos": null
+    },
+    {
+      "lemma": "hallo",
+      "display": "hallo",
+      "pos": null
+    },
+    {
+      "lemma": "halten",
+      "display": "halten",
+      "pos": null
+    },
+    {
+      "lemma": "heiraten",
+      "display": "heiraten",
+      "pos": null
+    },
+    {
+      "lemma": "heißen",
+      "display": "heißen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "helfen",
+      "display": "helfen",
+      "pos": null
+    },
+    {
+      "lemma": "hell",
+      "display": "hell",
+      "pos": null
+    },
+    {
+      "lemma": "herzlich",
+      "display": "herzlich",
+      "pos": null
+    },
+    {
+      "lemma": "heute",
+      "display": "heute",
+      "pos": null
+    },
+    {
+      "lemma": "hier",
+      "display": "hier(1)",
+      "pos": null
+    },
+    {
+      "lemma": "hinten",
+      "display": "hinten",
+      "pos": null
+    },
+    {
+      "lemma": "hoch",
+      "display": "hoch",
+      "pos": null
+    },
+    {
+      "lemma": "holen",
+      "display": "holen",
+      "pos": null
+    },
+    {
+      "lemma": "hören",
+      "display": "hören(1)",
+      "pos": null
+    },
+    {
+      "lemma": "ich",
+      "display": "ich",
+      "pos": null
+    },
+    {
+      "lemma": "ihr/ihm/ihn",
+      "display": "ihr/ihm/ihn(1)",
+      "pos": null
+    },
+    {
+      "lemma": "immer",
+      "display": "immer",
+      "pos": null
+    },
+    {
+      "lemma": "in",
+      "display": "in(1)",
+      "pos": null
+    },
+    {
+      "lemma": "international",
+      "display": "international",
+      "pos": null
+    },
+    {
+      "lemma": "ja",
+      "display": "ja",
+      "pos": null
+    },
+    {
+      "lemma": "jed-",
+      "display": "jed-",
+      "pos": null
+    },
+    {
+      "lemma": "jetzt",
+      "display": "jetzt",
+      "pos": null
+    },
+    {
+      "lemma": "jung",
+      "display": "jung",
+      "pos": null
+    },
+    {
+      "lemma": "kaputt",
+      "display": "kaputt",
+      "pos": null
+    },
+    {
+      "lemma": "kaufen",
+      "display": "kaufen",
+      "pos": null
+    },
+    {
+      "lemma": "kein",
+      "display": "kein",
+      "pos": null
+    },
+    {
+      "lemma": "kennen",
+      "display": "kennen",
+      "pos": null
+    },
+    {
+      "lemma": "kennenlernen",
+      "display": "kennenlernen",
+      "pos": null
+    },
+    {
+      "lemma": "klar",
+      "display": "klar",
+      "pos": null
+    },
+    {
+      "lemma": "klein",
+      "display": "klein",
+      "pos": null
+    },
+    {
+      "lemma": "kochen",
+      "display": "kochen",
+      "pos": null
+    },
+    {
+      "lemma": "kommen",
+      "display": "kommen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "kosten",
+      "display": "kosten",
+      "pos": null
+    },
+    {
+      "lemma": "krank",
+      "display": "krank",
+      "pos": null
+    },
+    {
+      "lemma": "kriegen",
+      "display": "kriegen",
+      "pos": null
+    },
+    {
+      "lemma": "kulturell",
+      "display": "kulturell",
+      "pos": null
+    },
+    {
+      "lemma": "kurz",
+      "display": "kurz",
+      "pos": null
+    },
+    {
+      "lemma": "können",
+      "display": "können(1)",
+      "pos": null
+    },
+    {
+      "lemma": "lachen",
+      "display": "lachen",
+      "pos": null
+    },
+    {
+      "lemma": "lang",
+      "display": "lang",
+      "pos": null
+    },
+    {
+      "lemma": "lange",
+      "display": "lange",
+      "pos": null
+    },
+    {
+      "lemma": "langsam",
+      "display": "langsam",
+      "pos": null
+    },
+    {
+      "lemma": "laufen",
+      "display": "laufen",
+      "pos": null
+    },
+    {
+      "lemma": "laut",
+      "display": "laut",
+      "pos": null
+    },
+    {
+      "lemma": "leben",
+      "display": "leben",
+      "pos": null
+    },
+    {
+      "lemma": "ledig",
+      "display": "ledig",
+      "pos": null
+    },
+    {
+      "lemma": "legen",
+      "display": "legen",
+      "pos": null
+    },
+    {
+      "lemma": "leicht",
+      "display": "leicht(1)",
+      "pos": null
+    },
+    {
+      "lemma": "leider",
+      "display": "leider",
+      "pos": null
+    },
+    {
+      "lemma": "leise",
+      "display": "leise",
+      "pos": null
+    },
+    {
+      "lemma": "lernen",
+      "display": "lernen",
+      "pos": null
+    },
+    {
+      "lemma": "lesen",
+      "display": "lesen",
+      "pos": null
+    },
+    {
+      "lemma": "letzt-",
+      "display": "letzt-",
+      "pos": null
+    },
+    {
+      "lemma": "lieb-",
+      "display": "lieb-",
+      "pos": null
+    },
+    {
+      "lemma": "lieben",
+      "display": "lieben",
+      "pos": null
+    },
+    {
+      "lemma": "lieber",
+      "display": "lieber",
+      "pos": null
+    },
+    {
+      "lemma": "liegen",
+      "display": "liegen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "links",
+      "display": "links",
+      "pos": null
+    },
+    {
+      "lemma": "lustig",
+      "display": "lustig",
+      "pos": null
+    },
+    {
+      "lemma": "machen",
+      "display": "machen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "man",
+      "display": "man",
+      "pos": null
+    },
+    {
+      "lemma": "mehr",
+      "display": "mehr",
+      "pos": null
+    },
+    {
+      "lemma": "mein",
+      "display": "mein",
+      "pos": null
+    },
+    {
+      "lemma": "meist-",
+      "display": "meist-",
+      "pos": null
+    },
+    {
+      "lemma": "mieten",
+      "display": "mieten",
+      "pos": null
+    },
+    {
+      "lemma": "mit",
+      "display": "mit",
+      "pos": null
+    },
+    {
+      "lemma": "mitbringen",
+      "display": "mitbringen",
+      "pos": null
+    },
+    {
+      "lemma": "mitkommen",
+      "display": "mitkommen",
+      "pos": null
+    },
+    {
+      "lemma": "mitmachen",
+      "display": "mitmachen",
+      "pos": null
+    },
+    {
+      "lemma": "mitnehmen",
+      "display": "mitnehmen",
+      "pos": null
+    },
+    {
+      "lemma": "morgen",
+      "display": "morgen",
+      "pos": null
+    },
+    {
+      "lemma": "männlich",
+      "display": "männlich",
+      "pos": null
+    },
+    {
+      "lemma": "möchten",
+      "display": "möchten",
+      "pos": null
+    },
+    {
+      "lemma": "mögen",
+      "display": "mögen",
+      "pos": null
+    },
+    {
+      "lemma": "möglich",
+      "display": "möglich",
+      "pos": null
+    },
+    {
+      "lemma": "müde",
+      "display": "müde",
+      "pos": null
+    },
+    {
+      "lemma": "müssen",
+      "display": "müssen",
+      "pos": null
+    },
+    {
+      "lemma": "nach",
+      "display": "nach(1)",
+      "pos": null
+    },
+    {
+      "lemma": "nehmen",
+      "display": "nehmen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "nein",
+      "display": "nein",
+      "pos": null
+    },
+    {
+      "lemma": "neu",
+      "display": "neu(1)",
+      "pos": null
+    },
+    {
+      "lemma": "nicht",
+      "display": "nicht(1)",
+      "pos": null
+    },
+    {
+      "lemma": "nichts",
+      "display": "nichts(1)",
+      "pos": null
+    },
+    {
+      "lemma": "nie",
+      "display": "nie",
+      "pos": null
+    },
+    {
+      "lemma": "noch",
+      "display": "noch(1)",
+      "pos": null
+    },
+    {
+      "lemma": "normal",
+      "display": "normal",
+      "pos": null
+    },
+    {
+      "lemma": "nur",
+      "display": "nur",
+      "pos": null
+    },
+    {
+      "lemma": "nächst-",
+      "display": "nächst-",
+      "pos": null
+    },
+    {
+      "lemma": "oben",
+      "display": "oben",
+      "pos": null
+    },
+    {
+      "lemma": "oder",
+      "display": "oder",
+      "pos": null
+    },
+    {
+      "lemma": "oft",
+      "display": "oft",
+      "pos": null
+    },
+    {
+      "lemma": "ohne",
+      "display": "ohne(1)",
+      "pos": null
+    },
+    {
+      "lemma": "pünktlich",
+      "display": "pünktlich(1)",
+      "pos": null
+    },
+    {
+      "lemma": "rauchen",
+      "display": "rauchen",
+      "pos": null
+    },
+    {
+      "lemma": "rechts",
+      "display": "rechts",
+      "pos": null
+    },
+    {
+      "lemma": "regnen",
+      "display": "regnen",
+      "pos": null
+    },
+    {
+      "lemma": "reisen",
+      "display": "reisen",
+      "pos": null
+    },
+    {
+      "lemma": "reparieren",
+      "display": "reparieren",
+      "pos": null
+    },
+    {
+      "lemma": "richtig",
+      "display": "richtig(1)",
+      "pos": null
+    },
+    {
+      "lemma": "riechen",
+      "display": "riechen",
+      "pos": null
+    },
+    {
+      "lemma": "ruhig",
+      "display": "ruhig",
+      "pos": null
+    },
+    {
+      "lemma": "sagen",
+      "display": "sagen",
+      "pos": null
+    },
+    {
+      "lemma": "scheinen",
+      "display": "scheinen",
+      "pos": null
+    },
+    {
+      "lemma": "schicken",
+      "display": "schicken",
+      "pos": null
+    },
+    {
+      "lemma": "schlafen",
+      "display": "schlafen",
+      "pos": null
+    },
+    {
+      "lemma": "schlecht",
+      "display": "schlecht(1)",
+      "pos": null
+    },
+    {
+      "lemma": "schließen",
+      "display": "schließen",
+      "pos": null
+    },
+    {
+      "lemma": "schmecken",
+      "display": "schmecken",
+      "pos": null
+    },
+    {
+      "lemma": "schnell",
+      "display": "schnell",
+      "pos": null
+    },
+    {
+      "lemma": "schon",
+      "display": "schon(1)",
+      "pos": null
+    },
+    {
+      "lemma": "schreiben",
+      "display": "schreiben",
+      "pos": null
+    },
+    {
+      "lemma": "schwer",
+      "display": "schwer(1)",
+      "pos": null
+    },
+    {
+      "lemma": "schwimmen",
+      "display": "schwimmen",
+      "pos": null
+    },
+    {
+      "lemma": "schön",
+      "display": "schön(1)",
+      "pos": null
+    },
+    {
+      "lemma": "sehen",
+      "display": "sehen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "sehr",
+      "display": "sehr(1)",
+      "pos": null
+    },
+    {
+      "lemma": "sein",
+      "display": "sein(1)",
+      "pos": null
+    },
+    {
+      "lemma": "seit",
+      "display": "seit",
+      "pos": null
+    },
+    {
+      "lemma": "selbstständig",
+      "display": "selbstständig",
+      "pos": null
+    },
+    {
+      "lemma": "sich",
+      "display": "sich",
+      "pos": null
+    },
+    {
+      "lemma": "sich kümmern",
+      "display": "sich kümmern",
+      "pos": null
+    },
+    {
+      "lemma": "sie",
+      "display": "sie(1)",
+      "pos": null
+    },
+    {
+      "lemma": "sitzen",
+      "display": "sitzen",
+      "pos": null
+    },
+    {
+      "lemma": "so",
+      "display": "so(1)",
+      "pos": null
+    },
+    {
+      "lemma": "sofort",
+      "display": "sofort",
+      "pos": null
+    },
+    {
+      "lemma": "sollen",
+      "display": "sollen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "spielen",
+      "display": "spielen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "sprechen",
+      "display": "sprechen",
+      "pos": null
+    },
+    {
+      "lemma": "spät",
+      "display": "spät",
+      "pos": null
+    },
+    {
+      "lemma": "später",
+      "display": "später",
+      "pos": null
+    },
+    {
+      "lemma": "stehen",
+      "display": "stehen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "stellen",
+      "display": "stellen",
+      "pos": null
+    },
+    {
+      "lemma": "studieren",
+      "display": "studieren",
+      "pos": null
+    },
+    {
+      "lemma": "suchen",
+      "display": "suchen",
+      "pos": null
+    },
+    {
+      "lemma": "tanzen",
+      "display": "tanzen",
+      "pos": null
+    },
+    {
+      "lemma": "telefonieren",
+      "display": "telefonieren",
+      "pos": null
+    },
+    {
+      "lemma": "teuer",
+      "display": "teuer",
+      "pos": null
+    },
+    {
+      "lemma": "tot",
+      "display": "tot",
+      "pos": null
+    },
+    {
+      "lemma": "trinken",
+      "display": "trinken",
+      "pos": null
+    },
+    {
+      "lemma": "tschüss",
+      "display": "tschüss",
+      "pos": null
+    },
+    {
+      "lemma": "tun",
+      "display": "tun(1)",
+      "pos": null
+    },
+    {
+      "lemma": "um",
+      "display": "um(1)",
+      "pos": null
+    },
+    {
+      "lemma": "umziehen",
+      "display": "umziehen",
+      "pos": null
+    },
+    {
+      "lemma": "und",
+      "display": "und",
+      "pos": null
+    },
+    {
+      "lemma": "unser-",
+      "display": "unser-",
+      "pos": null
+    },
+    {
+      "lemma": "unten",
+      "display": "unten",
+      "pos": null
+    },
+    {
+      "lemma": "unter",
+      "display": "unter",
+      "pos": null
+    },
+    {
+      "lemma": "unterschreiben",
+      "display": "unterschreiben",
+      "pos": null
+    },
+    {
+      "lemma": "verboten",
+      "display": "verboten",
+      "pos": null
+    },
+    {
+      "lemma": "verdienen",
+      "display": "verdienen",
+      "pos": null
+    },
+    {
+      "lemma": "verheiratet",
+      "display": "verheiratet",
+      "pos": null
+    },
+    {
+      "lemma": "verkaufen",
+      "display": "verkaufen",
+      "pos": null
+    },
+    {
+      "lemma": "vermieten",
+      "display": "vermieten",
+      "pos": null
+    },
+    {
+      "lemma": "verstehen",
+      "display": "verstehen",
+      "pos": null
+    },
+    {
+      "lemma": "viel",
+      "display": "viel",
+      "pos": null
+    },
+    {
+      "lemma": "vielleicht",
+      "display": "vielleicht",
+      "pos": null
+    },
+    {
+      "lemma": "von",
+      "display": "von(1)",
+      "pos": null
+    },
+    {
+      "lemma": "vor",
+      "display": "vor(1)",
+      "pos": null
+    },
+    {
+      "lemma": "wandern",
+      "display": "wandern",
+      "pos": null
+    },
+    {
+      "lemma": "wann",
+      "display": "wann(1)",
+      "pos": null
+    },
+    {
+      "lemma": "warten",
+      "display": "warten(1)",
+      "pos": null
+    },
+    {
+      "lemma": "warum",
+      "display": "warum",
+      "pos": null
+    },
+    {
+      "lemma": "was",
+      "display": "was(1)",
+      "pos": null
+    },
+    {
+      "lemma": "was für ein",
+      "display": "was für ein",
+      "pos": null
+    },
+    {
+      "lemma": "weg sein",
+      "display": "weg sein",
+      "pos": null
+    },
+    {
+      "lemma": "weh tun",
+      "display": "weh tun",
+      "pos": null
+    },
+    {
+      "lemma": "weiblich",
+      "display": "weiblich",
+      "pos": null
+    },
+    {
+      "lemma": "weit",
+      "display": "weit",
+      "pos": null
+    },
+    {
+      "lemma": "weiter",
+      "display": "weiter",
+      "pos": null
+    },
+    {
+      "lemma": "welch-",
+      "display": "welch-",
+      "pos": null
+    },
+    {
+      "lemma": "wenig",
+      "display": "wenig(1)",
+      "pos": null
+    },
+    {
+      "lemma": "wer",
+      "display": "wer",
+      "pos": null
+    },
+    {
+      "lemma": "werden",
+      "display": "werden(1)",
+      "pos": null
+    },
+    {
+      "lemma": "wichtig",
+      "display": "wichtig",
+      "pos": null
+    },
+    {
+      "lemma": "wie",
+      "display": "wie(1)",
+      "pos": null
+    },
+    {
+      "lemma": "wie viel",
+      "display": "wie viel",
+      "pos": null
+    },
+    {
+      "lemma": "wiederholen",
+      "display": "wiederholen",
+      "pos": null
+    },
+    {
+      "lemma": "willkommen",
+      "display": "willkommen",
+      "pos": null
+    },
+    {
+      "lemma": "wir",
+      "display": "wir",
+      "pos": null
+    },
+    {
+      "lemma": "wissen",
+      "display": "wissen",
+      "pos": null
+    },
+    {
+      "lemma": "wo",
+      "display": "wo(1)",
+      "pos": null
+    },
+    {
+      "lemma": "woher",
+      "display": "woher",
+      "pos": null
+    },
+    {
+      "lemma": "wohin",
+      "display": "wohin(1)",
+      "pos": null
+    },
+    {
+      "lemma": "wohnen",
+      "display": "wohnen",
+      "pos": null
+    },
+    {
+      "lemma": "wollen",
+      "display": "wollen",
+      "pos": null
+    },
+    {
+      "lemma": "wunderbar",
+      "display": "wunderbar",
+      "pos": null
+    },
+    {
+      "lemma": "zahlen",
+      "display": "zahlen",
+      "pos": null
+    },
+    {
+      "lemma": "zu",
+      "display": "zu(1)",
+      "pos": null
+    },
+    {
+      "lemma": "zu sein",
+      "display": "zu sein",
+      "pos": null
+    },
+    {
+      "lemma": "zufrieden",
+      "display": "zufrieden",
+      "pos": null
+    },
+    {
+      "lemma": "zum Beispiel/z. B.",
+      "display": "zum Beispiel/z. B.",
+      "pos": null
+    },
+    {
+      "lemma": "zurzeit",
+      "display": "zurzeit",
+      "pos": null
+    },
+    {
+      "lemma": "zurück",
+      "display": "zurück(1)",
+      "pos": null
+    },
+    {
+      "lemma": "zusammen",
+      "display": "zusammen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "zwischen",
+      "display": "zwischen(1)",
+      "pos": null
+    },
+    {
+      "lemma": "öffnen",
+      "display": "öffnen",
+      "pos": null
+    },
+    {
+      "lemma": "über",
+      "display": "über(1)",
+      "pos": null
+    },
+    {
+      "lemma": "übernachten",
+      "display": "übernachten",
+      "pos": null
+    },
+    {
+      "lemma": "überweisen",
+      "display": "überweisen",
+      "pos": null
+    }
+  ]
+}

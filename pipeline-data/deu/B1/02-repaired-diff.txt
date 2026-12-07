@@ -1,0 +1,4 @@
+Stage 2 repair check — B1
+  missing before repair: 0
+  missing after repair:  0
+  note: vocab_items already contains all lemmata from the Goethe seed migration. No repair needed.

@@ -1,0 +1,21 @@
+lang_code: deu
+display_name: German
+source_name: goethe
+db_source_prefix: goethe-v3
+kaikki_lang_code: de
+levels:
+  - code: A1
+    adapter_input:
+      type: pdf
+      path: iris-worker/public/Goethe-Zertifikat_A1_Wortliste.pdf
+    license: goethe.de terms of use — word list data non-commercial OK
+  - code: A2
+    adapter_input:
+      type: pdf
+      path: iris-worker/public/Goethe-Zertifikat_A2_Wortliste.pdf
+    license: goethe.de terms of use — word list data non-commercial OK
+  - code: B1
+    adapter_input:
+      type: pdf
+      path: iris-worker/public/Goethe-Zertifikat_B1_Wortliste.pdf
+    license: goethe.de terms of use — word list data non-commercial OK

@@ -1,0 +1,5 @@
+Stage 1 diff — A2 (1400 lemmata extracted, 1400 in vocab_items)
+  missing (in PDF not in D1): 0
+  extra   (in D1 not in PDF): 0
+  note: vocab_items was seeded from the same Goethe mirror source.
+  Wortgruppen groups: 8 (88 lemmata)

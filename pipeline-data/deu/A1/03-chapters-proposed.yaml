@@ -1,0 +1,219 @@
+# Proposed chapter scheme — German A1
+# Pipeline stage 3 output. DO NOT use as 03-chapters-approved.yaml.
+# Originator must review and approve; write approval to 03-chapters-approved.yaml.
+#
+# Source: Goethe-Zertifikat A1 (Start Deutsch 1) Wortliste
+# Themen from: explicit PDF inventory (page 4)
+# Wortgruppen: 11 closed groups from PDF pages 6-8
+# Lemma count: 678 (from D1 vocab_items WHERE language='deu' AND cefr_level='A1')
+#
+# Design rationale:
+#   - Wortgruppen become chapters verbatim (locked assignment in stage 4).
+#   - Large Themen are split to keep chapter size ~15-60 words.
+#   - Zahlen/Uhrzeit/Zeitmaße/Jahreszeiten/Monate/Wochentage/Tageszeiten are
+#     separate Wortgruppen in the PDF but conceptually related; kept as separate
+#     chapters to preserve the PDF's authoritative grouping.
+#   - Länder und Nationalitäten is a Wortgruppe but very open-ended; treated as
+#     a chapter with a broad description covering country/nationality vocab.
+#   - Expected total: ~678 words across 20 chapters = avg ~34 words/chapter.
+
+chapters:
+
+  # ── Wortgruppen (locked, from PDF) ──────────────────────────────────────
+
+  - name: Zahlen und Rechnen
+    source: wortgruppe
+    description: >
+      Cardinal and ordinal numbers, arithmetic notation, fractions (halb,
+      Viertel), and large round numbers (hundert, tausend, Million).
+    examples: [eins, zwanzig, dreißig, erste, halb]
+    expected_words: 35
+
+  - name: Uhrzeit
+    source: wortgruppe
+    description: >
+      Clock-time vocabulary: Sekunde, Minute, Stunde, and time-of-day
+      expressions (halb drei, Viertel vor/nach).
+    examples: [Sekunde, Minute, Stunde, halb, Viertel]
+    expected_words: 10
+
+  - name: Wochentage und Wochenende
+    source: wortgruppe
+    description: >
+      Names of the seven weekdays plus Wochenende. Covers how to refer to
+      a day of the week (am Montag, jeden Dienstag).
+    examples: [Montag, Dienstag, Mittwoch, Samstag, Wochenende]
+    expected_words: 9
+
+  - name: Tageszeiten und Datum
+    source: wortgruppe
+    description: >
+      Parts of the day (Morgen, Mittag, Abend, Nacht) and calendar-date
+      vocabulary: months, seasons, year expressions, time-span words
+      (Woche, Jahr), and date formats.
+    examples: [Morgen, Abend, Januar, Herbst, Woche]
+    expected_words: 30
+
+  - name: Währungen und Maße
+    source: wortgruppe
+    description: >
+      Euro and Cent; metric units for distance (Meter, Kilometer),
+      area (Quadratmeter), temperature (Grad), weight (Gramm, Kilo),
+      volume (Liter), and percentage (Prozent).
+    examples: [Euro, Meter, Kilometer, Gramm, Liter]
+    expected_words: 15
+
+  - name: Farben
+    source: wortgruppe
+    description: >
+      The eight basic colour names used in everyday German: schwarz, weiß,
+      grau, braun, rot, gelb, blau, grün.
+    examples: [schwarz, weiß, rot, blau, grün]
+    expected_words: 8
+
+  - name: Himmelsrichtungen
+    source: wortgruppe
+    description: >
+      The four cardinal compass directions: Norden, Süden, Westen, Osten.
+    examples: [Norden, Süden, Westen, Osten]
+    expected_words: 4
+
+  - name: Länder und Nationalitäten
+    source: wortgruppe
+    description: >
+      Country names, demonym nouns and adjectives (Türke/Türkin, türkisch),
+      and the word pairs for Germany and Europe that appear in the closed
+      Wortgruppe. Covers how to state one's own or another person's
+      nationality or country of origin.
+    examples: [Deutschland, Europa, Deutsch, Europäer]
+    expected_words: 20
+
+  # ── Themen (from PDF page 4, alphabetical words assigned in stage 4) ────
+
+  - name: Personalien und Identität
+    source: thema
+    thema: Person
+    description: >
+      Personal data and identity: name, address, telephone number,
+      date and place of birth, age, gender, marital status, appearance,
+      and nationality. Covers form-filling vocabulary and self-introduction
+      phrases.
+    examples: [Adresse, Alter, Geburtsdatum, Name, verheiratet]
+    expected_words: 55
+
+  - name: Familie und Beziehungen
+    source: thema
+    thema: Person / Familie
+    description: >
+      Family members (Eltern, Geschwister, Kind, Oma, Opa), terms for
+      relationships and personal connections, and verbs for introducing
+      or describing family members.
+    examples: [Eltern, Kind, Geschwister, Bruder, Schwester]
+    expected_words: 25
+
+  - name: Wohnen und Einrichten
+    source: thema
+    thema: Wohnen
+    description: >
+      Housing types (Wohnung, Haus), rooms (Küche, Schlafzimmer, Bad),
+      furniture and household objects, rent and tenancy vocabulary, and
+      basic household/technical equipment.
+    examples: [Wohnung, Küche, Schlafzimmer, Möbel, Miete]
+    expected_words: 55
+
+  - name: Natur, Tiere und Wetter
+    source: thema
+    thema: Umwelt
+    description: >
+      Animals, plants, and nature terms; weather vocabulary (Regen, Sonne,
+      Wind, kalt, warm) and seasonal conditions; climate and outdoor
+      environment.
+    examples: [Hund, Katze, Regen, Sonne, Wetter]
+    expected_words: 35
+
+  - name: Reisen und Verkehr
+    source: thema
+    thema: Reisen/Verkehr
+    description: >
+      Public and private transport (Bus, Bahn, Auto, Flugzeug), travel
+      vocabulary (Bahnhof, Flughafen, Abfahrt, Ankunft), accommodation
+      (Hotel, Zimmer), and luggage.
+    examples: [Zug, Flugzeug, Bahnhof, Hotel, Gepäck]
+    expected_words: 60
+
+  - name: Essen und Trinken
+    source: thema
+    thema: Essen/Trinken
+    description: >
+      Food items (Brot, Fleisch, Gemüse, Obst), drinks (Wasser, Kaffee,
+      Bier), meal names (Frühstück, Mittagessen), and restaurant/café
+      vocabulary (bestellen, Speisekarte, Rechnung).
+    examples: [Brot, Kaffee, Frühstück, bestellen, Speisekarte]
+    expected_words: 65
+
+  - name: Einkaufen und Kleidung
+    source: thema
+    thema: Einkaufen/Gebrauchsartikel
+    description: >
+      Shopping vocabulary (Preis, bezahlen, Kasse, Angebot), store types,
+      and clothing items (Jacke, Schuhe, Hose, Hemd). Covers everyday
+      consumer goods and how to pay.
+    examples: [kaufen, Preis, Jacke, Schuhe, Kasse]
+    expected_words: 55
+
+  - name: Kommunikation und Dienstleistungen
+    source: thema
+    thema: Dienstleistungen
+    description: >
+      Communication tools and services: post and letters (Brief, Absender,
+      Briefkasten), telephone and internet (anrufen, E-Mail, Handy),
+      banking (Konto, Geld, zahlen), and police/emergency vocabulary.
+    examples: [Brief, Handy, anrufen, Konto, Polizei]
+    expected_words: 50
+
+  - name: Bildung und Sprache
+    source: thema
+    thema: Erziehung/Ausbildung/Lernen
+    description: >
+      School and education vocabulary (Schule, Klasse, Lehrer, lernen),
+      languages and language learning (Deutsch lernen, Kurs, Wörterbuch),
+      and childcare institutions (Kindergarten).
+    examples: [Schule, Lehrer, Kurs, lernen, Wörterbuch]
+    expected_words: 35
+
+  - name: Arbeit und Beruf
+    source: thema
+    thema: Arbeit/Beruf
+    description: >
+      Work and professional life: job titles (Arzt, Verkäufer), workplace
+      vocabulary (Büro, Firma, Kollege), working hours, and holiday/leave.
+    examples: [Arbeit, Beruf, Firma, Büro, Kollege]
+    expected_words: 40
+
+  - name: Freizeit und Hobbys
+    source: thema
+    thema: Freizeit/Unterhaltung
+    description: >
+      Leisure activities, hobbies, and sports (schwimmen, spielen, Fußball),
+      media consumption (Radio, Fernsehen, Internet, Zeitung), and
+      cultural outings (Kino, Konzert, Museum).
+    examples: [Sport, Fußball, Fernsehen, Kino, Musik]
+    expected_words: 45
+
+  - name: Alltag und Routinen
+    source: thema
+    thema: (general/cross-cutting)
+    description: >
+      Everyday vocabulary that spans multiple situations: common verbs
+      of daily routine (aufstehen, schlafen, kochen, waschen), time
+      expressions (heute, morgen, gestern, jetzt, immer, manchmal), and
+      functional words (alles, nichts, mehr, schon, noch) that do not
+      fit neatly into another thematic chapter.
+    examples: [aufstehen, kochen, heute, morgen, immer]
+    expected_words: 80
+
+# ── Summary ────────────────────────────────────────────────────────────────
+# Total chapters: 20
+# Wortgruppen chapters (locked): 8
+# Themen chapters (stage-4 assignment): 12
+# Expected total word coverage: ~678 (all A1 vocab_items)
