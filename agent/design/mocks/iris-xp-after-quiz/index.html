@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-xp-after-quiz-mock~eb75e3d7
 kind: design
-summary: Interactive mock of XP in an Iris quiz. You take a 5-question quiz; the results screen shows the score, a one-line XP total that expands to the detailed breakdown, and a level bar that fills (with a level-up overlay (the original pop over a Gaussian blur with the warm-glow gradient, option A) that stays 2 seconds or until tapped, when the gain crosses a level). XP rules (April spec, originator 2026-12-07): 10 per quiz, +10 perfect score, +15 when the perfect score is on the first try; a weekly quest adds 200. Level thresholds 50, 139, 387, 1077, 3000 (level 5 to 6), then 25% more per level. A reward that crosses several levels plays quick pops through each level, then holds the final one. The top bar's right side reads "Results", not "done". The exit button follows where the activity started: "Back to chat" from chat, "Back to words" from the Progress page's Words tab (#progress). Levels need 100 XP, then 25% more each level. Also: XP gain, XP breakdown expander, perfect score bonus, first try bonus, level up, quiz results, retake, gamification, experience points
+summary: Interactive mock of XP in an Iris quiz. You take a 5-question quiz; the results screen shows the score, a one-line XP total that expands to the detailed breakdown, and a level bar that fills (with a level-up overlay (the original pop over a Gaussian blur with the warm-glow gradient, option A) that stays 2 seconds or until tapped, when the gain crosses a level). XP rules (April spec, originator 2026-12-07): 10 per quiz, +10 perfect score, +15 when the perfect score is on the first try; a weekly quest adds 200. Level thresholds 50, 139, 387, 1077, 3000 (level 5 to 6), then +500 per level (linear). A reward that crosses several levels plays quick pops through each level, then holds the final one. The top bar's right side reads "Results", not "done". The exit button follows where the activity started: "Back to chat" from chat, "Back to words" from the Progress page's Words tab (#progress). Levels need 100 XP, then 25% more each level. Also: XP gain, XP breakdown expander, perfect score bonus, first try bonus, level up, quiz results, retake, gamification, experience points
 status: draft
 weight: 0.6
 tags: ["topic:iris", "iris", "topic:gamification", "gamification", "mock", "xp", "level-up", "quiz"]
@@ -80,9 +80,10 @@ const QS=[
 ];
 // April spec values (originator, 2026-12-07): per quiz 10 base, +10 perfect, +15 first-try perfect; weekly quest 200.
 const XP={base:10,perfect:10,firstTry:15,weeklyQuest:200};
-// XP needed to go from level L to L+1: small early levels, 3,000 at level 5 -> 6 (April spec), then 25% more per level.
+// XP needed to go from level L to L+1 (originator, 2026-12-07): 50, 139, 387, 1077, then 3,000 at level 5 -> 6 (April spec),
+// then +500 per level after that (linear, not compounding): 3500, 4000, 4500, ...
 const CURVE=[50,139,387,1077,3000];
-const need=l=>l<=5?CURVE[l-1]:Math.round(3000*Math.pow(1.25,l-5));
+const need=l=>l<=5?CURVE[l-1]:3000+500*(l-5);
 const I={
   x:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
   chev:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
