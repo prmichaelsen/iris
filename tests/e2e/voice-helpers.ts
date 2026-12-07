@@ -151,6 +151,11 @@ export const wsAndAudioTapScript = (): void => {
     }>
     segIndex: number
     ac: AudioContext | null
+    /** Count of AudioBufferSourceNode.start() calls this session. */
+    sourcesStarted: number
+    /** AudioContext.state captured at first source.start() — 'running' means
+     *  the streaming path worked; 'suspended' means only blob fallback works. */
+    firstSourceCtxState: string
   } = {
     dest: null,
     recorder: null,
@@ -158,6 +163,8 @@ export const wsAndAudioTapScript = (): void => {
     segments: [],
     segIndex: 0,
     ac: null,
+    sourcesStarted: 0,
+    firstSourceCtxState: 'unknown',
   }
   ;(window as any).__irisTap = tapState
 
@@ -175,6 +182,11 @@ export const wsAndAudioTapScript = (): void => {
     ;(src as any).start = (...args: Parameters<AudioBufferSourceNode['start']>) => {
       origStart(...args)
       const tap = (window as any).__irisTap
+      // Track source scheduling for audio-path assertions.
+      if (tap.sourcesStarted === 0) {
+        tap.firstSourceCtxState = tap.ac?.state ?? 'unknown'
+      }
+      tap.sourcesStarted = (tap.sourcesStarted ?? 0) + 1
       if (tap.dest) {
         try {
           src.connect(tap.dest)

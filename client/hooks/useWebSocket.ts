@@ -162,6 +162,22 @@ interface UseWebSocketOpts {
    * The IDs should be marked as abandoned in history and inline rendering.
    */
   onWidgetAbandoned?: (widgetIds: string[]) => void
+  /**
+   * Called when the server's 'done' event arrives but no audio was streamed
+   * (hasStreamedAudio is false) yet rawChunks accumulated.
+   *
+   * This is the blob-fallback path: iOS Safari may suspend the AudioContext
+   * before the first TTS chunk arrives (e.g. after getUserMedia on some
+   * versions), causing all pushAsync calls to drop into the blob-accumulate
+   * path without scheduling any playback.  When done fires, the raw bytes
+   * are still in rawChunks and can be played as a complete blob — the same
+   * fallback C (IrisAppV1.tsx) has.
+   *
+   * The callee is responsible for playing the blob, firing tts_play_start /
+   * tts_drained around it, and calling queue.resetForNextTurn() when done.
+   * If this callback is not provided, turn_done is fired instead (silent).
+   */
+  onBlobFallback?: (blob: Blob) => void
 }
 
 export function useWebSocket({
@@ -169,7 +185,7 @@ export function useWebSocket({
   onLiveStarted, onLiveClosed, onLiveCaption, onError,
   onTimerConfig, onTimerStart, onTimerStop, onScriptPrompt, onWidgetItemGraded,
   onWidgetResult, onRomanization, onQuestCompleted, onQuestFailed,
-  onWidgetSessions, onWidgetAbandoned,
+  onWidgetSessions, onWidgetAbandoned, onBlobFallback,
 }: UseWebSocketOpts) {
   const onLiveStartedRef = useRef(onLiveStarted)
   const onLiveClosedRef = useRef(onLiveClosed)
@@ -186,6 +202,7 @@ export function useWebSocket({
   const onQuestFailedRef = useRef(onQuestFailed)
   const onWidgetSessionsRef = useRef(onWidgetSessions)
   const onWidgetAbandonedRef = useRef(onWidgetAbandoned)
+  const onBlobFallbackRef = useRef(onBlobFallback)
   onLiveStartedRef.current = onLiveStarted
   onLiveClosedRef.current = onLiveClosed
   onLiveCaptionRef.current = onLiveCaption
@@ -201,6 +218,7 @@ export function useWebSocket({
   onQuestFailedRef.current = onQuestFailed
   onWidgetSessionsRef.current = onWidgetSessions
   onWidgetAbandonedRef.current = onWidgetAbandoned
+  onBlobFallbackRef.current = onBlobFallback
   const wsRef = useRef<WebSocket | null>(null)
   const store = useConversationStore()
   const storeRef = useRef(store)
@@ -266,13 +284,28 @@ export function useWebSocket({
           // Item 4: promote the streaming liveTurn → turns[] so it
           // gets a TTS replay button.
           s.commitLiveTurn()
-          // Turn finished. If no audio was sent, fire turn_done so the machine
-          // leaves Thinking. If audio was streamed, markEOS (tts_end should have
-          // already fired, but be defensive).
-          if (!queue.hasStreamedAudio) {
-            s.send({ type: 'turn_done' })
-          } else {
+          // Turn finished.
+          //
+          // Three paths:
+          // 1. Audio was streamed (hasStreamedAudio): chunks were scheduled on
+          //    the AudioContext — markEOS() so onPlayEnd fires when they drain.
+          // 2. No audio streamed BUT rawChunks exist (iOS blob-fallback path):
+          //    AudioContext was suspended when chunks arrived (iOS getUserMedia
+          //    re-suspends the context on some versions), so pushAsync
+          //    accumulated bytes without scheduling them.  Take the blob and
+          //    hand it to onBlobFallback, which plays it via playBlob() with
+          //    tts_play_start / tts_drained around it.  Mirrors C's fallback
+          //    (IrisAppV1.tsx done handler → playBlob(audio)).
+          // 3. No audio at all: fire turn_done so the machine leaves Thinking.
+          if (queue.hasStreamedAudio) {
             queue.markEOS()
+          } else {
+            const blobFallback = queue.takeBlob()
+            if (blobFallback && onBlobFallbackRef.current) {
+              onBlobFallbackRef.current(blobFallback)
+            } else {
+              s.send({ type: 'turn_done' })
+            }
           }
           break
 

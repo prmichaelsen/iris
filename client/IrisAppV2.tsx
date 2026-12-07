@@ -880,6 +880,25 @@ export default function IrisAppV2({ user, signOut }: Props) {
         return n
       })
     },
+    // iOS blob-fallback: mirrors C's done handler → playBlob(audio) path.
+    // Fired when done arrives but no audio was streamed (hasStreamedAudio=false)
+    // yet rawChunks exist — AudioContext was suspended when chunks arrived
+    // (iOS getUserMedia can re-suspend it on some versions).
+    onBlobFallback: (blob: Blob) => {
+      const store = useConversationStore.getState()
+      store.send({ type: 'tts_play_start', speakerName: activeSpeakerRef.current });
+      (async () => {
+        try {
+          const handle = await playBlob(blob)
+          await handle.done
+        } catch {
+          // iOS may still reject — silent fallback; the turn text is already shown.
+        } finally {
+          store.send({ type: 'tts_drained' })
+          queue.resetForNextTurn()
+        }
+      })()
+    },
   })
 
   // PTT recording state.
