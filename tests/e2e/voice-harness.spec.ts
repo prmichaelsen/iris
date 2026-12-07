@@ -328,10 +328,29 @@ test.describe('voice — reload and app-switch mid flashcard set', () => {
       const resetChar2 = await resetConversation(page)
       console.log('[reload-mid-set] reset_ack received: active_character =', resetChar2)
 
-      // Start flashcard via text using SRS phrasing that maps to the fixed
-      // `flashcard` tool (generic SRS practice, not conversation-tailored quiz).
-      // "Karteikartenrunde" is an explicit SRS-flashcard request.
-      await sendText(page, 'Lass uns eine Karteikartenrunde machen.')
+      // Server state is cleared. Reload the page now to also clear the client
+      // display — the client does NOT auto-clear on reset_ack, so old widgets
+      // from prior tests stay in the DOM. Without this reload, widgetAppeared
+      // may fire on the old widget rather than the new one.
+      await page.addInitScript(wsAndAudioTapScript)
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 30_000 })
+      {
+        const cleanDeadline = Date.now() + 20_000
+        while (Date.now() < cleanDeadline) {
+          const r: number = await page.evaluate(
+            () => ((window as any).__irisWS as WebSocket | null)?.readyState ?? -1,
+          )
+          if (r === 1) break
+          await page.waitForTimeout(400)
+        }
+      }
+      console.log('[reload-mid-set] client state cleared by pre-test reload')
+
+      // Start a generated quiz via text. Generated quizzes do not depend on
+      // vocab mastery state (unlike the `flashcard` tool), so this triggers
+      // reliably even when the test account has no available SRS cards. The
+      // widget produced is a .quiz-entry button (checked by waitForAnyWidget).
+      await sendText(page, 'Erstelle ein kurzes Quiz für mich auf Deutsch.')
 
       // Check "preparing activity…" status while tool runs
       const preparingDeadline = Date.now() + 30_000
@@ -383,6 +402,20 @@ test.describe('voice — reload and app-switch mid flashcard set', () => {
         path: path.join(SCREENSHOTS_DIR, 'reload-mid-02-widget-appeared.png'),
         fullPage: false,
       })
+
+      // Wait for the turn's 'done' message before reloading. The 'done' message
+      // is sent after the widget_session row is committed to D1. Without this wait
+      // the reload races against the DB write — the widget won't be in
+      // widget_sessions on reconnect, so widget_in_progress is never sent, and
+      // fcAfterReload would always be false.
+      if (widgetAppeared) {
+        try {
+          await waitForMessage(page, 'done', 60_000)
+          console.log('[reload-mid-set] done received — widget session committed to DB')
+        } catch {
+          console.warn('[reload-mid-set] timeout waiting for done — widget session may not persist through reload')
+        }
+      }
 
       // For fc-widget: answer 1 card to simulate mid-set state before reload.
       // For quiz-entry: it's a collapsed button (quiz not yet opened), skip answering —
@@ -570,6 +603,24 @@ test.describe('voice — Karl quest started by voice', () => {
       // Reset — wait for server ack
       const resetChar3 = await resetConversation(page)
       console.log('[voice-karl] reset_ack received: active_character =', resetChar3)
+
+      // Server state is cleared. Reload the page to also clear the client display —
+      // the client does NOT auto-clear on reset_ack, so prior tests' history bubbles
+      // stay in DOM. Without this, old quiz/fc bubbles contaminate the Karl turn's
+      // role-bubble check, and old history context inflates the irisText string.
+      await page.addInitScript(wsAndAudioTapScript)
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 30_000 })
+      {
+        const cleanDeadline = Date.now() + 20_000
+        while (Date.now() < cleanDeadline) {
+          const r: number = await page.evaluate(
+            () => ((window as any).__irisWS as WebSocket | null)?.readyState ?? -1,
+          )
+          if (r === 1) break
+          await page.waitForTimeout(400)
+        }
+      }
+      console.log('[voice-karl] client state cleared by pre-test reload')
 
       await page.screenshot({
         path: path.join(SCREENSHOTS_DIR, 'voice-karl-01-connected.png'),
