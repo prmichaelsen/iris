@@ -319,10 +319,12 @@ export class IrisConversationDO extends CoreChatDO {
     this.activeCharacter = getCharacter(this.activeCharacterId) || getCharacter('iris')!
 
     // Heal inconsistent session state.
+    let healedToIris = false
     if (!this.activeQuest && this.activeCharacterId !== 'iris') {
       this.activeCharacterId = 'iris'
       this.activeCharacter = getCharacter('iris')!
       this.activeVoiceId = DEFAULT_VOICE_ID
+      healedToIris = true
     }
 
     // Sync voice ID with character.
@@ -339,6 +341,12 @@ export class IrisConversationDO extends CoreChatDO {
     // History (cap at most recent 100 turns).
     const full = await loadHistory(this.env.DB, this.conversationId)
     this.history = full.slice(-100)
+
+    // If session state was healed, inject a hidden user-side note so the model
+    // knows Iris is now speaking. Not persisted to D1 — in-memory context only.
+    if (healedToIris) {
+      this.history.push({ role: 'user', content: 'Iris is now speaking.' })
+    }
   }
 
   // ---- onMessage() dispatcher ----

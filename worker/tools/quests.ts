@@ -463,6 +463,7 @@ async function activateQuest(ctx: ToolContext, questId: string): Promise<string>
     interaction_id: interactionId,
     intro_text: `${character.name}. Sprich sofort in der Rolle.`,
     grading_weights: gradingWeights,
+    speaker_note: `${character.name} is now speaking.`,
     instructions:
       `You are now ${character.name}. BEGIN IMMEDIATELY IN CHARACTER. No transition phrase. No narration. Your next token is ${character.name}'s first spoken word.`,
   })
@@ -687,6 +688,7 @@ Möchtest du über das Gespräch sprechen, oder sollen wir weitermachen?`
       reasoning,
     },
     debrief_text: debriefText,
+    speaker_note: `${character.name} has left. Iris is now speaking.`,
     instructions:
       'Session state cleared. Returned to Iris. User can now reflect on conversation or continue.',
   })

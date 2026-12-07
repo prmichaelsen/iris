@@ -244,13 +244,11 @@ export async function loadHistory(
     }
 
     if (r.role === 'assistant') {
+      // Speaker identity is communicated via quest tool-result speaker notes
+      // (injected at quest start/complete) and via a hidden user-side note when
+      // the session heals stale character state at connect. The [Name:] prefix
+      // approach caused the model to echo the prefix in new replies.
       const charId = r.character
-      if (charId && charId !== 'iris') {
-        const displayName = getCharacter(charId)?.name ?? charId
-        const prefix = `[${displayName}:] `
-        const baseContent = content.startsWith(prefix) ? content.slice(prefix.length) : content
-        content = `${prefix}${baseContent}`
-      }
       if ((!charId || charId === 'iris') && hasHallucinationPattern(content)) {
         content = '(prior assistant turn sanitized — contained a narration error)'
       }

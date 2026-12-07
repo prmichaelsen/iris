@@ -1905,10 +1905,12 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
   // If D1 shows no active quest but a non-Iris character, the session row is
   // stale — a D1 read-replica lag after quests:complete ran but before the
   // replica caught up. Default to Iris, which is always correct here.
+  let healedToIris = false
   if (!activeQuest && activeCharacterId !== 'iris') {
     activeCharacterId = 'iris'
     activeCharacter = getCharacter('iris')!
     activeVoiceId = DEFAULT_VOICE_ID
+    healedToIris = true
   }
 
   // Sync voice ID with character (in case they got out of sync)
@@ -1955,6 +1957,13 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
   const fullHistory: Anthropic.MessageParam[] = await loadHistory(env.DB, conversationId)
   const history = fullHistory.slice(-HISTORY_CAP)
   console.log(`[iris] loaded ${fullHistory.length} prior messages for conversation ${conversationId}, sending last ${history.length}`)
+
+  // If session state was healed (non-Iris character with no active quest),
+  // inject a hidden user-side note so the model knows Iris is now speaking.
+  // Not persisted to D1 — only in the in-memory context for this session.
+  if (healedToIris) {
+    history.push({ role: 'user', content: 'Iris is now speaking.' })
+  }
 
   // Send the loaded history to the client so it can render past turns.
   // Uses loadHistoryForClient (capped to CLIENT_HISTORY_CAP visible rows) so the
@@ -3914,7 +3923,7 @@ function deduplicateRepeatedText(text: string): string {
   return out.join('\n\n')
 }
 
-async function loadHistory(db: D1Database, conversationId: string): Promise<Anthropic.MessageParam[]> {
+export async function loadHistory(db: D1Database, conversationId: string): Promise<Anthropic.MessageParam[]> {
   // Mark streaming rows older than 5 minutes as abandoned. Any row still
   // 'streaming' at connect time means the isolate died mid-turn. Runs once
   // per connection so both loadHistory and loadHistoryForClient see correct
@@ -3996,22 +4005,11 @@ async function loadHistory(db: D1Database, conversationId: string): Promise<Anth
     }
 
     if (r.role === 'assistant') {
-      // Character annotation: for non-iris messages, prefix with the character
-      // name so the model can distinguish Karl's past speech from Iris's current
-      // identity. Prevents the model from treating historical Karl turns as
-      // evidence it should currently be speaking as Karl.
-      //
-      // Strip any existing prefix before prepending. The LLM naturally includes
-      // "[Karl der Bäcker:] " in its output per its system prompt; without the
-      // strip, loadHistory would double the prefix → LLM echoes the double
-      // prefix → D1 stores "[Karl:] [Karl:] ..." → prefix multiplies every turn.
+      // Speaker identity is communicated via quest tool-result speaker notes
+      // (injected at quest start/complete) and via a hidden user-side note when
+      // the session heals stale character state at connect. The [Name:] prefix
+      // approach caused the model to echo the prefix in new replies.
       const charId = r.character
-      if (charId && charId !== 'iris') {
-        const displayName = getCharacter(charId)?.name ?? charId
-        const prefix = `[${displayName}:] `
-        const baseContent = content.startsWith(prefix) ? content.slice(prefix.length) : content
-        content = `${prefix}${baseContent}`
-      }
 
       // Hallucination sanitizer: replace iris-character messages that contain
       // known narration patterns (e.g. "nochmal aktiviert", "wechsle zu Karl")
