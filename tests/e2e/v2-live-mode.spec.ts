@@ -87,11 +87,11 @@ test('v2 live mode — button exists, start/stop handshake', async () => {
     await waitForV2Connect(page)
     console.log('[v2-live-mode] WS connected')
 
-    // --- Verify live button exists ---
-    // IrisAppV2 renders a "go live" button alongside the PTT button.
-    const liveBtn = page.locator('.mic-live').first()
-    const liveBtnExists: boolean = await liveBtn.isVisible().catch(() => false)
-    console.log(`[v2-live-mode] live button visible: ${liveBtnExists}`)
+    // --- Verify go-live button exists in idle state ---
+    // Footer idles with two buttons: hold-to-talk (left) and go-live (.live-toggle, right).
+    const goLiveBtn = page.locator('.live-toggle').first()
+    const liveBtnExists: boolean = await goLiveBtn.isVisible().catch(() => false)
+    console.log(`[v2-live-mode] go-live button visible: ${liveBtnExists}`)
 
     await page.screenshot({
       path: path.join(SCREENSHOTS_DIR, 'v2-live-mode-initial.png'),
@@ -103,14 +103,14 @@ test('v2 live mode — button exists, start/stop handshake', async () => {
         test: 'v2-live-mode',
         liveBtnExists: false,
         result: 'FAIL',
-        note: 'No .mic-live button found in v2 footer — live mode not wired up',
+        note: 'No .live-toggle button found in v2 footer — live mode not wired up',
       })
-      expect(liveBtnExists, 'live mode button (.mic-live) exists in v2 footer').toBeTruthy()
+      expect(liveBtnExists, 'go-live button (.live-toggle) exists in v2 footer').toBeTruthy()
       return
     }
 
     // --- Click go live (simulate user activation via page.mouse) ---
-    const box = await liveBtn.boundingBox()
+    const box = await goLiveBtn.boundingBox()
     if (!box) throw new Error('live button has no bounding box')
     const cx = box.x + box.width / 2
     const cy = box.y + box.height / 2
@@ -133,15 +133,19 @@ test('v2 live mode — button exists, start/stop handshake', async () => {
       path: path.join(SCREENSHOTS_DIR, 'v2-live-mode-active.png'),
     })
 
-    // Check that the button now shows "end call" (live-active state).
+    // After live_started, footer should show: left = "end call" (.mic-live), right = "live ●" (.live-toggle-on).
+    // This matches C (IrisAppV1) exactly.
     const endCallVisible: boolean = await page.evaluate(
-      () => !!document.querySelector('.mic-live-active'),
+      () => !!document.querySelector('footer .mic-live'),
     )
-    console.log(`[v2-live-mode] end call button visible: ${endCallVisible}`)
+    const livePillVisible: boolean = await page.evaluate(
+      () => !!document.querySelector('footer .live-toggle-on'),
+    )
+    console.log(`[v2-live-mode] end call button visible: ${endCallVisible}, live-pill visible: ${livePillVisible}`)
 
     // --- Click end call to stop live mode ---
     if (endCallVisible) {
-      const endCallBtn = page.locator('.mic-live-active').first()
+      const endCallBtn = page.locator('footer .mic-live').first()
       const endBox = await endCallBtn.boundingBox()
       if (endBox) {
         await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + endBox.height / 2)
@@ -169,11 +173,14 @@ test('v2 live mode — button exists, start/stop handshake', async () => {
         liveBtnExists,
         liveStarted,
         endCallVisible,
+        livePillVisible,
         liveClosed,
         result: liveStarted && liveClosed ? 'PASS' : 'FAIL',
       })
 
       expect(liveStarted, 'server responded with live_started').toBeTruthy()
+      expect(endCallVisible, 'end call button (.mic-live) visible in live state').toBeTruthy()
+      expect(livePillVisible, 'live pill (.live-toggle-on) visible in live state').toBeTruthy()
       expect(liveClosed, 'server sent live_closed after end call').toBeTruthy()
     } else {
       // live_started came from server but UI didn't update — could be a state bug
@@ -182,11 +189,12 @@ test('v2 live mode — button exists, start/stop handshake', async () => {
         liveBtnExists,
         liveStarted,
         endCallVisible: false,
+        livePillVisible,
         result: liveStarted ? 'PARTIAL' : 'FAIL',
         note: 'live_started received but end-call button not shown',
       })
       expect(liveStarted, 'server responded with live_started').toBeTruthy()
-      expect(endCallVisible, 'end call button shown when live is active').toBeTruthy()
+      expect(endCallVisible, 'end call button (.mic-live) shown when live is active').toBeTruthy()
     }
     console.log('[v2-live-mode] PASS')
   } finally {

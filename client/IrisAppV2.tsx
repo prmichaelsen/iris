@@ -848,9 +848,22 @@ export default function IrisAppV2({ user, signOut }: Props) {
   const { activeExercise } = store
   const disabled = status === 'Thinking' || status === 'Speaking' || status === 'ActivityPreparing'
 
+  // Footer matches C (IrisAppV1) DOM structure exactly: left button + right button.
+  // In live mode: left = "end call" (mic mic-live), right = "live ●" (live-toggle live-toggle-on).
+  // During activity prep: left = "preparing activity…" (mic-preparing), right = "cancel".
+  // Otherwise: left = hold-to-talk, right = "go live" / "starting…".
   const talkButton = (
     <>
-      {status === 'ActivityPreparing' ? (
+      {/* Left button */}
+      {liveActive ? (
+        <button
+          className="mic mic-live"
+          onClick={exitLive}
+          title="End the live call (mic stays open while on)"
+        >
+          end call
+        </button>
+      ) : status === 'ActivityPreparing' ? (
         <button
           className="mic mic-preparing"
           disabled
@@ -867,7 +880,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
           onMouseUp={() => { if (recording) stopTalk().catch(console.error) }}
           onTouchEnd={() => { if (recording) stopTalk().catch(console.error) }}
           onMouseLeave={() => { if (recording) cancelTalk() }}
-          disabled={disabled || liveActive || liveStarting || !!quizOpenId}
+          disabled={disabled || !!quizOpenId}
           aria-label={recording ? 'Release to send' : 'Hold to talk'}
           title={quizOpenId ? 'Mic paused while quiz is open' : undefined}
         >
@@ -879,7 +892,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
             && status !== 'Speaking' && 'connecting…'}
         </button>
       )}
-      {/* V5: During activity prep, show cancel button in place of live button */}
+      {/* Right button */}
       {status === 'ActivityPreparing' && !liveActive ? (
         <button
           className="live-toggle"
@@ -888,22 +901,20 @@ export default function IrisAppV2({ user, signOut }: Props) {
         >
           cancel
         </button>
-      ) : liveActive ? (
-        <button
-          className="mic mic-live mic-live-active"
-          onClick={exitLive}
-          aria-label="End live call"
-        >
-          end call
-        </button>
       ) : (
         <button
-          className="live-toggle"
-          onClick={() => { enterLive().catch(console.error) }}
-          disabled={disabled || liveStarting}
-          aria-label="Go live"
+          className={`live-toggle${liveActive ? ' live-toggle-on' : ''}`}
+          onClick={liveActive ? exitLive : () => { enterLive().catch(console.error) }}
+          disabled={
+            liveStarting ||
+            status === 'Connecting' ||
+            status === 'Reconnecting' ||
+            status === 'Error' ||
+            (!liveActive && status !== 'Idle' && status !== 'Speaking')
+          }
+          title={liveActive ? 'Stop live call' : 'Start live call (continuous mic, server VAD)'}
         >
-          {liveStarting ? 'starting…' : 'go live'}
+          {liveStarting ? 'starting…' : liveActive ? 'live ●' : 'go live'}
         </button>
       )}
     </>

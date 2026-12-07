@@ -153,7 +153,20 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
     })),
 
   setLiveTurnId: (id: string) =>
-    set((s) => ({
-      liveTurn: s.liveTurn ? { ...s.liveTurn, id } : s.liveTurn,
-    })),
+    set((s) => {
+      // bubble_message_id may arrive after 'done' has already moved liveTurn
+      // to the turns array. Update liveTurn if present; otherwise patch the
+      // last assistant turn in turns[] so the TTS replay fetch uses the real ID.
+      if (s.liveTurn) {
+        return { liveTurn: { ...s.liveTurn, id } }
+      }
+      const turns = [...s.turns]
+      for (let i = turns.length - 1; i >= 0; i--) {
+        if (turns[i].role === 'assistant') {
+          turns[i] = { ...turns[i], id }
+          return { turns }
+        }
+      }
+      return {}
+    }),
 }))
