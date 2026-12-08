@@ -1,0 +1,168 @@
+<!-- @scry.entry
+id: design.iris-word-etymology-mock~60c098f1
+kind: design
+summary: Interactive mock of the Iris word details view with two additions on top of the approved word study preview. A play button beside the word speaks it, using the same circular play/pause button as chat replies. A collapsed "Word origin" section loads the word's etymology on demand (loading, loaded with source link, and not-found states), sourced from etymonline. Words: fahren (loaded), haben, gehen, die Tüte (#tuete, no entry), the long compound (#long). Also: etymology, word origin, etymonline, word history, cognate, English cognate, pronounce word, play word audio, word pronunciation button, word details play button, load on demand, lazy load etymology
+status: draft
+weight: 0.5
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "etymology", "word-origin", "pronunciation", "vocabulary"]
+rationale: The originator asked for a mock of word details showing a word's etymology from etymonline, loaded as needed, plus a play button inside the word view; built on the approved word study preview so only the two additions are new.
+applies: building the word origin section, adding etymology to word details, adding a play button to the word view, choosing an etymology source
+seeded_questions: ["Is there a mock for word etymology in Iris?", "iris word origin etymonline mock", "play button in word details view", "How does the word details view load etymology?"]
+depends_on: ["design.iris-word-study-preview~a7c895a9"]
+@scry.entry.end -->
+<title>Iris Word Origin</title>
+<style>
+/* Layout: one centered phone (full width on phones) with a short note beside/above it; everything inside is interactive. */
+:root{
+  --page:#111; --bg:#1b1a18; --surface:#211f1c; --row:#2a2420; --line:#3a3631; --line2:#4a453e;
+  --fg:#f0ebe1; --dim:#a39b8e; --soft:#d7d0c5; --accent:#c75d3a; --ok:#7fa86a; --alm:#d1a24a; --hl:#3a2e22;
+  --pop:#2b2824; --popline:rgba(255,255,255,0.1);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif;
+  padding:0}
+html,body{height:100%}
+.wrap{height:100%}
+.phone{position:relative;width:100%;max-width:430px;height:100vh;height:100dvh;margin:0 auto;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,.cefr{font-family:system-ui,sans-serif;font-size:11px;font-weight:600;padding:1px 6px;border-radius:10px;background:rgba(34,197,94,.25);color:#4ade80}
+.cefr.b1{background:rgba(59,130,246,.2);color:#60a5fa}
+/* full-screen study view: square outer corners like the quiz */
+.view{position:absolute;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;animation:up .22s ease}
+@keyframes up{from{transform:translateY(16px);opacity:.4}to{transform:none;opacity:1}}
+.vtop{height:56px;flex:none;display:flex;align-items:center;padding:0 4px 0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
+.vtop .tt{flex:1;min-width:0;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.x{width:44px;height:44px;display:flex;align-items:center;justify-content:center}
+.vbody{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.word{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.word h2{margin:0;min-width:0;max-width:100%;font-size:20px;font-style:italic;font-weight:400;overflow-wrap:anywhere;hyphens:auto}
+.gloss{font-size:17px;color:var(--soft)}
+.meta{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-family:system-ui,sans-serif;font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line2);color:var(--dim)}
+.tag.warn{border-color:var(--alm);color:var(--alm)}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:11px 0;font-size:15px;color:var(--dim);font-family:system-ui,sans-serif;border-bottom:2px solid transparent;min-height:44px}
+.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:16.5px}
+td{padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.06)}
+td:first-child{width:1%;white-space:nowrap;padding-right:16px}
+td:last-child{overflow-wrap:anywhere;hyphens:auto}
+td:first-child{color:var(--dim);width:40%}
+.irr{background:var(--hl);color:var(--alm);border-radius:4px;padding:1px 5px;font-style:italic}
+.tip{font-size:14px;color:var(--dim);font-family:system-ui,sans-serif;line-height:1.45}
+.tip b{color:var(--fg)}
+.exs i{hyphens:auto}
+.exs{display:flex;flex-direction:column;gap:6px}
+.exs div{background:var(--row);border-radius:10px;padding:9px 11px;font-size:16px}
+.exs i{display:block}.exs span{color:var(--dim);font-size:14px}
+.alert{display:flex;align-items:center;gap:.6rem;background:var(--accent);color:#fff;padding:.75rem 1rem;border-radius:.5rem;font-size:.95rem;font-family:system-ui,sans-serif;line-height:1.4}
+.alert svg{flex-shrink:0}
+.add{display:flex;align-items:center;justify-content:center;gap:8px;height:50px;border-radius:999px;border:1px solid var(--accent);font-size:17px;font-style:italic;width:100%;margin-top:auto;flex:none}
+.add.done{border-color:var(--ok);color:var(--ok)}
+@media (prefers-reduced-motion:reduce){.view{animation:none}}
+.wordrow{display:flex;align-items:center;gap:10px}
+.play{width:36px;height:36px;flex:none;border-radius:50%;border:1.5px solid var(--accent);color:var(--accent);display:flex;align-items:center;justify-content:center}
+.orig{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.orig>button{width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;font-family:system-ui,sans-serif;font-size:15px;color:var(--fg);padding:0 2px}
+.orig>button svg{color:var(--dim);transition:transform .15s}
+.orig>button[aria-expanded="true"] svg{transform:rotate(180deg)}
+.orig .obody{padding:2px 2px 14px;font-size:16px;line-height:1.55;color:var(--soft)}
+.orig .obody i{color:var(--fg)}
+.orig .src{margin-top:8px;font-family:system-ui,sans-serif;font-size:13px;color:var(--dim)}
+.orig .src a{color:var(--accent)}
+.orig .load{display:flex;align-items:center;gap:8px;font-family:system-ui,sans-serif;font-size:14px;color:var(--dim);padding:4px 2px 14px}
+.spin{width:16px;height:16px;border:2px solid var(--line2);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+
+<div class="wrap">
+  <div class="phone" id="phone"></div>
+</div>
+
+<script>
+(function(){
+const W={
+ fahren:{lemma:'fahren',cefr:'A1',gloss:'to drive, to go (by vehicle)',kind:'verb',
+  tags:[['irregular (a → ä)',1],['Perfect with sein',0],['verb',0]],
+  ex:[['Fährst du mit dem Zug?','Are you going by train?'],['Ich bin nach Hamburg gefahren.','I went to Hamburg.']],
+  tabs:{
+   'Present':{rows:[['ich','fahre'],['du','*fährst'],['er / sie / es','*fährt'],['wir','fahren'],['ihr','fahrt'],['sie / Sie','fahren']],tip:'Highlighted: forms that don\'t follow the regular pattern. The stem vowel changes a → ä for du and er/sie/es.'},
+   'Simple past':{rows:[['ich','*fuhr'],['du','*fuhrst'],['er / sie / es','*fuhr'],['wir','*fuhren'],['ihr','*fuhrt'],['sie / Sie','*fuhren']],tip:'Strong verb: the past changes the vowel to <b>u</b> (fuhr). Mostly used in writing; in speech people use the Perfect.'},
+   'Perfect':{rows:[['ich','**bin** gefahren'],['du','**bist** gefahren'],['er / sie / es','**ist** gefahren'],['wir','**sind** gefahren'],['ihr','**seid** gefahren'],['sie / Sie','**sind** gefahren']],tip:'Moving from A to B takes <b>sein</b>. With a direct object it takes haben: <i>Ich habe das Auto gefahren.</i>'}}},
+ haben:{lemma:'haben',cefr:'A1',gloss:'to have',kind:'verb',
+  tags:[['irregular',1],['Perfect with haben',0],['verb',0]],
+  ex:[['Hast du Zeit?','Do you have time?'],['Ich hatte keine Ahnung.','I had no idea.']],
+  tabs:{
+   'Present':{rows:[['ich','habe'],['du','*hast'],['er / sie / es','*hat'],['wir','haben'],['ihr','habt'],['sie / Sie','haben']],tip:'habe, <b>hast</b>, <b>hat</b>: the b drops out for du and er/sie/es. There is a pattern, but it isn\'t consistent enough to guess.'},
+   'Simple past':{rows:[['ich','*hatte'],['du','*hattest'],['er / sie / es','*hatte'],['wir','*hatten'],['ihr','*hattet'],['sie / Sie','*hatten']],tip:'Unlike most verbs, <b>hatte</b> is common in speech too.'},
+   'Perfect':{rows:[['ich','**habe** gehabt'],['du','**hast** gehabt'],['er / sie / es','**hat** gehabt'],['wir','**haben** gehabt'],['ihr','**habt** gehabt'],['sie / Sie','**haben** gehabt']],tip:'In speech, <i>ich hatte</i> is more common than <i>ich habe gehabt</i>.'}}},
+ gehen:{lemma:'gehen',cefr:'A1',gloss:'to go, to walk',kind:'verb',
+  tags:[['regular now, irregular past',1],['Perfect with sein',0],['verb',0]],
+  ex:[['Gehst du heute zum Bäcker?','Are you going to the bakery today?'],['Wir sind ins Kino gegangen.','We went to the cinema.']],
+  tabs:{
+   'Present':{rows:[['ich','gehe'],['du','gehst'],['er / sie / es','geht'],['wir','gehen'],['ihr','geht'],['sie / Sie','gehen']],tip:'Regular in the present: <b>geh-</b> plus the usual endings.'},
+   'Simple past':{rows:[['ich','*ging'],['du','*gingst'],['er / sie / es','*ging'],['wir','*gingen'],['ihr','*gingt'],['sie / Sie','*gingen']],tip:'The past is completely irregular: <b>ging</b>. You just have to learn it.'},
+   'Perfect':{rows:[['ich','**bin** *gegangen'],['du','**bist** *gegangen'],['er / sie / es','**ist** *gegangen'],['wir','**sind** *gegangen'],['ihr','**seid** *gegangen'],['sie / Sie','**sind** *gegangen']],tip:'Movement, so <b>sein</b>. The participle is irregular too: <b>gegangen</b>.'}}},
+ long:{lemma:'die Geschwindigkeitsbegrenzung',cefr:'B1',gloss:'speed limit',kind:'noun',
+  tags:[['feminine',0],['plural: die Geschwindigkeitsbegrenzungen',0],['compound noun',0],['noun',0]],
+  ex:[['Hier gilt eine Geschwindigkeitsbegrenzung von 30.','The speed limit here is 30.'],['Auf vielen Autobahnen gibt es keine Geschwindigkeitsbegrenzung.','Many autobahns have no speed limit.']],
+  tabs:{
+   'Singular':{rows:[['Nominative','die Geschwindigkeitsbegrenzung'],['Accusative','die Geschwindigkeitsbegrenzung'],['Dative','*der Geschwindigkeitsbegrenzung'],['Genitive','*der Geschwindigkeitsbegrenzung']],tip:'Compound: <b>Geschwindigkeit</b> (speed) + <b>Begrenzung</b> (limit). The last part decides the gender: die Begrenzung, so <b>die</b> Geschwindigkeitsbegrenzung.'},
+   'Plural':{rows:[['Nominative','die Geschwindigkeitsbegrenzungen'],['Accusative','die Geschwindigkeitsbegrenzungen'],['Dative','*den Geschwindigkeitsbegrenzungen'],['Genitive','*der Geschwindigkeitsbegrenzungen']],tip:'Nouns ending in <b>-ung</b> are always feminine and take <b>-en</b> in the plural.'}}},
+ Tuete:{lemma:'die Tüte',cefr:'A2',gloss:'bag (paper or plastic)',kind:'noun',
+  tags:[['feminine',0],['plural: die Tüten',0],['noun',0]],
+  ex:[['Brauchen Sie eine Tüte?','Do you need a bag?'],['Ich habe meine eigene Tüte dabei.','I brought my own bag.']],
+  tabs:{
+   'Singular':{rows:[['Nominative','die Tüte'],['Accusative','die Tüte'],['Dative','*der Tüte'],['Genitive','*der Tüte']],tip:'Feminine nouns keep the same ending in the singular. Only the article changes: <b>der</b> in dative and genitive.'},
+   'Plural':{rows:[['Nominative','die Tüten'],['Accusative','die Tüten'],['Dative','*den Tüten'],['Genitive','*der Tüten']],tip:'Plural: <b>-n</b>. Dative plural takes <b>den</b>.'}}}
+};
+const O={
+ fahren:{html:'Related to English <i>fare</i>, as in <i>farewell</i> and <i>wayfarer</i>. From Old High German <i>faran</i> "to go, travel", from Proto-Germanic <i>*faranan</i>, from the Proto-Indo-European root <i>*per-</i> "to lead, pass over".',src:'fare (v.)',url:'https://www.etymonline.com/word/fare'},
+ haben:{html:'Related to English <i>have</i>. From Old High German <i>habēn</i>, from Proto-Germanic <i>*habējan</i>, probably from the Proto-Indo-European root <i>*kap-</i> "to grasp". Despite the look-alike, it is not related to Latin <i>habere</i>.',src:'have (v.)',url:'https://www.etymonline.com/word/have'},
+ gehen:{html:'Related to English <i>go</i>. From Old High German <i>gān, gēn</i>, from Proto-Germanic <i>*gaian</i>. The irregular past <i>ging</i> comes from a different, older form of the verb.',src:'go (v.)',url:'https://www.etymonline.com/word/go'},
+ Tuete:null, long:null
+};
+const $=s=>document.querySelector(s);
+const phone=$('#phone');
+const study=new Map();
+const PLUS='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const CHECK='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+const CIRCLE='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>';
+const PLAY='<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>';
+const PAUSE='<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+const CHEV='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const X='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const fmt=c=>c.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(\S+)/g,'<span class="irr">$1</span>');
+function add(key){if(study.has(key))return false;study.set(key,W[key]);return true;}
+function openView(key,tabName){
+  const w=W[key];const names=Object.keys(w.tabs);let cur=tabName||names[0];let origin='closed';let playing=false;let pt=null;
+  const v=document.createElement('div');v.className='view';v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');v.setAttribute('aria-label',w.lemma);
+  function render(alertShown){
+    const prevBody=v.querySelector('.vbody'); const keepScroll=prevBody?prevBody.scrollTop:0;
+    const t=w.tabs[cur], on=study.has(key);
+    v.innerHTML=`<div class="vtop"><span class="tt">Word details</span><button class="x" type="button" aria-label="Close">${X}</button></div>
+    <div class="vbody"><div class="wordrow"><button class="play" type="button" aria-label="${playing?'Pause':'Play'} ${w.lemma}">${playing?PAUSE:PLAY}</button><div class="word"><h2 lang="de">${w.lemma}</h2><span class="cefr">${w.cefr}</span></div></div><div class="gloss">${w.gloss}</div>
+    <div class="meta">${w.tags.map(([t,warn])=>`<span class="tag ${warn?'warn':''}">${t}</span>`).join('')}</div>
+    <div class="tabs" role="tablist">${names.map(n=>`<button type="button" role="tab" aria-selected="${n===cur}">${n}</button>`).join('')}</div>
+    <table lang="de">${t.rows.map(([a,b])=>`<tr><td>${a}</td><td>${fmt(b)}</td></tr>`).join('')}</table>
+    ${t.rows.some(([,b])=>/(^|\s)\*[^*]/.test(b))&&!t.tip.startsWith('Highlighted:')?`<div class="tip">${w.kind==='noun'?'Highlighted: where the article changes.':'Highlighted: forms that don\'t follow the regular pattern.'}</div>`:''}
+    <div class="tip">${t.tip}</div>
+    <div class="exs" lang="de">${w.ex.map(([d,e])=>`<div><i>${d}</i><span>${e}</span></div>`).join('')}</div>
+    <div class="orig"><button type="button" aria-expanded="${origin!=='closed'}">Word origin${CHEV}</button>${origin==='loading'?'<div class="load" role="status"><span class="spin"></span>Loading origin…</div>':origin==='open'?(O[key]?`<div class="obody">${O[key].html}<div class="src">Source: <a href="${O[key].url}" target="_blank" rel="noopener">etymonline, “${O[key].src}”</a></div></div>`:'<div class="obody">No origin found for this word.</div>'):''}</div>
+    ${alertShown?`<div class="alert" role="status">${CIRCLE}<span>Added "${w.lemma}" to your study list. Iris will work it into your conversations.</span></div>`:''}
+    <button class="add ${on?'done':''}" type="button">${on?CHECK+' On your study list':PLUS+' Add to study list'}</button></div>`;
+    v.querySelector('.x').addEventListener('click',()=>{cur=names[0];render(false);});
+    v.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{cur=b.textContent;render(false);}));
+    v.querySelector('.add').addEventListener('click',()=>{if(study.has(key)){study.delete(key);render(false);}else{add(key);render(true);}});
+    v.querySelector('.play').addEventListener('click',()=>{playing=!playing;clearTimeout(pt);if(playing)pt=setTimeout(()=>{playing=false;render(false);},1400);render(false);});
+    v.querySelector('.orig>button').addEventListener('click',()=>{if(origin==='closed'){origin='loading';render(false);setTimeout(()=>{origin='open';render(false);},900);}else{origin='closed';render(false);}});
+    v.querySelector('.vbody').scrollTop=keepScroll;
+  }
+  render(false);phone.appendChild(v);
+}
+function boot(){phone.querySelectorAll('.view').forEach(v=>v.remove());const h=location.hash.slice(1);openView(h==='long'?'long':h==='tuete'?'Tuete':h==='haben'?'haben':h==='gehen'?'gehen':'fahren');}
+boot();window.addEventListener('hashchange',boot);
+})();
+</script>
