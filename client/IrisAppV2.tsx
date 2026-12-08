@@ -751,6 +751,10 @@ export default function IrisAppV2({ user, signOut }: Props) {
   // Set to true by the cancel-on-reconnect effect to signal an in-flight
   // enterLive() that it should not send live_start (WS dropped during startup).
   const goLiveCancelledRef = useRef(false)
+  // Set to true when mic is acquired but the WS closed before live_start could
+  // be sent (iOS audio-session change race).  Cleared when live_start is sent
+  // on the reconnected connection.
+  const pendingLiveStartRef = useRef(false)
 
   // Quiz fullscreen state (mirrors v1).
   const [quizOpenId, setQuizOpenId] = useState<string | null>(null)
@@ -801,7 +805,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
   })
 
   // Wire WebSocket → state machine + store.
-  const { send, sendBinary } = useWebSocket({
+  const { send, sendBinary, wsRef } = useWebSocket({
     url: '/api/voice-v2',
     queue,
     activeSpeakerRef,
@@ -1054,8 +1058,19 @@ export default function IrisAppV2({ user, signOut }: Props) {
         liveRecorderRef.current = null
         return
       }
-      send({ type: 'live_start' })
-      logEvent('live_send_live_start')
+      // Guard: WS may have closed during getUserMedia (iOS audio-session
+      // change drops the socket) before the React reconnect effect fires and
+      // sets goLiveCancelledRef.  Sending live_start on a closed socket throws
+      // InvalidStateError and reverts the button silently.
+      // If WS is open: send immediately.  If not: set pendingLiveStartRef so
+      // the status effect auto-sends on the reconnected connection.
+      if (wsRef.current?.readyState === WebSocket.OPEN) {
+        send({ type: 'live_start' })
+        logEvent('live_send_live_start')
+      } else {
+        pendingLiveStartRef.current = true
+        logEvent('live_start_pending_reconnect')
+      }
     } catch (err) {
       // Mic access denied or AudioWorklet failure. Undo the pending start.
       // Mirrors C's enterLive catch (IrisAppV1.tsx ~L1342-1347).
@@ -1094,6 +1109,15 @@ export default function IrisAppV2({ user, signOut }: Props) {
   // true → effect fires → cancels every live-mode start. The fix: effect only
   // runs when status changes; liveActive/liveStarting are read via always-
   // current refs so the effect sees the latest values without being deps.
+  //
+  // AUTO-RETRY FIX: when WS drops during go-live STARTUP (liveStarting=true,
+  // liveActive=false), the previous behavior fully cancelled and required a
+  // fresh tap. On iOS the WS drops on every first getUserMedia call (audio-
+  // session change), so the button always reverted. New behavior:
+  //   • WS drops while liveActive  → cancel completely as before.
+  //   • WS drops while liveStarting (not yet live) → keep the recorder running,
+  //     let pendingLiveStartRef signal that live_start should be sent as soon
+  //     as the WS reconnects (status transitions to Idle).
   const { status } = store.machineState
   const liveActiveRef = useRef(liveActive)
   const liveStartingRef = useRef(liveStarting)
@@ -1102,24 +1126,37 @@ export default function IrisAppV2({ user, signOut }: Props) {
   useEffect(() => {
     logEvent('store_status', { status })
     if (status === 'Reconnecting' || status === 'Connecting') {
-      if (liveActiveRef.current || liveStartingRef.current) {
+      if (liveActiveRef.current) {
+        // Was in live mode — the STT session is gone; cancel completely.
         logEvent('live_cancel_on_reconnect', {
           status,
-          wasActive: liveActiveRef.current,
+          wasActive: true,
           wasStarting: liveStartingRef.current,
         })
-        // Signal an in-flight enterLive() not to send live_start after the
-        // mic starts — the WS dropped during startup; live_start must travel
-        // on the new reconnected connection, which will require a fresh tap.
         goLiveCancelledRef.current = true
+        pendingLiveStartRef.current = false
         liveRecorderRef.current?.stop()
         liveRecorderRef.current = null
         setLiveActive(false)
         setLiveStarting(false)
         setLiveCaption('')
+      } else if (liveStartingRef.current) {
+        // Mic is being (or was just) acquired but no server session yet.
+        // Keep the recorder running; live_start will be sent on reconnect.
+        logEvent('live_defer_start_on_reconnect', { status })
+        // goLiveCancelledRef stays false — enterLive() will reach the
+        // pendingLiveStartRef branch instead of the cancel branch.
+      }
+    } else if (status === 'Idle') {
+      // WS connected or reconnected.  If live_start is pending (mic acquired
+      // but WS was down), send it now on the fresh connection.
+      if (liveStartingRef.current && pendingLiveStartRef.current) {
+        pendingLiveStartRef.current = false
+        logEvent('live_start_after_reconnect')
+        send({ type: 'live_start' })
       }
     }
-  }, [status])  // deps: status only — do NOT add liveActive/liveStarting
+  }, [status, send])  // deps: status + send (send is ref-stable, won't cause re-runs)
 
   // Page visibility log — fires on tab hide/show, iOS backgrounding, etc.
   useEffect(() => {
