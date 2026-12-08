@@ -156,6 +156,11 @@ export const wsAndAudioTapScript = (): void => {
     /** AudioContext.state captured at first source.start() — 'running' means
      *  the streaming path worked; 'suspended' means only blob fallback works. */
     firstSourceCtxState: string
+    /** Date.now() at first source.start() — compare with doneEventMs to
+     *  determine streaming vs blob-fallback: if < doneEventMs → streaming
+     *  (sources were scheduled DURING the reply); if >= → blob fallback
+     *  (playBlob fired AFTER done arrived). */
+    firstSourceStartMs: number | null
   } = {
     dest: null,
     recorder: null,
@@ -165,6 +170,7 @@ export const wsAndAudioTapScript = (): void => {
     ac: null,
     sourcesStarted: 0,
     firstSourceCtxState: 'unknown',
+    firstSourceStartMs: null,
   }
   ;(window as any).__irisTap = tapState
 
@@ -185,6 +191,7 @@ export const wsAndAudioTapScript = (): void => {
       // Track source scheduling for audio-path assertions.
       if (tap.sourcesStarted === 0) {
         tap.firstSourceCtxState = tap.ac?.state ?? 'unknown'
+        tap.firstSourceStartMs = Date.now()
       }
       tap.sourcesStarted = (tap.sourcesStarted ?? 0) + 1
       if (tap.dest) {
