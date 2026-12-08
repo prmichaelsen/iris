@@ -137,7 +137,7 @@ async function waitForSettled(page: Page, stableMs = 500, timeoutMs = 60_000): P
  * previous Karl liveTurn is still active — causing the Iris response
  * to stream into the Karl element and inherit Karl's speaker label.
  */
-async function waitForIdle(page: Page, timeoutMs = 30_000): Promise<void> {
+async function waitForIdle(page: Page, timeoutMs = 90_000): Promise<void> {
   await page.waitForFunction(
     () => {
       // Both C and T1 arms render "hold to talk" in the mic button when idle.
@@ -167,10 +167,10 @@ async function waitForIdle(page: Page, timeoutMs = 30_000): Promise<void> {
  * Returns the new `.turn-assistant` count after settling.
  */
 async function sendAndWait(page: Page, text: string, timeoutMs = 180_000): Promise<number> {
-  // Phase 0: wait for the system to be idle (previous turn committed).
-  // This prevents the Iris response from inheriting the Karl element's
-  // speaker label when sent while Karl's liveTurn is still active.
-  await waitForIdle(page, 15_000)
+  // Phase 0: wait for the system to be idle (previous turn committed and
+  // audio finished). The 'hold to talk' button text signals status=idle.
+  // Using 90s to accommodate TTS audio that may play for 10-30 seconds.
+  await waitForIdle(page, 90_000)
 
   // Capture element count and last text before sending
   const countAtSend = await page.evaluate(
