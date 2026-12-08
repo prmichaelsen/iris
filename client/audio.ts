@@ -124,12 +124,10 @@ export class Recorder {
 
 // ---- Live mode capture (AudioWorklet → 16 kHz Int16 PCM chunks) ----
 
-// Vite resolves this to a hashed URL at build time and serves the .js
-// untransformed, which is what AudioWorklet.addModule expects.
-const PCM_CAPTURE_WORKLET_URL = new URL(
-  './pcm-capture-worklet.js',
-  import.meta.url,
-).href
+// Served from public/ as a plain HTTP URL — Safari iOS rejects data: URLs in
+// AudioWorklet.addModule(). The file at public/pcm-capture-worklet.js is the
+// same source as client/pcm-capture-worklet.js; Vite copies it verbatim.
+const PCM_CAPTURE_WORKLET_URL = '/pcm-capture-worklet.js'
 
 let workletLoaded: Promise<void> | null = null
 async function ensurePCMCaptureWorklet(ac: AudioContext): Promise<void> {

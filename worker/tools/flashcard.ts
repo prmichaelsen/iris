@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import type {
   FlashcardMatchingWidget,
   FlashcardMatchingCard,
+  WidgetContentBlock,
 } from '../../shared/types/widgets'
 import { pickVocab, ensureGlossesAndDistractors, newId, nowSec, abandonOtherSessions, type ToolContext, type ToolRegistration } from './shared'
 
@@ -296,6 +297,19 @@ Cards: ${JSON.stringify(validationInput)}`,
 
   await abandonOtherSessions(env.DB, conversationId, widgetId, send)
   send({ type: 'widget', widget })
+
+  // Push a WidgetContentBlock so the assistant message is always completed
+  // (not abandoned). An abandoned message has no entry in loadHistoryForClient,
+  // making injectWidgetIntoTurn a no-op on reload. Belt-and-suspenders: widget
+  // restores via BOTH history content_blocks AND widget_sessions injection.
+  const widgetBlock: WidgetContentBlock = {
+    type: 'widget',
+    widget_type: 'flashcard-matching',
+    widget_id: widgetId,
+    payload: widget,
+    status: 'active',
+  }
+  ctx.turnWidgetBlocks.push(widgetBlock)
 
   const t = nowSec()
   const content = JSON.stringify({

@@ -5,6 +5,7 @@
 import type {
   GenderPickWidget,
   GenderPickCard,
+  WidgetContentBlock,
 } from '../../shared/types/widgets'
 import { newId, nowSec, abandonOtherSessions, type ToolContext } from './shared'
 
@@ -52,6 +53,15 @@ export async function executeGenderPick(
 
   await abandonOtherSessions(env.DB, conversationId, widgetId, send)
   send({ type: 'widget', widget })
+
+  const widgetBlock: WidgetContentBlock = {
+    type: 'widget',
+    widget_type: 'gender-pick',
+    widget_id: widgetId,
+    payload: widget,
+    status: 'active',
+  }
+  ctx.turnWidgetBlocks.push(widgetBlock)
 
   const t = nowSec()
   const content = JSON.stringify({

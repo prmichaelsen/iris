@@ -17,6 +17,7 @@ import type {
   GeneratedQuizItemAnswer,
   GeneratedQuizItemResult,
   GeneratedQuizResult,
+  WidgetContentBlock,
 } from '../../shared/types/widgets'
 import { lookupWord } from '../word-lookup'
 import { newId, nowSec, abandonOtherSessions, type ToolContext, type ToolRegistration } from './shared'
@@ -170,10 +171,22 @@ async function executeGenerateQuiz(
   await abandonOtherSessions(env.DB, conversationId, widgetId, send)
   send({ type: 'widget', widget })
 
+  // Push a WidgetContentBlock so the assistant message is always completed
+  // (not abandoned). widget_sessions restore only works if injectWidgetIntoTurn
+  // can find the message in loadHistoryForClient — which only returns status=complete
+  // messages. If fullAssistantText is empty AND turnWidgetBlocks is empty, the
+  // outer condition in runTurn calls abandonMessage instead, so the message_id
+  // stored in widget_sessions never appears in history, making restoration a no-op.
+  const widgetBlock: WidgetContentBlock = {
+    type: 'widget',
+    widget_type: 'generated-quiz',
+    widget_id: widgetId,
+    payload: widget,
+    status: 'active',
+  }
+  ctx.turnWidgetBlocks.push(widgetBlock)
+
   // Persist session so answers can be graded and the widget can resume.
-  // The DO sends all in-progress sessions as widget_sessions on reconnect
-  // (IrisConversationDO onConnect), so no WidgetContentBlock in content_blocks
-  // is needed — restoration goes through widget_sessions → injectWidgetIntoTurn.
   const t = nowSec()
   const content = JSON.stringify({
     type: 'generated-quiz',
