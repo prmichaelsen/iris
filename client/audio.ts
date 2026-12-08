@@ -132,7 +132,10 @@ const PCM_CAPTURE_WORKLET_URL = '/pcm-capture-worklet.js'
 let workletLoaded: Promise<void> | null = null
 async function ensurePCMCaptureWorklet(ac: AudioContext): Promise<void> {
   if (!workletLoaded) {
-    workletLoaded = ac.audioWorklet.addModule(PCM_CAPTURE_WORKLET_URL)
+    workletLoaded = ac.audioWorklet.addModule(PCM_CAPTURE_WORKLET_URL).catch((err) => {
+      workletLoaded = null  // allow retry on the next go-live tap
+      throw err
+    })
   }
   return workletLoaded
 }

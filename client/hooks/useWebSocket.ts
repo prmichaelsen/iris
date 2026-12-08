@@ -642,7 +642,8 @@ export function useWebSocket({
   }, [connect])
 
   const send = useCallback((payload: Record<string, unknown>) => {
-    wsRef.current?.send(JSON.stringify(payload))
+    const ws = wsRef.current
+    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload))
   }, [])
 
   const sendBinary = useCallback((data: ArrayBuffer) => {
