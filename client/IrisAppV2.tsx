@@ -34,6 +34,7 @@ import { useAudioQueue } from './hooks/useAudioQueue'
 import { useWebSocket } from './hooks/useWebSocket'
 import type { ScriptPreferencePrompt, WidgetItemGradedMsg } from './hooks/useWebSocket'
 import { Recorder, LiveRecorder, unlockAudioPlayback, playBlob, stopActivePlayback, type PlaybackHandle } from './audio'
+import { initClientLog, logEvent, flushClientLog } from './client-log'
 import { isBargeinEnabled } from './barge-in'
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
 import {
@@ -669,6 +670,9 @@ interface Props {
 }
 
 export default function IrisAppV2({ user, signOut }: Props) {
+  // Arm diagnostic logger for instrumented accounts (no-op for everyone else).
+  initClientLog(user.id)
+
   const store = useConversationStore()
   const activeSpeakerRef = useRef<string>('Iris')
 
@@ -789,10 +793,12 @@ export default function IrisAppV2({ user, signOut }: Props) {
     queue,
     activeSpeakerRef,
     onLiveStarted: () => {
+      logEvent('live_active_set')
       setLiveActive(true)
       setLiveStarting(false)
     },
     onLiveClosed: () => {
+      logEvent('live_closed_server')
       setLiveActive(false)
       setLiveStarting(false)
       setLiveCaption('')
@@ -1007,19 +1013,27 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
   const enterLive = useCallback(async () => {
     if (liveActive || liveStarting) return
+    logEvent('live_tap')
     // Must be SYNC before any await — iOS loses gesture context otherwise.
     // Matches C's enterLive (IrisAppV1.tsx ~L1320).
     unlockAudioPlayback()
     setLiveStarting(true)
+    logEvent('live_starting_set')
     setLiveCaption('')
     send({ type: 'live_start' })
+    logEvent('live_send_live_start')
     const lr = new LiveRecorder()
     liveRecorderRef.current = lr
     try {
       await lr.start((pcm: ArrayBuffer) => sendBinary(pcm))
+      logEvent('live_recorder_started')
     } catch (err) {
       // Mic access denied or AudioWorklet failure. Undo the pending start.
       // Mirrors C's enterLive catch (IrisAppV1.tsx ~L1342-1347).
+      logEvent('live_recorder_error', {
+        name: (err as Error)?.name,
+        message: (err as Error)?.message,
+      })
       liveRecorderRef.current?.stop()
       liveRecorderRef.current = null
       setLiveStarting(false)
@@ -1029,6 +1043,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
   }, [liveActive, liveStarting, send, sendBinary])
 
   const exitLive = useCallback(() => {
+    logEvent('live_exit_tap')
     send({ type: 'live_stop' })
     liveRecorderRef.current?.stop()
     liveRecorderRef.current = null
@@ -1056,8 +1071,14 @@ export default function IrisAppV2({ user, signOut }: Props) {
   liveActiveRef.current = liveActive
   liveStartingRef.current = liveStarting
   useEffect(() => {
+    logEvent('store_status', { status })
     if (status === 'Reconnecting' || status === 'Connecting') {
       if (liveActiveRef.current || liveStartingRef.current) {
+        logEvent('live_cancel_on_reconnect', {
+          status,
+          wasActive: liveActiveRef.current,
+          wasStarting: liveStartingRef.current,
+        })
         liveRecorderRef.current?.stop()
         liveRecorderRef.current = null
         setLiveActive(false)
@@ -1066,6 +1087,20 @@ export default function IrisAppV2({ user, signOut }: Props) {
       }
     }
   }, [status])  // deps: status only — do NOT add liveActive/liveStarting
+
+  // Page visibility log — fires on tab hide/show, iOS backgrounding, etc.
+  useEffect(() => {
+    const onVis = () => logEvent('visibility_change', { hidden: document.hidden })
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
+
+  // Flush logs before page unload (best-effort on iOS).
+  useEffect(() => {
+    const onUnload = () => flushClientLog()
+    window.addEventListener('pagehide', onUnload)
+    return () => window.removeEventListener('pagehide', onUnload)
+  }, [])
 
   // Release mic on component unmount — mirrors C cleanup (IrisAppV1.tsx:1264-1265).
   // Without this, navigating away while in live mode leaves the mic open.

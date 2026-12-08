@@ -1,5 +1,6 @@
 import { ChunkReorderBuffer } from './chunk-reorder-buffer'
 export { ChunkReorderBuffer } from './chunk-reorder-buffer'
+import { logEvent } from './client-log'
 
 // iOS 16.4+: set audio session category to play-and-record at module init.
 // This keeps the page in the play-and-record category from the start so
@@ -34,7 +35,13 @@ let audioCtx: AudioContext | null = null
 let audioUnlocked = false
 
 function ctx(): AudioContext {
-  if (!audioCtx) audioCtx = new AudioContext()
+  if (!audioCtx) {
+    audioCtx = new AudioContext()
+    logEvent('actx_created', { state: audioCtx.state })
+    audioCtx.addEventListener('statechange', () => {
+      logEvent('actx_state', { state: audioCtx?.state })
+    })
+  }
   return audioCtx
 }
 
@@ -153,13 +160,30 @@ export class LiveRecorder {
     // through the same speakers. The browser's echo cancellation is what
     // keeps Iris's voice from feeding back into Scribe and false-triggering
     // VAD commits.
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      },
-    })
+    logEvent('gum_request', { actx_state: ac.state })
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      })
+    } catch (gumErr) {
+      logEvent('gum_denied', {
+        name: (gumErr as Error)?.name,
+        message: (gumErr as Error)?.message,
+        actx_state: ac.state,
+      })
+      throw gumErr
+    }
+    logEvent('gum_granted', { actx_state: ac.state })
+    // Wire track-ended event to detect mic being taken away (e.g. iOS phone call).
+    for (const track of this.stream.getAudioTracks()) {
+      track.addEventListener('ended', () => {
+        logEvent('gum_track_ended', { kind: track.kind, label: track.label })
+      })
+    }
     this.source = ac.createMediaStreamSource(this.stream)
     this.node = new AudioWorkletNode(ac, 'pcm-capture')
     this.node.port.onmessage = (e: MessageEvent<ArrayBuffer>) => onChunk(e.data)

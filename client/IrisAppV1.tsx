@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { searchLanguages, findLanguage } from './languages'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { Recorder, LiveRecorder, StreamingPlayer, playBlob, unlockAudioPlayback, stopActivePlayback, type PlaybackHandle } from './audio'
+import { initClientLog, logEvent, flushClientLog } from './client-log'
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
 import { FlashcardFreeformActive, FlashcardFreeformResult } from './widgets/FlashcardFreeform'
 import { GenderPickActive, GenderPickResult } from './widgets/GenderPick'
@@ -421,6 +422,9 @@ interface AppProps {
 }
 
 export default function App({ user, signOut }: AppProps) {
+  // Arm diagnostic logger for instrumented accounts (no-op for everyone else).
+  initClientLog(user.id)
+
   const [status, setStatus] = useState<Status>('connecting')
   const [history, setHistory] = useState<Turn[]>([])
   const [partial, setPartial] = useState('')
@@ -1126,6 +1130,7 @@ export default function App({ user, signOut }: AppProps) {
         } else if (msg.type === 'live_started') {
           // Upstream STT is ready. Drain any PCM chunks that piled up
           // during the handshake gap, then start sending directly.
+          logEvent('live_active_set')
           const ws = wsRef.current
           if (ws && ws.readyState === WebSocket.OPEN) {
             for (const chunk of pendingChunksRef.current) ws.send(chunk)
@@ -1135,6 +1140,7 @@ export default function App({ user, signOut }: AppProps) {
           setLiveStarting(false)
           setLiveActive(true)
         } else if (msg.type === 'live_closed') {
+          logEvent('live_closed_server')
           liveReadyRef.current = false
           pendingChunksRef.current = []
           setLiveStarting(false)
@@ -1218,6 +1224,7 @@ export default function App({ user, signOut }: AppProps) {
 
       ws.onopen = () => {
         if (!active) return
+        logEvent('ws_open')
         attempts = 0
         setError(null)
         setStatus('idle')
@@ -1234,16 +1241,20 @@ export default function App({ user, signOut }: AppProps) {
       ws.onmessage = onMessage
 
       // onerror is always followed by onclose; do reconnect logic in onclose.
-      ws.onerror = () => {}
+      ws.onerror = () => {
+        logEvent('ws_error')
+      }
 
-      ws.onclose = () => {
+      ws.onclose = (ev: CloseEvent) => {
         if (!active) return
+        logEvent('ws_close', { code: ev.code, reason: ev.reason || null, wasClean: ev.wasClean })
         wsRef.current = null
         // Cap exponential backoff at 30s, jitter up to 250ms
         const backoff = Math.min(1000 * 2 ** Math.min(attempts, 5), 30000)
         const delay = backoff + Math.floor(Math.random() * 250)
         attempts++
         setStatus('reconnecting')
+        logEvent('ws_reconnect_schedule', { delay_ms: delay, attempt: attempts })
         reconnectTimer = window.setTimeout(connect, delay)
       }
     }
@@ -1266,12 +1277,36 @@ export default function App({ user, signOut }: AppProps) {
     }
   }, [])
 
+  // Log status changes (diagnostic, no-op for non-instrumented users).
+  useEffect(() => {
+    logEvent('store_status', { status })
+  }, [status])
+
+  // Page visibility log.
+  useEffect(() => {
+    const onVis = () => logEvent('visibility_change', { hidden: document.hidden })
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
+
+  // Flush logs on page unload (best-effort on iOS).
+  useEffect(() => {
+    const onUnload = () => flushClientLog()
+    window.addEventListener('pagehide', onUnload)
+    return () => window.removeEventListener('pagehide', onUnload)
+  }, [])
+
   // Drop out of live mode when the WS reconnects — the worker side is per
   // connection, so the upstream STT session is gone and the client's
   // liveActive flag is now stale.
   useEffect(() => {
     if (status === 'reconnecting' || status === 'connecting') {
       if (liveActive || liveStarting) {
+        logEvent('live_cancel_on_reconnect', {
+          status,
+          wasActive: liveActive,
+          wasStarting: liveStarting,
+        })
         liveRecorderRef.current.stop()
         setLiveActive(false)
         setLiveStarting(false)
@@ -1315,10 +1350,12 @@ export default function App({ user, signOut }: AppProps) {
 
   const enterLive = async () => {
     if (liveActive || liveStarting) return
+    logEvent('live_tap')
     setError(null)
     // Must be SYNC, before any await — iOS forgets the gesture otherwise.
     unlockAudioPlayback()
     setLiveStarting(true)
+    logEvent('live_starting_set')
     liveReadyRef.current = false
     pendingChunksRef.current = []
     try {
@@ -1336,10 +1373,16 @@ export default function App({ user, signOut }: AppProps) {
         }
         ws.send(chunk)
       })
+      logEvent('live_recorder_started')
       // Tell the worker to open its upstream STT session. live_started or
       // an error will follow on the WS.
       wsRef.current?.send(JSON.stringify({ type: 'live_start' }))
+      logEvent('live_send_live_start')
     } catch (err) {
+      logEvent('live_recorder_error', {
+        name: (err as Error)?.name,
+        message: (err as Error)?.message,
+      })
       setLiveStarting(false)
       liveRecorderRef.current.stop()
       pendingChunksRef.current = []

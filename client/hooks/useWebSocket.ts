@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { useConversationStore } from '../store/conversation'
+import { logEvent } from '../client-log'
 import type { AudioQueueHandle } from './useAudioQueue'
 import type {
   ContentBlock, WidgetContentBlock, ToolBadgeContentBlock,
@@ -218,16 +219,24 @@ export function useWebSocket({
     wsRef.current = ws
 
     ws.onopen = () => {
+      logEvent('ws_open')
       storeRef.current.send({ type: 'connected' })
     }
 
-    ws.onclose = () => {
+    ws.onclose = (ev: CloseEvent) => {
+      logEvent('ws_close', {
+        code: ev.code,
+        reason: ev.reason || null,
+        wasClean: ev.wasClean,
+      })
       storeRef.current.send({ type: 'disconnect' })
       // Reconnect after a short back-off.
+      logEvent('ws_reconnect_schedule', { delay_ms: 2000 })
       setTimeout(connect, 2000)
     }
 
     ws.onerror = (e) => {
+      logEvent('ws_error', { type: (e as Event).type })
       console.error('[iris v2 ws] error', e)
       storeRef.current.send({ type: 'error', message: 'Connection error' })
     }

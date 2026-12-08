@@ -356,6 +356,10 @@ export default {
       return handleAdminGrantCredits(request, env)
     }
 
+    if (url.pathname === '/api/client-log' && request.method === 'POST') {
+      return handleClientLog(request, env)
+    }
+
     if (url.pathname === '/healthz') {
       return Response.json({ ok: true })
     }
@@ -4584,5 +4588,69 @@ async function handleScriptPreferenceSet(request: Request, env: Env): Promise<Re
     )
     .bind(session.user.id, body.lang, body.mode)
     .run()
+  return Response.json({ ok: true })
+}
+
+// ---- Diagnostic client event log ----
+// POST /api/client-log
+// Accepts batched client-side events for go-live / WebSocket diagnostics.
+// Gated to two instrumented user accounts only. Remove once the fix is confirmed.
+
+const CLIENT_LOG_ALLOWED = new Set(['NSS9wakHfwMvHuFb', 'Ke7R-xQM84171fT0'])
+
+interface ClientLogBody {
+  arm?: unknown
+  page_load_id?: unknown
+  events?: unknown
+}
+
+interface ClientLogEvent {
+  ts: number
+  event: string
+  data?: Record<string, unknown>
+}
+
+async function handleClientLog(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(request, env.DB)
+  if (!session) return jsonError('Unauthorized', 401)
+  if (!CLIENT_LOG_ALLOWED.has(session.user.id)) {
+    return Response.json({ ok: true }) // silently accept from non-instrumented users
+  }
+
+  let body: ClientLogBody
+  try {
+    body = await request.json() as ClientLogBody
+  } catch {
+    return jsonError('Invalid JSON', 400)
+  }
+
+  const arm = typeof body.arm === 'string' && (body.arm === 'C' || body.arm === 'T1')
+    ? body.arm
+    : null
+  const pageLoadId = typeof body.page_load_id === 'string' ? body.page_load_id.slice(0, 32) : null
+  if (!arm || !pageLoadId) return jsonError('Bad request', 400)
+
+  if (!Array.isArray(body.events) || body.events.length === 0) {
+    return Response.json({ ok: true })
+  }
+
+  const events = (body.events as ClientLogEvent[]).slice(0, 100)
+  const userId = session.user.id
+
+  const inserts = events.map((e) =>
+    env.DB.prepare(
+      `INSERT INTO client_logs (user_id, page_load_id, arm, client_ts, event, data)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      userId,
+      pageLoadId,
+      arm,
+      typeof e.ts === 'number' ? e.ts : Date.now(),
+      typeof e.event === 'string' ? e.event.slice(0, 64) : 'unknown',
+      e.data ? JSON.stringify(e.data).slice(0, 1024) : null,
+    ),
+  )
+
+  await env.DB.batch(inserts)
   return Response.json({ ok: true })
 }
