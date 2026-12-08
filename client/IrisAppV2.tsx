@@ -25,7 +25,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { findLanguage } from './languages'
-import { WordHoverText, claimPopover, usePopoverPosition } from './WordHoverText'
+import { WordHoverText, claimPopover, usePopoverPosition, registerWordStudyCallback, type WordDefinition } from './WordHoverText'
+import { WordStudyView } from './WordStudyView'
 import { TranslateSwapBlock } from './TranslateSwap'
 import type { AuthUser } from './AuthGate'
 import { useConversationStore } from './store/conversation'
@@ -757,6 +758,15 @@ export default function IrisAppV2({ user, signOut }: Props) {
   const [scriptMode, setScriptMode] = useState<'native' | 'romanized' | 'both' | null>(null)
   const [scriptPrompt, setScriptPrompt] = useState<ScriptPreferencePrompt | null>(null)
   const [scriptDisplayOpen, setScriptDisplayOpen] = useState(false)
+
+  // Word study view state (mirrors v1) — opened when user taps "Learn more"
+  // in the word popover or the popover's add icon.
+  const [wordStudyDef, setWordStudyDef] = useState<WordDefinition | null>(null)
+
+  // Register word study callback so popover "Learn more" / add-icon open the full view.
+  useEffect(() => {
+    registerWordStudyCallback((def) => setWordStudyDef(def))
+  }, [])
 
   // C14: Quest notice state — inline notices appended to the conversation list.
   type QuestNoticeItem = { key: string; noticeType: 'completed' | 'failed'; text: string }
@@ -1625,6 +1635,14 @@ export default function IrisAppV2({ user, signOut }: Props) {
         }
         return null
       })()}
+
+      {/* Full-screen word study overlay — mirrors v1 */}
+      {wordStudyDef && (
+        <WordStudyView
+          def={wordStudyDef}
+          onClose={() => setWordStudyDef(null)}
+        />
+      )}
     </IrisAppShell>
   )
 }
