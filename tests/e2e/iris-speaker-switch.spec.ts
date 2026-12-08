@@ -189,22 +189,19 @@ async function sendAndWait(page: Page, text: string, timeoutMs = 180_000): Promi
   )
   if (!sent) throw new Error(`Failed to send: ${text}`)
 
-  // Phase 1: wait for any sign of a reply (new element OR in-place text change).
-  // Rules:
-  //   - count > N: a new element appeared → trigger.
-  //   - count < N: elements were removed (e.g. the quest-complete response
-  //     reorganises the DOM). Do NOT trigger — wait for new content to arrive.
-  //     Triggering on removal would settle on stale pre-existing content and
-  //     miss the actual response.
-  //   - count === N: same number of elements. Check if the last element's text
-  //     changed (in-place streaming or replacement). Uses !== so that a shorter
-  //     replacement (e.g. a goodbye that overwrites accumulated Karl text) also
-  //     triggers.
+  // Phase 1: wait for any sign of a reply (new element OR any text change).
+  //
+  // Uses `!==` (not `>`) so that Karl's response replacing the current element
+  // with SHORTER text (e.g. a goodbye that overwrites accumulated text) also
+  // triggers. Count drops are allowed to trigger because the app may reorganise
+  // the DOM during quest-complete (removing old elements, adding new ones).
+  // The Phase 0 `waitForIdle` before each send guarantees the previous turn is
+  // fully committed before we sample `countAtSend`/`lastTextAtSend`, so this
+  // Phase 1 watches only for the NEW response.
   await page.waitForFunction(
     ([n, initialText]) => {
       const turns = document.querySelectorAll('.turn-assistant')
       if (turns.length > (n as number)) return true
-      if (turns.length !== (n as number)) return false  // removal — keep waiting
       if (!turns.length) return false
       const lastText = (turns[turns.length - 1] as HTMLElement).innerText ?? ''
       return lastText !== (initialText as string)
@@ -327,18 +324,24 @@ function makeTest(armName: string, armUrl: string) {
     console.log(`[${armName}] step1 done, replies: ${replyCount}`)
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, `${armName}-02-quest-start.png`) })
 
-    // Karl bubble must appear
+    // Karl bubble must appear — capture immediately while it's in the DOM.
     await waitForSpeakerLabel(page, /karl/i)
-    console.log(`[${armName}] Karl bubble visible`)
+    const karlInitialReply = await getLastReply(page)
+    console.log(`[${armName}] Karl bubble visible, label: ${karlInitialReply.label}`)
 
     // -----------------------------------------------------------------------
-    // Step 2: Two turns with Karl
+    // Step 2: Two turns with Karl — capture each reply in real-time.
+    // The in-place streaming model and potential WS reconnects make the
+    // final DOM snapshot unreliable for past turns. Capture immediately
+    // after each sendAndWait, the same pattern used for Iris in step 4.
     // -----------------------------------------------------------------------
     replyCount = await sendAndWait(page, 'Ich möchte ein Brötchen, bitte.')
-    console.log(`[${armName}] turn1 with Karl, replies: ${replyCount}`)
+    const karlTurn1Reply = await getLastReply(page)
+    console.log(`[${armName}] turn1 with Karl, replies: ${replyCount}, label: ${karlTurn1Reply.label}`)
 
     replyCount = await sendAndWait(page, 'Ich hätte auch gerne einen Kaffee.')
-    console.log(`[${armName}] turn2 with Karl, replies: ${replyCount}`)
+    const karlTurn2Reply = await getLastReply(page)
+    console.log(`[${armName}] turn2 with Karl, replies: ${replyCount}, label: ${karlTurn2Reply.label}`)
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, `${armName}-03-karl-turns.png`) })
 
     // -----------------------------------------------------------------------
@@ -385,8 +388,11 @@ function makeTest(armName: string, armUrl: string) {
     console.log(`[${armName}] Total replies:`, replies.length)
     console.log(`[${armName}] Reply labels:`, replies.map((r) => r.label))
 
-    // A1: No reply starts with [Name:] prefix
-    assertNoNamePrefix(replies, armName)
+    // A1: No reply starts with [Name:] prefix — check both final DOM snapshot and
+    // real-time captures (the DOM snapshot may not include past Karl turns due to
+    // in-place streaming; real-time captures ensure Karl turns are also checked).
+    const allCaptures = [...replies, karlInitialReply, karlTurn1Reply, karlTurn2Reply, irisReply1, irisReply2]
+    assertNoNamePrefix(allCaptures, armName)
     console.log(`[${armName}] A1 PASS: no [Name:] prefixes`)
 
     // A2: Iris was the speaker after quest complete (verified by waitForSpeakerLabel
@@ -418,13 +424,23 @@ function makeTest(armName: string, armUrl: string) {
     }
     console.log(`[${armName}] A3 PASS: no dialect markers in Iris replies`)
 
-    // A4: Verify Karl replies exist in the DOM snapshot — sanity check
-    const karlReplies = replies.filter((r) => /karl/i.test(r.label))
+    // A4: Karl was the speaker during the quest — verified by real-time captures.
+    // The final DOM snapshot is unreliable for past turns because the in-place
+    // streaming model and potential WS reconnects can clear/replace elements.
+    // Real-time captures taken immediately after each turn settles are authoritative,
+    // matching the same pattern used for Iris in A2.
+    const karlCaptures = [karlInitialReply, karlTurn1Reply, karlTurn2Reply]
+    const karlLabeledCaptures = karlCaptures.filter((r) => /karl/i.test(r.label))
+    console.log(
+      `[${armName}] Karl real-time captures: ${karlCaptures.map((r) => r.label).join(', ')}`,
+    )
     expect(
-      karlReplies.length,
-      `[${armName}] Expected at least 1 Karl-labeled reply`,
+      karlLabeledCaptures.length,
+      `[${armName}] Expected ≥1 Karl-labeled reply in real-time captures (got: ${
+        karlCaptures.map((r) => r.label).join(', ')
+      })`,
     ).toBeGreaterThanOrEqual(1)
-    console.log(`[${armName}] A4 PASS: ${karlReplies.length} Karl-labeled replies found`)
+    console.log(`[${armName}] A4 PASS: ${karlLabeledCaptures.length} Karl-labeled captures`)
 
     await context.close()
   })
