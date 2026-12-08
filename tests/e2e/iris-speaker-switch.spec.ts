@@ -63,8 +63,12 @@ const wsProxyScript = () => {
   class PatchedWS extends OrigWS {
     constructor(url: string | URL, protocols?: string | string[]) {
       super(url, protocols)
-      const urlStr = String(url)
-      if (urlStr.includes('askiris.site') || urlStr.startsWith('wss:')) {
+      // After super(), this.url is always the resolved absolute URL
+      // (wss://…). Use it so relative-URL arms (T1: '/api/voice-v2')
+      // are captured too — String(url) would still be '/api/voice-v2'
+      // which matches neither 'askiris.site' nor 'wss:'.
+      const absUrl = this.url ?? String(url)
+      if (absUrl.includes('/api/voice') || absUrl.includes('askiris.site') || absUrl.startsWith('wss:')) {
         ;(window as any).__irisWS = this
       }
     }
@@ -84,11 +88,16 @@ const wsProxyScript = () => {
   }
 }
 
-/** Wait for a speaker label matching `name` to appear in the assistant turns. */
+/**
+ * Wait for a speaker label matching `name` to appear in the assistant turns.
+ *
+ * Handles both C arm (.role) and T1 arm (.turn-speaker) label elements.
+ */
 async function waitForSpeakerLabel(page: Page, name: RegExp, timeoutMs = 180_000) {
   await page.waitForFunction(
     ([source, flags]) => {
-      const roles = document.querySelectorAll('.turn-assistant .role')
+      // C arm uses .role; T1 arm uses .turn-speaker. Both are inside .turn-assistant.
+      const roles = document.querySelectorAll('.turn-assistant .role, .turn-assistant .turn-speaker')
       const re = new RegExp(source, flags)
       return Array.from(roles).some((el) => re.test(el.textContent ?? ''))
     },
@@ -220,7 +229,9 @@ async function sendAndWait(page: Page, text: string, timeoutMs = 180_000): Promi
 async function getAllReplies(page: Page): Promise<{ label: string; text: string }[]> {
   return page.evaluate(() =>
     Array.from(document.querySelectorAll('.turn-assistant')).map((el) => ({
-      label: el.querySelector('.role')?.textContent?.trim() ?? '(no-label)',
+      // C arm uses .role; T1 arm uses .turn-speaker.
+      label:
+        el.querySelector('.role, .turn-speaker')?.textContent?.trim() ?? '(no-label)',
       text: (el as HTMLElement).innerText ?? '',
     })),
   )
@@ -238,7 +249,9 @@ async function getLastReply(page: Page): Promise<{ label: string; text: string }
     if (!turns.length) return { label: '(none)', text: '' }
     const el = turns[turns.length - 1] as HTMLElement
     return {
-      label: el.querySelector('.role')?.textContent?.trim() ?? '(no-label)',
+      // C arm uses .role; T1 arm uses .turn-speaker.
+      label:
+        el.querySelector('.role, .turn-speaker')?.textContent?.trim() ?? '(no-label)',
       text: el.innerText ?? '',
     }
   })
