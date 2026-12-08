@@ -391,6 +391,67 @@ test.describe('C vs T1 visual regression gate (report-only until IRIS_VISUAL_GAT
     assertDiff('quiz', diffRatio)
   })
 
+  // ── Screen 7b: quiz-results-overlay ────────────────────────────────────
+  // Opens a completed quiz from history to show the results overlay.
+  // Guards the regrading fix: results screen must show grades at once,
+  // with no per-row spinners (fix for Zustand/useState saveState race).
+  // Falls back to basic history screenshot if no completed quiz found.
+  test('quiz-results-overlay — results overlay from completed history quiz', async () => {
+    test.setTimeout(120_000)
+
+    async function captureQuizResultsOverlay(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      await page.waitForFunction(
+        () => ((window as any).__irisMessages as Array<{ type?: string }>)
+          .some((m) => m.type === 'history'),
+        { timeout: 20_000 },
+      ).catch(() => {})
+      await page.waitForTimeout(1_500)
+
+      // Find a completed quiz entry (has "Review" link, not "Start")
+      const quizEntries = page.locator('.quiz-entry')
+      const count = await quizEntries.count()
+      let opened = false
+      for (let i = count - 1; i >= 0; i--) {
+        const entry = quizEntries.nth(i)
+        const linkSpan = entry.locator('.quiz-entry-link')
+        if (await linkSpan.count() > 0) {
+          await entry.scrollIntoViewIfNeeded()
+          await page.waitForTimeout(200)
+          await entry.click()
+          // Wait for the results overlay to appear
+          const results = page.locator('.quiz-overlay .quiz-body-results')
+          const appeared = await results.isVisible({ timeout: 8_000 }).catch(() => false)
+          if (appeared) {
+            opened = true
+            break
+          }
+          // Might have opened an in-progress quiz instead — close it
+          const closeBtn = page.locator('.quiz-overlay button[aria-label*="Close"]').first()
+          if (await closeBtn.count() > 0) await closeBtn.click()
+          await page.waitForTimeout(300)
+        }
+      }
+
+      if (!opened) {
+        // No completed quiz — scroll to bottom and screenshot history
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+        await page.waitForTimeout(400)
+      }
+
+      const buf = await page.screenshot({ fullPage: false })
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'quiz-results-overlay',
+      () => captureQuizResultsOverlay(C_URL),
+      () => captureQuizResultsOverlay(T1_URL),
+    )
+    assertDiff('quiz-results-overlay', diffRatio)
+  })
+
   // ── Screen 8: word-popover ──────────────────────────────────────────────
   // Taps a German word token to open the word-definition popover.
   // Skips gracefully when no word-token exists in the loaded history.

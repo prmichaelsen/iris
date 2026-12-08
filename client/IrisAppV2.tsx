@@ -1517,6 +1517,14 @@ export default function IrisAppV2({ user, signOut }: Props) {
             if (clientResults) {
               const displayItems = qResult ? (qResult.items as GeneratedQuizItemResult[]) : clientResults
               const displayScore = computeQuizScore(displayItems)
+              // When qResult is available the server has confirmed the result.
+              // The Zustand store update (setWidgetResult) fires synchronously
+              // before the React-batched setQuizSaveMap update, so qResult can
+              // be set while saveState is still 'saving'. Treat that as 'saved'
+              // to match C's behaviour where both updates land in the same render.
+              const effectiveSaveState = qResult
+                ? (saveState === 'saving' ? 'saved' : saveState)
+                : saveState
               return (
                 <QuizResultsScreen
                   key={`results-${qWidget.widget_id}`}
@@ -1524,8 +1532,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
                   items={displayItems}
                   score={displayScore}
                   total={displayItems.length}
-                  saveState={saveState}
-                  onRetrySave={saveState === 'error' ? handleRetakeSave : undefined}
+                  saveState={effectiveSaveState}
+                  onRetrySave={effectiveSaveState === 'error' ? handleRetakeSave : undefined}
+                  work_on={(qResult as unknown as GeneratedQuizResult | undefined)?.work_on}
                   xpAward={(qResult as Record<string, unknown> | undefined)?.xp_award as unknown as never}
                   exitLabel="Back to chat"
                   onRetake={() => {
@@ -1550,6 +1559,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
                   items={qResult.items as GeneratedQuizItemResult[]}
                   score={qResult.score as number}
                   total={qResult.total as number}
+                  work_on={(qResult as unknown as GeneratedQuizResult)?.work_on}
                   xpAward={(qResult as Record<string, unknown>)?.xp_award as unknown as never}
                   exitLabel="Back to chat"
                   onRetake={() => {
