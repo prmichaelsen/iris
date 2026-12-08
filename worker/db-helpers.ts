@@ -272,6 +272,7 @@ export function loadHistoryForClient(
        FROM messages
        WHERE conversation_id = ?
          AND character NOT IN ('__tool_use__', '__tool_result__', '__widget_finish__')
+         AND status = 'complete'
        ORDER BY created_at DESC
        LIMIT ?`,
     )

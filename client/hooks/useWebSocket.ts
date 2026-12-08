@@ -314,13 +314,15 @@ export function useWebSocket({
           const name = (msg.character_name ?? msg.speakerName ?? 'Iris') as string
           const id = (msg.character_id ?? msg.characterId ?? 'iris') as string
           activeSpeakerRef.current = name
-          // Flush any pending live turn for the PREVIOUS speaker before switching.
-          // Mirrors C arm: when character_state fires mid-stream, C flushes
-          // partialRef.current to history under the old speaker label so each
-          // speaker's speech lands in its own correctly-labeled bubble.
-          // Without this, Karl's post-quest text streams into an Iris-labeled
-          // turn because the liveTurn captured speakerName at startLiveTurn time.
-          if (s.liveTurn && s.liveTurn.segments.length > 0) {
+          // Flush the live turn only when the speaker is actually changing.
+          // The DO sends `character_state` on EVERY reconnect (same speaker) —
+          // committing here on a same-speaker reconnect pushes partial-text
+          // fragments into turns[], creating N bubbles for one Iris reply when
+          // go-live mode triggers rapid getUserMedia-induced WebSocket drops.
+          // For genuine character switches (different id), commit so each
+          // speaker's text lands in its own correctly-labelled bubble.
+          const speakerChanged = id !== s.speakerId
+          if (speakerChanged && s.liveTurn && s.liveTurn.segments.length > 0) {
             s.commitLiveTurn()
           }
           s.setSpeaker(name, id)
