@@ -110,7 +110,7 @@ in that mock are being built now, the origin row is not.
 to see the etymology of a word (etymonline is the authoritative
 source), it can be loaded as needed", then "word origin to roadmap".
 
-**Open: content source.** Checked 2026-12-08 (a reading of the terms,
+**Content source.** Checked 2026-12-08 (a reading of the terms,
 not legal advice):
 - DWDS / Pfeifer (dwds.de): no API for entry text; all use and any
   automated access need written permission from BBAW
@@ -122,9 +122,13 @@ not legal advice):
   text is copyrighted.
 - Wiktionary: German etymologies under CC BY-SA (commercial use with
   attribution, share-alike).
-Options put to the originator: Wiktionary text inline plus a link to
-DWDS/etymonline; link-out only; or the originator asks DWDS for
-permission. Undecided.
+**Source decided 2026-12-08:** Wiktionary etymology text shown inline
+with CC BY-SA attribution, plus a "Read more" link to the DWDS
+(Pfeifer) entry when one exists (use the `/api/wb/snippet` existence
+lookup for the URL; do not fetch or show DWDS text), and to the
+etymonline entry when English has a related word. Wiktionary's
+share-alike terms apply to any edits we make to its text. Build is
+still deferred (roadmap), not scheduled.
 
 **Also in the mock, not yet decided:** the popover plus adding the
 word to the study list in one tap (today's popover plus only opens
