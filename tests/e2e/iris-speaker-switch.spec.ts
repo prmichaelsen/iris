@@ -126,9 +126,38 @@ async function waitForSettled(page: Page, stableMs = 500, timeoutMs = 60_000): P
 }
 
 /**
+ * Wait for the UI to reach idle state (previous turn fully committed).
+ *
+ * Both arms show "hold to talk" text in the main mic button when idle
+ * (C arm: status==='idle', T1: status==='Idle'). Waiting for this text
+ * guarantees that the previous LLM turn's `done` event was processed
+ * and liveTurn was committed before we send the next message.
+ *
+ * Without this wait, sendAndWait can send the next message while the
+ * previous Karl liveTurn is still active — causing the Iris response
+ * to stream into the Karl element and inherit Karl's speaker label.
+ */
+async function waitForIdle(page: Page, timeoutMs = 30_000): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      // Both C and T1 arms render "hold to talk" in the mic button when idle.
+      const buttons = document.querySelectorAll('button')
+      return Array.from(buttons).some((b) =>
+        (b.textContent ?? '').toLowerCase().includes('hold to talk'),
+      )
+    },
+    undefined,
+    { timeout: timeoutMs },
+  )
+}
+
+/**
  * Send a text_input message and wait for the LLM reply to settle.
  *
  * Strategy:
+ *   Phase 0 — wait for idle: ensure the previous turn is committed
+ *     (liveTurn = null) so the new response creates a fresh element
+ *     with the correct speaker label.
  *   Phase 1 — wait for activity: either a new `.turn-assistant` element
  *     appears (count > countAtSend) OR the last element's text grows
  *     (streaming into an existing element).
@@ -138,6 +167,11 @@ async function waitForSettled(page: Page, stableMs = 500, timeoutMs = 60_000): P
  * Returns the new `.turn-assistant` count after settling.
  */
 async function sendAndWait(page: Page, text: string, timeoutMs = 180_000): Promise<number> {
+  // Phase 0: wait for the system to be idle (previous turn committed).
+  // This prevents the Iris response from inheriting the Karl element's
+  // speaker label when sent while Karl's liveTurn is still active.
+  await waitForIdle(page, 15_000)
+
   // Capture element count and last text before sending
   const countAtSend = await page.evaluate(
     () => document.querySelectorAll('.turn-assistant').length,
@@ -155,14 +189,22 @@ async function sendAndWait(page: Page, text: string, timeoutMs = 180_000): Promi
   )
   if (!sent) throw new Error(`Failed to send: ${text}`)
 
-  // Phase 1: wait for any sign of a reply (new element OR any text change).
-  // Uses !== not > so that Karl's response replacing element 3 with shorter
-  // text (e.g. a goodbye farewell overwriting the accumulated turn text)
-  // triggers detection as well as the normal growing-stream case.
+  // Phase 1: wait for any sign of a reply (new element OR in-place text change).
+  // Rules:
+  //   - count > N: a new element appeared → trigger.
+  //   - count < N: elements were removed (e.g. the quest-complete response
+  //     reorganises the DOM). Do NOT trigger — wait for new content to arrive.
+  //     Triggering on removal would settle on stale pre-existing content and
+  //     miss the actual response.
+  //   - count === N: same number of elements. Check if the last element's text
+  //     changed (in-place streaming or replacement). Uses !== so that a shorter
+  //     replacement (e.g. a goodbye that overwrites accumulated Karl text) also
+  //     triggers.
   await page.waitForFunction(
     ([n, initialText]) => {
       const turns = document.querySelectorAll('.turn-assistant')
       if (turns.length > (n as number)) return true
+      if (turns.length !== (n as number)) return false  // removal — keep waiting
       if (!turns.length) return false
       const lastText = (turns[turns.length - 1] as HTMLElement).innerText ?? ''
       return lastText !== (initialText as string)
