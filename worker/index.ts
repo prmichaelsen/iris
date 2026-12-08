@@ -4610,8 +4610,8 @@ interface ClientLogEvent {
   data?: Record<string, unknown>
 }
 
-async function handleClientLog(request: Request, env: Env): Promise<Response> {
-  const session = await getCurrentUser(request, env.DB)
+export async function handleClientLog(request: Request, env: Pick<Env, 'DB'>): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
   if (!session) return jsonError('Unauthorized', 401)
   if (!CLIENT_LOG_ALLOWED.has(session.user.id)) {
     return Response.json({ ok: true }) // silently accept from non-instrumented users
