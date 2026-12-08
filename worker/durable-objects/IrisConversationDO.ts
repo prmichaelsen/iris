@@ -99,6 +99,11 @@ export class IrisConversationDO extends CoreChatDO {
 
   // ---- Live mode (server-VAD real-time STT) ----
   private liveSTT: RealtimeSTTHandle | null = null
+  // Incremented in onConnect() whenever we close an existing liveSTT session
+  // on reconnect.  handleLiveStart() captures this at call time and aborts if
+  // the generation has advanced — preventing a stale openRealtimeSTT() result
+  // from racing with the client's fresh live_start on the new connection.
+  private liveSessionGeneration = 0
 
   // ---- Per-turn in-flight state ----
   private activityCancelPending = false
@@ -160,11 +165,20 @@ export class IrisConversationDO extends CoreChatDO {
     // Store userId; first connect initializes; reconnects reload state.
     this.userId = userId
 
-    // Drop live mode on reconnect (client must re-enter it after the new WS is open).
-    const wasLive = !!this.liveSTT
+    // Drop live mode on reconnect.
+    // We close the ElevenLabs session and advance liveSessionGeneration so any
+    // in-flight handleLiveStart() (from a live_start message on the previous WS
+    // connection) knows it has been superseded and must not broadcast live_started.
+    // We do NOT broadcast live_closed here — the client's reconnect effect will
+    // re-send live_start if it was mid-startup, and the DO's idempotent
+    // handleLiveStart() will open a fresh STT session cleanly.
+    // (Sending live_closed here caused the go-live button to revert on iPhone:
+    // onConnect fires after the new socket is registered, so live_closed lands
+    // on the new socket even when the client just wants to retry the go-live.)
     if (this.liveSTT) {
       const stt = this.liveSTT
       this.liveSTT = null
+      this.liveSessionGeneration++
       try { stt.close() } catch { /* ignore */ }
     }
 
@@ -233,11 +247,6 @@ export class IrisConversationDO extends CoreChatDO {
       } catch (err) {
         console.error('[iris DO] loadHistoryForClient failed:', err)
       }
-    }
-
-    // If live mode was dropped on this reconnect, tell the client.
-    if (wasLive) {
-      this.broadcastRaw({ type: 'live_closed' })
     }
 
     // Script mode preference.
@@ -524,6 +533,11 @@ export class IrisConversationDO extends CoreChatDO {
       return
     }
 
+    // Capture generation before the async ElevenLabs open.  If onConnect()
+    // runs on a reconnect while we're awaiting, it will increment
+    // liveSessionGeneration; we detect that and discard the stale handle.
+    const myGen = this.liveSessionGeneration
+
     try {
       const stt = await openRealtimeSTT({
         env: this.env,
@@ -547,9 +561,17 @@ export class IrisConversationDO extends CoreChatDO {
           this.broadcastRaw({ type: 'live_closed' })
         },
       })
+      // If a reconnect happened while we were opening the STT session, discard
+      // the handle — the client's reconnect effect will re-send live_start and
+      // a fresh handleLiveStart() call will open a new session on the new WS.
+      if (this.liveSessionGeneration !== myGen) {
+        try { stt.close() } catch { /* ignore */ }
+        return
+      }
       this.liveSTT = stt
       this.broadcastRaw({ type: 'live_started' })
     } catch (err) {
+      if (this.liveSessionGeneration !== myGen) return // superseded; ignore error
       console.error('[iris DO] openRealtimeSTT failed:', err)
       this.broadcastRaw({ type: 'error', message: 'Could not start live mode' })
       this.broadcastRaw({ type: 'live_closed' })

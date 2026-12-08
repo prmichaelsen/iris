@@ -1148,11 +1148,17 @@ export default function IrisAppV2({ user, signOut }: Props) {
         // pendingLiveStartRef branch instead of the cancel branch.
       }
     } else if (status === 'Idle') {
-      // WS connected or reconnected.  If live_start is pending (mic acquired
-      // but WS was down), send it now on the fresh connection.
-      if (liveStartingRef.current && pendingLiveStartRef.current) {
+      // WS connected or reconnected.  Always (re)send live_start if liveStarting,
+      // regardless of whether pendingLiveStartRef is set.
+      //
+      // Why: live_start may have been sent on the previous WS before it dropped.
+      // The DO's onConnect() closed the ElevenLabs session and incremented
+      // liveSessionGeneration — it does NOT send live_closed, so the client
+      // button stays in "starting..." state.  We must send a fresh live_start
+      // so the DO opens a new STT session on the new connection.
+      if (liveStartingRef.current) {
         pendingLiveStartRef.current = false
-        logEvent('live_start_after_reconnect')
+        logEvent('live_start_on_reconnect')
         send({ type: 'live_start' })
       }
     }
