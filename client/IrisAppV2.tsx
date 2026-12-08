@@ -710,9 +710,14 @@ export default function IrisAppV2({ user, signOut }: Props) {
     prevTurnsLengthRef.current = store.turns.length
     if (prev === 0 && store.turns.length > 0) {
       // Initial history load — always scroll, bypass atBottomRef.
+      // Three passes: immediate, 150ms (widget settle), 500ms (widget_sessions
+      // injection — server sends widget_sessions after history; injectWidgetIntoTurn
+      // makes items taller after the 150ms scroll would have fired, so we need a
+      // third pass to land at the true bottom once injected content settles).
       scrollToBottom()
-      const tid = setTimeout(scrollToBottom, 150)
-      return () => clearTimeout(tid)
+      const tid1 = setTimeout(scrollToBottom, 150)
+      const tid2 = setTimeout(scrollToBottom, 500)
+      return () => { clearTimeout(tid1); clearTimeout(tid2) }
     }
     if (!atBottomRef.current) return
     scrollToBottom()
@@ -1407,7 +1412,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
                       <span className="turn-speaker">You</span>
                     )}
                     {hasText && (
-                      <div className="turn-text">
+                      <div className="text">
                         <TurnSegments
                           segments={turn.segments}
                           lang={lang}
