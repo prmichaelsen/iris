@@ -899,15 +899,7 @@ export class IrisConversationDO extends CoreChatDO {
         // Deduplicate before storing to D1 — prevents "X\n\nX" cascade
         // where a repeated LLM output is stored and fed back, amplifying.
         const deduped = deduplicateRepeatedText(contentBlockText)
-        // Skip if this text is identical to the last text block already pushed
-        // (the LLM sometimes repeats its lead-in after a tool call, producing
-        // "X → badge → X"; only the first occurrence should be shown).
-        const lastTextBlock = [...contentBlocks]
-          .reverse()
-          .find((b): b is import('../../shared/types/widgets').TextContentBlock => b.type === 'text')
-        if (!lastTextBlock || lastTextBlock.text.trim() !== deduped.trim()) {
-          contentBlocks.push({ type: 'text', text: deduped })
-        }
+        contentBlocks.push({ type: 'text', text: deduped })
         contentBlockText = ''
       }
     }
