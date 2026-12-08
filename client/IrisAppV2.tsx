@@ -755,6 +755,14 @@ export default function IrisAppV2({ user, signOut }: Props) {
   // be sent (iOS audio-session change race).  Cleared when live_start is sent
   // on the reconnected connection.
   const pendingLiveStartRef = useRef(false)
+  // Mirrors C (IrisAppV1.tsx:561-563): PCM chunks received from the recorder
+  // before the server confirms live_started are queued here and flushed once
+  // live_started arrives.  Without this, early chunks reach the DO before
+  // liveSTT is set, fall through to the PTT branch, and Scribe returns 400
+  // "invalid_audio", which triggers error/done messages that revert the button.
+  const liveReadyRef = useRef(false)
+  const pendingChunksRef = useRef<ArrayBuffer[]>([])
+  const PENDING_CHUNK_CAP = 50 // ~5s of 100ms PCM — mirrors C
 
   // Quiz fullscreen state (mirrors v1).
   const [quizOpenId, setQuizOpenId] = useState<string | null>(null)
@@ -811,11 +819,21 @@ export default function IrisAppV2({ user, signOut }: Props) {
     activeSpeakerRef,
     onLiveStarted: () => {
       logEvent('live_active_set')
+      // Drain chunks that piled up during the handshake gap, then mark ready.
+      // Mirrors C (IrisAppV1.tsx:1131-1139).
+      const ws = wsRef.current
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        for (const chunk of pendingChunksRef.current) ws.send(chunk)
+      }
+      pendingChunksRef.current = []
+      liveReadyRef.current = true
       setLiveActive(true)
       setLiveStarting(false)
     },
     onLiveClosed: () => {
       logEvent('live_closed_server')
+      liveReadyRef.current = false
+      pendingChunksRef.current = []
       setLiveActive(false)
       setLiveStarting(false)
       setLiveCaption('')
@@ -1038,17 +1056,35 @@ export default function IrisAppV2({ user, signOut }: Props) {
     logEvent('live_starting_set')
     setLiveCaption('')
     goLiveCancelledRef.current = false  // reset any stale cancellation from prior tap
+    liveReadyRef.current = false
+    pendingChunksRef.current = []
     const lr = new LiveRecorder()
     liveRecorderRef.current = lr
     try {
-      // Mirror C (IrisAppV1.tsx ~L1365-1380): acquire mic BEFORE sending
+      // Mirror C (IrisAppV1.tsx ~L1355-1380): acquire mic BEFORE sending
       // live_start to the server.  Sending first means live_start travels on
       // whatever WS connection exists at tap time; if iOS audio-session change
       // then drops that WS during getUserMedia, the server-side STT session
       // starts on a dead connection and live_started / live_closed races the
       // client into a bad state.  Sending after ensures the STT session opens
       // on the connection the client will actually use.
-      await lr.start((pcm: ArrayBuffer) => sendBinary(pcm))
+      //
+      // Hold PCM chunks until live_started: the recorder emits immediately,
+      // but the server cannot accept them until its STT session is open.
+      // Without holding, early chunks hit the DO's PTT branch (liveSTT=null),
+      // Scribe returns 400 "invalid_audio", and error/done messages revert the
+      // button.  Mirrors C's pendingChunksRef pattern (IrisAppV1.tsx:1364-1374).
+      await lr.start((chunk: ArrayBuffer) => {
+        const ws = wsRef.current
+        if (!ws || ws.readyState !== WebSocket.OPEN) return
+        if (!liveReadyRef.current) {
+          const queue = pendingChunksRef.current
+          queue.push(chunk)
+          if (queue.length > PENDING_CHUNK_CAP) queue.shift()
+          return
+        }
+        ws.send(chunk)
+      })
       logEvent('live_recorder_started')
       // If a WS drop happened during start(), the cancel-on-reconnect effect
       // already fired (setting goLiveCancelledRef.current = true,
@@ -1084,13 +1120,15 @@ export default function IrisAppV2({ user, signOut }: Props) {
       // No live_stop needed here — live_start was not sent yet.
       throw err
     }
-  }, [liveActive, liveStarting, send, sendBinary])
+  }, [liveActive, liveStarting, send])
 
   const exitLive = useCallback(() => {
     logEvent('live_exit_tap')
     send({ type: 'live_stop' })
     liveRecorderRef.current?.stop()
     liveRecorderRef.current = null
+    liveReadyRef.current = false
+    pendingChunksRef.current = []
     setLiveActive(false)
     setLiveStarting(false)
     setLiveCaption('')
@@ -1137,6 +1175,8 @@ export default function IrisAppV2({ user, signOut }: Props) {
         pendingLiveStartRef.current = false
         liveRecorderRef.current?.stop()
         liveRecorderRef.current = null
+        liveReadyRef.current = false
+        pendingChunksRef.current = []
         setLiveActive(false)
         setLiveStarting(false)
         setLiveCaption('')
