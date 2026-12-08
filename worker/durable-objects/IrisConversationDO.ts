@@ -263,54 +263,75 @@ export class IrisConversationDO extends CoreChatDO {
       }
     }
 
-    // W9/H2: Resume any in-progress widget session on reconnect.
-    // If a widget was open when the client disconnected, re-send the widget
-    // message so the client re-opens the overlay.
+    // W9/H2: Resume any in-progress widget sessions on reconnect.
+    // Send ALL in-progress sessions (not just the most recent) so every
+    // exercise type (flashcard, fill-blank, gender-pick, definition, quiz)
+    // restores after a background/reload — mirrors C's index.ts resume path.
     if (this.conversationId) {
       try {
-        const activeWidget = await this.env.DB
+        const inProgressRes = await this.env.DB
           .prepare(
             `SELECT * FROM widget_sessions
              WHERE conversation_id = ? AND status = 'in_progress'
-             ORDER BY created_at DESC LIMIT 1`,
+             ORDER BY position ASC`,
           )
           .bind(this.conversationId)
-          .first<WidgetSessionRow>()
-        if (activeWidget) {
-          let payload: Record<string, unknown> = {}
-          try { payload = JSON.parse(activeWidget.content) as Record<string, unknown> }
-          catch { /* non-JSON content */ }
+          .all<WidgetSessionRow>()
+        if (inProgressRes.results && inProgressRes.results.length > 0) {
+          const sessions = await Promise.all(
+            inProgressRes.results.map(async (session) => {
+              // Fetch stored answers so the client can resume at the right item.
+              let answers: Array<{ item_index: number; answer: unknown; is_correct: boolean | null }> = []
+              try {
+                const answerRows = await this.env.DB
+                  .prepare(
+                    `SELECT item_index, answer, is_correct FROM widget_answers
+                     WHERE widget_session_id = ? ORDER BY item_index ASC`,
+                  )
+                  .bind(session.id)
+                  .all<{ item_index: number; answer: string; is_correct: number | null }>()
+                answers = (answerRows.results ?? []).map((r) => ({
+                  item_index: r.item_index,
+                  answer: JSON.parse(r.answer) as unknown,
+                  is_correct: r.is_correct === null ? null : Boolean(r.is_correct),
+                }))
+              } catch { /* non-critical — resume without answers */ }
 
-          // Fetch stored answers so the client can resume at the right item.
-          let answers: Array<{ item_index: number; answer: unknown; is_correct: boolean | null }> = []
-          try {
-            const answerRows = await this.env.DB
-              .prepare(
-                `SELECT item_index, answer, is_correct FROM widget_answers
-                 WHERE widget_session_id = ? ORDER BY item_index ASC`,
-              )
-              .bind(activeWidget.id)
-              .all<{ item_index: number; answer: string; is_correct: number | null }>()
-            answers = (answerRows.results ?? []).map((r) => ({
-              item_index: r.item_index,
-              answer: JSON.parse(r.answer) as unknown,
-              is_correct: r.is_correct === null ? null : Boolean(r.is_correct),
-            }))
-          } catch { /* non-critical — resume without answers */ }
+              // Strip correct_map (server-side grading only) before sending to client.
+              let widgetPayload: Record<string, unknown> | null = null
+              try {
+                const c = JSON.parse(session.content) as Record<string, unknown>
+                const { correct_map: _, ...rest } = c
+                widgetPayload = { ...rest, type: session.type, widget_id: session.id }
+              } catch { /* malformed content — skip payload */ }
 
-          // Send widget_sessions format (matches what the T1 client's
-          // widget_sessions handler expects: message_id + widget_payload for
-          // injectWidgetIntoTurn, plus current_item and answers for quiz resume).
+              return {
+                widget_id: session.id,
+                session_type: session.type,
+                current_item: session.current_item,
+                message_id: session.message_id,
+                widget_payload: widgetPayload,
+                answers,
+              }
+            }),
+          )
+          // Send widget_sessions (the T1 client's resume path: injectWidgetIntoTurn
+          // + onWidgetSessions to seed quiz progress and inline exercise state).
+          this.broadcastRaw({ type: 'widget_sessions', sessions })
+        }
+
+        // Send abandoned session IDs so the client can render them read-only.
+        const abandonedRes = await this.env.DB
+          .prepare(
+            `SELECT id FROM widget_sessions
+             WHERE conversation_id = ? AND status = 'abandoned'`,
+          )
+          .bind(this.conversationId)
+          .all<{ id: string }>()
+        if (abandonedRes.results && abandonedRes.results.length > 0) {
           this.broadcastRaw({
-            type: 'widget_sessions',
-            sessions: [{
-              widget_id: activeWidget.id,
-              session_type: activeWidget.type,
-              current_item: activeWidget.current_item,
-              message_id: activeWidget.message_id,
-              widget_payload: { ...payload, type: activeWidget.type, widget_id: activeWidget.id },
-              answers,
-            }],
+            type: 'widget_abandoned',
+            widget_ids: abandonedRes.results.map((r) => r.id),
           })
         }
       } catch (err) {
