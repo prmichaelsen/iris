@@ -1000,7 +1000,17 @@ export default function IrisAppV2({ user, signOut }: Props) {
     send({ type: 'live_start' })
     const lr = new LiveRecorder()
     liveRecorderRef.current = lr
-    await lr.start((pcm: ArrayBuffer) => sendBinary(pcm))
+    try {
+      await lr.start((pcm: ArrayBuffer) => sendBinary(pcm))
+    } catch (err) {
+      // Mic access denied or AudioWorklet failure. Undo the pending start.
+      // Mirrors C's enterLive catch (IrisAppV1.tsx ~L1342-1347).
+      liveRecorderRef.current?.stop()
+      liveRecorderRef.current = null
+      setLiveStarting(false)
+      send({ type: 'live_stop' })
+      throw err
+    }
   }, [liveActive, liveStarting, send, sendBinary])
 
   const exitLive = useCallback(() => {
@@ -1016,10 +1026,23 @@ export default function IrisAppV2({ user, signOut }: Props) {
   // The worker's upstream STT session is per-connection, so when the WS drops
   // the server-side live session is gone. Keeping liveActive=true would leave
   // the client stuck in live mode with no server session behind it.
+  //
+  // BUG FIX (d197e90 regression): deps must be [status] only. Including
+  // liveStarting caused the effect to fire on every go-live tap. On iPhone,
+  // getUserMedia triggers an iOS audio-session change that briefly drops the
+  // WebSocket (network-audio interaction). The drop fires store.send(disconnect)
+  // → status='Reconnecting' in the same render where liveStarting just became
+  // true → effect fires → cancels every live-mode start. The fix: effect only
+  // runs when status changes; liveActive/liveStarting are read via always-
+  // current refs so the effect sees the latest values without being deps.
   const { status } = store.machineState
+  const liveActiveRef = useRef(liveActive)
+  const liveStartingRef = useRef(liveStarting)
+  liveActiveRef.current = liveActive
+  liveStartingRef.current = liveStarting
   useEffect(() => {
     if (status === 'Reconnecting' || status === 'Connecting') {
-      if (liveActive || liveStarting) {
+      if (liveActiveRef.current || liveStartingRef.current) {
         liveRecorderRef.current?.stop()
         liveRecorderRef.current = null
         setLiveActive(false)
@@ -1027,7 +1050,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
         setLiveCaption('')
       }
     }
-  }, [status, liveActive, liveStarting])
+  }, [status])  // deps: status only — do NOT add liveActive/liveStarting
 
   // Release mic on component unmount — mirrors C cleanup (IrisAppV1.tsx:1264-1265).
   // Without this, navigating away while in live mode leaves the mic open.
