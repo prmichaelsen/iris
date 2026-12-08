@@ -60,6 +60,26 @@ const KARL_DIALECT_MARKERS = [
 const wsProxyScript = () => {
   const OrigWS = window.WebSocket
   ;(window as any).__irisWS = null
+
+  /**
+   * Start a keepalive ping on the given socket every 30 seconds.
+   * Cloudflare terminates idle WebSocket connections after ~100s;
+   * this prevents disconnects during long TTS audio playback
+   * (which produces no WS traffic until the next send).
+   * The DO's message handler has no case for 'keepalive' — it falls
+   * through silently, which is intentional.
+   */
+  function startKeepalive(ws: WebSocket) {
+    const id = setInterval(() => {
+      if (ws.readyState === 1) {
+        ws.send(JSON.stringify({ type: 'keepalive' }))
+      } else {
+        clearInterval(id)
+      }
+    }, 30_000)
+    ws.addEventListener('close', () => clearInterval(id))
+  }
+
   class PatchedWS extends OrigWS {
     constructor(url: string | URL, protocols?: string | string[]) {
       super(url, protocols)
@@ -70,6 +90,7 @@ const wsProxyScript = () => {
       const absUrl = this.url ?? String(url)
       if (absUrl.includes('/api/voice') || absUrl.includes('askiris.site') || absUrl.startsWith('wss:')) {
         ;(window as any).__irisWS = this
+        this.addEventListener('open', () => startKeepalive(this))
       }
     }
   }
@@ -135,12 +156,16 @@ async function waitForSettled(page: Page, stableMs = 500, timeoutMs = 60_000): P
 }
 
 /**
- * Wait for the UI to reach idle state (previous turn fully committed).
+ * Wait for the UI to reach a send-safe state (previous LLM turn done).
  *
- * Both arms show "hold to talk" text in the main mic button when idle
- * (C arm: status==='idle', T1: status==='Idle'). Waiting for this text
- * guarantees that the previous LLM turn's `done` event was processed
- * and liveTurn was committed before we send the next message.
+ * "Send-safe" means:
+ *   - C arm: "hold to talk" in the mic button (status==='idle').
+ *   - T1 arm: "hold to talk" (Idle) OR the hidden v2-status span shows
+ *     "Speaking". T1's machine enters Speaking as soon as the `done`
+ *     event fires — liveTurn is already committed at that point, so it's
+ *     safe to send even while audio is still playing. This avoids the
+ *     long post-audio idle window that triggers Cloudflare's ~100s WS
+ *     idle timeout and causes reconnects mid-response.
  *
  * Without this wait, sendAndWait can send the next message while the
  * previous Karl liveTurn is still active — causing the Iris response
@@ -149,11 +174,24 @@ async function waitForSettled(page: Page, stableMs = 500, timeoutMs = 60_000): P
 async function waitForIdle(page: Page, timeoutMs = 90_000): Promise<void> {
   await page.waitForFunction(
     () => {
-      // Both C and T1 arms render "hold to talk" in the mic button when idle.
+      // Both arms render "hold to talk" in Idle state.
       const buttons = document.querySelectorAll('button')
-      return Array.from(buttons).some((b) =>
+      const isHoldToTalk = Array.from(buttons).some((b) =>
         (b.textContent ?? '').toLowerCase().includes('hold to talk'),
       )
+      if (isHoldToTalk) return true
+
+      // T1 arm: also trigger once the LLM done event fires (Speaking state).
+      // The v2-status testid is a hidden span that exposes the machine state.
+      // liveTurn is committed on `done` before audio starts, so Speaking is
+      // already send-safe — we don't need to wait for audio to finish.
+      const v2Status = document.querySelector('[data-testid="v2-status"]')
+      if (v2Status) {
+        const s = (v2Status.textContent ?? '').trim()
+        return s === 'Speaking' || s === 'Idle'
+      }
+
+      return false
     },
     undefined,
     { timeout: timeoutMs },
