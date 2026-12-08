@@ -58,7 +58,7 @@ import type {
   DefinitionWidget, FlashcardFreeformWidget, GeneratedQuizWidget,
   FlashcardMatchingCardResult, GenderPickCardResult, FillBlankCardResult,
   DefinitionCardResult, FlashcardFreeformResult as FlashcardFreeformResultType,
-  GeneratedQuizItemResult,
+  GeneratedQuizItemResult, GeneratedQuizResult,
 } from '../shared/types/widgets'
 
 function newClientAnswerId() {
@@ -854,6 +854,50 @@ export default function IrisAppV2({ user, signOut }: Props) {
           n.set(data.widget_id, inner)
           return n
         })
+
+        // Mirror C (IrisAppV1.tsx ~line 951): when "almost", also mark the
+        // item in the widget's committed result so the results screen shows
+        // "almost" immediately (before widget_result arrives, or after a
+        // reconnect where the result is already in the turn).
+        if (verdict === 'almost') {
+          const store = useConversationStore.getState()
+          const allTurns = store.turns
+          for (let j = allTurns.length - 1; j >= 0; j--) {
+            const t2 = allTurns[j]
+            if (t2.role !== 'assistant') continue
+            const wtIdx = t2.widgets.findIndex((w) => w.widget?.widget_id === data.widget_id)
+            if (wtIdx === -1) continue
+            const wt2 = t2.widgets[wtIdx]
+            if (!wt2.result) break  // no result yet — nothing to merge into
+            const result = wt2.result as GeneratedQuizResult
+            const updatedItems = (result.items ?? []).map((it) => {
+              if (it.item_id !== itemId) return it
+              if (it.kind !== 'fill-blank' && it.kind !== 'freeform') return it
+              return {
+                ...it,
+                almost: true,
+                correct: false,
+                wrong_token_start: data.grading_data!.wrong_token_start,
+                wrong_token_end: data.grading_data!.wrong_token_end,
+                replacement: data.grading_data!.replacement,
+                reason: data.grading_data!.reason,
+              }
+            })
+            useConversationStore.setState((s) => {
+              const updatedTurns = s.turns.map((t3, idx) => {
+                if (idx !== j) return t3
+                const updatedWidgets = t3.widgets.map((w3, wi) => {
+                  if (wi !== wtIdx) return w3
+                  return { ...w3, result: { ...result, items: updatedItems } }
+                })
+                return { ...t3, widgets: updatedWidgets }
+              })
+              return { turns: updatedTurns }
+            })
+            break
+          }
+        }
+
         break
       }
     },

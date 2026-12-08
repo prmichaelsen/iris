@@ -280,9 +280,37 @@ export class IrisConversationDO extends CoreChatDO {
           let payload: Record<string, unknown> = {}
           try { payload = JSON.parse(activeWidget.content) as Record<string, unknown> }
           catch { /* non-JSON content */ }
+
+          // Fetch stored answers so the client can resume at the right item.
+          let answers: Array<{ item_index: number; answer: unknown; is_correct: boolean | null }> = []
+          try {
+            const answerRows = await this.env.DB
+              .prepare(
+                `SELECT item_index, answer, is_correct FROM widget_answers
+                 WHERE widget_session_id = ? ORDER BY item_index ASC`,
+              )
+              .bind(activeWidget.id)
+              .all<{ item_index: number; answer: string; is_correct: number | null }>()
+            answers = (answerRows.results ?? []).map((r) => ({
+              item_index: r.item_index,
+              answer: JSON.parse(r.answer) as unknown,
+              is_correct: r.is_correct === null ? null : Boolean(r.is_correct),
+            }))
+          } catch { /* non-critical — resume without answers */ }
+
+          // Send widget_sessions format (matches what the T1 client's
+          // widget_sessions handler expects: message_id + widget_payload for
+          // injectWidgetIntoTurn, plus current_item and answers for quiz resume).
           this.broadcastRaw({
-            type: 'widget',
-            widget: { ...payload, type: activeWidget.type, widget_id: activeWidget.id },
+            type: 'widget_sessions',
+            sessions: [{
+              widget_id: activeWidget.id,
+              session_type: activeWidget.type,
+              current_item: activeWidget.current_item,
+              message_id: activeWidget.message_id,
+              widget_payload: { ...payload, type: activeWidget.type, widget_id: activeWidget.id },
+              answers,
+            }],
           })
         }
       } catch (err) {
@@ -609,46 +637,8 @@ export class IrisConversationDO extends CoreChatDO {
 
     const widgetResult = await buildWidgetResult(this.env.DB, session, finalScore)
 
-    // For generated-quiz: generate "To work on" note from almost+wrong items.
-    if (session.type === 'generated-quiz' && widgetResult.items) {
-      type ItemLike = { kind: string; correct: boolean; almost?: boolean; typed_answer?: string; expected?: string; reason?: string; replacement?: string; feedback?: string }
-      const items = widgetResult.items as ItemLike[]
-      const imperfect = items.filter((it) =>
-        (it.kind === 'fill-blank' || it.kind === 'freeform') && (!it.correct || it.almost)
-      )
-      if (imperfect.length > 0) {
-        try {
-          const mistakeLines = imperfect.map((it) => {
-            const verdict = it.almost ? 'almost' : 'wrong'
-            const detail = it.reason
-              ? `reason: "${it.reason}"`
-              : it.feedback ? `feedback: "${it.feedback}"` : ''
-            const correction = it.replacement
-              ? `typed "${it.typed_answer}", correct "${it.replacement}"`
-              : `typed "${it.typed_answer}", expected "${it.expected}"`
-            return `- ${verdict}: ${correction}${detail ? '; ' + detail : ''}`
-          }).join('\n')
-          const workOnPrompt = `A German learner just finished a quiz with these mistakes:\n\n${mistakeLines}\n\nWrite a short "to work on" note for the learner.\nRules:\n- If there are 2+ distinct error types: use a bulleted list (max 3 bullets, start each with "- ").\n- If only one error type or one item: write a single plain sentence (no bullet).\n- Each point is concrete with the corrected example in quotes.\n- Write in English.\n- Be brief and actionable. No praise. No "you should".\n\nReturn JSON only: {"work_on": "..."}\nNo prose, no markdown fences.`
-          const workOnResp = await this.anthropic.messages.create({
-            model: 'claude-haiku-4-5',
-            max_tokens: 300,
-            messages: [{ role: 'user', content: workOnPrompt }],
-          })
-          const workOnText = workOnResp.content
-            .filter((b): b is Anthropic.TextBlock => b.type === 'text')
-            .map((b) => b.text).join('').trim()
-            .replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim()
-          const parsed = JSON.parse(workOnText) as { work_on?: string }
-          if (typeof parsed.work_on === 'string' && parsed.work_on.trim()) {
-            widgetResult.work_on = parsed.work_on.trim()
-          }
-        } catch (err) {
-          console.warn('[iris DO] work_on generation failed:', err)
-        }
-      }
-    }
-
-    // Award XP for the finished activity.
+    // Award XP first (fast DB calls only — must precede broadcastRaw so the
+    // level-up animation fires with the result).
     try {
       const wr = widgetResult as Record<string, unknown>
       const wScore = typeof wr.score === 'number' ? wr.score : 0
@@ -672,6 +662,52 @@ export class IrisConversationDO extends CoreChatDO {
       }
     } catch (err) {
       console.warn('[iris DO] widget_finish: XP award failed:', err)
+    }
+
+    // For generated-quiz: generate "To work on" note from almost+wrong items.
+    // This calls Claude Haiku and can be slow.  Cap at 10 s so the client's
+    // 12-second save-timer doesn't fire before broadcastRaw is reached.
+    if (session.type === 'generated-quiz' && widgetResult.items) {
+      type ItemLike = { kind: string; correct: boolean; almost?: boolean; typed_answer?: string; expected?: string; reason?: string; replacement?: string; feedback?: string }
+      const items = widgetResult.items as ItemLike[]
+      const imperfect = items.filter((it) =>
+        (it.kind === 'fill-blank' || it.kind === 'freeform') && (!it.correct || it.almost)
+      )
+      if (imperfect.length > 0) {
+        await Promise.race([
+          (async () => {
+            try {
+              const mistakeLines = imperfect.map((it) => {
+                const verdict = it.almost ? 'almost' : 'wrong'
+                const detail = it.reason
+                  ? `reason: "${it.reason}"`
+                  : it.feedback ? `feedback: "${it.feedback}"` : ''
+                const correction = it.replacement
+                  ? `typed "${it.typed_answer}", correct "${it.replacement}"`
+                  : `typed "${it.typed_answer}", expected "${it.expected}"`
+                return `- ${verdict}: ${correction}${detail ? '; ' + detail : ''}`
+              }).join('\n')
+              const workOnPrompt = `A German learner just finished a quiz with these mistakes:\n\n${mistakeLines}\n\nWrite a short "to work on" note for the learner.\nRules:\n- If there are 2+ distinct error types: use a bulleted list (max 3 bullets, start each with "- ").\n- If only one error type or one item: write a single plain sentence (no bullet).\n- Each point is concrete with the corrected example in quotes.\n- Write in English.\n- Be brief and actionable. No praise. No "you should".\n\nReturn JSON only: {"work_on": "..."}\nNo prose, no markdown fences.`
+              const workOnResp = await this.anthropic.messages.create({
+                model: 'claude-haiku-4-5',
+                max_tokens: 300,
+                messages: [{ role: 'user', content: workOnPrompt }],
+              })
+              const workOnText = workOnResp.content
+                .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+                .map((b) => b.text).join('').trim()
+                .replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim()
+              const parsed = JSON.parse(workOnText) as { work_on?: string }
+              if (typeof parsed.work_on === 'string' && parsed.work_on.trim()) {
+                widgetResult.work_on = parsed.work_on.trim()
+              }
+            } catch (err) {
+              console.warn('[iris DO] work_on generation failed:', err)
+            }
+          })(),
+          new Promise<void>((resolve) => setTimeout(resolve, 10_000)),
+        ])
+      }
     }
 
     this.broadcastRaw(widgetResult)

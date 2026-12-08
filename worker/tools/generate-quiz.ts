@@ -17,6 +17,7 @@ import type {
   GeneratedQuizItemAnswer,
   GeneratedQuizItemResult,
   GeneratedQuizResult,
+  WidgetContentBlock,
 } from '../../shared/types/widgets'
 import { lookupWord } from '../word-lookup'
 import { newId, nowSec, abandonOtherSessions, type ToolContext, type ToolRegistration } from './shared'
@@ -169,6 +170,18 @@ async function executeGenerateQuiz(
 
   await abandonOtherSessions(env.DB, conversationId, widgetId, send)
   send({ type: 'widget', widget })
+
+  // Record the widget block in turnWidgetBlocks so the DO persists it to
+  // messages.content_blocks.  widgetsFromContentBlocks on the client uses
+  // this on history-load to reconstruct the card after a reload.
+  const widgetBlock: WidgetContentBlock = {
+    type: 'widget',
+    widget_type: 'generated-quiz',
+    widget_id: widgetId,
+    payload: widget,
+    status: 'active',
+  }
+  ctx.turnWidgetBlocks.push(widgetBlock)
 
   // Persist session so answers can be graded and the widget can resume.
   const t = nowSec()

@@ -291,6 +291,26 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
         lastTurn?.role === 'assistant' &&
         lastText.trim() === liveText.trim()
       ) {
+        // Text is a reconnect-replay duplicate — discard.  But if liveTurn
+        // carries widget(s) that the already-committed turn doesn't have yet,
+        // rescue them by merging into that turn so the card isn't lost.
+        if (s.liveTurn.widgets.length > 0) {
+          const existing = new Set(
+            lastTurn.widgets.map((w) => w.widget?.widget_id),
+          )
+          const novel = s.liveTurn.widgets.filter(
+            (w) => !existing.has(w.widget?.widget_id),
+          )
+          if (novel.length > 0) {
+            const turns = [...s.turns]
+            const lastIdx = turns.length - 1
+            turns[lastIdx] = {
+              ...turns[lastIdx],
+              widgets: [...turns[lastIdx].widgets, ...novel],
+            }
+            return { turns, liveTurn: null }
+          }
+        }
         return { liveTurn: null }
       }
       return {
@@ -342,11 +362,14 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
 
   setWidgetResult: (widgetId: string, result: Record<string, unknown>) =>
     set((s) => {
+      // Search committed turns first.
+      let found = false
       const turns = s.turns.map((turn) => {
         const idx = turn.widgets.findIndex(
           (w) => w.widget?.widget_id === widgetId,
         )
         if (idx === -1) return turn
+        found = true
         const updated = turn.widgets.map((w, i) =>
           i === idx
             ? { ...w, status: 'complete' as const, result }
@@ -354,6 +377,20 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
         )
         return { ...turn, widgets: updated }
       })
+      if (found) return { turns }
+      // Fall back to liveTurn: widget_result may arrive while the turn is still
+      // streaming (before 'done' fires and commitLiveTurn moves it to turns[]).
+      if (s.liveTurn) {
+        const idx = s.liveTurn.widgets.findIndex(
+          (w) => w.widget?.widget_id === widgetId,
+        )
+        if (idx >= 0) {
+          const updated = s.liveTurn.widgets.map((w, i) =>
+            i === idx ? { ...w, status: 'complete' as const, result } : w,
+          )
+          return { turns, liveTurn: { ...s.liveTurn, widgets: updated } }
+        }
+      }
       return { turns }
     }),
 
