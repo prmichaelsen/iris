@@ -4546,12 +4546,17 @@ footer {
 .quiz-blank {
   /* Render as a single underline-style blank rather than underscore characters.
      The ___ text is kept for a11y / copy-paste but made transparent; the
-     border-bottom provides the single unbroken visual line. */
+     border-bottom provides the single unbroken visual line.
+     line-height:1 removes the inherited half-leading (1.6×) that otherwise
+     pushes the box bottom 5–6 px below the text baseline. With half-leading
+     gone the box bottom sits 2–4 px below baseline — matching the position
+     of text-decoration:underline on the surrounding text. */
   display: inline-block;
   min-width: 3em;
   border-bottom: 2px solid var(--accent);
   color: transparent;
-  vertical-align: -2px;
+  line-height: 1;
+  vertical-align: 0;
 }
 
 .quiz-hint {

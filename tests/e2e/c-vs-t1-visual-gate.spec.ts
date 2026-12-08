@@ -519,7 +519,90 @@ test.describe('C vs T1 visual regression gate (report-only until IRIS_VISUAL_GAT
     assertDiff('replay-playing', diffRatio)
   })
 
-  // ── Screen 11: replay-finished ──────────────────────────────────────────
+  // ── Screen 11 (new): quiz-fill-blank ───────────────────────────────────
+  // The fill-blank blank (.quiz-blank) in a quiz question sentence.
+  // Tries to find and open a quiz with a fill-blank question from history.
+  // Falls back to injecting a .quiz-sentence + .quiz-blank into the page DOM
+  // so the CSS is always exercised even without a matching quiz in history.
+  test('quiz-fill-blank — fill-blank blank alignment in quiz sentence', async () => {
+    test.setTimeout(90_000)
+
+    async function captureQuizFillBlank(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+
+      // Wait for WS history message.
+      await page.waitForFunction(
+        () => ((window as any).__irisMessages as Array<{ type?: string }>)
+          .some((m) => m.type === 'history'),
+        { timeout: 20_000 },
+      ).catch(() => {})
+      await page.waitForTimeout(1_500)
+
+      // Try: open the first quiz entry in history and check for a fill-blank.
+      let foundBlank = false
+      const quizEntry = page.locator('.quiz-entry').first()
+      if (await quizEntry.count() > 0) {
+        await quizEntry.scrollIntoViewIfNeeded()
+        await quizEntry.click()
+        await page.waitForSelector('.quiz-overlay', { timeout: 8_000 }).catch(() => {})
+        await page.waitForTimeout(500)
+        if (await page.locator('.quiz-blank').count() > 0) {
+          foundBlank = true
+          await page.locator('.quiz-blank').first().scrollIntoViewIfNeeded()
+          await page.waitForTimeout(200)
+        }
+      }
+
+      if (!foundBlank) {
+        // Fallback: inject a .quiz-sentence with a .quiz-blank directly so the
+        // CSS alignment is always tested regardless of history state.
+        await page.evaluate(() => {
+          const el = document.createElement('div')
+          el.id = '__visual-gate-fill-blank'
+          el.style.cssText = [
+            'position:fixed',
+            'bottom:40%',
+            'left:50%',
+            'transform:translateX(-50%)',
+            'background:var(--bg,#fff)',
+            'padding:1.5rem 2rem',
+            'z-index:9999',
+            'border-radius:8px',
+            'box-shadow:0 2px 8px rgba(0,0,0,.12)',
+            'max-width:360px',
+            'text-align:left',
+          ].join(';')
+          el.innerHTML = [
+            '<div class="quiz-sentence">',
+            'Mir geht’s gut! Was machen wir jetzt — noch ein Quiz,',
+            ' oder einfach <span class="quiz-blank">___</span>?',
+            '</div>',
+          ].join('')
+          document.body.appendChild(el)
+        })
+        await page.waitForTimeout(400)
+      }
+
+      const buf = await page.screenshot({ fullPage: false })
+
+      // Clean up injected element.
+      await page.evaluate(() => {
+        document.getElementById('__visual-gate-fill-blank')?.remove()
+      })
+
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'quiz-fill-blank',
+      () => captureQuizFillBlank(C_URL),
+      () => captureQuizFillBlank(T1_URL),
+    )
+    assertDiff('quiz-fill-blank', diffRatio)
+  })
+
+  // ── Screen 12: replay-finished ──────────────────────────────────────────
   // The play button after audio ends — must return to idle style without
   // requiring a scroll.  Injects then removes .replay--playing to simulate
   // playback ending; asserts the button is back to the accent-ring idle style.
