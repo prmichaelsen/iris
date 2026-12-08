@@ -1,6 +1,31 @@
 import { ChunkReorderBuffer } from './chunk-reorder-buffer'
 export { ChunkReorderBuffer } from './chunk-reorder-buffer'
 
+// iOS 16.4+: set audio session category to play-and-record at module init.
+// This keeps the page in the play-and-record category from the start so
+// opening the microphone (getUserMedia) does not switch the iOS audio session
+// mid-conversation — a switch silences any AudioContext sources that are
+// currently playing. Without this, T1 streamed reply audio stops when the
+// mic is captured for the next turn.
+//
+// Placed here (module init) so it runs before the first getUserMedia call
+// and before the first AudioContext unlock, covering both C and T1 arms.
+//
+// navigator.audioSession is iOS/WKWebView-only (W3C Audio Session Level 1,
+// Safari 16.4+). Desktop browsers (Chrome, Firefox, Safari macOS 14 and
+// earlier) do not expose this API; the guard makes it a no-op there.
+// Safari macOS 15+ ships the API experimentally but setting play-and-record
+// on desktop is harmless — it's a hint the browser may ignore.
+//
+// Exported for unit testing.
+export function setAudioSessionPlayAndRecord(): void {
+  if ('audioSession' in navigator) {
+    ;(navigator as Navigator & { audioSession: { type: string } })
+      .audioSession.type = 'play-and-record'
+  }
+}
+setAudioSessionPlayAndRecord()
+
 // Single AudioContext for the whole page — used for response playback.
 // HTMLAudioElement was unreliable on iOS (per-element unlock); routing
 // playback through AudioContext + AudioBufferSourceNode unlocks globally
