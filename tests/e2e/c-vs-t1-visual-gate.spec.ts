@@ -708,4 +708,109 @@ test.describe('C vs T1 visual regression gate (report-only until IRIS_VISUAL_GAT
     assertDiff('replay-finished', diffRatio)
   })
 
+  // ── Screen 13: exercise-flashcard ─────────────────────────────────────────
+  // A flashcard-matching exercise in history. Guards the card-within-card
+  // regression: in C the flashcard is a full-width standalone turn with no
+  // outer bubble; T1 must render identically.
+  // Falls back to latest history if no flashcard found.
+  test('exercise-flashcard — flashcard-matching exercise in history', async () => {
+    test.setTimeout(90_000)
+
+    async function captureExercise(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      await page.waitForFunction(
+        () => ((window as any).__irisMessages as Array<{ type?: string }>)
+          .some((m) => m.type === 'history'),
+        { timeout: 20_000 },
+      ).catch(() => {})
+      await page.waitForTimeout(1_500)
+      const widget = page.locator('.fc-widget').first()
+      if (await widget.count() > 0) {
+        await widget.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+      } else {
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+        await page.waitForTimeout(300)
+      }
+      const buf = await page.screenshot({ fullPage: false })
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'exercise-flashcard',
+      () => captureExercise(C_URL),
+      () => captureExercise(T1_URL),
+    )
+    assertDiff('exercise-flashcard', diffRatio)
+  })
+
+  // ── Screen 14: exercise-gender-pick ──────────────────────────────────────
+  // A gender-pick exercise in history. Same card-within-card guard.
+  test('exercise-gender-pick — gender-pick exercise in history', async () => {
+    test.setTimeout(90_000)
+
+    async function captureGenderPick(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      await page.waitForFunction(
+        () => ((window as any).__irisMessages as Array<{ type?: string }>)
+          .some((m) => m.type === 'history'),
+        { timeout: 20_000 },
+      ).catch(() => {})
+      await page.waitForTimeout(1_500)
+      const widget = page.locator('.gp-widget').first()
+      if (await widget.count() > 0) {
+        await widget.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+      } else {
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+        await page.waitForTimeout(300)
+      }
+      const buf = await page.screenshot({ fullPage: false })
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'exercise-gender-pick',
+      () => captureGenderPick(C_URL),
+      () => captureGenderPick(T1_URL),
+    )
+    assertDiff('exercise-gender-pick', diffRatio)
+  })
+
+  // ── Screen 15: exercise-freeform ─────────────────────────────────────────
+  // A flashcard-freeform (translate) exercise in history.
+  test('exercise-freeform — flashcard-freeform exercise in history', async () => {
+    test.setTimeout(90_000)
+
+    async function captureFreeform(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      await page.waitForFunction(
+        () => ((window as any).__irisMessages as Array<{ type?: string }>)
+          .some((m) => m.type === 'history'),
+        { timeout: 20_000 },
+      ).catch(() => {})
+      await page.waitForTimeout(1_500)
+      const widget = page.locator('.fcf-widget').first()
+      if (await widget.count() > 0) {
+        await widget.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+      } else {
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+        await page.waitForTimeout(300)
+      }
+      const buf = await page.screenshot({ fullPage: false })
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'exercise-freeform',
+      () => captureFreeform(C_URL),
+      () => captureFreeform(T1_URL),
+    )
+    assertDiff('exercise-freeform', diffRatio)
+  })
+
 })
