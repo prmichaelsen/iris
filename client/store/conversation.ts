@@ -23,6 +23,16 @@ export interface ConversationStore {
   turns: TurnRecord[]
   liveTurn: TurnRecord | null
 
+  // Widgets deferred while Iris is streaming text. These are appended as
+  // separate widget-only turns in commitLiveTurn, matching C's pattern
+  // where a widget that arrives during text streaming is deferred and
+  // committed after the text turn rather than nested inside it.
+  pendingWidgets: WidgetRecord[]
+
+  // Increments each time injectWidgetIntoTurn modifies the turns array.
+  // IrisAppV2 watches this to scroll-to-bottom after widget_sessions injection.
+  widgetInjectedCount: number
+
   // Status machine
   machineState: MachineState
 
@@ -96,11 +106,17 @@ export interface ConversationStore {
   setLiveTurnId: (id: string) => void
 
   /**
-   * Add a widget to the current live turn's widgets list.
-   * If liveTurn exists, the widget is appended to it so it commits with the
-   * text when 'done' fires. If no liveTurn, a completed widget-only stub
-   * turn is added immediately.
-   * Mirrors C's setHistory widget-add logic (spec C, widget handling).
+   * Add a widget to the conversation.
+   *
+   * Mirrors C's widget message handler (IrisAppV1.tsx ~line 879):
+   * - If Iris is streaming text (liveTurn has text segments) → defer the
+   *   widget in pendingWidgets. commitLiveTurn will append it as a separate
+   *   widget-only turn AFTER the text turn. This prevents card-within-card
+   *   nesting when a turn has both text and a widget.
+   * - If liveTurn exists but has no text yet → attach to liveTurn (widget
+   *   arrived before text; at done the text may be merged into this stub,
+   *   same as C's merge logic for the pre-text case).
+   * - If no liveTurn → create a completed widget-only stub turn immediately.
    */
   addLiveWidget: (record: WidgetRecord) => void
 
@@ -119,9 +135,18 @@ export interface ConversationStore {
   abandonWidgets: (widgetIds: string[]) => void
 
   /**
-   * Inject a widget into an existing turn by its message ID.
-   * Used for the resume path: server sends widget_sessions with the
-   * widget payload and the message_id of the turn that owns it.
+   * Inject a widget into the conversation for the resume path.
+   *
+   * Server sends widget_sessions with message_id of the assistant turn that
+   * owns the exercise. This function inserts the widget WITHOUT merging it
+   * into a text-bearing turn (which would create card-within-card nesting):
+   * - If the turn with messageId has text segments → upsert a widget-only
+   *   stub turn immediately after it (the C pattern).
+   * - If the turn has no text → it is already a widget-only stub; inject
+   *   the widget directly (original pre-cfd46e3 path, skip if already has widgets).
+   *
+   * Increments widgetInjectedCount when the turns array is modified so
+   * IrisAppV2 can scroll-to-bottom after injection settles.
    */
   injectWidgetIntoTurn: (messageId: string, widget: Widget) => void
 }
@@ -131,6 +156,8 @@ export interface ConversationStore {
 export const useConversationStore = create<ConversationStore>((set, get) => ({
   turns: [],
   liveTurn: null,
+  pendingWidgets: [],
+  widgetInjectedCount: 0,
   machineState: { status: 'Connecting' },
   speakerName: 'Iris',
   speakerId: '',
@@ -311,12 +338,33 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
             return { turns, liveTurn: null }
           }
         }
-        return { liveTurn: null }
+        return { liveTurn: null, pendingWidgets: [] }
       }
-      return {
-        turns: [...s.turns, { ...s.liveTurn, status: 'complete' as const }],
-        liveTurn: null,
+      // Commit the text turn, then append any deferred widget-only turns.
+      // This mirrors C's done handler: deferred widgets are appended as
+      // separate widget-only turns AFTER the text turn so the exercise
+      // is never nested inside a text bubble (the CSS guard
+      // :not(:has(.text)) flattens widget-only turns to full width).
+      let newTurns: TurnRecord[] = [
+        ...s.turns,
+        { ...s.liveTurn, status: 'complete' as const },
+      ]
+      for (const dw of s.pendingWidgets) {
+        newTurns = [
+          ...newTurns,
+          {
+            id: `widget-stub-${dw.widget.widget_id}`,
+            role: 'assistant' as const,
+            speakerName: s.speakerName,
+            characterId: s.speakerId || 'iris',
+            segments: [],
+            widgets: [dw],
+            status: 'complete' as const,
+            createdAt: new Date().toISOString(),
+          },
+        ]
       }
+      return { turns: newTurns, liveTurn: null, pendingWidgets: [] }
     }),
 
   setLiveTurnId: (id: string) =>
@@ -340,8 +388,21 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
   addLiveWidget: (record: WidgetRecord) =>
     set((s) => {
       if (s.liveTurn) {
-        // Widget arrived while Iris is streaming text — attach to live turn
-        // so they commit together as one bubble (matches C's merge logic).
+        const hasText = s.liveTurn.segments.some(
+          (seg): seg is { type: 'text'; text: string } =>
+            seg.type === 'text' && seg.text.trim() !== '',
+        )
+        if (hasText) {
+          // Widget arrived while Iris is streaming text — defer it.
+          // commitLiveTurn will append it as a separate widget-only turn
+          // after the text, matching C's pendingWidgets pattern. This
+          // prevents card-within-card: the text turn gets a bubble, the
+          // widget turn is flattened by the :not(:has(.text)) CSS guard.
+          return { pendingWidgets: [...s.pendingWidgets, record] }
+        }
+        // liveTurn exists but has no text yet — attach to liveTurn.
+        // Widget arrived before text started streaming; at done, C would
+        // merge text into this stub (the existing merge path in commitLiveTurn).
         return {
           liveTurn: { ...s.liveTurn, widgets: [...s.liveTurn.widgets, record] },
         }
@@ -412,17 +473,62 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
 
   injectWidgetIntoTurn: (messageId: string, widget: Widget) =>
     set((s) => {
-      const turns = s.turns.map((turn) => {
-        if (turn.id !== messageId) return turn
-        // Skip turns that already carry widget data (old path, pre-cfd46e3).
-        if (turn.widgets.length > 0) return turn
+      const textTurnIdx = s.turns.findIndex((t) => t.id === messageId)
+      if (textTurnIdx === -1) return {}
+
+      const textTurn = s.turns[textTurnIdx]
+      const hasText = textTurn.segments.some(
+        (seg): seg is { type: 'text'; text: string } =>
+          seg.type === 'text' && seg.text.trim() !== '',
+      )
+
+      if (hasText) {
+        // The turn carries text — do NOT inject the widget into it.
+        // Instead, upsert a widget-only stub immediately after the text turn.
+        // This matches the C pattern: exercise turns are never nested inside
+        // text bubbles (the :not(:has(.text)) CSS guard flattens widget-only turns).
+        const stubId = `widget-stub-${widget.widget_id}`
+        const existingStubIdx = s.turns.findIndex((t) => t.id === stubId)
+        if (existingStubIdx !== -1) {
+          // Stub already exists — no changes needed.
+          return {}
+        }
         const record: WidgetRecord = {
           session_id: widget.widget_id,
           widget,
           status: 'in_progress',
         }
-        return { ...turn, widgets: [record] }
-      })
-      return { turns }
+        const stub: TurnRecord = {
+          id: stubId,
+          role: 'assistant',
+          speakerName: textTurn.speakerName,
+          characterId: textTurn.characterId,
+          segments: [],
+          widgets: [record],
+          status: 'complete',
+          createdAt: textTurn.createdAt,
+        }
+        // Insert stub right after the text turn.
+        const turns = [
+          ...s.turns.slice(0, textTurnIdx + 1),
+          stub,
+          ...s.turns.slice(textTurnIdx + 1),
+        ]
+        return { turns, widgetInjectedCount: s.widgetInjectedCount + 1 }
+      }
+
+      // Turn has no text (already a widget-only stub) — inject as before.
+      // Skip turns that already carry widget data (old path, pre-cfd46e3).
+      if (textTurn.widgets.length > 0) return {}
+
+      const record: WidgetRecord = {
+        session_id: widget.widget_id,
+        widget,
+        status: 'in_progress',
+      }
+      const turns = s.turns.map((turn) =>
+        turn.id === messageId ? { ...turn, widgets: [record] } : turn,
+      )
+      return { turns, widgetInjectedCount: s.widgetInjectedCount + 1 }
     }),
 }))

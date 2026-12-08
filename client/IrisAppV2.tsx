@@ -715,18 +715,28 @@ export default function IrisAppV2({ user, signOut }: Props) {
     prevTurnsLengthRef.current = store.turns.length
     if (prev === 0 && store.turns.length > 0) {
       // Initial history load — always scroll, bypass atBottomRef.
-      // Three passes: immediate, 150ms (widget settle), 500ms (widget_sessions
-      // injection — server sends widget_sessions after history; injectWidgetIntoTurn
-      // makes items taller after the 150ms scroll would have fired, so we need a
-      // third pass to land at the true bottom once injected content settles).
+      // Two passes: immediate + 150ms (widget settle). The former 500ms
+      // third pass was a workaround for injectWidgetIntoTurn arriving after
+      // the 150ms scroll. Now injectWidgetIntoTurn either inserts a new
+      // stub turn (store.turns.length changes → this effect fires again) or
+      // is a no-op; a separate widgetInjectedCount effect handles the
+      // cases where length doesn't change.
       scrollToBottom()
-      const tid1 = setTimeout(scrollToBottom, 150)
-      const tid2 = setTimeout(scrollToBottom, 500)
-      return () => { clearTimeout(tid1); clearTimeout(tid2) }
+      const tid = setTimeout(scrollToBottom, 150)
+      return () => clearTimeout(tid)
     }
     if (!atBottomRef.current) return
     scrollToBottom()
   }, [store.turns.length, scrollToBottom])
+
+  // Scroll to bottom when widget_sessions injects a widget into an existing
+  // turn. injectWidgetIntoTurn increments widgetInjectedCount on each
+  // modification. This fires for the case where injection inserts a new
+  // widget-only stub (the event that the turns.length effect would miss).
+  useEffect(() => {
+    if (store.widgetInjectedCount === 0) return
+    scrollToBottom()
+  }, [store.widgetInjectedCount, scrollToBottom])
 
   // Audio replay state (mirrors v1 replay/playback).
   const [playingTurnId, setPlayingTurnId] = useState<string | null>(null)

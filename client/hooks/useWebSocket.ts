@@ -384,7 +384,7 @@ export function useWebSocket({
             characterId?: string
             status?: string
           }> | undefined) ?? []
-          const mapped = turns.map((t) => {
+          const rawMapped = turns.map((t) => {
             const blocks = t.content_blocks ?? null
             const segments: TurnSegment[] = blocks
               ? segmentsFromContentBlocks(blocks)
@@ -403,6 +403,36 @@ export function useWebSocket({
               createdAt: new Date().toISOString(),
             }
           })
+          // Split turns that have both text segments AND widget records into
+          // two turns: text-only first, then widget-only stubs. Matches C's
+          // pattern where exercises are always separate text-less turns
+          // flattened by the :not(:has(.text)) CSS guard. This covers old
+          // conversations where the client had merged widgets into text turns.
+          const mapped: typeof rawMapped = []
+          for (const turn of rawMapped) {
+            const hasText = turn.segments.some(
+              (seg): seg is { type: 'text'; text: string } =>
+                seg.type === 'text' && seg.text.trim() !== '',
+            )
+            if (turn.role === 'assistant' && hasText && turn.widgets.length > 0) {
+              // Push the text-only version of the turn, then one stub per widget.
+              mapped.push({ ...turn, widgets: [] })
+              for (const w of turn.widgets) {
+                mapped.push({
+                  id: `widget-stub-${w.widget?.widget_id ?? Math.random().toString(36).slice(2)}`,
+                  role: 'assistant' as const,
+                  speakerName: turn.speakerName,
+                  characterId: turn.characterId,
+                  segments: [],
+                  widgets: [w],
+                  status: 'complete' as const,
+                  createdAt: turn.createdAt,
+                })
+              }
+            } else {
+              mapped.push(turn)
+            }
+          }
           s.loadHistory(mapped)
           break
         }
