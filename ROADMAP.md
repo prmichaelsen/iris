@@ -16,9 +16,11 @@ summary: >
   Iris long-horizon roadmap: features scoped but not yet scheduled.
   Tracks originator-approved product directions that are not in
   v1 scope. Voice selection with reward unlocks, region expansion,
-  multiplayer, and tutor marketplace. Also: iris roadmap, askiris
-  features, voice unlock, voice rewards, badges, quests, leveling,
-  language regions, multiplayer, tutor marketplace.
+  multiplayer, tutor marketplace, and tappable words in quiz
+  corrections and results. Also: iris roadmap, askiris features,
+  voice unlock, voice rewards, badges, quests, leveling, language
+  regions, multiplayer, tutor marketplace, quiz word tap, word
+  popover in quiz results, add to study list from quiz.
 rationale: >
   Captures originator-approved directions that have been explicitly
   deferred from v1 so future wakes don't re-litigate whether they
@@ -34,6 +36,8 @@ seeded_questions:
   - "iris voice unlock rewards"
   - "iris multiplayer roadmap"
   - "iris tutor marketplace"
+  - "Can learners tap words in quiz corrections?"
+  - "quiz results tappable words study list"
 @scry.entry.end -->
 
 # Iris Roadmap
@@ -66,6 +70,30 @@ that in mind."
   speaking/pronunciation).
 - Graders are per-type; no assumption that answers are typed or tapped.
 - Results rows must be able to show audio clips alongside text.
+
+---
+
+## Tappable words in quiz corrections and results
+
+In a quiz's per-question corrections and on its final results screen,
+German words should be tappable like words in chat replies: tap to
+see the word popover (meaning, gender, examples) and add it to the
+study list. The learner sees a correction and wants to learn more
+about the words in it.
+
+**Originator decision:** 2026-12-08 — "in individual question
+corrections, we should support the tapping to see the words and
+adding to study list, etc. They're tapping to see the words and
+learn more. And same thing with the final results. Words should be
+tappable. And like maybe just add that to the roadmap."
+
+**Notes for whoever builds it:**
+- Reuse the existing word-tap component (`WordHoverText` and its
+  popover) rather than a new one.
+- The quiz widget (`client/widgets/GeneratedQuiz.tsx`) is shared by
+  C and T1, so this changes both arms. Build it after the C-vs-T1
+  parity work settles, or with the originator's go.
+- New UX: mock first.
 
 ---
 
