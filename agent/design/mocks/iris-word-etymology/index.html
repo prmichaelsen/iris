@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-word-etymology-mock~60c098f1
 kind: design
-summary: Interactive mock of the Iris word details view with two additions on top of the approved word study preview. A play button beside the word speaks it, using the same circular play/pause button as chat replies. A collapsed "Word origin" section loads the word's etymology on demand (loading, loaded with source link, and not-found states), sourced from etymonline. Words: fahren (loaded), haben, gehen, die Tüte (#tuete, no entry), the long compound (#long). Also: etymology, word origin, etymonline, word history, cognate, English cognate, pronounce word, play word audio, word pronunciation button, word details play button, load on demand, lazy load etymology
+summary: Interactive mock of the Iris word popover and word details view with additions on top of the approved word study preview. The chat word popover gets a play button and a plus that adds the word straight to the study list (turns into a check). A play button beside the word in word details speaks it, using the same circular play/pause button as chat replies. A collapsed "Word origin" section loads the word's etymology on demand (loading, loaded with source link, and not-found states), sourced from etymonline. Opens in chat with the popover; Learn more opens word details. Hash routes: #fahren (loaded), haben, gehen, die Tüte (#tuete, no entry), the long compound (#long). Also: etymology, word origin, etymonline, word history, cognate, English cognate, pronounce word, play word audio, word pronunciation button, word details play button, load on demand, lazy load etymology
 status: draft
 weight: 0.5
 tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "etymology", "word-origin", "pronunciation", "vocabulary"]
@@ -75,6 +75,28 @@ td:first-child{color:var(--dim);width:40%}
 .spin{width:16px;height:16px;border:2px solid var(--line2);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.apptop{height:56px;flex:none;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
+.apptop b{font-size:24px;font-style:italic}.apptop .pill{border:1px solid var(--line2);border-radius:999px;padding:2px 11px;font-size:15px;font-style:italic;color:var(--soft)}
+.chat{flex:1;padding:14px;display:flex;flex-direction:column;gap:10px;justify-content:flex-end}
+.bub{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:11px 13px;max-width:88%;font-size:17px;line-height:1.5}
+.bub.me{align-self:flex-end}
+.lab{font-family:system-ui,sans-serif;font-size:11px;letter-spacing:.12em;color:var(--dim);display:block;margin-bottom:4px}
+.tok{border-bottom:1px dotted var(--dim);cursor:pointer}.tok.on{background:rgba(96,165,250,.18);border-bottom-color:rgba(96,165,250,.7)}
+.pop{position:absolute;left:40px;right:40px;bottom:206px;background:var(--pop);border:1px solid var(--popline);border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.5);padding:10px 12px;font-size:15px;line-height:1.4;z-index:10}
+.pop:after{content:"";position:absolute;top:100%;left:60px;border:6px solid transparent;border-top-color:var(--pop)}
+.pop .hd{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.pop .hd b{flex:1;font-size:16px}
+.pop .play{width:32px;height:32px}
+.pop .gl{color:var(--soft);margin-bottom:6px}
+.pop .ex{border-top:1px solid rgba(255,255,255,.08);padding-top:6px;font-size:14px}
+.pop .ex i{display:block}.pop .ex span{color:var(--dim)}
+.pop .ft{margin-top:6px;display:flex;justify-content:space-between;align-items:center}
+.pop .lm{color:var(--accent);font-size:14px;text-decoration:underline;min-height:44px}
+.pop .pl{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--accent);margin-right:-10px}
+.pop .pl.done{color:var(--ok)}
+.bar{flex:none;display:flex;gap:8px;padding:12px 14px 16px;border-top:1px solid var(--line)}
+.talk{flex:1;height:48px;border-radius:999px;background:var(--accent);color:#fbf6ee;font-style:italic;font-size:18px;display:flex;align-items:center;justify-content:center}
+.golive{height:48px;padding:0 16px;border-radius:999px;border:1px solid var(--line2);display:flex;align-items:center;font-size:16px}
 </style>
 
 <div class="wrap">
@@ -136,7 +158,7 @@ const CHEV='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
 const X='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 const fmt=c=>c.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(\S+)/g,'<span class="irr">$1</span>');
 function add(key){if(study.has(key))return false;study.set(key,W[key]);return true;}
-function openView(key,tabName){
+function openView(key,tabName,onClose){
   const w=W[key];const names=Object.keys(w.tabs);let cur=tabName||names[0];let origin='closed';let playing=false;let pt=null;
   const v=document.createElement('div');v.className='view';v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');v.setAttribute('aria-label',w.lemma);
   function render(alertShown){
@@ -153,7 +175,7 @@ function openView(key,tabName){
     <div class="orig"><button type="button" aria-expanded="${origin!=='closed'}">Word origin${CHEV}</button>${origin==='loading'?'<div class="load" role="status"><span class="spin"></span>Loading origin…</div>':origin==='open'?(O[key]?`<div class="obody">${O[key].html}<div class="src">Source: <a href="${O[key].url}" target="_blank" rel="noopener">etymonline, “${O[key].src}”</a></div></div>`:'<div class="obody">No origin found for this word.</div>'):''}</div>
     ${alertShown?`<div class="alert" role="status">${CIRCLE}<span>Added "${w.lemma}" to your study list. Iris will work it into your conversations.</span></div>`:''}
     <button class="add ${on?'done':''}" type="button">${on?CHECK+' On your study list':PLUS+' Add to study list'}</button></div>`;
-    v.querySelector('.x').addEventListener('click',()=>{cur=names[0];render(false);});
+    v.querySelector('.x').addEventListener('click',()=>{if(onClose){v.remove();onClose();}else{cur=names[0];render(false);}});
     v.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{cur=b.textContent;render(false);}));
     v.querySelector('.add').addEventListener('click',()=>{if(study.has(key)){study.delete(key);render(false);}else{add(key);render(true);}});
     v.querySelector('.play').addEventListener('click',()=>{playing=!playing;clearTimeout(pt);if(playing)pt=setTimeout(()=>{playing=false;render(false);},1400);render(false);});
@@ -162,7 +184,30 @@ function openView(key,tabName){
   }
   render(false);phone.appendChild(v);
 }
-function boot(){phone.querySelectorAll('.view').forEach(v=>v.remove());const h=location.hash.slice(1);openView(h==='long'?'long':h==='tuete'?'Tuete':h==='haben'?'haben':h==='gehen'?'gehen':'fahren');}
+function chat(){
+  let open=true, playing=false, pt=null;
+  function r(){
+    const on=study.has('fahren');
+    phone.querySelectorAll(':scope > .cv').forEach(e=>e.remove());
+    const c=document.createElement('div');c.className='cv';c.style.cssText='display:flex;flex-direction:column;height:100%';
+    c.innerHTML=`<div class="apptop"><b>Iris</b><span class="pill">Deutsch</span></div>
+    <div class="chat"><div class="bub me"><span class="lab">YOU</span>Ich fahre morgen nach Hamburg.</div>
+    <div class="bub"><span class="lab">IRIS</span><span lang="de">Schön! Mit dem Zug? Ich bin letztes Jahr auch nach Hamburg <span class="tok ${open?'on':''}">gefahren</span>.</span></div></div>
+    ${open?`<div class="pop" role="dialog" aria-label="fahren"><div class="hd"><b lang="de">fahren</b><span class="cefr">A1</span><button class="play" type="button" aria-label="${playing?'Pause':'Play'} fahren">${playing?PAUSE:PLAY}</button></div>
+    <div class="gl">to drive, to go (by vehicle)</div><div class="ex"><i lang="de">Ich bin nach Hamburg gefahren.</i><span>I went to Hamburg.</span></div>
+    <div class="ft"><button class="lm" type="button">Learn more</button><button class="pl ${on?'done':''}" type="button" aria-label="${on?'Remove fahren from study list':'Add fahren to study list'}">${on?CHECK:PLUS}</button></div></div>`:''}
+    <div class="bar"><div class="talk">hold to talk</div><div class="golive">go live</div></div>`;
+    phone.prepend(c);
+    c.querySelector('.tok').addEventListener('click',()=>{open=!open;r();});
+    if(open){
+      c.querySelector('.pop .play').addEventListener('click',()=>{playing=!playing;clearTimeout(pt);if(playing)pt=setTimeout(()=>{playing=false;r();},1400);r();});
+      c.querySelector('.pop .pl').addEventListener('click',()=>{if(study.has('fahren'))study.delete('fahren');else add('fahren');r();});
+      c.querySelector('.pop .lm').addEventListener('click',()=>{open=false;r();openView('fahren',null,r);});
+    }
+  }
+  r();
+}
+function boot(){phone.querySelectorAll('.view,.cv').forEach(v=>v.remove());const h=location.hash.slice(1);if(!h){chat();return;}openView(h==='long'?'long':h==='tuete'?'Tuete':h==='haben'?'haben':h==='gehen'?'gehen':'fahren');}
 boot();window.addEventListener('hashchange',boot);
 })();
 </script>
