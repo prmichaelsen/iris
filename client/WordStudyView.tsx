@@ -22,8 +22,10 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { FullScreenTopBar } from './FullScreenTopBar'
 import { GermanText } from './GermanText'
+import { wordTtsCache } from './WordHoverText'
 import type { WordDefinition } from './WordHoverText'
 import type { WordForms, WordFormTab } from '../worker/word-forms'
+import { playBlob, stopActivePlayback, unlockAudioPlayback, type PlaybackHandle } from './audio'
 
 // ---- Icons ----
 
@@ -117,6 +119,10 @@ export function WordStudyView({ def, onClose }: WordStudyViewProps) {
 
   // Active tab index
   const [activeTabIdx, setActiveTabIdx] = useState(0)
+
+  // Word pronunciation playback
+  const [wordPlaying, setWordPlaying] = useState(false)
+  const wordPlaybackRef = useRef<PlaybackHandle | null>(null)
 
   // ---- Fetch forms ----
   useEffect(() => {
@@ -245,6 +251,55 @@ export function WordStudyView({ def, onClose }: WordStudyViewProps) {
       <div className="quiz-body word-study-body">
         {/* Title row */}
         <div className="word-study-title-row">
+          <button
+            type="button"
+            className="word-play"
+            aria-label={wordPlaying ? `Pause ${displayTitle}` : `Play ${displayTitle}`}
+            onClick={async () => {
+              await unlockAudioPlayback()
+              if (wordPlaying && wordPlaybackRef.current) {
+                if (wordPlaybackRef.current.playing) {
+                  wordPlaybackRef.current.pause()
+                } else {
+                  wordPlaybackRef.current.resume()
+                }
+                return
+              }
+              let blob = wordTtsCache.get(displayTitle)
+              if (!blob) {
+                try {
+                  const r = await fetch(`/api/tts?word=${encodeURIComponent(displayTitle)}`)
+                  if (r.ok) {
+                    blob = await r.blob()
+                    wordTtsCache.set(displayTitle, blob)
+                  }
+                } catch { return }
+              }
+              if (!blob) return
+              stopActivePlayback()
+              try {
+                const handle = await playBlob(blob)
+                wordPlaybackRef.current = handle
+                setWordPlaying(true)
+                handle.done.then(() => {
+                  if (wordPlaybackRef.current === handle) {
+                    wordPlaybackRef.current = null
+                    setWordPlaying(false)
+                  }
+                })
+              } catch { /* ignore */ }
+            }}
+          >
+            {wordPlaying ? (
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
+              </svg>
+            ) : (
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="5,3 19,12 5,21"/>
+              </svg>
+            )}
+          </button>
           <h2 className="word-study-lemma" lang="de">{displayTitle}</h2>
           {def.cefr_level && (
             <span className={`word-popover-cefr cefr-${def.cefr_level.toLowerCase()}`}>

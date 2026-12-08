@@ -2093,8 +2093,7 @@ footer {
 
 .word-popover-header {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   margin-bottom: 3px;
 }
@@ -2126,6 +2125,28 @@ footer {
   .cefr-b2 { background: rgba(59, 130, 246, 0.22); color: #1e3a8a; }
   .cefr-c1 { background: rgba(147, 51, 234, 0.15); color: #6b21a8; }
   .cefr-c2 { background: rgba(147, 51, 234, 0.22); color: #581c87; }
+}
+
+/* ---- Word pronunciation play button ---- */
+/* Used in both the word popover and the word details view. */
+.word-play {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  /* Default size: word details — 44px minimum tap target */
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+}
+/* Popover variant: margin-left: auto pushes it to the right of the header. */
+.word-play-popover {
+  margin-left: auto;
 }
 
 .word-popover-dialect-note {
@@ -5470,7 +5491,7 @@ footer {
 /* Title row: lemma heading + CEFR badge */
 .word-study-title-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }

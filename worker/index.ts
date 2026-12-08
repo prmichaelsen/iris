@@ -773,7 +773,46 @@ async function handleTTSReplay(request: Request, env: Env): Promise<Response> {
 
   const url = new URL(request.url)
   const messageId = url.searchParams.get('message_id')
-  if (!messageId) return jsonError('message_id required', 400)
+  const word = url.searchParams.get('word')
+
+  // ---- Word pronunciation path ----
+  // GET /api/tts?word=<lemma-with-article>
+  // Speaks a German word (e.g. "fahren", "die Tüte") in Iris's voice.
+  if (word !== null) {
+    const text = word.trim()
+    if (!text) return jsonError('word must not be empty', 400)
+    if (text.length > 150) return jsonError('word too long', 400)
+    const character = getCharacter('iris')
+    const voiceId = character?.voice_id ?? DEFAULT_VOICE_ID
+    const ttsUrl = `${ELEVEN_API}/text-to-speech/${voiceId}/stream?output_format=mp3_44100_128`
+    const ttsRes = await fetchWithRetry(ttsUrl, () => ({
+      method: 'POST',
+      headers: {
+        'xi-api-key': env.ELEVENLABS_API_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        text,
+        model_id: ELEVENLABS_TTS_MODEL,
+        voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+      }),
+    }))
+    if (!ttsRes.ok || !ttsRes.body) {
+      const body = await ttsRes.text().catch(() => '')
+      console.error('[iris] word TTS upstream error:', ttsRes.status, body.slice(0, 200))
+      return jsonError('TTS upstream error', 502)
+    }
+    return new Response(ttsRes.body, {
+      headers: {
+        'Content-Type': 'audio/mpeg',
+        // Cache for 24 h — word pronunciation is stable.
+        'Cache-Control': 'private, max-age=86400',
+      },
+    })
+  }
+
+  // ---- Message replay path ----
+  if (!messageId) return jsonError('message_id or word required', 400)
 
   // Look up message — verify ownership via conversation join.
   const msg = await env.DB

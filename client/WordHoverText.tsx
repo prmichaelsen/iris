@@ -1,6 +1,14 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { InlineSpinner } from './InlineSpinner'
+import { playBlob, stopActivePlayback, unlockAudioPlayback, type PlaybackHandle } from './audio'
+
+/**
+ * Module-level word TTS cache.
+ * Persists for the app session so the same word is never fetched twice.
+ * Keyed by the display word (lemma with article, e.g. "die Tüte", "fahren").
+ */
+export const wordTtsCache = new Map<string, Blob>()
 
 /**
  * Wraps a block of text so each word can be hovered/tapped to show
@@ -404,6 +412,8 @@ export function WordToken({ word, lang, display }: { word: string; lang: string;
   const [open, setOpen] = useState(false)
   const [def, setDef] = useState<WordDefinition | null>(null)
   const [loading, setLoading] = useState(false)
+  const [wordPlaying, setWordPlaying] = useState(false)
+  const wordPlaybackRef = useRef<PlaybackHandle | null>(null)
   const spanRef = useRef<HTMLSpanElement>(null)
   const popoverRef = useRef<HTMLSpanElement>(null)
   const releaseClaim = useRef<(() => void) | null>(null)
@@ -504,6 +514,58 @@ export function WordToken({ word, lang, display }: { word: string; lang: string;
                     {def.cefr_level}
                   </span>
                 )}
+                {/* Word pronunciation play button */}
+                <button
+                  type="button"
+                  className="word-play word-play-popover"
+                  aria-label={wordPlaying ? `Pause ${def.lemma}` : `Play ${def.lemma}`}
+                  onClick={async (e) => {
+                    e.stopPropagation()
+                    await unlockAudioPlayback()
+                    if (wordPlaying && wordPlaybackRef.current) {
+                      if (wordPlaybackRef.current.playing) {
+                        wordPlaybackRef.current.pause()
+                      } else {
+                        wordPlaybackRef.current.resume()
+                      }
+                      return
+                    }
+                    const displayWord = `${def.article ? def.article + ' ' : ''}${def.lemma}`
+                    let blob = wordTtsCache.get(displayWord)
+                    if (!blob) {
+                      try {
+                        const r = await fetch(`/api/tts?word=${encodeURIComponent(displayWord)}`)
+                        if (r.ok) {
+                          blob = await r.blob()
+                          wordTtsCache.set(displayWord, blob)
+                        }
+                      } catch { return }
+                    }
+                    if (!blob) return
+                    stopActivePlayback()
+                    try {
+                      const handle = await playBlob(blob)
+                      wordPlaybackRef.current = handle
+                      setWordPlaying(true)
+                      handle.done.then(() => {
+                        if (wordPlaybackRef.current === handle) {
+                          wordPlaybackRef.current = null
+                          setWordPlaying(false)
+                        }
+                      })
+                    } catch { /* ignore */ }
+                  }}
+                >
+                  {wordPlaying ? (
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
+                    </svg>
+                  ) : (
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <polygon points="5,3 19,12 5,21"/>
+                    </svg>
+                  )}
+                </button>
               </div>
               {def.dialect_note && (
                 <div className="word-popover-dialect-note">{def.dialect_note}</div>
