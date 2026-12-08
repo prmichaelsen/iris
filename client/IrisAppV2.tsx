@@ -748,6 +748,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
   const [liveStarting, setLiveStarting] = useState(false)
   const [liveCaption, setLiveCaption] = useState('')
   const liveRecorderRef = useRef<LiveRecorder | null>(null)
+  // Set to true by the cancel-on-reconnect effect to signal an in-flight
+  // enterLive() that it should not send live_start (WS dropped during startup).
+  const goLiveCancelledRef = useRef(false)
 
   // Quiz fullscreen state (mirrors v1).
   const [quizOpenId, setQuizOpenId] = useState<string | null>(null)
@@ -1030,13 +1033,29 @@ export default function IrisAppV2({ user, signOut }: Props) {
     setLiveStarting(true)
     logEvent('live_starting_set')
     setLiveCaption('')
-    send({ type: 'live_start' })
-    logEvent('live_send_live_start')
+    goLiveCancelledRef.current = false  // reset any stale cancellation from prior tap
     const lr = new LiveRecorder()
     liveRecorderRef.current = lr
     try {
+      // Mirror C (IrisAppV1.tsx ~L1365-1380): acquire mic BEFORE sending
+      // live_start to the server.  Sending first means live_start travels on
+      // whatever WS connection exists at tap time; if iOS audio-session change
+      // then drops that WS during getUserMedia, the server-side STT session
+      // starts on a dead connection and live_started / live_closed races the
+      // client into a bad state.  Sending after ensures the STT session opens
+      // on the connection the client will actually use.
       await lr.start((pcm: ArrayBuffer) => sendBinary(pcm))
       logEvent('live_recorder_started')
+      // If a WS drop happened during start(), the cancel-on-reconnect effect
+      // already fired (setting goLiveCancelledRef.current = true,
+      // liveStarting = false, etc.).  Don't send live_start in that case.
+      if (goLiveCancelledRef.current) {
+        lr.stop()
+        liveRecorderRef.current = null
+        return
+      }
+      send({ type: 'live_start' })
+      logEvent('live_send_live_start')
     } catch (err) {
       // Mic access denied or AudioWorklet failure. Undo the pending start.
       // Mirrors C's enterLive catch (IrisAppV1.tsx ~L1342-1347).
@@ -1047,7 +1066,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
       liveRecorderRef.current?.stop()
       liveRecorderRef.current = null
       setLiveStarting(false)
-      send({ type: 'live_stop' })
+      // No live_stop needed here — live_start was not sent yet.
       throw err
     }
   }, [liveActive, liveStarting, send, sendBinary])
@@ -1089,6 +1108,10 @@ export default function IrisAppV2({ user, signOut }: Props) {
           wasActive: liveActiveRef.current,
           wasStarting: liveStartingRef.current,
         })
+        // Signal an in-flight enterLive() not to send live_start after the
+        // mic starts — the WS dropped during startup; live_start must travel
+        // on the new reconnected connection, which will require a fresh tap.
+        goLiveCancelledRef.current = true
         liveRecorderRef.current?.stop()
         liveRecorderRef.current = null
         setLiveActive(false)
