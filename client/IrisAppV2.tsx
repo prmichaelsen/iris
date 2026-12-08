@@ -830,8 +830,8 @@ export default function IrisAppV2({ user, signOut }: Props) {
       setLiveActive(true)
       setLiveStarting(false)
     },
-    onLiveClosed: () => {
-      logEvent('live_closed_server')
+    onLiveClosed: (reason?: string, detail?: Record<string, unknown>) => {
+      logEvent('live_closed_server', { reason, detail })
       liveReadyRef.current = false
       pendingChunksRef.current = []
       setLiveActive(false)

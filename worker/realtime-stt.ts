@@ -18,13 +18,19 @@ import type { Env } from './tools'
 // the response then exposes resp.webSocket for accept().
 const REALTIME_URL = 'https://api.elevenlabs.io/v1/speech-to-text/realtime'
 
+export interface RealtimeSTTCloseInfo {
+  code: number
+  reason: string
+  lastError?: string
+}
+
 export interface RealtimeSTTOptions {
   env: Env
   language?: string
   onPartial: (text: string) => void
   onCommitted: (text: string) => void
   onError: (msg: string) => void
-  onClose?: () => void
+  onClose?: (info: RealtimeSTTCloseInfo) => void
 }
 
 export interface RealtimeSTTHandle {
@@ -71,6 +77,7 @@ export async function openRealtimeSTT(
   ws.accept()
 
   let closed = false
+  let lastErrorMsg: string | undefined
 
   ws.addEventListener('message', (event: MessageEvent) => {
     if (typeof event.data !== 'string') return
@@ -89,15 +96,25 @@ export async function openRealtimeSTT(
     } else if (msg.message_type === 'session_started') {
       console.log(`[iris] realtime STT session ${msg.session_id} started`)
     } else if (msg.error) {
+      lastErrorMsg = `${msg.message_type}: ${msg.error}`
       console.error(`[iris] realtime STT ${msg.message_type}:`, msg.error)
       opts.onError(`${msg.message_type}: ${msg.error}`)
     }
   })
 
-  ws.addEventListener('close', () => {
+  ws.addEventListener('close', (event) => {
     if (closed) return
     closed = true
-    opts.onClose?.()
+    // Cloudflare Workers CloseEvent carries code + reason on the event object.
+    const ev = event as unknown as { code?: number; reason?: string }
+    const code = ev.code ?? 1006
+    const reason = ev.reason ?? ''
+    console.log(
+      `[iris] realtime STT upstream closed: code=${code}` +
+      ` reason=${JSON.stringify(reason)}` +
+      ` lastError=${JSON.stringify(lastErrorMsg)}`,
+    )
+    opts.onClose?.({ code, reason, lastError: lastErrorMsg })
   })
 
   ws.addEventListener('error', (e: Event) => {

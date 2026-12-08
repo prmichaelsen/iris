@@ -554,11 +554,12 @@ export class IrisConversationDO extends CoreChatDO {
         onError: (msg) => {
           console.error('[iris DO] realtime STT error:', msg)
         },
-        onClose: () => {
+        onClose: (info) => {
           if (this.liveSTT === stt) {
             this.liveSTT = null
           }
-          this.broadcastRaw({ type: 'live_closed' })
+          console.log('[iris DO] realtime STT upstream close:', info)
+          this.broadcastRaw({ type: 'live_closed', reason: 'stt_upstream_close', detail: info })
         },
       })
       // If a reconnect happened while we were opening the STT session, discard
@@ -574,19 +575,19 @@ export class IrisConversationDO extends CoreChatDO {
       if (this.liveSessionGeneration !== myGen) return // superseded; ignore error
       console.error('[iris DO] openRealtimeSTT failed:', err)
       this.broadcastRaw({ type: 'error', message: 'Could not start live mode' })
-      this.broadcastRaw({ type: 'live_closed' })
+      this.broadcastRaw({ type: 'live_closed', reason: 'stt_open_failed', detail: { error: String(err) } })
     }
   }
 
   private handleLiveStop(): void {
     const stt = this.liveSTT
     if (!stt) {
-      this.broadcastRaw({ type: 'live_closed' })
+      this.broadcastRaw({ type: 'live_closed', reason: 'stop_no_session' })
       return
     }
     this.liveSTT = null
     try { stt.close() } catch { /* ignore */ }
-    this.broadcastRaw({ type: 'live_closed' })
+    this.broadcastRaw({ type: 'live_closed', reason: 'stop_requested' })
   }
 
   private async handleWidgetAnswer(msg: Record<string, unknown>): Promise<void> {

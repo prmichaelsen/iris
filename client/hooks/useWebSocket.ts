@@ -109,8 +109,12 @@ interface UseWebSocketOpts {
   activeSpeakerRef: React.MutableRefObject<string>
   /** Called when live mode is confirmed started by the server. */
   onLiveStarted?: () => void
-  /** Called when live mode ends (server closed the STT session). */
-  onLiveClosed?: () => void
+  /** Called when live mode ends (server closed the STT session).
+   *  reason: why the server sent live_closed (stt_upstream_close | stt_open_failed |
+   *          stop_no_session | stop_requested).
+   *  detail: upstream close code/reason or error string from the server.
+   */
+  onLiveClosed?: (reason?: string, detail?: Record<string, unknown>) => void
   /** Called with an interim live caption from the server. */
   onLiveCaption?: (text: string) => void
   /** Called when the server sends an error message (out_of_credits, etc.). */
@@ -601,7 +605,10 @@ export function useWebSocket({
           break
 
         case 'live_closed':
-          onLiveClosedRef.current?.()
+          onLiveClosedRef.current?.(
+            msg.reason as string | undefined,
+            msg.detail as Record<string, unknown> | undefined,
+          )
           break
 
         case 'live_caption': {
