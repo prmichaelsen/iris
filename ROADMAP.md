@@ -20,7 +20,8 @@ summary: >
   corrections and results. Also: iris roadmap, askiris features,
   voice unlock, voice rewards, badges, quests, leveling, language
   regions, multiplayer, tutor marketplace, quiz word tap, word
-  popover in quiz results, add to study list from quiz.
+  popover in quiz results, add to study list from quiz, word origin,
+  etymology, etymonline, DWDS Pfeifer, Wiktionary etymology.
 rationale: >
   Captures originator-approved directions that have been explicitly
   deferred from v1 so future wakes don't re-litigate whether they
@@ -94,6 +95,40 @@ tappable. And like maybe just add that to the roadmap."
   C and T1, so this changes both arms. Build it after the C-vs-T1
   parity work settles, or with the originator's go.
 - New UX: mock first.
+
+---
+
+## Word origin (etymology) in word details
+
+A collapsed "Word origin" row in the word details view that loads the
+word's etymology only when tapped (loading, loaded with source link,
+not-found states). Mock: `agent/design/mocks/iris-word-etymology/`
+(https://claude.ai/artifact/UXYsYMU1wMd6zpmGoKfsUC); the play buttons
+in that mock are being built now, the origin row is not.
+
+**Originator decision:** 2026-12-08 — "create a mock for word detail
+to see the etymology of a word (etymonline is the authoritative
+source), it can be loaded as needed", then "word origin to roadmap".
+
+**Open: content source.** Checked 2026-12-08 (a reading of the terms,
+not legal advice):
+- DWDS / Pfeifer (dwds.de): no API for entry text; all use and any
+  automated access need written permission from BBAW
+  (https://www.dwds.de/d/nutzungsbedingungen). An existence lookup
+  (`/api/wb/snippet`) returns only whether an entry exists and its URL.
+- etymonline: English etymology, so German words only appear through
+  English cognates (fahren via "fare"; no entry for Tüte, Feierabend,
+  quatschen). It refused automated access (HTTP 403); no API known;
+  text is copyrighted.
+- Wiktionary: German etymologies under CC BY-SA (commercial use with
+  attribution, share-alike).
+Options put to the originator: Wiktionary text inline plus a link to
+DWDS/etymonline; link-out only; or the originator asks DWDS for
+permission. Undecided.
+
+**Also in the mock, not yet decided:** the popover plus adding the
+word to the study list in one tap (today's popover plus only opens
+word details).
 
 ---
 
