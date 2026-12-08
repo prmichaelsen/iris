@@ -326,6 +326,15 @@ export function useWebSocket({
           const name = (msg.character_name ?? msg.speakerName ?? 'Iris') as string
           const id = (msg.character_id ?? msg.characterId ?? 'iris') as string
           activeSpeakerRef.current = name
+          // Flush any pending live turn for the PREVIOUS speaker before switching.
+          // Mirrors C arm: when character_state fires mid-stream, C flushes
+          // partialRef.current to history under the old speaker label so each
+          // speaker's speech lands in its own correctly-labeled bubble.
+          // Without this, Karl's post-quest text streams into an Iris-labeled
+          // turn because the liveTurn captured speakerName at startLiveTurn time.
+          if (s.liveTurn && s.liveTurn.segments.length > 0) {
+            s.commitLiveTurn()
+          }
           s.setSpeaker(name, id)
           if (s.machineState.status === 'Speaking') {
             s.send({ type: 'character_switch', speakerName: name })
