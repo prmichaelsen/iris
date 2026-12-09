@@ -261,6 +261,39 @@ In `IrisConversationDO.runTurn()` (or its equivalent in
   `cache_control`.
 - Apply chunked-trim: if `fullHistory.length > 30`, send
   `fullHistory.slice(-20)`; otherwise send `fullHistory`.
+- Apply tool-result trimming at assembly time (see §4.5).
+
+### 4.5 Tool-result view trimming (context-window only)
+
+Large `tool_result` messages (quest data, region lists) stay in D1
+`messages` unchanged. Only the **view assembled for Claude** is
+trimmed — the originator confirmed this explicitly on 2026-12-09.
+
+When loading history to send to Opus, for each `tool_result` that is:
+
+(a) already acknowledged by the assistant — at least one assistant
+    turn follows it in the history, and
+(b) content length > 200 characters,
+
+— replace the content field in the assembled context array with a
+compact one-line summary. Example: "Quest erste_bestellung completed:
+score 3/5, +40 XP" (~15 tokens) instead of the full 3.7 kB payload
+(~455 tokens).
+
+The D1 `messages` row is **never modified**. The trim is computed
+at context-assembly time inside `loadHistory()` (or the equivalent
+helper that builds the messages array). Client display uses the
+stored row unmodified — users see the full response.
+
+Craft summaries per tool type:
+- `quest_complete`: "Quest {id} completed: score {s}/{t}, +{xp} XP"
+- `quests_list`: "Quests available: {n} quests ({titles})"
+- `quest_activate`: "Quest {id} activated"
+- Other large results: first 60 characters + " [trimmed]"
+
+Estimated saving: ~3–6% per turn (Lever 3 from
+`research.iris-token-cost-breakdown~df5a44e4`). Modest on its own
+but free complexity once the history-loading pass exists for Lever 1.
 
 ---
 
