@@ -813,4 +813,81 @@ test.describe('C vs T1 visual regression gate (report-only until IRIS_VISUAL_GAT
     assertDiff('exercise-freeform', diffRatio)
   })
 
+  // ── Screen 16: exercise-fill-blank-results ────────────────────────────────
+  // A completed fill-blank results card (.fb-widget.fb-result) in history.
+  // Guards the open-topped frame regression: T1 must show a closed rounded
+  // frame with the IRIS label as the seamless top cap (same as C).
+  // Falls back to injecting a synthetic .fb-result card if none in history.
+  test('exercise-fill-blank-results — fill-blank results top-cap in history', async () => {
+    test.setTimeout(90_000)
+
+    async function captureFbResults(url: string): Promise<Buffer> {
+      const { browser, ctx, page } = await openPage(url)
+      await page.waitForFunction(
+        () => ((window as any).__irisMessages as Array<{ type?: string }>)
+          .some((m) => m.type === 'history'),
+        { timeout: 20_000 },
+      ).catch(() => {})
+      await page.waitForTimeout(1_500)
+
+      // Look for a completed fill-blank results widget in history.
+      const fbResult = page.locator('.fb-widget.fb-result').first()
+      if (await fbResult.count() > 0) {
+        await fbResult.scrollIntoViewIfNeeded()
+        await page.waitForTimeout(400)
+      } else {
+        // Fallback: inject a synthetic fb-result card to test CSS top-cap.
+        await page.evaluate(() => {
+          const wrapper = document.createElement('div')
+          wrapper.id = '__visual-gate-fb-result'
+          wrapper.className = 'turn turn-assistant'
+          wrapper.style.cssText = 'margin:1rem 0;'
+          wrapper.innerHTML = [
+            '<div class="role">Iris</div>',
+            '<div class="fb-widget fb-result" role="region" aria-label="Fill in the blank results">',
+            '  <div class="fb-score-wrap">',
+            '    <span class="fb-score-big">2 / 3</span>',
+            '    <span class="fb-score-sub">correct</span>',
+            '  </div>',
+            '  <div class="fb-result-rows">',
+            '    <div class="fb-result-row fb-result-row-ok">',
+            '      <div class="fb-result-sentence">Das ist ein <strong>Hund</strong>.</div>',
+            '    </div>',
+            '    <div class="fb-result-row fb-result-row-wrong">',
+            '      <div class="fb-result-sentence">Ich kaufe <strong>Brot</strong>.</div>',
+            '      <div class="fb-result-answer-row">',
+            '        <span class="fb-result-yours">Käse</span>',
+            '        <span> → </span>',
+            '        <span class="fb-result-correct">Brot</span>',
+            '      </div>',
+            '    </div>',
+            '  </div>',
+            '</div>',
+          ].join('')
+          const container = document.querySelector('.conversation, .chat-wrap, main') ?? document.body
+          container.prepend(wrapper)
+          wrapper.scrollIntoView({ block: 'center' })
+        })
+        await page.waitForTimeout(400)
+      }
+
+      const buf = await page.screenshot({ fullPage: false })
+
+      // Clean up injected element.
+      await page.evaluate(() => {
+        document.getElementById('__visual-gate-fb-result')?.remove()
+      })
+
+      await ctx.close(); await browser.close()
+      return buf
+    }
+
+    const { diffRatio } = await captureAndDiff(
+      'exercise-fill-blank-results',
+      () => captureFbResults(C_URL),
+      () => captureFbResults(T1_URL),
+    )
+    assertDiff('exercise-fill-blank-results', diffRatio)
+  })
+
 })

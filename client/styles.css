@@ -907,11 +907,16 @@ footer {
 }
 
 /* IRIS label: visually inside the bubble (seamless top cap).
+ * .role = C (IrisAppV1); .turn-speaker = T1 (IrisAppV2).
  * Only applies to widget-only turns (no .text sibling). */
 .turn.turn-assistant:has(.fc-widget):not(:has(.text)) .role,
+.turn.turn-assistant:has(.fc-widget):not(:has(.text)) .turn-speaker,
 .turn.turn-assistant:has(.fcf-widget):not(:has(.text)) .role,
+.turn.turn-assistant:has(.fcf-widget):not(:has(.text)) .turn-speaker,
 .turn.turn-assistant:has(.gp-widget):not(:has(.text)) .role,
-.turn.turn-assistant:has(.fb-widget):not(:has(.text)) .role {
+.turn.turn-assistant:has(.gp-widget):not(:has(.text)) .turn-speaker,
+.turn.turn-assistant:has(.fb-widget):not(:has(.text)) .role,
+.turn.turn-assistant:has(.fb-widget):not(:has(.text)) .turn-speaker {
   background: var(--assistant-bg);
   border: 1px solid var(--border);
   border-bottom: none;
