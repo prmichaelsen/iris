@@ -1040,11 +1040,30 @@ export default function IrisAppV2({ user, signOut }: Props) {
         }
       })()
     },
+    onPttCaptionStarted: () => {
+      // Flush any PCM chunks that piled up during the STT session open.
+      // Mirrors the live mode live_started / pendingChunksRef flush pattern.
+      const ws = wsRef.current
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        for (const chunk of pttCaptionChunksRef.current) ws.send(chunk)
+      }
+      pttCaptionChunksRef.current = []
+      pttCaptionReadyRef.current = true
+    },
   })
 
   // PTT recording state.
   const recorderRef = useRef<Recorder | null>(null)
   const [recording, setRecording] = useState(false)
+
+  // PTT captions — realtime Scribe session runs alongside the batch Recorder
+  // while the button is held. Mirrors the live mode pendingChunksRef pattern:
+  // PCM chunks are buffered until ptt_caption_started ack arrives, then flushed.
+  // Batch transcript (Recorder blob) is unaffected — it captures everything.
+  const pttLiveRecorderRef = useRef<LiveRecorder | null>(null)
+  const pttCaptionReadyRef = useRef(false)
+  const pttCaptionChunksRef = useRef<ArrayBuffer[]>([])
+  const PTT_CAPTION_CHUNK_CAP = 50 // ~5s of 100ms PCM — mirrors live mode
 
   const cancelActivity = useCallback(() => {
     send({ type: 'activity_cancel' })
@@ -1058,15 +1077,55 @@ export default function IrisAppV2({ user, signOut }: Props) {
     if (isBargeinEnabled(user.features)) stopActivePlayback()
     store.send({ type: 'startTalk' })
     setRecording(true)
+    setLiveCaption('')
     recorderRef.current = new Recorder()
     await recorderRef.current.start()
-  }, [store, user.features])
+    // PTT captions: start a LiveRecorder for realtime Scribe captions alongside
+    // the batch Recorder. Reuse the stream already open by the Recorder to avoid
+    // a second getUserMedia on iOS (which would trigger another audio-session
+    // change and briefly drop the WebSocket).
+    // Buffering mirrors live mode: chunks are queued until ptt_caption_started
+    // ack arrives, then flushed.
+    pttCaptionReadyRef.current = false
+    pttCaptionChunksRef.current = []
+    const pttLR = new LiveRecorder()
+    pttLiveRecorderRef.current = pttLR
+    const sharedStream = recorderRef.current.getStream() ?? undefined
+    pttLR.start((chunk: ArrayBuffer) => {
+      if (!pttCaptionReadyRef.current) {
+        const q = pttCaptionChunksRef.current
+        q.push(chunk)
+        if (q.length > PTT_CAPTION_CHUNK_CAP) q.shift()
+        return
+      }
+      sendBinary(chunk)
+    }, sharedStream).then(() => {
+      // Mic is open — tell the DO to open the realtime STT session for captions.
+      send({ type: 'ptt_caption_start' })
+    }).catch((err) => {
+      // Caption recorder failed — not critical; batch PTT still works.
+      logEvent('ptt_caption_recorder_error', { name: (err as Error)?.name })
+      pttLiveRecorderRef.current = null
+      pttCaptionReadyRef.current = false
+      pttCaptionChunksRef.current = []
+    })
+  }, [store, user.features, sendBinary, send])
 
   const stopTalk = useCallback(async () => {
     // iOS 17+ doesn't always count touchstart as activation — re-unlock here
     // (touchend / mouseup) to be safe; idempotent. Must be SYNC before any
     // await. Matches C's stopTalk (IrisAppV1.tsx ~L1306).
     unlockAudioPlayback()
+    // Stop PTT captions before sending the batch blob so the DO switches off
+    // pttCaptionMode before the blob binary frame arrives. JSON messages and
+    // binary frames on a single WS are ordered, so ptt_caption_stop is
+    // guaranteed to arrive before the blob.
+    pttLiveRecorderRef.current?.stop()
+    pttLiveRecorderRef.current = null
+    pttCaptionReadyRef.current = false
+    pttCaptionChunksRef.current = []
+    send({ type: 'ptt_caption_stop' })
+    setLiveCaption('')
     store.send({ type: 'stopTalk' })
     setRecording(false)
     const rec = recorderRef.current
@@ -1077,9 +1136,16 @@ export default function IrisAppV2({ user, signOut }: Props) {
       const buf = await blob.arrayBuffer()
       sendBinary(buf)
     }
-  }, [store, sendBinary])
+  }, [store, sendBinary, send])
 
   const cancelTalk = useCallback(() => {
+    // Stop PTT captions on cancel.
+    pttLiveRecorderRef.current?.stop()
+    pttLiveRecorderRef.current = null
+    pttCaptionReadyRef.current = false
+    pttCaptionChunksRef.current = []
+    send({ type: 'ptt_caption_stop' })
+    setLiveCaption('')
     store.send({ type: 'cancelTalk' })
     setRecording(false)
     recorderRef.current?.stop().catch(() => {/* ignore */})
@@ -1228,6 +1294,20 @@ export default function IrisAppV2({ user, signOut }: Props) {
         // goLiveCancelledRef stays false — enterLive() will reach the
         // pendingLiveStartRef branch instead of the cancel branch.
       }
+      // PTT captions: when WS drops, the DO's pttSTT is gone. Stop the
+      // pttLiveRecorder so stale PCM doesn't go to the new connection's batch
+      // path on reconnect. The batch Recorder keeps running (local, no WS needed);
+      // the blob will be sent normally after the user releases.
+      if (pttLiveRecorderRef.current) {
+        logEvent('ptt_caption_cancel_on_reconnect', { status })
+        pttLiveRecorderRef.current.stop()
+        pttLiveRecorderRef.current = null
+        pttCaptionReadyRef.current = false
+        pttCaptionChunksRef.current = []
+        // Note: liveCaption is cleared in the live-mode branch above when
+        // liveActive was true. For PTT mode (liveActive=false), clear it here.
+        if (!liveActiveRef.current) setLiveCaption('')
+      }
     } else if (status === 'Idle') {
       // WS connected or reconnected.  Always (re)send live_start if liveStarting,
       // regardless of whether pendingLiveStartRef is set.
@@ -1261,9 +1341,12 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
   // Release mic on component unmount — mirrors C cleanup (IrisAppV1.tsx:1264-1265).
   // Without this, navigating away while in live mode leaves the mic open.
+  // Also stop the PTT caption LiveRecorder if the user navigates away while
+  // holding the button.
   useEffect(() => {
     return () => {
       liveRecorderRef.current?.stop()
+      pttLiveRecorderRef.current?.stop()
     }
   }, [])
 

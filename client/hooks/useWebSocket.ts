@@ -171,6 +171,10 @@ interface UseWebSocketOpts {
    * If this callback is not provided, turn_done is fired instead (silent).
    */
   onBlobFallback?: (blob: Blob) => void
+  /** Called when the server confirms the PTT caption realtime session is open.
+   *  The client should flush any pending PCM chunks it buffered during the
+   *  handshake gap (mirrors onLiveStarted / live_started for live mode). */
+  onPttCaptionStarted?: () => void
 }
 
 export function useWebSocket({
@@ -178,11 +182,12 @@ export function useWebSocket({
   onLiveStarted, onLiveClosed, onLiveCaption, onError,
   onTimerConfig, onTimerStart, onTimerStop, onScriptPrompt, onWidgetItemGraded,
   onWidgetResult, onRomanization, onQuestCompleted, onQuestFailed,
-  onWidgetSessions, onWidgetAbandoned, onBlobFallback,
+  onWidgetSessions, onWidgetAbandoned, onBlobFallback, onPttCaptionStarted,
 }: UseWebSocketOpts) {
   const onLiveStartedRef = useRef(onLiveStarted)
   const onLiveClosedRef = useRef(onLiveClosed)
   const onLiveCaptionRef = useRef(onLiveCaption)
+  const onPttCaptionStartedRef = useRef(onPttCaptionStarted)
   const onErrorRef = useRef(onError)
   const onTimerConfigRef = useRef(onTimerConfig)
   const onTimerStartRef = useRef(onTimerStart)
@@ -197,6 +202,7 @@ export function useWebSocket({
   const onWidgetAbandonedRef = useRef(onWidgetAbandoned)
   const onBlobFallbackRef = useRef(onBlobFallback)
   onLiveStartedRef.current = onLiveStarted
+  onPttCaptionStartedRef.current = onPttCaptionStarted
   onLiveClosedRef.current = onLiveClosed
   onLiveCaptionRef.current = onLiveCaption
   onErrorRef.current = onError
@@ -613,6 +619,10 @@ export function useWebSocket({
 
         case 'live_started':
           onLiveStartedRef.current?.()
+          break
+
+        case 'ptt_caption_started':
+          onPttCaptionStartedRef.current?.()
           break
 
         case 'live_closed':

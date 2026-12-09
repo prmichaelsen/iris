@@ -77,6 +77,12 @@ export class Recorder {
     return this.stream
   }
 
+  /** Return the active MediaStream so callers can share it (e.g. LiveRecorder
+   *  for PTT captions) without opening a second getUserMedia on iOS. */
+  getStream(): MediaStream | null {
+    return this.stream && this.stream.active ? this.stream : null
+  }
+
   async start(): Promise<void> {
     this.chunks = []
     const stream = await this.ensureStream()
@@ -149,36 +155,53 @@ export class LiveRecorder {
   private stream: MediaStream | null = null
   private source: MediaStreamAudioSourceNode | null = null
   private node: AudioWorkletNode | null = null
+  // When start() receives an existing stream from a Recorder, we do NOT own
+  // the stream tracks — the Recorder keeps them alive between PTT presses.
+  private ownStream = true
 
-  async start(onChunk: (pcm: ArrayBuffer) => void): Promise<void> {
+  /** Start streaming PCM to `onChunk`.
+   *
+   * Pass `existingStream` to reuse a MediaStream already open by a Recorder.
+   * This avoids a second getUserMedia call on iOS, which would trigger another
+   * audio-session category change and briefly drop the WebSocket.
+   */
+  async start(onChunk: (pcm: ArrayBuffer) => void, existingStream?: MediaStream): Promise<void> {
     const ac = ctx()
     if (ac.state === 'suspended') {
       try { await ac.resume() } catch {}
     }
     await ensurePCMCaptureWorklet(ac)
 
-    // AEC/NS/AGC matter here: the mic stays open while Iris is speaking
-    // through the same speakers. The browser's echo cancellation is what
-    // keeps Iris's voice from feeding back into Scribe and false-triggering
-    // VAD commits.
-    logEvent('gum_request', { actx_state: ac.state })
-    try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      })
-    } catch (gumErr) {
-      logEvent('gum_denied', {
-        name: (gumErr as Error)?.name,
-        message: (gumErr as Error)?.message,
-        actx_state: ac.state,
-      })
-      throw gumErr
+    if (existingStream) {
+      // Reuse caller's stream — no getUserMedia, no iOS audio-session change.
+      this.stream = existingStream
+      this.ownStream = false
+      logEvent('ptt_caption_gum_shared', { actx_state: ac.state })
+    } else {
+      // AEC/NS/AGC matter here: the mic stays open while Iris is speaking
+      // through the same speakers. The browser's echo cancellation is what
+      // keeps Iris's voice from feeding back into Scribe and false-triggering
+      // VAD commits.
+      this.ownStream = true
+      logEvent('gum_request', { actx_state: ac.state })
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        })
+      } catch (gumErr) {
+        logEvent('gum_denied', {
+          name: (gumErr as Error)?.name,
+          message: (gumErr as Error)?.message,
+          actx_state: ac.state,
+        })
+        throw gumErr
+      }
+      logEvent('gum_granted', { actx_state: ac.state })
     }
-    logEvent('gum_granted', { actx_state: ac.state })
     // Wire track-ended event to detect mic being taken away (e.g. iOS phone call).
     for (const track of this.stream.getAudioTracks()) {
       track.addEventListener('ended', () => {
@@ -201,7 +224,11 @@ export class LiveRecorder {
     if (this.node) this.node.port.onmessage = null
     this.node = null
     this.source = null
-    this.stream?.getTracks().forEach((t) => t.stop())
+    // Only stop tracks if we own the stream. When started with an existing
+    // stream (PTT captions), the Recorder keeps the tracks alive between presses.
+    if (this.ownStream) {
+      this.stream?.getTracks().forEach((t) => t.stop())
+    }
     this.stream = null
     // Leave the shared AudioContext alive for playback.
   }

@@ -143,6 +143,17 @@ export class IrisConversationDO extends CoreChatDO {
   // from racing with the client's fresh live_start on the new connection.
   private liveSessionGeneration = 0
 
+  // ---- PTT captions (realtime STT for caption-only alongside batch recording) ----
+  // ptt_caption_start opens a Scribe Realtime session while the user holds the
+  // PTT button. Partial transcripts are forwarded as live_caption messages (same
+  // element as live mode). Committed transcripts are discarded — the final turn
+  // uses the batch blob sent on button release. ptt_caption_stop (sent before
+  // the blob) closes the session and re-enables the PTT batch path.
+  private pttSTT: RealtimeSTTHandle | null = null
+  // True while the PTT caption session is open (or opening). Binary frames
+  // arriving during this window are forwarded to pttSTT, NOT the batch path.
+  private pttCaptionMode = false
+
   // ---- Per-turn in-flight state ----
   private activityCancelPending = false
   private lastFailedActivityTool: string | null = null
@@ -265,6 +276,14 @@ export class IrisConversationDO extends CoreChatDO {
       const stt = this.liveSTT
       this.liveSTT = null
       this.liveSessionGeneration++
+      try { stt.close() } catch { /* ignore */ }
+    }
+
+    // Drop PTT caption session on reconnect.
+    if (this.pttSTT) {
+      const stt = this.pttSTT
+      this.pttSTT = null
+      this.pttCaptionMode = false
       try { stt.close() } catch { /* ignore */ }
     }
 
@@ -542,6 +561,17 @@ export class IrisConversationDO extends CoreChatDO {
         return
       }
 
+      // PTT caption mode: forward PCM chunk to caption-only realtime session.
+      // ptt_caption_stop is guaranteed to arrive (via JSON) before the final
+      // batch blob because WS messages are ordered — so by the time the blob
+      // arrives, pttCaptionMode is already false and we fall through to batch.
+      if (this.pttCaptionMode) {
+        if (this.pttSTT && !this.pttSTT.closed) {
+          this.pttSTT.sendPCM(buf)
+        }
+        return
+      }
+
       // PTT mode: transcribe the full audio blob and run a turn.
       const audio = new Uint8Array(buf)
       const transcript = await transcribe(audio, this.nextLanguage, this.env,
@@ -572,6 +602,10 @@ export class IrisConversationDO extends CoreChatDO {
       await this.handleLiveStart()
     } else if (msg.type === 'live_stop') {
       this.handleLiveStop()
+    } else if (msg.type === 'ptt_caption_start') {
+      await this.handlePttCaptionStart()
+    } else if (msg.type === 'ptt_caption_stop') {
+      this.handlePttCaptionStop()
     } else if (msg.type === 'activity_cancel') {
       this.activityCancelPending = true
       this.broadcastRaw({ type: 'activity_cancel_ack' })
@@ -703,6 +737,68 @@ export class IrisConversationDO extends CoreChatDO {
     this.liveSTT = null
     try { stt.close() } catch { /* ignore */ }
     this.broadcastRaw({ type: 'live_closed', reason: 'stop_requested' })
+  }
+
+  // ---- PTT caption handlers ----
+
+  private async handlePttCaptionStart(): Promise<void> {
+    // Idempotent: if a session is already open, just ack again.
+    if (this.pttSTT && !this.pttSTT.closed) {
+      this.broadcastRaw({ type: 'ptt_caption_started' })
+      return
+    }
+
+    this.pttCaptionMode = true
+    try {
+      const stt = await openRealtimeSTT({
+        env: this.env,
+        language: this.nextLanguage,
+        keyterms: getQuestKeyterms(this.activeQuest),
+        onPartial: (text) => {
+          // Forward partial transcripts as live_caption — same element as live mode.
+          this.broadcastRaw({ type: 'live_caption', text })
+        },
+        onCommitted: (_text) => {
+          // No-op: batch blob provides the final transcript.
+          // We deliberately discard committed text here so the batch path
+          // is the sole source of truth for the final turn.
+        },
+        onError: (msg) => {
+          console.error('[iris DO] ptt realtime STT error:', msg)
+        },
+        onClose: (info) => {
+          if (this.pttSTT === stt) {
+            this.pttSTT = null
+            this.pttCaptionMode = false
+          }
+          console.log('[iris DO] ptt realtime STT upstream close:', info)
+        },
+      })
+      // If pttCaptionMode was cleared while we were opening (e.g. the user
+      // released the button before the session opened), discard the handle.
+      if (!this.pttCaptionMode) {
+        try { stt.close() } catch { /* ignore */ }
+        return
+      }
+      this.pttSTT = stt
+      this.broadcastRaw({ type: 'ptt_caption_started' })
+    } catch (err) {
+      if (!this.pttCaptionMode) return // already stopped; ignore error
+      this.pttCaptionMode = false
+      console.error('[iris DO] openRealtimeSTT (ptt) failed:', err)
+      // Non-fatal: PTT continues without captions; don't surface to the user.
+    }
+  }
+
+  private handlePttCaptionStop(): void {
+    this.pttCaptionMode = false
+    if (this.pttSTT) {
+      const stt = this.pttSTT
+      this.pttSTT = null
+      try { stt.close() } catch { /* ignore */ }
+    }
+    // Clear any displayed caption immediately on stop.
+    this.broadcastRaw({ type: 'live_caption', text: '' })
   }
 
   private async handleWidgetAnswer(msg: Record<string, unknown>): Promise<void> {
