@@ -13,7 +13,7 @@
  * IrisAppV1.tsx stays frozen and does NOT import this component.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { searchLanguages, findLanguage } from './languages'
 import { registerWordStudyCallback, type WordDefinition } from './WordHoverText'
 import { WordStudyView } from './WordStudyView'
@@ -21,6 +21,8 @@ import BillingPage from './BillingPage'
 import ProgressPage from './ProgressPage'
 import LettersPage from './LettersPage'
 import type { AuthUser } from './AuthGate'
+
+const IrisMyMemories = lazy(() => import('./IrisMyMemories'))
 
 interface AppShellProps {
   user: AuthUser
@@ -48,6 +50,7 @@ export default function IrisAppShell({
   const [progressOpen, setProgressOpen] = useState(false)
   const [billingOpen, setBillingOpen] = useState(false)
   const [lettersOpen, setLettersOpen] = useState(false)
+  const [memoriesOpen, setMemoriesOpen] = useState(false)
   const [langSheetOpen, setLangSheetOpen] = useState(false)
   const [langSheetQuery, setLangSheetQuery] = useState('')
   const [langSheetSelection, setLangSheetSelection] = useState<string | null>(null)
@@ -178,6 +181,19 @@ export default function IrisAppShell({
                 <span className="more-menu-balance">{balance.toLocaleString()} cr</span>
               )}
             </button>
+            {user.features?.['iris-architecture-v2']?.treatment === 'T1' && (
+              <button className="more-menu-item"
+                onClick={() => { setMenuOpen(false); setMemoriesOpen(true) }}
+                data-testid="memories-btn"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" />
+                  <path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" />
+                  <path d="M12 5v13" />
+                </svg>
+                Memories
+              </button>
+            )}
             <div className="more-menu-divider" />
             <button className="more-menu-item" onClick={openLangSheet} data-testid="change-language-btn">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -288,6 +304,11 @@ export default function IrisAppShell({
         />
       )}
       {lettersOpen && <LettersPage onClose={() => setLettersOpen(false)} />}
+      {memoriesOpen && (
+        <Suspense fallback={null}>
+          <IrisMyMemories onClose={() => setMemoriesOpen(false)} />
+        </Suspense>
+      )}
       {wordStudyDef && (
         <WordStudyView def={wordStudyDef} onClose={() => setWordStudyDef(null)} />
       )}

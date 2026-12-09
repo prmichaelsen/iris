@@ -83,3 +83,4 @@ agent/d1-backups/
 # Debug/temp screenshots from E2E runs
 tests/e2e/screenshots/debug_shell.png
 tests/e2e/screenshots/sxs/
+.iris-worker-claim

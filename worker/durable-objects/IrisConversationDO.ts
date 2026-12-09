@@ -61,7 +61,7 @@ import { findLanguage } from '../../client/languages'
 import { stripInlineMarkdown } from '../char-label-strip'
 import {
   loadUserFacts, buildFactsBlock, updateFactUsage, runFactExtraction,
-  trimToolResultsForContext, type UserFact,
+  trimToolResultsForContext, getMemoriesEnabled, type UserFact,
 } from '../user-facts'
 
 const DEFAULT_VOICE_ID = 'XB0fDUnXU5powFXDhCwa'
@@ -988,7 +988,11 @@ export class IrisConversationDO extends CoreChatDO {
       : []
 
     // §3: Load user facts for injection (recency + FTS, N≤10).
-    const selectedFacts = await loadUserFacts(env.DB, userId, transcript)
+    // Skip when memories_enabled = 0 — no facts loaded, no extraction fires.
+    const memoriesEnabled = await getMemoriesEnabled(env.DB, userId)
+    const selectedFacts = memoriesEnabled
+      ? await loadUserFacts(env.DB, userId, transcript)
+      : []
     this.lastSelectedFacts = selectedFacts
     const factsBlock = buildFactsBlock(selectedFacts)
 
@@ -1481,14 +1485,17 @@ export class IrisConversationDO extends CoreChatDO {
     }
 
     // ---- §3.3 + §2.1: Post-turn fact usage tracking + Haiku extraction ----
-    if (fullAssistantText.trim() && this.lastSelectedFacts.length > 0) {
+    // Both gated on memoriesEnabled — skip entirely when memories are off.
+    if (memoriesEnabled && fullAssistantText.trim()) {
       const nowIso = new Date().toISOString()
       // Update usage counters for injected facts that the assistant referenced.
-      this.state.waitUntil(
-        updateFactUsage(
-          env.DB, userId, this.lastSelectedFacts, fullAssistantText, nowIso,
-        ).catch((err) => console.warn('[iris DO] updateFactUsage failed:', err)),
-      )
+      if (this.lastSelectedFacts.length > 0) {
+        this.state.waitUntil(
+          updateFactUsage(
+            env.DB, userId, this.lastSelectedFacts, fullAssistantText, nowIso,
+          ).catch((err) => console.warn('[iris DO] updateFactUsage failed:', err)),
+        )
+      }
 
       // Every 2nd completed turn: run Haiku extraction to add/update facts.
       this.turnCounter++

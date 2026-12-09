@@ -3,10 +3,12 @@
  *
  * Design: design.iris-user-facts-memory~8e5ea07a
  *
- * Three public helpers:
+ * Public helpers:
  *   loadUserFacts       — select N≤10 facts for injection (recency+FTS)
  *   runFactExtraction   — Haiku extraction + dedup; call via ctx.waitUntil
  *   buildFactsBlock     — format facts for the system prompt §B
+ *   getMemoriesEnabled  — read memories_enabled for a user
+ *   setMemoriesEnabled  — write memories_enabled for a user
  */
 
 import Anthropic from '@anthropic-ai/sdk'
@@ -183,20 +185,53 @@ export async function runFactExtraction(
 ): Promise<void> {
   if (!assistantReply.trim()) return
 
-  // Fetch all active facts for dedup (§2.2)
-  const allFactsRes = await db
+  // Fetch a bounded set of facts for dedup (§2.2):
+  // Top 10 most recent + up to 30 FTS matches against the reply text.
+  // Sending all facts is unnecessary for dedup quality and wastes tokens
+  // as the fact pool grows; at 1,000 facts that is ~25k tokens for no gain.
+  const recentFactsRes = await db
     .prepare(
       `SELECT id, content, created_at, updated_at, last_used_at, use_count
        FROM user_facts
        WHERE user_id = ? AND deleted_at IS NULL
-       ORDER BY last_used_at DESC, created_at DESC`,
+       ORDER BY last_used_at DESC, created_at DESC
+       LIMIT 10`,
     )
     .bind(userId)
     .all<UserFact>()
-  const allFacts: UserFact[] = allFactsRes.results ?? []
+  const recentFacts: UserFact[] = recentFactsRes.results ?? []
+  const recentIds = new Set(recentFacts.map((f) => f.id))
 
-  const existingFactsText = allFacts.length > 0
-    ? allFacts.map((f, i) => `[${i + 1}] id="${f.id}" ${f.content}`).join('\n')
+  // FTS matches against the assistant reply (up to 30 additional)
+  const ftsFacts: UserFact[] = []
+  const ftsQueryForDedup = assistantReply
+    .replace(/["*()^]/g, ' ')
+    .trim()
+    .slice(0, 200)
+  if (ftsQueryForDedup) {
+    try {
+      const ftsDedup = await db
+        .prepare(
+          `SELECT uf.id, uf.content, uf.created_at, uf.updated_at,
+                  uf.last_used_at, uf.use_count
+           FROM user_facts_fts
+           JOIN user_facts uf ON uf.id = user_facts_fts.fact_id
+           WHERE user_facts_fts MATCH ?
+             AND uf.user_id = ?
+             AND uf.deleted_at IS NULL
+           LIMIT 30`,
+        )
+        .bind(ftsQueryForDedup, userId)
+        .all<UserFact>()
+      for (const f of ftsDedup.results ?? []) {
+        if (!recentIds.has(f.id)) ftsFacts.push(f)
+      }
+    } catch { /* FTS syntax error — skip */ }
+  }
+
+  const dedupFacts = [...recentFacts, ...ftsFacts]
+  const existingFactsText = dedupFacts.length > 0
+    ? dedupFacts.map((f, i) => `[${i + 1}] id="${f.id}" ${f.content}`).join('\n')
     : '(none yet)'
 
   const userContent =
@@ -242,39 +277,7 @@ export async function runFactExtraction(
     return
   }
 
-  // Apply cap: soft-delete lowest use_count + oldest last_used_at before adding
-  const addCount = Math.min((parsed.add ?? []).length, 2)
-  if (addCount > 0) {
-    const capRes = await db
-      .prepare(`SELECT COUNT(*) as cnt FROM user_facts WHERE user_id = ? AND deleted_at IS NULL`)
-      .bind(userId)
-      .first<{ cnt: number }>()
-    const currentCount = capRes?.cnt ?? 0
-    const overflow = currentCount + addCount - 1000
-    if (overflow > 0) {
-      // Evict the least valuable facts
-      const toEvict = await db
-        .prepare(
-          `SELECT id FROM user_facts
-           WHERE user_id = ? AND deleted_at IS NULL
-           ORDER BY use_count ASC,
-             CASE WHEN last_used_at IS NULL THEN 0 ELSE 1 END ASC,
-             last_used_at ASC
-           LIMIT ?`,
-        )
-        .bind(userId, overflow)
-        .all<{ id: string }>()
-      for (const row of toEvict.results ?? []) {
-        await db
-          .prepare(`UPDATE user_facts SET deleted_at = ? WHERE id = ?`)
-          .bind(now, row.id)
-          .run()
-          .catch(() => {})
-      }
-    }
-  }
-
-  // Insert new facts
+  // Insert new facts (unbounded table — no eviction; injection cap N=10 stays)
   for (const content of (parsed.add ?? []).slice(0, 2)) {
     if (!content || typeof content !== 'string') continue
     const id = crypto.randomUUID()
@@ -358,6 +361,43 @@ export function trimToolResultsForContext(
 
     return { ...msg, content: trimmedContent }
   })
+}
+
+// ---- memories_enabled flag ----
+
+/**
+ * Returns whether memory feature is enabled for the user.
+ * Defaults to true (1) if the column is missing or the user row is not found.
+ */
+export async function getMemoriesEnabled(
+  db: D1Database,
+  userId: string,
+): Promise<boolean> {
+  try {
+    const row = await db
+      .prepare(`SELECT memories_enabled FROM users WHERE id = ?`)
+      .bind(userId)
+      .first<{ memories_enabled: number }>()
+    if (!row) return true
+    return row.memories_enabled !== 0
+  } catch {
+    return true
+  }
+}
+
+/**
+ * Set memories_enabled for the user (1 = on, 0 = off).
+ * Off never deletes facts; they persist until the user deletes them.
+ */
+export async function setMemoriesEnabled(
+  db: D1Database,
+  userId: string,
+  enabled: boolean,
+): Promise<void> {
+  await db
+    .prepare(`UPDATE users SET memories_enabled = ? WHERE id = ?`)
+    .bind(enabled ? 1 : 0, userId)
+    .run()
 }
 
 function summarizeToolResult(raw: string): string {

@@ -68,6 +68,10 @@ import {
   runWeblabRolloutAdvances,
   FEATURE_KEYS_FOR_CLIENT,
 } from './weblab'
+import {
+  getMemoriesEnabled,
+  setMemoriesEnabled,
+} from './user-facts'
 
 const ELEVEN_API = 'https://api.elevenlabs.io/v1'
 const ELEVENLABS_TTS_MODEL = 'eleven_v4_turbo'
@@ -372,6 +376,24 @@ export default {
 
     if (url.pathname === '/api/client-log' && request.method === 'POST') {
       return handleClientLog(request, env)
+    }
+
+    // ---- Memories routes ----
+    if (url.pathname === '/api/memories' && request.method === 'GET') {
+      return handleMemoriesList(request, env)
+    }
+    if (url.pathname.match(/^\/api\/memories\/[A-Za-z0-9_-]+$/) && request.method === 'DELETE') {
+      const factId = url.pathname.split('/').pop()!
+      return handleMemoriesDeleteOne(request, env, factId)
+    }
+    if (url.pathname === '/api/memories' && request.method === 'DELETE') {
+      return handleMemoriesDeleteAll(request, env)
+    }
+    if (url.pathname === '/api/memories/settings' && request.method === 'GET') {
+      return handleMemoriesSettingsGet(request, env)
+    }
+    if (url.pathname === '/api/memories/settings' && request.method === 'POST') {
+      return handleMemoriesSettingsSet(request, env)
     }
 
     if (url.pathname === '/healthz') {
@@ -4667,4 +4689,103 @@ export async function handleClientLog(request: Request, env: Pick<Env, 'DB'>): P
 
   await env.DB.batch(inserts)
   return Response.json({ ok: true })
+}
+
+// ---- Memories routes ----
+
+async function handleMemoriesList(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const userId = session.user.id
+
+  const rows = await env.DB
+    .prepare(
+      `SELECT id, content, last_used_at, created_at
+       FROM user_facts
+       WHERE user_id = ? AND deleted_at IS NULL
+       ORDER BY
+         CASE WHEN last_used_at IS NULL THEN 0 ELSE 1 END DESC,
+         last_used_at DESC,
+         created_at DESC`,
+    )
+    .bind(userId)
+    .all<{ id: string; content: string; last_used_at: string | null; created_at: string }>()
+
+  return Response.json({ facts: rows.results ?? [] })
+}
+
+async function handleMemoriesDeleteOne(
+  request: Request,
+  env: Env,
+  factId: string,
+): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const userId = session.user.id
+
+  const now = new Date().toISOString()
+  const result = await env.DB
+    .prepare(
+      `UPDATE user_facts SET deleted_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+    )
+    .bind(now, factId, userId)
+    .run()
+
+  if (!result.meta.rows_written) {
+    return Response.json({ error: 'not found' }, { status: 404 })
+  }
+  return Response.json({ ok: true })
+}
+
+async function handleMemoriesDeleteAll(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const userId = session.user.id
+
+  const now = new Date().toISOString()
+  await env.DB
+    .prepare(
+      `UPDATE user_facts SET deleted_at = ? WHERE user_id = ? AND deleted_at IS NULL`,
+    )
+    .bind(now, userId)
+    .run()
+
+  return Response.json({ ok: true })
+}
+
+async function handleMemoriesSettingsGet(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const userId = session.user.id
+
+  const enabled = await getMemoriesEnabled(env.DB, userId)
+  return Response.json({ memories_enabled: enabled })
+}
+
+async function handleMemoriesSettingsSet(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+  const userId = session.user.id
+
+  let body: { memories_enabled?: boolean }
+  try {
+    body = await request.json() as { memories_enabled?: boolean }
+  } catch {
+    return Response.json({ error: 'invalid JSON' }, { status: 400 })
+  }
+  if (typeof body.memories_enabled !== 'boolean') {
+    return Response.json({ error: 'memories_enabled must be boolean' }, { status: 400 })
+  }
+
+  await setMemoriesEnabled(env.DB, userId, body.memories_enabled)
+  return Response.json({ ok: true, memories_enabled: body.memories_enabled })
 }
