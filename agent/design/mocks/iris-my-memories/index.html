@@ -1,20 +1,20 @@
 <!-- @scry.entry
 id: design.iris-my-memories-mock~7edc12ae
 kind: design
-summary: Phone mock of the Iris "My memories" view from the user-facts design section 5. Lists every fact Iris remembers about the user, newest-used first, each with when Iris last used it and a delete button. Deleting a single memory asks for confirmation inline in the row; "Clear all" opens a confirm sheet. Deleting everything shows the empty state. Also: user facts UI, memories list, fact management dashboard, delete memory, clear all memories, iris privacy controls, what iris remembers, user_facts view, askiris memory page
+summary: Phone mock of the Iris "Iris's memories" view (user-facts design section 5 as amended by the originator 2026-12-09T17:36Z). Subheader "What Iris remembers about you.", a search box, a turn-off/turn-on memories control (no confirmation, does not delete facts), per-fact delete with no confirmation, and Delete all behind a destructive confirmation modal. Deleting everything shows the empty state. Also: user facts UI, memories list, fact management dashboard, delete memory, delete all memories, disable memories, memories_enabled, search memories, iris privacy controls, what iris remembers, askiris memory page
 status: draft
 weight: 0.5
 tags: ["topic:iris", "iris", "topic:memory", "memory", "topic:ui", "ui", "mock", "scope:askiris", "askiris", "topic:privacy", "privacy"]
-rationale: The user-facts backend is live, and the design requires users to see and delete stored facts; section 5.2 asks for a mock of list, empty and confirm-delete states before client code ships.
-applies: building the iris My memories view, adding delete and clear-all for user facts, reviewing iris memory privacy UI
-seeded_questions: ["What does the iris My memories page look like?", "iris user facts management UI mock", "delete memory confirm iris", "clear all memories empty state"]
+rationale: The user-facts backend is live and users must be able to see, search, pause and delete what Iris stores about them; the originator specified the view's controls on 2026-12-09 and asked for a mock before client code ships.
+applies: building the iris memories view, adding delete and delete-all for user facts, adding a memories on/off control, reviewing iris memory privacy UI
+seeded_questions: ["What does the iris memories page look like?", "iris user facts management UI mock", "disable iris memories toggle", "delete all memories confirm modal", "search iris memories"]
 depends_on: ["design.iris-user-facts-memory~8e5ea07a"]
 @scry.entry.end -->
 <!DOCTYPE html>
-<title>Iris My Memories</title>
+<title>Iris's Memories</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--bg:#1b1a18;--surface:#211f1c;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--soft:#d7d0c5;--accent:#c75d3a;--ok:#7f9a6a;color-scheme:dark;background:#111}
+:root{--bg:#1b1a18;--surface:#211f1c;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--soft:#d7d0c5;--accent:#c75d3a;--danger:#b8432f;color-scheme:dark;background:#111}
 *{box-sizing:border-box}
 body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif}
 .page{max-width:900px;margin:0 auto;padding:20px 16px 40px;display:flex;justify-content:center}
@@ -23,33 +23,44 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .top b{font-size:28px;font-style:italic;font-weight:400}
 .ib{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--fg);cursor:pointer;border-radius:10px;flex-shrink:0}
 .ib:hover{background:rgba(240,235,225,.06)}
-.body{padding:16px;display:flex;flex-direction:column;gap:12px}
-.h{display:flex;justify-content:space-between;align-items:center;font-size:13px;letter-spacing:.14em;color:var(--dim)}
-.link{background:none;border:0;color:var(--accent);font-family:inherit;font-size:16px;letter-spacing:0;min-height:44px;padding:0 4px;cursor:pointer}
+.body{padding:16px;display:flex;flex-direction:column;gap:14px}
+.sub{margin:0;color:var(--dim);font-size:17px}
+.bar{display:flex;gap:8px}
+.btn{height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--fg);font-family:inherit;font-size:16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.del{color:#e08a72;border-color:rgba(199,93,58,.5)}
+.btn.danger{border-color:var(--danger);background:var(--danger);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.search{position:relative}
+.search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--dim);pointer-events:none}
+.search input{width:100%;height:48px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);color:var(--fg);font-family:inherit;font-size:16px;padding:0 14px 0 42px;outline:none}
+.search input:focus{border-color:var(--accent)}
+.search input::placeholder{color:#7d766b}
+.off{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);color:var(--soft);font-size:16px;line-height:1.45}
+.off svg{flex-shrink:0;margin-top:2px;color:var(--dim)}
+.h{font-size:13px;letter-spacing:.14em;color:var(--dim)}
 .list{display:flex;flex-direction:column}
+.list.paused .t b{color:var(--dim)}
 .row{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);min-height:72px}
 .row .t{flex:1;min-width:0}
 .row .t b{display:block;font-size:18px;font-weight:400;line-height:1.35}
 .row .t span{display:block;color:var(--dim);font-size:15px;margin-top:4px}
-.row.confirm{background:rgba(199,93,58,.08);margin:0 -16px;padding:12px 16px}
-.row.confirm .t b{color:var(--soft)}
-.acts{display:flex;gap:8px;margin-top:10px}
-.btn{height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--fg);font-family:inherit;font-size:16px;cursor:pointer}
-.btn.danger{border-color:var(--accent);background:var(--accent);color:#fff}
+mark{background:rgba(199,93,58,.3);color:inherit;border-radius:2px}
 .row.gone{transition:opacity .2s,transform .2s;opacity:0;transform:translateX(-12px)}
-.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:72px 24px;color:var(--dim)}
+.none{color:var(--dim);font-size:16px;padding:24px 0;text-align:center}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:56px 24px;color:var(--dim)}
 .empty p{margin:0;font-size:18px;color:var(--soft)}
 .empty small{font-size:15px;line-height:1.5}
-.scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;z-index:5}
-.sheet{width:100%;background:var(--surface);border-top:1px solid var(--line2);border-radius:20px 20px 0 0;padding:20px 16px 28px}
-.sheet h2{margin:0 0 8px;font-size:22px;font-weight:400}
-.sheet p{margin:0 0 20px;color:var(--dim);font-size:16px;line-height:1.5}
-.sheet .acts{flex-direction:column}
-.sheet .btn{width:100%;height:48px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:5}
+.modal{width:100%;background:var(--surface);border:1px solid var(--line2);border-radius:16px;padding:22px 18px 18px}
+.modal .ic{width:44px;height:44px;border-radius:50%;background:rgba(184,67,47,.18);color:#e08a72;display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+.modal h2{margin:0 0 8px;font-size:22px;font-weight:400}
+.modal p{margin:0 0 20px;color:var(--dim);font-size:16px;line-height:1.5}
+.modal .acts{display:flex;flex-direction:column;gap:8px}
+.modal .btn{width:100%;height:48px}
 </style>
 <div class="page">
 <div class="phone" id="ph">
- <div class="top"><button class="ib" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><b>My memories</b></div>
+ <div class="top"><button class="ib" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><b>Iris's memories</b></div>
  <div class="body" id="body"></div>
 </div>
 </div>
@@ -60,34 +71,50 @@ const F=[
  {id:3,c:'Works as a software engineer',u:'yesterday'},
  {id:4,c:'Sister Anna lives in Munich',u:'3 days ago'},
  {id:5,c:'Learning German for a work trip in March',u:'last week'},
- {id:6,c:'Prefers hiking over the gym',u:null}
+ {id:6,c:'Prefers hiking over the gym',u:'2 weeks ago'},
+ {id:7,c:'Takes the dog to the park most mornings',u:null}
 ];
-let facts=[...F],confirming=null,sheet=false;
-const TRASH='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
-const BRAIN='<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M12 5v13"/></svg>';
+let facts=[...F],q='',on=true,modal=false;
+const I={
+ trash:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+ x:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+ search:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
+ pause:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>',
+ play:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>',
+ brain:'<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M12 5v13"/></svg>'
+};
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hl=s=>{if(!q)return esc(s);const i=s.toLowerCase().indexOf(q.toLowerCase());return i<0?esc(s):esc(s.slice(0,i))+'<mark>'+esc(s.slice(i,i+q.length))+'</mark>'+esc(s.slice(i+q.length))};
 const used=u=>u?'Last used '+u:'Not used yet';
-function render(){
+function shell(){
  const b=document.getElementById('body');
- if(!facts.length){b.innerHTML=`<div class="empty">${BRAIN}<p>Iris hasn't learned anything about you yet.</p><small>As you talk, Iris remembers small things you share, like your pets or where you live. They'll show up here.</small></div>`;drawSheet();return}
- b.innerHTML=`<div class="h"><span>WHAT IRIS REMEMBERS · ${facts.length}</span><button class="link" id="clr">Clear all</button></div>
- <div class="list">${facts.map(f=>confirming===f.id
-  ?`<div class="row confirm" data-id="${f.id}"><div class="t"><b>${f.c}</b><div class="acts"><button class="btn danger" data-del="${f.id}">Delete</button><button class="btn" data-cancel>Cancel</button></div></div></div>`
-  :`<div class="row" data-id="${f.id}"><div class="t"><b>${f.c}</b><span>${used(f.u)}</span></div><button class="ib" aria-label="Delete memory" data-ask="${f.id}">${TRASH}</button></div>`).join('')}</div>`;
- b.querySelector('#clr').onclick=()=>{confirming=null;sheet=true;render()};
- b.querySelectorAll('[data-ask]').forEach(x=>x.onclick=()=>{confirming=+x.dataset.ask;render()});
- b.querySelectorAll('[data-cancel]').forEach(x=>x.onclick=()=>{confirming=null;render()});
- b.querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>{const id=+x.dataset.del;const r=b.querySelector(`.row[data-id="${id}"]`);r.classList.add('gone');setTimeout(()=>{facts=facts.filter(f=>f.id!==id);confirming=null;render()},200)});
- drawSheet();
+ b.innerHTML=`<p class="sub">What Iris remembers about you.</p>
+ <div class="bar"><button class="btn" id="tog">${on?I.pause+'Turn off memories':I.play+'Turn on memories'}</button><button class="btn del" id="all">${I.trash}Delete all</button></div>
+ <div id="offnote"></div>
+ <label class="search">${I.search}<input id="q" type="search" placeholder="Search memories" aria-label="Search memories" autocomplete="off"></label>
+ <div id="list"></div>`;
+ b.querySelector('#tog').onclick=()=>{on=!on;shell();list()};
+ b.querySelector('#all').onclick=()=>{modal=true;drawModal()};
+ const inp=b.querySelector('#q');inp.value=q;inp.oninput=()=>{q=inp.value.trim();list()};
+ b.querySelector('#offnote').innerHTML=on?'':`<div class="off">${I.pause}<span>Memories are off. Iris won't learn anything new or bring these up. Your memories are kept until you delete them.</span></div>`;
 }
-function drawSheet(){
+function list(){
+ const L=document.getElementById('list');
+ document.getElementById('all').disabled=!facts.length;
+ if(!facts.length){L.innerHTML=`<div class="empty">${I.brain}<p>Iris hasn't learned anything about you yet.</p>${on?'<small>As you talk, Iris remembers small things you share, like your pets or where you live. They\'ll show up here.</small>':''}</div>`;return}
+ const rows=facts.filter(f=>!q||f.c.toLowerCase().includes(q.toLowerCase()));
+ L.innerHTML=`<div class="h">${q?rows.length+' OF '+facts.length:facts.length} MEMORIES</div>`+(rows.length?`<div class="list ${on?'':'paused'}">${rows.map(f=>`<div class="row" data-id="${f.id}"><div class="t"><b>${hl(f.c)}</b><span>${used(f.u)}</span></div><button class="ib" aria-label="Delete memory" data-del="${f.id}">${I.x}</button></div>`).join('')}</div>`:`<div class="none">No memories match "${esc(q)}".</div>`);
+ L.querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>{const id=+x.dataset.del;L.querySelector(`.row[data-id="${id}"]`).classList.add('gone');setTimeout(()=>{facts=facts.filter(f=>f.id!==id);list()},200)});
+}
+function drawModal(){
  document.querySelector('.scrim')?.remove();
- if(!sheet)return;
+ if(!modal)return;
  const s=document.createElement('div');s.className='scrim';
- s.innerHTML=`<div class="sheet" role="dialog" aria-modal="true"><h2>Clear all memories?</h2><p>Iris will forget all ${facts.length} things she remembers about you. This can't be undone.</p><div class="acts"><button class="btn danger" id="yes">Clear all</button><button class="btn" id="no">Cancel</button></div></div>`;
+ s.innerHTML=`<div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="mt"><div class="ic">${I.trash}</div><h2 id="mt">Delete all memories?</h2><p>This permanently deletes all ${facts.length} memories. Iris will forget everything she knows about you. This can't be undone.</p><div class="acts"><button class="btn danger" id="yes">Delete all memories</button><button class="btn" id="no">Cancel</button></div></div>`;
  document.getElementById('ph').appendChild(s);
- s.querySelector('#yes').onclick=()=>{facts=[];sheet=false;render()};
- s.querySelector('#no').onclick=()=>{sheet=false;render()};
- s.onclick=e=>{if(e.target===s){sheet=false;render()}};
+ s.querySelector('#yes').onclick=()=>{facts=[];q='';modal=false;drawModal();shell();list()};
+ s.querySelector('#no').onclick=()=>{modal=false;drawModal()};
+ s.onclick=e=>{if(e.target===s){modal=false;drawModal()}};
 }
-render();
+shell();list();
 </script>
