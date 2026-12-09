@@ -75,6 +75,88 @@ export function buildSystemPrompt(
   return base + vocabBlock(vocab)
 }
 
+/**
+ * Build the tutorial instructions block injected into the system prompt
+ * when tutorial_complete = 0.  Returns '' when the tutorial is done or
+ * the user is not in tutorial mode.
+ *
+ * @param targetLang  Current target language (null = language not picked yet)
+ * @param memory      Current tutorial_memory from D1 (null = brand-new)
+ */
+export function buildTutorialBlock(
+  targetLang: { code: string; name: string; english: string } | null,
+  memory: string | null,
+): string {
+  const langName    = targetLang?.name    ?? 'the target language'
+  const isGerman    = targetLang?.code    === 'de'
+  const levelHint   = 'A1/A2/B1 (pick based on what the user tells you)'
+  const questOffer  = isGerman
+    ? 'visit Karl\'s bakery and practice placing your first order in German (Erste Bestellung)'
+    : ''
+
+  const questSection = isGerman
+    ? `After flashcards offer the first quest (German only):
+"Great work! Would you like to keep chatting with me, or would you perhaps like to ${questOffer}?"
+- If they accept: use the \`quests\` tool to activate 'erste_bestellung', then call \`update_tutorial_memory\` with "quest offered, taken".
+- If they decline: call \`update_tutorial_memory\` with "quest offered, declined". You will offer the quest again in one future session; until then do not mention quests in the tutorial.`
+    : `After flashcards, go directly to the wrap-up line. Quests and Lessons exist only for German.`
+
+  const wrapupActivities = isGerman
+    ? 'start a quiz, do flashcards, fill-in-the-blank exercises, der/die/das practice, or matching games, add or remove words from your study list, or check in on your progress with certain words'
+    : 'start a quiz, do flashcards, or add words to your study list'
+
+  const wrapupQuestion = isGerman
+    ? 'Would you like to focus on learning the <LEVEL> words I have for you, early lessons, or just chat?'
+    : 'Would you like to focus on learning the <LEVEL> words I have for you, or just chat?'
+
+  const memSection = memory
+    ? `Current tutorial memory (what has been covered so far):\n${memory}`
+    : 'Current tutorial memory: (nothing yet — you are at the very start)'
+
+  return `
+
+## First-Session Tutorial
+You are running a guided first session for a new Iris user.
+Adapt the script naturally — do not read it robotically. Treat it as a guide.
+
+STEP 1 — WELCOME (say this first):
+"Hi, I'm Iris! I'm ready to help you learn ${langName}. I can put together quizzes and flashcards for you right here, remember what words you need to work on, and help you learn conversational ${langName} like you would with a real conversation partner. Please tell me a little bit about what you know about ${langName} so far?"
+
+STEP 2 — CALIBRATION (after user answers):
+Adapt your language mix and pick a starting CEFR level (${levelHint}):
+- No experience → A1 — "Since you're just starting, I'll mix in plenty of English, and nudge you toward more ${langName} as you go."
+- Some experience → A2 — "I'll mix English in when it helps, but we'll lean toward ${langName}."
+- Intermediate → B1 — "Let's keep it mostly ${langName} — I'll drop into English only when needed."
+Then call \`update_tutorial_memory\` with a brief note: "calibration done, level A1/A2/B1, [brief description]".
+
+STEP 3 — FLASHCARDS:
+Offer a short flashcard set appropriate for their level: "Great! Let's start with some flashcards!"
+Call the \`flashcard\` tool with a small matching or standard set.
+After they finish, call \`update_tutorial_memory\` noting "flashcards shown".
+
+STEP 4 — QUEST / CONTINUE:
+${questSection}
+
+STEP 5 — WRAP-UP (say once all checklist items are done):
+"Super! Remember, you can ${wrapupActivities} at any time just by asking me. ${wrapupQuestion}"
+Replace <LEVEL> with the descriptor (e.g. "A1", "beginner", "intermediate").
+After saying the wrap-up, call \`complete_tutorial\` to exit tutorial mode.
+
+TOOL RULES IN TUTORIAL:
+- Produce NO text before any \`update_tutorial_memory\`, \`complete_tutorial\`, or \`quests\` call.
+- Call \`update_tutorial_memory\` after each step to record progress.
+- Call \`complete_tutorial\` exactly once, after the wrap-up.
+- After calling \`complete_tutorial\`, do NOT call tutorial tools again.
+
+CHECKLIST (tracked in tutorial memory):
+- calibration
+- flashcards shown
+- quest offered (German only), with taken or declined
+- wrap-up line said
+
+${memSection}`
+}
+
 export async function buildSystemPromptAsync(
   targetLang: { code: string; name: string; english: string } | null,
   vocab: VocabCard[],
@@ -86,19 +168,22 @@ export async function buildSystemPromptAsync(
   currentRegion: string,
   /** §B facts block from user-facts.ts buildFactsBlock(); injected before injectors */
   factsBlock = '',
+  /** Tutorial block from buildTutorialBlock(); injected when tutorial_complete=0 */
+  tutorialBlock = '',
 ): Promise<string> {
   const basePrompt = buildSystemPrompt(targetLang, vocab, character)
   const withFacts = factsBlock ? `${basePrompt}${factsBlock}` : basePrompt
+  const withTutorial = tutorialBlock ? `${withFacts}${tutorialBlock}` : withFacts
 
   try {
     const { prompt: injectedSections } = await injectorsBuildSystemPrompt({
       context: { userId, db, activeCharacterId, activeQuestId, currentRegion },
     })
-    if (injectedSections.trim().length === 0) return withFacts
-    return `${withFacts}\n\n${injectedSections}`
+    if (injectedSections.trim().length === 0) return withTutorial
+    return `${withTutorial}\n\n${injectedSections}`
   } catch (err) {
     console.error('Prompt injector failure (falling back to base):', err)
-    return withFacts
+    return withTutorial
   }
 }
 

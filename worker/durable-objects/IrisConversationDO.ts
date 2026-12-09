@@ -45,7 +45,7 @@ import {
   getOrCreateConversationForLanguage, sendUserChats,
   deduplicateRepeatedText, markVocabSeen,
 } from '../db-helpers'
-import { buildSystemPromptAsync } from '../system-prompt'
+import { buildSystemPromptAsync, buildTutorialBlock } from '../system-prompt'
 import { EmojiStripBuffer, stripEmoji } from '../emoji-strip'
 import { openStreamingTTS, type StreamingTTSHandle } from '../streaming-tts'
 import { transcribe, streamTTSBatch } from '../transcribe'
@@ -122,6 +122,12 @@ export class IrisConversationDO extends CoreChatDO {
   private history: Anthropic.MessageParam[] = []
   private scriptMode: 'native' | 'romanized' | 'both' | null = null
   private initialized = false
+
+  // ---- Tutorial state ----
+  /** Current tutorial memory (plain English progress note); null = not yet started. */
+  private tutorialMemory: string | null = null
+  /** 0 = new user (tutorial active); 1 = tutorial complete (or existing user). */
+  private tutorialComplete = 1  // default safe: skip tutorial until loaded from D1
 
   // ---- User-facts state (§2, §3 of design.iris-user-facts-memory~8e5ea07a) ----
   /** Completed-turn counter; Haiku extraction fires every 2nd turn. */
@@ -262,6 +268,7 @@ export class IrisConversationDO extends CoreChatDO {
       try { stt.close() } catch { /* ignore */ }
     }
 
+    const wasInitialized = this.initialized
     if (!this.initialized) {
       await this.loadStateFromD1()
       this.initialized = true
@@ -427,6 +434,21 @@ export class IrisConversationDO extends CoreChatDO {
         console.warn('[iris DO] onConnect: widget resume check failed:', err)
       }
     }
+
+    // ---- Welcome turn (first-session tutorial) ----
+    // Fire exactly once: on the very first initialization (not reconnects),
+    // when history is empty and the tutorial has not been completed yet.
+    // The turn is free (skipBilling) and the synthetic user transcript is
+    // not broadcast (silent) or persisted to D1 (noPersistUser).
+    if (!wasInitialized && this.history.length === 0 && this.tutorialComplete === 0) {
+      this.runTurn('[welcome]', 'tutorial', {
+        silent: true,
+        skipBilling: true,
+        noPersistUser: true,
+      }).catch((err: unknown) => {
+        console.error('[iris DO] welcome turn failed:', err)
+      })
+    }
   }
 
   // ---- Helpers ----
@@ -434,15 +456,23 @@ export class IrisConversationDO extends CoreChatDO {
   private async loadStateFromD1(): Promise<void> {
     const userId = this.userId
 
-    // Target language.
+    // Target language + tutorial state.
     const savedLang = await this.env.DB
-      .prepare('SELECT target_lang_code AS code, target_lang_name AS name, target_lang_english AS english FROM users WHERE id = ?')
+      .prepare(`SELECT target_lang_code AS code, target_lang_name AS name,
+                       target_lang_english AS english,
+                       tutorial_memory, tutorial_complete
+                FROM users WHERE id = ?`)
       .bind(userId)
-      .first<{ code: string | null; name: string | null; english: string | null }>()
+      .first<{
+        code: string | null; name: string | null; english: string | null
+        tutorial_memory: string | null; tutorial_complete: number | null
+      }>()
     this.targetLang = savedLang && savedLang.code && savedLang.name && savedLang.english
       ? { code: savedLang.code, name: savedLang.name, english: savedLang.english }
       : null
     this.nextLanguage = this.targetLang?.code
+    this.tutorialMemory   = savedLang?.tutorial_memory   ?? null
+    this.tutorialComplete = savedLang?.tutorial_complete ?? 1  // safe default: skip
 
     // Character / quest state.
     const ss = await this.env.DB
@@ -973,26 +1003,42 @@ export class IrisConversationDO extends CoreChatDO {
   private async runTurn(
     transcript: string,
     sttModel = 'scribe_v2_realtime',
-    opts: { silent?: boolean; msgCharacter?: string } = {},
+    opts: {
+      silent?: boolean
+      msgCharacter?: string
+      /** Skip the billing preflight and debit (used for the free welcome turn). */
+      skipBilling?: boolean
+      /**
+       * Do not persist the user message to D1 (but do push it to in-memory
+       * history so Claude has the right context).  Used for the hidden
+       * synthetic [welcome] trigger so it never appears in displayed history.
+       */
+      noPersistUser?: boolean
+    } = {},
   ): Promise<void> {
     const { env, userId, conversationId, targetLang } = this
 
     // Billing preflight — block the turn if user has insufficient credits.
-    const preflight = await preflightCheck(env.DB, userId)
-    if (!preflight.ok) {
-      this.broadcastRaw({ type: 'billing_blocked', balance: preflight.balance })
-      this.broadcastRaw({ type: 'done' })
-      return
+    // Skipped for free turns (e.g., the tutorial welcome turn).
+    if (!opts.skipBilling) {
+      const preflight = await preflightCheck(env.DB, userId)
+      if (!preflight.ok) {
+        this.broadcastRaw({ type: 'billing_blocked', balance: preflight.balance })
+        this.broadcastRaw({ type: 'done' })
+        return
+      }
     }
 
     if (!opts.silent) {
       this.broadcastRaw({ type: 'transcript', text: transcript })
     }
     this.history.push({ role: 'user', content: transcript })
-    await persistMessage(
-      env.DB, conversationId, 'user', transcript,
-      opts.msgCharacter ?? 'user',
-    )
+    if (!opts.noPersistUser) {
+      await persistMessage(
+        env.DB, conversationId, 'user', transcript,
+        opts.msgCharacter ?? 'user',
+      )
+    }
 
     // Open a streaming assistant row; heartbeat keeps updated_at fresh.
     let currentAssistantMsgId = newId()
@@ -1208,12 +1254,16 @@ export class IrisConversationDO extends CoreChatDO {
     for (let iter = 0; iter < MAX_TOOL_ITERATIONS; iter++) {
       let iterText = ''
       const emojiStrip = new EmojiStripBuffer()
-      // §4.3: Build system prompt with facts block injected (§B).
-      // factsBlock is computed once per turn above the loop — stable per turn.
+      // §4.3: Build system prompt with facts + tutorial blocks injected.
+      // Both are computed once per turn above the loop — stable per turn.
+      // tutorialBlock is '' when tutorialComplete = 1 (most users).
+      const tutorialBlock = this.tutorialComplete === 0
+        ? buildTutorialBlock(this.targetLang, this.tutorialMemory)
+        : ''
       const sysprompt = await buildSystemPromptAsync(
         targetLang, vocab, this.activeCharacter, env.DB, userId,
         this.activeCharacterId, this.activeQuest || undefined, this.currentRegion,
-        factsBlock,
+        factsBlock, tutorialBlock,
       )
       // §4.3: Annotate system block with cache_control so the prefix is cached.
       // This is only effective when the system block text is stable across turns,
@@ -1313,6 +1363,21 @@ export class IrisConversationDO extends CoreChatDO {
           this.broadcastRaw({ type: 'tool_badge', label: cb.label, status: cb.status, icon: cb.icon })
           contentBlocks.push(cb); continue
         }
+        // ---- Tutorial state sync ----
+        // Sync local DO state from tutorial tool results so the system prompt
+        // reflects the new state on the very next iteration (no D1 re-read).
+        if (block.name === 'update_tutorial_memory') {
+          try {
+            const r = JSON.parse(result) as { tutorial_memory?: string }
+            if (typeof r.tutorial_memory === 'string') this.tutorialMemory = r.tutorial_memory
+          } catch { /* ignore parse error */ }
+        } else if (block.name === 'complete_tutorial') {
+          try {
+            const r = JSON.parse(result) as { tutorial_complete?: boolean }
+            if (r.tutorial_complete) this.tutorialComplete = 1
+          } catch { /* ignore parse error */ }
+        }
+
         const badge = makeBadge(block.name, block.input as Record<string, unknown>, result)
         if (badge) {
           this.broadcastRaw({ type: 'tool_badge', label: badge.label, status: badge.status, icon: badge.icon,
@@ -1476,16 +1541,19 @@ export class IrisConversationDO extends CoreChatDO {
     }
 
     // ---- Billing ----
-    const sttSecondsEst = (transcript.trim().split(/\s+/).length / 150) * 60
-    debitTurn(env.DB, userId, conversationId, targetLang?.code, {
-      claudeModel:        MODEL,
-      claudeInputTokens:  turnInputTokens,
-      claudeOutputTokens: turnOutputTokens,
-      ttsChars:           fullAssistantText.length,
-      ttsModel:           'eleven_v4_turbo',
-      sttSeconds:         sttSecondsEst,
-      sttModel,
-    }).catch((err) => console.warn('[iris DO] billing debit failed:', err))
+    // Free turns (e.g., the tutorial welcome turn) skip the debit entirely.
+    if (!opts.skipBilling) {
+      const sttSecondsEst = (transcript.trim().split(/\s+/).length / 150) * 60
+      debitTurn(env.DB, userId, conversationId, targetLang?.code, {
+        claudeModel:        MODEL,
+        claudeInputTokens:  turnInputTokens,
+        claudeOutputTokens: turnOutputTokens,
+        ttsChars:           fullAssistantText.length,
+        ttsModel:           'eleven_v4_turbo',
+        sttSeconds:         sttSecondsEst,
+        sttModel,
+      }).catch((err) => console.warn('[iris DO] billing debit failed:', err))
+    }
 
     if (characterUsesTimer(this.activeCharacterId)) this.broadcastRaw({ type: 'timer_start' })
 
