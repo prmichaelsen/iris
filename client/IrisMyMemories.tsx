@@ -123,45 +123,20 @@ export default function IrisMyMemories({ onClose }: Props) {
         <div className="memories-body">
           <p className="memories-sub">What Iris remembers about you.</p>
 
-          {/* Controls */}
-          <div className="memories-bar">
+          {/* Controls — text links per originator spec 2026-12-09T19Z */}
+          <div className="memories-links">
             <button
-              className="memories-btn memories-btn-toggle"
+              className="memories-link"
               onClick={toggleMemories}
             >
-              {memoriesOn ? (
-                <>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" strokeWidth="2"
-                    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="14" y="4" width="4" height="16" rx="1" />
-                    <rect x="6" y="4" width="4" height="16" rx="1" />
-                  </svg>
-                  Turn off memories
-                </>
-              ) : (
-                <>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                    stroke="currentColor" strokeWidth="2"
-                    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <polygon points="6 3 20 12 6 21 6 3" />
-                  </svg>
-                  Turn on memories
-                </>
-              )}
+              {memoriesOn ? 'Disable' : 'Enable'}
             </button>
+            <span aria-hidden="true">&middot;</span>
             <button
-              className="memories-btn memories-btn-del"
+              className="memories-link memories-link-del"
               onClick={() => setShowDeleteAllModal(true)}
               disabled={facts.length === 0}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" strokeWidth="2"
-                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M3 6h18" />
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-              </svg>
               Delete all
             </button>
           </div>
@@ -272,15 +247,6 @@ export default function IrisMyMemories({ onClose }: Props) {
             }}
           >
             <div className="memories-modal">
-              <div className="memories-modal-icon">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" strokeWidth="2"
-                  strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M3 6h18" />
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-                  <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                </svg>
-              </div>
               <h2 className="memories-modal-title">Delete all memories?</h2>
               <p className="memories-modal-body">
                 This permanently deletes all {facts.length}{' '}
