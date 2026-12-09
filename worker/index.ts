@@ -3721,12 +3721,6 @@ async function transcribe(
   const res = await fetchWithRetry(`${ELEVEN_API}/speech-to-text`, () => {
     const form = new FormData()
     form.append('file', new Blob([audio], { type: 'application/octet-stream' }), 'audio')
-    // scribe_v3 supports secondary_language_codes for bilingual/code-switching audio.
-    // Iris users are English-native learners — their German speech will frequently
-    // contain English insertions (e.g. "ein loaf", "Sesam-Schrippen" mispronounced
-    // toward English). Declaring English as a secondary language tells the model to
-    // transcribe those insertions phonetically as English rather than forcing German
-    // phonetics onto them.
     form.append('model_id', 'scribe_v3')
     if (language) {
       // Normalize ISO-639-2 three-letter codes (deu, fra, spa) to ISO-639-1 two-letter
@@ -3740,9 +3734,9 @@ async function transcribe(
       }
       const langCode = ISO3_TO_ISO1[language] ?? language
       form.append('language_code', langCode)
-      // For German learners (native English), add English as secondary so code-switching
-      // works. Extend this list if iris adds other target languages with English speakers.
-      if (langCode === 'de') form.append('secondary_language_codes', 'en')
+      // Do NOT add secondary_language_codes=en: benchmark showed it causes
+      // Scribe to conflate German surnames (Becker) with German nouns (Bäcker),
+      // dropping P2 accuracy from 100% to 0%. Pure lang=de gets 95% overall.
     }
     return {
       method: 'POST',

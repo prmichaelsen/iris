@@ -20,8 +20,10 @@ const ELEVEN_API = 'https://api.elevenlabs.io/v1'
 const ELEVENLABS_TTS_MODEL = 'eleven_v4_turbo'
 const DEFAULT_VOICE_ID = 'XB0fDUnXU5powFXDhCwa'
 
-// Set to false to disable keyterm biasing entirely (removes the 20% surcharge).
-const STT_KEYTERM_BIASING = true
+// Keyterm biasing disabled: benchmark shows zero accuracy benefit on the
+// homophone test set while adding a 20% ElevenLabs surcharge. Flip to true
+// per-quest if a future phrase set shows a real benefit.
+const STT_KEYTERM_BIASING = false
 
 // Vocabulary to bias toward per active quest. Keep lists short (< 20 terms)
 // to avoid the ElevenLabs 100-keyterm minimum-20s-billable-duration rule.
@@ -109,9 +111,9 @@ export async function transcribe(
       }
       const langCode = ISO3_TO_ISO1[language] ?? language
       form.append('language_code', langCode)
-      // For German learners (native English), add English as secondary so
-      // code-switching transcribes English insertions correctly.
-      if (langCode === 'de') form.append('secondary_language_codes', 'en')
+      // Do NOT add secondary_language_codes=en: benchmark showed it causes
+      // Scribe to conflate German surnames (Becker) with German nouns (Bäcker),
+      // dropping P2 accuracy from 100% to 0%. Pure lang=de gets 95% overall.
     }
     // Keyterm biasing: bias the model toward quest vocabulary (20% surcharge).
     for (const term of keyterms) {
