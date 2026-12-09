@@ -340,6 +340,9 @@ export function QuizFullScreen({
 
   const overlayRef = useRef<HTMLDivElement>(null)
   const questionHeadingRef = useRef<HTMLHeadingElement>(null)
+  // Ref for the fill-blank / freeform input — focused synchronously in
+  // advance() so iOS keeps the keyboard open between typed-answer items.
+  const quizInputRef = useRef<HTMLInputElement>(null)
 
   const item = widget.items[index]
   const total = widget.items.length
@@ -437,6 +440,12 @@ export function QuizFullScreen({
         .filter((a): a is GeneratedQuizItemAnswer => Boolean(a))
       onComplete(ordered)
     } else {
+      // If the next item needs a typed input, focus it synchronously in this
+      // user-gesture tick so iOS keeps the keyboard open.
+      const nextItem = widget.items[index + 1]
+      if (nextItem && (nextItem.kind === 'fill-blank' || nextItem.kind === 'freeform')) {
+        quizInputRef.current?.focus()
+      }
       setIndex((i) => i + 1)
     }
   }
@@ -491,7 +500,7 @@ export function QuizFullScreen({
 
       {/* Content area */}
       <div className="quiz-body">
-        {renderItem(item, { picked, draft, setDraft, onPick: recordAndAdvance, onKeyDown, questionHeadingRef, onAdvance: advance })}
+        {renderItem(item, { picked, draft, setDraft, onPick: recordAndAdvance, onKeyDown, questionHeadingRef, inputRef: quizInputRef, onAdvance: advance })}
         {/* aria-live region: announces feedback to screen readers as it appears */}
         <div aria-live="polite" aria-atomic="true" className="quiz-feedback-live">
           {picked && (() => {
@@ -836,6 +845,8 @@ interface ItemArgs {
   onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void
   /** Ref forwarded to the question heading so QuizFullScreen can focus it on advance. */
   questionHeadingRef?: React.RefObject<HTMLHeadingElement | null>
+  /** Ref forwarded to the typed-answer input (fill-blank / freeform) for imperative focus. */
+  inputRef?: React.RefObject<HTMLInputElement | null>
   /** Called when the user double-taps their selected MC option to advance immediately. */
   onAdvance?: () => void
 }
@@ -896,6 +907,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
         {item.hint && <div className="quiz-hint">{item.hint}</div>}
         <div className="quiz-input-row">
           <input
+            ref={args.inputRef}
             type="text"
             className="quiz-input"
             lang="de"
@@ -973,6 +985,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
       <p ref={args.questionHeadingRef} className="quiz-question" tabIndex={-1}>{item.prompt}</p>
       <div className="quiz-input-row">
         <input
+          ref={args.inputRef}
           type="text"
           className="quiz-input"
           lang="de"

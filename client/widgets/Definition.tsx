@@ -17,6 +17,9 @@ export function DefinitionActive({ widget, onSubmit }: ActiveProps) {
   const [currentInput, setCurrentInput] = useState('')
   const [audioPlaying, setAudioPlaying] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
+  // Ref kept for imperative focus: called synchronously in the user-gesture
+  // tick so iOS keeps the keyboard open between items.
+  const inputRef = useRef<HTMLInputElement>(null)
 
   const card = widget.cards[currentIndex]
   const isLast = currentIndex === widget.cards.length - 1
@@ -53,7 +56,7 @@ export function DefinitionActive({ widget, onSubmit }: ActiveProps) {
     setCurrentInput('')
 
     if (isLast) {
-      // Submit all answers
+      // Last item: submit without re-focusing — don't steal focus after Submit.
       setTimeout(() => {
         onSubmit(
           widget.cards.map((c) => ({
@@ -63,6 +66,9 @@ export function DefinitionActive({ widget, onSubmit }: ActiveProps) {
         )
       }, 200)
     } else {
+      // Focus synchronously in this user-gesture tick so iOS keeps the
+      // keyboard open when the next item renders.
+      inputRef.current?.focus()
       // Move to next card
       setTimeout(() => setCurrentIndex((i) => i + 1), 200)
     }
@@ -98,8 +104,12 @@ export function DefinitionActive({ widget, onSubmit }: ActiveProps) {
       )}
       <div className="def-input-area">
         <input
+          ref={inputRef}
           type="text"
           className="def-input"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
           placeholder="Type the English meaning..."
           value={currentInput}
           onChange={(e) => setCurrentInput(e.target.value)}

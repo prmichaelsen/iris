@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import type {
   FillBlankWidget,
   FillBlankAnswer,
@@ -91,6 +91,9 @@ export function FillBlankActive({ widget, onSubmit }: ActiveProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [answers, setAnswers] = useState<Map<string, string>>(new Map())
   const [currentInput, setCurrentInput] = useState('')
+  // Ref kept for imperative focus: called synchronously in the user-gesture
+  // tick so iOS keeps the keyboard open between items.
+  const inputRef = useRef<HTMLInputElement>(null)
 
   const card = widget.cards[currentIndex]
   const isLast = currentIndex === widget.cards.length - 1
@@ -104,6 +107,7 @@ export function FillBlankActive({ widget, onSubmit }: ActiveProps) {
     setAnswers(next)
 
     if (isLast) {
+      // Last item: submit without re-focusing — don't steal focus after Submit.
       setTimeout(() => {
         onSubmit(
           widget.cards.map((c) => ({
@@ -113,6 +117,9 @@ export function FillBlankActive({ widget, onSubmit }: ActiveProps) {
         )
       }, 100)
     } else {
+      // Focus synchronously in this user-gesture tick so iOS keeps the
+      // keyboard open when the next item renders.
+      inputRef.current?.focus()
       setCurrentInput('')
       setTimeout(() => setCurrentIndex((i) => i + 1), 100)
     }
@@ -147,8 +154,13 @@ export function FillBlankActive({ widget, onSubmit }: ActiveProps) {
       {card.hint && <div className="fb-hint">{card.hint}</div>}
       <div className="fb-input-row">
         <input
+          ref={inputRef}
           type="text"
           className="fb-input"
+          lang="de"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
           value={currentInput}
           onChange={(e) => setCurrentInput(e.target.value)}
           onKeyDown={handleKeyDown}
