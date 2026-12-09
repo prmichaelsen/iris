@@ -27,6 +27,8 @@ export interface RealtimeSTTCloseInfo {
 export interface RealtimeSTTOptions {
   env: Env
   language?: string
+  /** Keyterms to bias transcription toward (passed once at connection time). */
+  keyterms?: string[]
   onPartial: (text: string) => void
   onCommitted: (text: string) => void
   onError: (msg: string) => void
@@ -55,6 +57,10 @@ export async function openRealtimeSTT(
     commit_strategy: 'vad',
   })
   if (opts.language) params.set('language_code', opts.language)
+  // Keyterm biasing: append each term as keyterms[]= to bias the model.
+  for (const term of opts.keyterms ?? []) {
+    params.append('keyterms[]', term)
+  }
 
   // CF Workers outbound WebSocket: fetch() with Upgrade header, then read
   // .webSocket off the 101 response and accept() it.

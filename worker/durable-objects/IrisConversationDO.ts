@@ -48,7 +48,7 @@ import {
 import { buildSystemPromptAsync, buildTutorialBlock, buildReofferBlock } from '../system-prompt'
 import { EmojiStripBuffer, stripEmoji } from '../emoji-strip'
 import { openStreamingTTS, type StreamingTTSHandle } from '../streaming-tts'
-import { transcribe, streamTTSBatch } from '../transcribe'
+import { transcribe, streamTTSBatch, getQuestKeyterms } from '../transcribe'
 import { openRealtimeSTT, type RealtimeSTTHandle } from '../realtime-stt'
 import {
   preflightCheck, debitTurn, grantWelcomeCredits,
@@ -544,7 +544,8 @@ export class IrisConversationDO extends CoreChatDO {
 
       // PTT mode: transcribe the full audio blob and run a turn.
       const audio = new Uint8Array(buf)
-      const transcript = await transcribe(audio, this.nextLanguage, this.env)
+      const transcript = await transcribe(audio, this.nextLanguage, this.env,
+        getQuestKeyterms(this.activeQuest))
       if (!transcript.trim()) {
         this.broadcastRaw({ type: 'error', message: 'No speech detected' })
         this.broadcastRaw({ type: 'done' })
@@ -653,6 +654,7 @@ export class IrisConversationDO extends CoreChatDO {
       const stt = await openRealtimeSTT({
         env: this.env,
         language: this.nextLanguage,
+        keyterms: getQuestKeyterms(this.activeQuest),
         onPartial: (text) => {
           this.broadcastRaw({ type: 'live_caption', text })
         },

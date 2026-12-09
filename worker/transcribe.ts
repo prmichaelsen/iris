@@ -20,6 +20,28 @@ const ELEVEN_API = 'https://api.elevenlabs.io/v1'
 const ELEVENLABS_TTS_MODEL = 'eleven_v4_turbo'
 const DEFAULT_VOICE_ID = 'XB0fDUnXU5powFXDhCwa'
 
+// Set to false to disable keyterm biasing entirely (removes the 20% surcharge).
+const STT_KEYTERM_BIASING = true
+
+// Vocabulary to bias toward per active quest. Keep lists short (< 20 terms)
+// to avoid the ElevenLabs 100-keyterm minimum-20s-billable-duration rule.
+const QUEST_KEYTERMS: Record<string, string[]> = {
+  erste_bestellung: [
+    'Bäcker', 'Bäckerei', 'Brötchen', 'Brot', 'bestellen', 'Bestellung',
+    'zahlen', 'Vollkornbrötchen', 'Mohnbrötchen', 'Sesambrot',
+    'Roggenbrötchen', 'Karl', 'Aufschnitt', 'Käse', 'bitte', 'danke',
+  ],
+}
+
+/**
+ * Returns keyterms for the given quest ID if biasing is enabled.
+ * Returns an empty array when disabled or the quest has no entry.
+ */
+export function getQuestKeyterms(questId: string | null | undefined): string[] {
+  if (!STT_KEYTERM_BIASING || !questId) return []
+  return QUEST_KEYTERMS[questId] ?? []
+}
+
 // ---- Shared utilities ----
 
 export function sleep(ms: number): Promise<void> {
@@ -65,6 +87,7 @@ export async function transcribe(
   audio: Uint8Array,
   language: string | undefined,
   env: Env,
+  keyterms: string[] = [],
 ): Promise<string> {
   const res = await fetchWithRetry(`${ELEVEN_API}/speech-to-text`, () => {
     const form = new FormData()
@@ -89,6 +112,10 @@ export async function transcribe(
       // For German learners (native English), add English as secondary so
       // code-switching transcribes English insertions correctly.
       if (langCode === 'de') form.append('secondary_language_codes', 'en')
+    }
+    // Keyterm biasing: bias the model toward quest vocabulary (20% surcharge).
+    for (const term of keyterms) {
+      form.append('keyterms', term)
     }
     return {
       method: 'POST',
