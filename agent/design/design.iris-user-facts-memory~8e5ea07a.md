@@ -25,11 +25,16 @@ summary: >
   chunked-trim (drop 10 when 30 accumulate) keeps system prompt
   stable for prompt caching. Projected ~68% reduction in Claude
   input cost per turn (from $0.073 to ~$0.015). Targets T1
-  (IrisConversationDO) only; C is frozen during ramp. Also:
+  (IrisConversationDO) only; C is frozen during ramp. §10
+  documents GDPR/account-deletion contract: ON DELETE CASCADE
+  for user_facts, explicit delete for messages/widgets, deletion
+  handler requirements, design rule for future tables. Also:
   user facts, user memory, iris memory feature, fact extraction,
   prompt caching iris, history cap, HISTORY_CAP, context window,
   chunked-trim, cache_control, fact dedup, fact merge, fact
-  view delete, privacy facts, Haiku extraction, cost reduction.
+  view delete, privacy facts, Haiku extraction, cost reduction,
+  GDPR, right to erasure, account deletion, delete my data,
+  data deletion contract, ON DELETE CASCADE.
 rationale: >
   Production measurement (647 turns, 2026-12-03..09): average
   14,528 Claude input tokens per turn; Opus input is 88% of
@@ -450,3 +455,74 @@ d) Pass savings to users: reduce credit cost per turn to ~7
 f) Keep credits at 23/turn, improve margin. Reasonable if the
    priority is sustainability; may upset early users who bought
    credits expecting parity.
+
+---
+
+## 10. GDPR / Account Deletion
+
+Originator note (2026-12-09): all designs must account for a "Delete
+my account and all data" feature for GDPR compliance (Article 17 —
+right to erasure).
+
+### 10.1 Data inventory for this design
+
+| Table              | Contains PII?        | Deletion mechanism              |
+|--------------------|---------------------|---------------------------------|
+| `user_facts`       | Yes — personal facts | `ON DELETE CASCADE` from users  |
+| `user_facts_fts`   | Yes — mirrors above  | `AFTER DELETE` trigger (§1.2)   |
+| `messages`         | Yes — chat history  | Explicit delete in handler (§10.2) |
+| `widget_sessions`  | Indirect (user_id)  | Explicit delete or CASCADE      |
+| `widget_answers`   | Indirect (user_id)  | Explicit delete or CASCADE      |
+
+The `user_facts` table's `ON DELETE CASCADE` on `users(id)` is the
+correct hook for GDPR deletion — provided the account-deletion handler
+**hard-deletes** the user row (not soft-deletes it). The soft-delete
+field (`deleted_at`) on individual facts is a user-managed privacy
+control, separate from account deletion.
+
+### 10.2 Account deletion handler (future work)
+
+When the "Delete my account and all data" endpoint is implemented,
+it must:
+
+1. Hard-delete the `users` row. This cascades to `user_facts` and
+   `user_facts_fts` automatically.
+2. Explicitly delete all `messages` rows for the user (unless a
+   CASCADE is added to that table's schema; either works, but be
+   explicit in the migration).
+3. Explicitly delete `widget_sessions` and `widget_answers` rows.
+4. Cancel and delete the Stripe customer object via the Stripe API
+   (Stripe retains billing records per their own policy; note this
+   in the privacy policy).
+5. Write a deletion-audit log row: `{ user_id, requested_at,
+   completed_at }` — no PII fields beyond the user_id, which
+   is a pseudonymous identifier post-deletion.
+6. Respond 204; redirect client to a "Your account has been deleted"
+   confirmation page.
+
+Do not log any other PII to analytics or error-tracking tables during
+the deletion flow.
+
+### 10.3 Design rule for all future tables
+
+Every D1 table that stores user data must at schema design time
+either:
+
+a) Carry `REFERENCES users(id) ON DELETE CASCADE` — the preferred
+   default for user-scoped data, or
+b) Be listed explicitly in the account-deletion handler with a
+   targeted `DELETE FROM <table> WHERE user_id = ?`.
+
+Option (b) is acceptable for tables where a cascade would cause
+problems (e.g., shared or aggregate tables), but it must be recorded.
+No table may be silently excluded.
+
+### 10.4 Downstream processors
+
+ElevenLabs, Anthropic, Cloudflare, and Stripe each process user
+data under their own retention policies. Iris deletes what it
+controls; it cannot force deletion of data already transmitted to
+these processors. The iris privacy policy should disclose each
+processor and their retention terms. The current draft (§10 note:
+"no account deletion route yet") needs to be updated when this
+feature ships.
