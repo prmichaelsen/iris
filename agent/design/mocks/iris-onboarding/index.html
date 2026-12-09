@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-onboarding-welcome-mock~efce49a8
 kind: design
-summary: Phone mocks of Iris new-user onboarding (originator option f, 2026-12-09). Screen 1 is the first-run chat, where Iris opens with a short welcome turn in English that costs no credits. It says who she is, that you talk by holding the button or going live, that she mixes English and German to suit the learner, and that you can ask what she can do. Screen 2 is a one-time contextual hint: after a user has met about ten new words, Iris offers a quiz they can answer out loud, with a Start quiz button. Also: iris onboarding, welcome message, first run, new user, feature discovery, contextual hint, one-time hint, quiz offer, language mix, more English, no product tour, no coach marks, askiris welcome
+summary: Phone mocks of Iris new-user onboarding (originator option f, 2026-12-09). Screen 1 is the first-run chat, where Iris opens with a welcome turn in English that costs no credits. Its copy follows the originator's own wording: what she can do (talk by holding the button or going live, voice quizzes, travelling to regions and quests); that she can use more English than German while you're learning; that she remembers your preference and occasionally offers more German, or more English if it's getting tough. Screen 2 is a one-time contextual hint: after a user has met about ten new words, Iris offers a quiz they can answer out loud, with a Start quiz button. Also: iris onboarding, welcome message, first run, new user, feature discovery, contextual hint, one-time hint, quiz offer, language mix, more English, no product tour, no coach marks, askiris welcome
 status: draft
 weight: 0.5
 tags: ["topic:iris", "iris", "topic:onboarding", "onboarding", "topic:ui", "ui", "mock", "scope:askiris", "askiris"]
@@ -42,9 +42,9 @@ const bar='<div class="bar"><div class="talk">hold to talk</div><div class="live
 const QUIZ='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>';
 document.getElementById('p1').innerHTML=top_+`<div class="chat">
  <div class="b"><span class="lab">IRIS</span>
-  <p>Hi, I'm Iris. We'll practise German just by talking. Hold the button to speak, or go live for a real conversation.</p>
-  <p>I speak German and English. While you're learning I'll use as much English as you need, and nudge you toward more German as you get comfortable.</p>
-  <p>Ask me what I can do any time. So, what brings you to German?</p>
+  <p>Hi, I'm Iris! Here's what I can do. We can just talk, about anything: hold the button to speak, or go live for a real back-and-forth. I can quiz you on your words, and you can answer out loud. And you can travel to different regions, meet the locals and take on quests there.</p>
+  <p>I speak German and English. If you need a little mix, I can use more English than German while you're still learning. I'll remember what you prefer, and every so often I'll offer to switch to more German. If it's getting tough, we can add more English back in.</p>
+  <p>So, how much German do you know already?</p>
  </div></div>`+bar;
 document.getElementById('p2').innerHTML=top_+`<div class="chat">
  <div class="b you"><span class="lab">YOU</span>Ich möchte ein Brötchen und einen Kaffee, bitte.</div>
