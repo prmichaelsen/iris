@@ -25,7 +25,7 @@ body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Sty
 .ib:hover{background:rgba(240,235,225,.06)}
 .body{padding:16px;display:flex;flex-direction:column;gap:14px}
 .sub{margin:0;color:var(--dim);font-size:17px}
-.links{display:flex;align-items:center;gap:2px;margin:-10px 0 -6px -6px;font-size:16px;color:var(--dim)}
+.links{display:flex;align-items:center;gap:2px;margin:-12px 0 -16px -6px;font-size:16px;color:var(--dim)}
 .tl{background:none;border:0;min-height:44px;padding:0 6px;font-family:inherit;font-size:16px;color:var(--soft);text-decoration:underline;text-decoration-color:rgba(240,235,225,.35);text-underline-offset:4px;cursor:pointer}
 .tl:hover{color:var(--fg)}
 .tl.del{color:#e08a72;text-decoration-color:rgba(224,138,114,.45)}
@@ -114,7 +114,7 @@ function drawModal(){
  document.querySelector('.scrim')?.remove();
  if(!modal)return;
  const s=document.createElement('div');s.className='scrim';
- s.innerHTML=`<div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="mt"><div class="ic">${I.trash}</div><h2 id="mt">Delete all memories?</h2><p>This permanently deletes all ${facts.length} memories. Iris will forget everything she knows about you. This can't be undone.</p><div class="acts"><button class="btn danger" id="yes">Delete all memories</button><button class="btn" id="no">Cancel</button></div></div>`;
+ s.innerHTML=`<div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="mt"><h2 id="mt">Delete all memories?</h2><p>This permanently deletes all ${facts.length} memories. Iris will forget everything she knows about you. This can't be undone.</p><div class="acts"><button class="btn danger" id="yes">Delete all memories</button><button class="btn" id="no">Cancel</button></div></div>`;
  document.getElementById('ph').appendChild(s);
  s.querySelector('#yes').onclick=()=>{facts=[];q='';modal=false;drawModal();shell();list()};
  s.querySelector('#no').onclick=()=>{modal=false;drawModal()};
