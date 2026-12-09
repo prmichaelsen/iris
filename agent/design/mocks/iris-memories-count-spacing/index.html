@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: design.iris-memories-count-spacing-mock~fd1bd191
+kind: design
+status: draft
+weight: 0.4
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "memories", "spacing", "padding", "memories-count"]
+summary: >
+  Spacing variants for the "N MEMORIES" count label on the iris Iris's
+  memories page: current (14px above, ~26px below) versus i (24/10),
+  o (28/8) and p (32/6). Built from the live client/IrisMyMemories.css;
+  only the gap above the count and the first row's top padding change.
+  Also: memories count padding, memories label spacing, 2 memories gap,
+  memories page spacing variants.
+rationale: >
+  The originator found the count label awkwardly spaced (too close to
+  search, too far from the list) and asked to pick one of several
+  padding configs.
+applies: >
+  adjusting the memories count spacing, building the approved memories
+  spacing variant
+seeded_questions:
+  - "What spacing should the memories count label use?"
+  - "iris memories count padding variants"
+@scry.entry.end -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris — Memories count spacing</title><style>
+:root{--bg:#1b1a18;--surface:#211f1c;--fg:#f0ebe1;--dim:#a39b8e;--soft:#d7d0c5;--accent:#c75d3a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:#111;color:var(--fg);font-family:system-ui,-apple-system,sans-serif}
+.page{max-width:1700px;margin:0 auto;padding:20px 16px 60px}.grid{display:flex;flex-wrap:wrap;gap:24px}
+.col{display:flex;flex-direction:column;gap:8px;width:100%;max-width:390px}.cap{font-size:13px;color:var(--dim);letter-spacing:.04em}
+.phone{height:460px;border:1px solid #3a3631;border-radius:28px;overflow:hidden;display:flex}.phone .memories-overlay{flex:1}
+/* IrisMyMemories — styles matching mock at commit 43e2884 */
+
+.memories-overlay {
+  position: relative;
+  inset: 0;
+  z-index: 40;
+  background: var(--bg, #1b1a18);
+  display: flex;
+  flex-direction: column;
+}
+
+.memories-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+  max-width: 600px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* Header */
+.memories-header {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid rgba(240, 235, 225, 0.14);
+  flex-shrink: 0;
+}
+
+.memories-back {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--fg, #f0ebe1);
+  cursor: pointer;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.memories-back:hover {
+  background: rgba(240, 235, 225, 0.06);
+}
+
+.memories-title {
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-size: 22px;
+  font-style: italic;
+  font-weight: 400;
+  color: var(--fg, #f0ebe1);
+}
+
+/* Body */
+.memories-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.memories-sub {
+  margin: 0;
+  color: var(--dim, #a39b8e);
+  font-size: 17px;
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+}
+
+/* Text-link controls — per originator spec 2026-12-09T19Z */
+.memories-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  /* negative margins pull the row closer to the subheader above and
+     the search box below, targeting ~12px visual gap to search */
+  margin: -12px 0 -16px -6px;
+  font-size: 16px;
+  color: var(--dim, #a39b8e);
+}
+
+.memories-link {
+  background: none;
+  border: 0;
+  min-height: 44px;
+  padding: 0 6px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--soft, #d7d0c5);
+  text-decoration: underline;
+  text-decoration-color: rgba(240, 235, 225, 0.35);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.memories-link:hover {
+  color: var(--fg, #f0ebe1);
+}
+
+.memories-link-del {
+  color: #e08a72;
+  text-decoration-color: rgba(224, 138, 114, 0.45);
+}
+
+.memories-link:disabled {
+  opacity: 0.4;
+  cursor: default;
+  text-decoration: none;
+}
+
+/* Modal action buttons */
+.memories-btn {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(74, 69, 62, 0.8);
+  background: transparent;
+  color: var(--fg, #f0ebe1);
+  font-family: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.memories-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.memories-btn-danger {
+  border-color: #b8432f;
+  background: #b8432f;
+  color: #fff;
+  width: 100%;
+}
+
+/* Off banner */
+.memories-off-banner {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid rgba(74, 69, 62, 0.8);
+  border-radius: 12px;
+  background: var(--surface, #211f1c);
+  color: var(--soft, #d7d0c5);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.memories-off-banner svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--dim, #a39b8e);
+}
+
+/* Search */
+.memories-search {
+  position: relative;
+  display: block;
+}
+
+.memories-search-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--dim, #a39b8e);
+  pointer-events: none;
+}
+
+.memories-search input {
+  width: 100%;
+  height: 48px;
+  border-radius: 12px;
+  border: 1px solid rgba(74, 69, 62, 0.8);
+  background: var(--surface, #211f1c);
+  color: var(--fg, #f0ebe1);
+  font-family: inherit;
+  /* 16px minimum to prevent iOS autozoom */
+  font-size: 16px;
+  padding: 0 14px 0 44px;
+  outline: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+.memories-search input:focus {
+  border-color: var(--accent, #c75d3a);
+}
+
+.memories-search input::placeholder {
+  color: #7d766b;
+}
+
+/* Count */
+.memories-count {
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: var(--dim, #a39b8e);
+}
+
+/* List */
+.memories-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.memories-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(58, 54, 49, 0.8);
+  min-height: 72px;
+}
+
+.memories-row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.memories-row-text strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--fg, #f0ebe1);
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+}
+
+.memories-row-text span {
+  display: block;
+  color: var(--dim, #a39b8e);
+  font-size: 15px;
+  margin-top: 4px;
+}
+
+.memories-row mark {
+  background: rgba(199, 93, 58, 0.3);
+  color: inherit;
+  border-radius: 2px;
+}
+
+.memories-row-del {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--dim, #a39b8e);
+  cursor: pointer;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.memories-row-del:hover {
+  color: var(--fg, #f0ebe1);
+  background: rgba(240, 235, 225, 0.06);
+}
+
+/* Empty state */
+.memories-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 56px 24px;
+  color: var(--dim, #a39b8e);
+}
+
+.memories-empty p {
+  margin: 0;
+  font-size: 18px;
+  color: var(--soft, #d7d0c5);
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+}
+
+.memories-empty small {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* No match */
+.memories-no-match {
+  color: var(--dim, #a39b8e);
+  font-size: 16px;
+  padding: 24px 0;
+  text-align: center;
+}
+
+/* Delete-all modal */
+.memories-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 5;
+}
+
+.memories-modal {
+  width: 100%;
+  max-width: 380px;
+  background: var(--surface, #211f1c);
+  border: 1px solid rgba(74, 69, 62, 0.8);
+  border-radius: 16px;
+  padding: 22px 18px 18px;
+}
+
+.memories-modal-title {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--fg, #f0ebe1);
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+}
+
+.memories-modal-body {
+  margin: 0 0 20px;
+  color: var(--dim, #a39b8e);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.memories-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.memories-modal-actions .memories-btn {
+  width: 100%;
+  height: 48px;
+}
+
+.vi .memories-count{margin-top:10px;margin-bottom:-14px}
+.vi .memories-list .memories-row:first-child{padding-top:10px;min-height:0}
+.vo .memories-count{margin-top:14px;margin-bottom:-14px}
+.vo .memories-list .memories-row:first-child{padding-top:8px;min-height:0}
+.vp .memories-count{margin-top:18px;margin-bottom:-14px}
+.vp .memories-list .memories-row:first-child{padding-top:6px;min-height:0}
+</style></head><body><div class="page"><div class="grid"><div class="col"><span class="cap">Current — above 14px · below ~26px</span><div class="phone cur">
+<div class="memories-overlay"><div class="memories-panel">
+<div class="memories-header"><button class="memories-back" aria-label="Close memories"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><span class="memories-title">Iris's memories</span></div>
+<div class="memories-body">
+<p class="memories-sub">What Iris remembers about you.</p>
+<div class="memories-links"><button class="memories-link">Disable</button><span aria-hidden="true">&middot;</span><button class="memories-link memories-link-del">Delete all</button></div>
+<label class="memories-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="memories-search-icon"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" placeholder="Search memories" aria-label="Search memories"></label>
+<div class="memories-count">2 MEMORIES</div>
+<ul class="memories-list">
+<li class="memories-row"><div class="memories-row-text"><strong>Has studied German for a couple of years already.</strong><span>Not used yet</span></div><button class="memories-row-del" aria-label="Delete memory"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>
+<li class="memories-row"><div class="memories-row-text"><strong>Currently at B1 level in German.</strong><span>Not used yet</span></div><button class="memories-row-del" aria-label="Delete memory"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>
+</ul></div></div></div></div></div><div class="col"><span class="cap">i — above 24px · below 10px</span><div class="phone vi">
+<div class="memories-overlay"><div class="memories-panel">
+<div class="memories-header"><button class="memories-back" aria-label="Close memories"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><span class="memories-title">Iris's memories</span></div>
+<div class="memories-body">
+<p class="memories-sub">What Iris remembers about you.</p>
+<div class="memories-links"><button class="memories-link">Disable</button><span aria-hidden="true">&middot;</span><button class="memories-link memories-link-del">Delete all</button></div>
+<label class="memories-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="memories-search-icon"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" placeholder="Search memories" aria-label="Search memories"></label>
+<div class="memories-count">2 MEMORIES</div>
+<ul class="memories-list">
+<li class="memories-row"><div class="memories-row-text"><strong>Has studied German for a couple of years already.</strong><span>Not used yet</span></div><button class="memories-row-del" aria-label="Delete memory"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>
+<li class="memories-row"><div class="memories-row-text"><strong>Currently at B1 level in German.</strong><span>Not used yet</span></div><button class="memories-row-del" aria-label="Delete memory"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>
+</ul></div></div></div></div></div><div class="col"><span class="cap">o — above 28px · below 8px</span><div class="phone vo">
+<div class="memories-overlay"><div class="memories-panel">
+<div class="memories-header"><button class="memories-back" aria-label="Close memories"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><span class="memories-title">Iris's memories</span></div>
+<div class="memories-body">
+<p class="memories-sub">What Iris remembers about you.</p>
+<div class="memories-links"><button class="memories-link">Disable</button><span aria-hidden="true">&middot;</span><button class="memories-link memories-link-del">Delete all</button></div>
+<label class="memories-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="memories-search-icon"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" placeholder="Search memories" aria-label="Search memories"></label>
+<div class="memories-count">2 MEMORIES</div>
+<ul class="memories-list">
+<li class="memories-row"><div class="memories-row-text"><strong>Has studied German for a couple of years already.</strong><span>Not used yet</span></div><button class="memories-row-del" aria-label="Delete memory"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>
+<li class="memories-row"><div class="memories-row-text"><strong>Currently at B1 level in German.</strong><span>Not used yet</span></div><button class="memories-row-del" aria-label="Delete memory"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>
+</ul></div></div></div></div></div><div class="col"><span class="cap">p — above 32px · below 6px</span><div class="phone vp">
+<div class="memories-overlay"><div class="memories-panel">
+<div class="memories-header"><button class="memories-back" aria-label="Close memories"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><span class="memories-title">Iris's memories</span></div>
+<div class="memories-body">
+<p class="memories-sub">What Iris remembers about you.</p>
+<div class="memories-links"><button class="memories-link">Disable</button><span aria-hidden="true">&middot;</span><button class="memories-link memories-link-del">Delete all</button></div>
+<label class="memories-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="memories-search-icon"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input type="search" placeholder="Search memories" aria-label="Search memories"></label>
+<div class="memories-count">2 MEMORIES</div>
+<ul class="memories-list">
+<li class="memories-row"><div class="memories-row-text"><strong>Has studied German for a couple of years already.</strong><span>Not used yet</span></div><button class="memories-row-del" aria-label="Delete memory"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>
+<li class="memories-row"><div class="memories-row-text"><strong>Currently at B1 level in German.</strong><span>Not used yet</span></div><button class="memories-row-del" aria-label="Delete memory"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></li>
+</ul></div></div></div></div></div></div></div></body></html>
