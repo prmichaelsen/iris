@@ -593,7 +593,7 @@ async function completeQuest(ctx: ToolContext, questId: string): Promise<string>
       .prepare(
         `INSERT INTO user_quests (id, user_id, quest_id, progress, completed, completed_at)
          VALUES (?, ?, ?, 100, 1, datetime('now'))
-         ON CONFLICT DO NOTHING`,
+         ON CONFLICT(user_id, quest_id) DO NOTHING`,
       )
       .bind(newId(), userId, questRow.id)
       .run()
