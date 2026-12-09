@@ -16,11 +16,11 @@
 #      BUILD_ID just deployed.
 #
 # Prerequisites:
-#   - wrangler authenticated (`wrangler whoami` succeeds).
-#   - E2E test account creds in env:
-#       IRIS_CHECK_EMAIL, IRIS_CHECK_PASSWORD
-#     (defaults to the shared test account if not set — see check-deploy.mjs).
-#   - node >= 18 (native WebSocket via undici or ws package).
+#   - CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set.
+#     (Stored at agent/secrets/cloudflare.api_key and cloudflare.account_id.)
+#   - E2E test account session cookie from tests/e2e/voice-helpers.ts
+#     (default baked in; override with IRIS_SESSION_COOKIE env var).
+#   - node >= 18 (native WebSocket via ws package).
 
 set -euo pipefail
 
@@ -39,6 +39,8 @@ npm run build
 
 # 3. Deploy Worker with BUILD_ID injected.
 echo "[deploy] deploying worker (IRIS_BUILD_ID=${BUILD_ID})..."
+CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-}" \
+CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-}" \
 npx wrangler deploy --define "IRIS_BUILD_ID:\"${BUILD_ID}\""
 echo "[deploy] wrangler deploy complete."
 

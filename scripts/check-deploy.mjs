@@ -40,7 +40,7 @@ console.log(`[check-deploy] connecting to ${WS_URL}...`)
 await new Promise((resolve, reject) => {
   const ws = new WebSocket(WS_URL, {
     headers: {
-      Cookie: `session=${SESSION_COOKIE}`,
+      Cookie: `iris_session=${SESSION_COOKIE}`,
     },
   })
 
@@ -90,7 +90,7 @@ await new Promise((resolve, reject) => {
         try {
           await new Promise((res2, rej2) => {
             const ws2 = new WebSocket(WS_URL, {
-              headers: { Cookie: `session=${SESSION_COOKIE}` },
+              headers: { Cookie: `iris_session=${SESSION_COOKIE}` },
             })
             const t2 = setTimeout(() => { ws2.close(); rej2(new Error('Reconnect timed out')) }, TIMEOUT_MS)
             ws2.on('open', () => console.log('[check-deploy] reconnected.'))
