@@ -13,7 +13,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest'
-import { buildTutorialBlock } from '../worker/system-prompt'
+import { buildTutorialBlock, buildReofferBlock } from '../worker/system-prompt'
 import { updateTutorialMemoryTool, completeTutorialTool } from '../worker/tools/tutorial'
 import type { ToolContext } from '../worker/tools/shared'
 
@@ -78,6 +78,47 @@ describe('buildTutorialBlock', () => {
     )
     expect(block).toContain('complete_tutorial')
     expect(block).toContain('update_tutorial_memory')
+  })
+})
+
+// ---- buildReofferBlock ----
+
+const DE = { code: 'de', name: 'Deutsch', english: 'German' }
+const ES = { code: 'es', name: 'Español', english: 'Spanish' }
+
+describe('buildReofferBlock', () => {
+  it('returns empty string for non-German language', () => {
+    expect(buildReofferBlock(ES, 'quest offered, declined')).toBe('')
+  })
+
+  it('returns empty string when memory is null', () => {
+    expect(buildReofferBlock(DE, null)).toBe('')
+  })
+
+  it('returns empty string when user took the quest (not declined)', () => {
+    expect(buildReofferBlock(DE, 'calibration done, A1; flashcards shown; quest offered, taken')).toBe('')
+  })
+
+  it('returns empty string when memory does not mention quest offer', () => {
+    expect(buildReofferBlock(DE, 'calibration done, A1; flashcards shown')).toBe('')
+  })
+
+  it('returns empty string when already re-offered', () => {
+    expect(buildReofferBlock(DE, 'calibration done; quest offered, declined; quest re-offered, declined')).toBe('')
+    expect(buildReofferBlock(DE, 'calibration done; quest offered, declined; quest re-offered, taken')).toBe('')
+  })
+
+  it('returns a block when quest was declined and not yet re-offered', () => {
+    const block = buildReofferBlock(DE, 'calibration done, A1; flashcards shown; quest offered, declined')
+    expect(block).toContain("Karl's bakery")
+    expect(block).toContain('erste_bestellung')
+    expect(block).toContain('update_tutorial_memory')
+    expect(block).toContain('quest re-offered, taken')
+    expect(block).toContain('quest re-offered, declined')
+  })
+
+  it('returns empty string when targetLang is null', () => {
+    expect(buildReofferBlock(null, 'quest offered, declined')).toBe('')
   })
 })
 

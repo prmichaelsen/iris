@@ -45,7 +45,7 @@ import {
   getOrCreateConversationForLanguage, sendUserChats,
   deduplicateRepeatedText, markVocabSeen,
 } from '../db-helpers'
-import { buildSystemPromptAsync, buildTutorialBlock } from '../system-prompt'
+import { buildSystemPromptAsync, buildTutorialBlock, buildReofferBlock } from '../system-prompt'
 import { EmojiStripBuffer, stripEmoji } from '../emoji-strip'
 import { openStreamingTTS, type StreamingTTSHandle } from '../streaming-tts'
 import { transcribe, streamTTSBatch } from '../transcribe'
@@ -1257,9 +1257,11 @@ export class IrisConversationDO extends CoreChatDO {
       // §4.3: Build system prompt with facts + tutorial blocks injected.
       // Both are computed once per turn above the loop — stable per turn.
       // tutorialBlock is '' when tutorialComplete = 1 (most users).
+      // For users who declined the quest and haven't been re-offered it,
+      // buildReofferBlock() returns a one-time injection instead.
       const tutorialBlock = this.tutorialComplete === 0
         ? buildTutorialBlock(this.targetLang, this.tutorialMemory)
-        : ''
+        : buildReofferBlock(this.targetLang, this.tutorialMemory)
       const sysprompt = await buildSystemPromptAsync(
         targetLang, vocab, this.activeCharacter, env.DB, userId,
         this.activeCharacterId, this.activeQuest || undefined, this.currentRegion,

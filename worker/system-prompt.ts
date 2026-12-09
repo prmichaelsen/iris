@@ -157,6 +157,34 @@ CHECKLIST (tracked in tutorial memory):
 ${memSection}`
 }
 
+/**
+ * Build the one-time quest re-offer block injected into the system prompt
+ * for users who: completed the tutorial AND declined the quest AND have not
+ * yet been re-offered it.
+ *
+ * Returns '' when the conditions are not met.
+ *
+ * @param targetLang  Current target language (German only)
+ * @param memory      Current tutorial_memory from D1
+ */
+export function buildReofferBlock(
+  targetLang: { code: string; name: string; english: string } | null,
+  memory: string | null,
+): string {
+  if (targetLang?.code !== 'de') return ''
+  if (!memory?.includes('quest offered, declined')) return ''
+  if (memory?.includes('quest re-offered')) return ''
+
+  return `
+
+## One-Time Quest Re-offer
+Earlier in the tutorial, the user declined the first quest. This session, offer it once naturally: "By the way, would you still like to visit Karl's bakery and place your first order in German?"
+- If they accept: use the \`quests\` tool to activate 'erste_bestellung', then call \`update_tutorial_memory\` with "quest re-offered, taken".
+- If they decline again: call \`update_tutorial_memory\` with "quest re-offered, declined". Do not offer a third time.
+- Produce ZERO text before any \`quests\` or \`update_tutorial_memory\` call.
+- Offer exactly once this session. After offering (accepted or declined), the obligation is fulfilled.`
+}
+
 export async function buildSystemPromptAsync(
   targetLang: { code: string; name: string; english: string } | null,
   vocab: VocabCard[],
