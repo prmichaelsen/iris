@@ -164,6 +164,8 @@ export async function streamTTSBatch(
   ws: WebSocket,
   env: Env,
   voiceId: string = DEFAULT_VOICE_ID,
+  /** ElevenLabs voice_settings.speed (0.7–1.2). Default 1.0 = normal. */
+  speed = 1.0,
 ): Promise<void> {
   const url = `${ELEVEN_API}/text-to-speech/${voiceId}/stream?output_format=mp3_44100_128`
   const res = await fetchWithRetry(url, () => ({
@@ -175,7 +177,7 @@ export async function streamTTSBatch(
     body: JSON.stringify({
       text,
       model_id: ELEVENLABS_TTS_MODEL,
-      voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+      voice_settings: { stability: 0.5, similarity_boost: 0.75, speed },
     }),
   }))
   if (!res.ok || !res.body) {

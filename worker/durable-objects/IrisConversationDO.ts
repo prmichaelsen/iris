@@ -122,6 +122,8 @@ export class IrisConversationDO extends CoreChatDO {
   private history: Anthropic.MessageParam[] = []
   private scriptMode: 'native' | 'romanized' | 'both' | null = null
   private initialized = false
+  /** User's preferred TTS speed (0.7–1.2). Loaded from D1; default 1.0. */
+  private userTtsSpeed = 1.0
 
   // ---- Tutorial state ----
   /** Current tutorial memory (plain English progress note); null = not yet started. */
@@ -475,16 +477,17 @@ export class IrisConversationDO extends CoreChatDO {
   private async loadStateFromD1(): Promise<void> {
     const userId = this.userId
 
-    // Target language + tutorial state.
+    // Target language + tutorial state + tts_speed.
     const savedLang = await this.env.DB
       .prepare(`SELECT target_lang_code AS code, target_lang_name AS name,
                        target_lang_english AS english,
-                       tutorial_memory, tutorial_complete
+                       tutorial_memory, tutorial_complete, tts_speed
                 FROM users WHERE id = ?`)
       .bind(userId)
       .first<{
         code: string | null; name: string | null; english: string | null
         tutorial_memory: string | null; tutorial_complete: number | null
+        tts_speed: number | null
       }>()
     this.targetLang = savedLang && savedLang.code && savedLang.name && savedLang.english
       ? { code: savedLang.code, name: savedLang.name, english: savedLang.english }
@@ -492,6 +495,7 @@ export class IrisConversationDO extends CoreChatDO {
     this.nextLanguage = this.targetLang?.code
     this.tutorialMemory   = savedLang?.tutorial_memory   ?? null
     this.tutorialComplete = savedLang?.tutorial_complete ?? 1  // safe default: skip
+    this.userTtsSpeed = savedLang?.tts_speed ?? 1.0
 
     // Character / quest state.
     const ss = await this.env.DB
@@ -632,6 +636,10 @@ export class IrisConversationDO extends CoreChatDO {
           this.broadcastRaw({ type: 'quest_failed', reason: 'timeout', strikes: state.strikes })
         }
       }
+    } else if (msg.type === 'tts_speed' && typeof msg.speed === 'number') {
+      // Live speed update from SettingsPage — clamp to valid range and cache.
+      const speed = Math.max(0.7, Math.min(1.2, msg.speed))
+      this.userTtsSpeed = speed
     } else if (msg.type === 'reset') {
       // Item 10: gate reset to E2E test accounts only.
       const allowedIds = (this.env.IRIS_E2E_USER_IDS ?? '')
@@ -1210,7 +1218,7 @@ export class IrisConversationDO extends CoreChatDO {
 
     const openSTTS = (voiceId: string): void => {
       if (streamingTTSFailed || streamingTTSHandle || streamingTTSOpenPromise) return
-      streamingTTSOpenPromise = openStreamingTTS(broadcastWS, voiceId, env)
+      streamingTTSOpenPromise = openStreamingTTS(broadcastWS, voiceId, env, 'eleven_v4_turbo', this.userTtsSpeed)
         .then((handle) => {
           streamingTTSHandle = handle
           if (streamingTTSBuffer) { handle.sendText(streamingTTSBuffer); streamingTTSBuffer = '' }
@@ -1462,7 +1470,7 @@ export class IrisConversationDO extends CoreChatDO {
           block.name, block.input as Record<string, unknown>,
           { env, userId, server: {} as unknown as WebSocket, send: interceptSend,
             targetLang, turnWidgetBlocks, conversationId, currentAssistantMsgId,
-            conversationHistory: this.history },
+            conversationHistory: this.history, ttsSpeed: this.userTtsSpeed },
         )
         if (this.activityCancelPending && isActivityTool(block.name)) {
           this.activityCancelPending = false; activityCancelled = true
@@ -1637,7 +1645,7 @@ export class IrisConversationDO extends CoreChatDO {
         if (!seg.text.trim()) continue
         if (seg.text.trimStart().startsWith('[') || seg.text.trimStart().startsWith('{')) continue
         try {
-          await streamTTSBatch(seg.text, broadcastWS, env, seg.voiceId)
+          await streamTTSBatch(seg.text, broadcastWS, env, seg.voiceId, this.userTtsSpeed)
         } catch (ttsErr) {
           console.error('[iris DO] TTS batch failed:', ttsErr)
           const kind = ttsErr instanceof IrisProviderError ? ttsErr.kind : 'temporary'

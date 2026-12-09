@@ -52,6 +52,8 @@ export interface ToolContext {
   conversationId: string
   /** D1 message ID for the currently-open streaming assistant row. */
   currentAssistantMsgId: string
+  /** User's preferred TTS speed (0.7–1.2). Default 1.0 = normal. */
+  ttsSpeed?: number
 }
 
 export interface ToolRegistration {

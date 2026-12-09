@@ -1495,6 +1495,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
         }
       }}
       footer={talkButton}
+      onSpeedChange={(speed) => send({ type: 'tts_speed', speed })}
     >
       {/* Status indicator — read by voice e2e harness */}
       <span

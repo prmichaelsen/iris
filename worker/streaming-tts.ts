@@ -55,6 +55,8 @@ export async function openStreamingTTS(
   voiceId: string,
   env: Env,
   model = 'eleven_v4_turbo',
+  /** ElevenLabs voice_settings.speed (0.7–1.2). Default 1.0 = normal. */
+  speed = 1.0,
 ): Promise<StreamingTTSHandle> {
   let _done = false
   let _aborted = false
@@ -82,7 +84,7 @@ export async function openStreamingTTS(
         body: JSON.stringify({
           text,
           model_id: model,
-          voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+          voice_settings: { stability: 0.5, similarity_boost: 0.75, speed },
         }),
       })
     } catch (err) {

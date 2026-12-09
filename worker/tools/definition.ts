@@ -14,7 +14,12 @@ const ELEVEN_API_BASE = 'https://api.elevenlabs.io/v1'
 const ELEVEN_TTS_MODEL_DEF = 'eleven_v4_turbo'
 const SPEAK_FALLBACK_VOICE = 'XB0fDUnXU5powFXDhCwa' // Iris tutor voice
 
-async function generateWordAudioDataUrl(env: Env, word: string): Promise<string | null> {
+async function generateWordAudioDataUrl(
+  env: Env,
+  word: string,
+  /** ElevenLabs voice_settings.speed (0.7–1.2). Default 1.0 = normal. */
+  speed = 1.0,
+): Promise<string | null> {
   try {
     const voiceId = env.ELEVENLABS_VOICE_ID || SPEAK_FALLBACK_VOICE
     const url = `${ELEVEN_API_BASE}/text-to-speech/${voiceId}?output_format=mp3_44100_128`
@@ -27,7 +32,7 @@ async function generateWordAudioDataUrl(env: Env, word: string): Promise<string 
       body: JSON.stringify({
         text: word,
         model_id: ELEVEN_TTS_MODEL_DEF,
-        voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+        voice_settings: { stability: 0.5, similarity_boost: 0.75, speed },
       }),
     })
     if (!res.ok) {
@@ -128,8 +133,9 @@ async function executeDefinition(
 
   // Generate TTS in parallel when speak=true; fall back gracefully on error
   if (speak && preCards.length > 0) {
+    const ttsSpeed = ctx.ttsSpeed ?? 1.0
     const audioUrls = await Promise.all(
-      preCards.map((pc) => generateWordAudioDataUrl(env, pc.card.word))
+      preCards.map((pc) => generateWordAudioDataUrl(env, pc.card.word, ttsSpeed))
     )
     for (let i = 0; i < preCards.length; i++) {
       if (audioUrls[i]) preCards[i].card.audio_url = audioUrls[i]!

@@ -396,6 +396,14 @@ export default {
       return handleMemoriesSettingsSet(request, env)
     }
 
+    // ---- User settings (tts_speed etc.) ----
+    if (url.pathname === '/api/settings' && request.method === 'GET') {
+      return handleSettingsGet(request, env)
+    }
+    if (url.pathname === '/api/settings' && request.method === 'POST') {
+      return handleSettingsSet(request, env)
+    }
+
     if (url.pathname === '/healthz') {
       return Response.json({ ok: true })
     }
@@ -816,12 +824,15 @@ async function handleTTSReplay(request: Request, env: Env): Promise<Response> {
   const word = url.searchParams.get('word')
 
   // ---- Word pronunciation path ----
-  // GET /api/tts?word=<lemma-with-article>
+  // GET /api/tts?word=<lemma-with-article>[&speed=1.0]
   // Speaks a German word (e.g. "fahren", "die Tüte") in Iris's voice.
   if (word !== null) {
     const text = word.trim()
     if (!text) return jsonError('word must not be empty', 400)
     if (text.length > 150) return jsonError('word too long', 400)
+    // Optional speed for the SettingsPage sample; clamped to ElevenLabs range.
+    const rawSpeed = parseFloat(url.searchParams.get('speed') ?? '1.0')
+    const speed = isNaN(rawSpeed) ? 1.0 : Math.max(0.7, Math.min(1.2, rawSpeed))
     const character = getCharacter('iris')
     const voiceId = character?.voice_id ?? DEFAULT_VOICE_ID
     const ttsUrl = `${ELEVEN_API}/text-to-speech/${voiceId}/stream?output_format=mp3_44100_128`
@@ -834,7 +845,7 @@ async function handleTTSReplay(request: Request, env: Env): Promise<Response> {
       body: JSON.stringify({
         text,
         model_id: ELEVENLABS_TTS_MODEL,
-        voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+        voice_settings: { stability: 0.5, similarity_boost: 0.75, speed },
       }),
     }))
     if (!ttsRes.ok || !ttsRes.body) {
@@ -4784,4 +4795,45 @@ async function handleMemoriesSettingsSet(
 
   await setMemoriesEnabled(env.DB, userId, body.memories_enabled)
   return Response.json({ ok: true, memories_enabled: body.memories_enabled })
+}
+
+// ---- User settings (/api/settings) ----
+// Lightweight settings bag — tts_speed for now. Future: other per-user prefs.
+
+async function handleSettingsGet(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+
+  const row = await env.DB
+    .prepare('SELECT tts_speed FROM users WHERE id = ?')
+    .bind(session.user.id)
+    .first<{ tts_speed: number | null }>()
+
+  const ttsSpeed = row?.tts_speed ?? 1.0
+  return Response.json({ tts_speed: ttsSpeed })
+}
+
+async function handleSettingsSet(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+
+  let body: { tts_speed?: unknown }
+  try {
+    body = await request.json() as { tts_speed?: unknown }
+  } catch {
+    return Response.json({ error: 'invalid JSON' }, { status: 400 })
+  }
+
+  if (typeof body.tts_speed !== 'number') {
+    return Response.json({ error: 'tts_speed must be a number' }, { status: 400 })
+  }
+  // Clamp to ElevenLabs documented range.
+  const speed = Math.max(0.7, Math.min(1.2, body.tts_speed))
+
+  await env.DB
+    .prepare('UPDATE users SET tts_speed = ? WHERE id = ?')
+    .bind(speed, session.user.id)
+    .run()
+
+  return Response.json({ ok: true, tts_speed: speed })
 }
