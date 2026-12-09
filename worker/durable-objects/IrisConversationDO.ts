@@ -1064,8 +1064,11 @@ export class IrisConversationDO extends CoreChatDO {
     }
 
     recordUserResponse(conversationId)
-    let turnInputTokens = 0
+    const turnStartMs    = Date.now()
+    let turnInputTokens  = 0
     let turnOutputTokens = 0
+    let turnCacheRead    = 0
+    let turnCacheWrite   = 0
 
     if (characterUsesTimer(this.activeCharacterId)) {
       this.broadcastRaw({ type: 'timer_stop' })
@@ -1316,6 +1319,10 @@ export class IrisConversationDO extends CoreChatDO {
       }
       turnInputTokens  += finalMsg.usage?.input_tokens  ?? 0
       turnOutputTokens += finalMsg.usage?.output_tokens ?? 0
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const u = finalMsg.usage as any
+      turnCacheRead  += u?.cache_read_input_tokens    ?? 0
+      turnCacheWrite += u?.cache_creation_input_tokens ?? 0
       const textBlocks = stripEmoji(finalMsg.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join(''))
       if (textBlocks && !iterText) { fullAssistantText += textBlocks; contentBlockText += textBlocks; voiceSegmentText += textBlocks }
 
@@ -1545,15 +1552,31 @@ export class IrisConversationDO extends CoreChatDO {
     // ---- Billing ----
     // Free turns (e.g., the tutorial welcome turn) skip the debit entirely.
     if (!opts.skipBilling) {
-      const sttSecondsEst = (transcript.trim().split(/\s+/).length / 150) * 60
+      const sttSecondsEst  = (transcript.trim().split(/\s+/).length / 150) * 60
+      const irisSpeechSec  = fullAssistantText.length / 15.0  // ~15 chars/sec TTS estimate
+      const turnWallSec    = (Date.now() - turnStartMs) / 1000
+
+      if (turnCacheRead > 0 || turnCacheWrite > 0) {
+        console.info(
+          `[iris DO] cache tokens: read=${turnCacheRead} write=${turnCacheWrite} ` +
+          `input=${turnInputTokens} output=${turnOutputTokens}`,
+        )
+      }
+
       debitTurn(env.DB, userId, conversationId, targetLang?.code, {
-        claudeModel:        MODEL,
-        claudeInputTokens:  turnInputTokens,
-        claudeOutputTokens: turnOutputTokens,
-        ttsChars:           fullAssistantText.length,
-        ttsModel:           'eleven_v4_turbo',
-        sttSeconds:         sttSecondsEst,
+        claudeModel:              MODEL,
+        claudeInputTokens:        turnInputTokens,
+        claudeOutputTokens:       turnOutputTokens,
+        cacheReadInputTokens:     turnCacheRead,
+        cacheCreationInputTokens: turnCacheWrite,
+        ttsChars:                 fullAssistantText.length,
+        ttsModel:                 'eleven_v4_turbo',
+        sttSeconds:               sttSecondsEst,
         sttModel,
+        userSpeechSeconds:        sttSecondsEst,
+        irisSpeechSeconds:        irisSpeechSec,
+        turnWallSeconds:          turnWallSec,
+        treatment:                'T1',
       }).catch((err) => console.warn('[iris DO] billing debit failed:', err))
     }
 

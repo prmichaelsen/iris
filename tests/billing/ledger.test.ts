@@ -23,6 +23,8 @@ import {
   preflightCheck,
   debitTurn,
   maybeGrantCompTopUp,
+  getRollingStats,
+  creditsToLabel,
 } from '../../worker/billing'
 
 // ---- Test DB setup ----
@@ -35,9 +37,11 @@ function createBillingDb(): D1Database {
   raw.pragma('foreign_keys = ON')
 
   const migrations = [
-    '0001_initial.sql',       // users table
-    '0017_billing.sql',       // billing tables
-    '0033_auto_comp_topup.sql', // auto_comp_topup column on users
+    '0001_initial.sql',              // users table
+    '0017_billing.sql',              // billing tables
+    '0033_auto_comp_topup.sql',      // auto_comp_topup column on users
+    '0059_turn_usage_cache_tokens.sql', // cache_read / cache_creation columns
+    '0060_turn_usage_timing.sql',    // timing + treatment columns
   ]
   for (const file of migrations) {
     const sql = readFileSync(join(MIGRATIONS_DIR, file), 'utf-8')
@@ -436,5 +440,99 @@ describe('maybeGrantCompTopUp', () => {
     await maybeGrantCompTopUp(db, 'user-1')
     const lots = await db.prepare(`SELECT COUNT(*) as n FROM credit_lots WHERE user_id='user-1'`).first<{n:number}>()
     expect(lots?.n ?? 0).toBe(0)   // no credit_lots row created for comp
+  })
+})
+
+// ---- Rolling stats tests ----
+
+describe('getRollingStats', () => {
+  it('returns fallback when fewer than 100 T1 turns exist', async () => {
+    // Insert 50 T1 turns in the last 30 days
+    const raw = (db as any)._raw as import('better-sqlite3').Database
+    const now = Math.floor(Date.now() / 1000)
+    const insert = raw.prepare(`
+      INSERT INTO turn_usage
+        (id, user_id, claude_model, claude_input_tokens, claude_output_tokens,
+         tts_chars, stt_seconds, provider_cost_microdollars,
+         credits_charged, treatment, created_at)
+      VALUES (randomblob(16), 'user-1', 'claude-opus-4-7', 1000, 100, 100, 0, 1000, 10, 'T1', ?)
+    `)
+    for (let i = 0; i < 50; i++) insert.run(now - i * 60)
+
+    const stats = await getRollingStats(db)
+    expect(stats.is_fallback).toBe(true)
+    expect(stats.sample_size).toBe(50)
+  })
+
+  it('computes median credits from real T1 turns when >= 100 exist', async () => {
+    // Insert 101 T1 turns with known credits_charged values 1..101
+    const raw = (db as any)._raw as import('better-sqlite3').Database
+    const now = Math.floor(Date.now() / 1000)
+    const insert = raw.prepare(`
+      INSERT INTO turn_usage
+        (id, user_id, claude_model, claude_input_tokens, claude_output_tokens,
+         tts_chars, stt_seconds, provider_cost_microdollars,
+         credits_charged, treatment, created_at)
+      VALUES (randomblob(16), 'user-1', 'claude-opus-4-7', 1000, 100, 100, 0, 1000, ?, 'T1', ?)
+    `)
+    for (let i = 1; i <= 101; i++) insert.run(i, now - i * 60)
+
+    const stats = await getRollingStats(db)
+    expect(stats.is_fallback).toBe(false)
+    expect(stats.sample_size).toBe(101)
+    // Median of 1..101 is 51 (index 50 of 0-based sorted array)
+    expect(stats.credits_per_exchange).toBe(51)
+  })
+
+  it('excludes C-treatment turns from median', async () => {
+    // Insert 100 C turns and 110 T1 turns; only T1 should count
+    const raw = (db as any)._raw as import('better-sqlite3').Database
+    const now = Math.floor(Date.now() / 1000)
+    const c = raw.prepare(`
+      INSERT INTO turn_usage
+        (id, user_id, claude_model, claude_input_tokens, claude_output_tokens,
+         tts_chars, stt_seconds, provider_cost_microdollars,
+         credits_charged, treatment, created_at)
+      VALUES (randomblob(16), 'user-1', 'claude-opus-4-7', 1000, 100, 100, 0, 1000, 999, 'C', ?)
+    `)
+    const t1 = raw.prepare(`
+      INSERT INTO turn_usage
+        (id, user_id, claude_model, claude_input_tokens, claude_output_tokens,
+         tts_chars, stt_seconds, provider_cost_microdollars,
+         credits_charged, treatment, created_at)
+      VALUES (randomblob(16), 'user-1', 'claude-opus-4-7', 1000, 100, 100, 0, 1000, 10, 'T1', ?)
+    `)
+    for (let i = 0; i < 100; i++) c.run(now - i * 60)
+    for (let i = 0; i < 110; i++) t1.run(now - i * 60)
+
+    const stats = await getRollingStats(db)
+    expect(stats.is_fallback).toBe(false)
+    expect(stats.sample_size).toBe(110)
+    // All T1 turns have credits_charged=10, so median is 10 (not 999 from C)
+    expect(stats.credits_per_exchange).toBe(10)
+  })
+})
+
+// ---- creditsToLabel tests ----
+
+describe('creditsToLabel', () => {
+  it('formats exchanges and minutes', () => {
+    // 100 credits / 10 cred/exchange = 10 exchanges
+    // 10 exchanges × 60 sec/exchange = 600 sec = 10 min
+    expect(creditsToLabel(100, 10, 60)).toBe('~10 exchanges · about 10 min')
+  })
+
+  it('formats hours correctly', () => {
+    // 1800 credits / 10 = 180 exchanges × 60 sec = 10800 sec = 180 min = 3 hr
+    expect(creditsToLabel(1800, 10, 60)).toBe('~180 exchanges · about 3 hr')
+  })
+
+  it('formats hours and minutes', () => {
+    // 100 credits / 10 = 10 exchanges × 95 sec = 950 sec = ~16 min
+    expect(creditsToLabel(100, 10, 95)).toBe('~10 exchanges · about 16 min')
+  })
+
+  it('returns 0 exchanges for empty balance', () => {
+    expect(creditsToLabel(0, 10, 60)).toBe('0 exchanges')
   })
 })

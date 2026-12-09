@@ -22,47 +22,61 @@ import { newId, nowSec } from './auth'
 
 // ---- Pricing constants ----
 
-const PRICE_OPUS_INPUT_PER_M   = 5.00   // USD per 1M input tokens
-const PRICE_OPUS_OUTPUT_PER_M  = 25.00  // USD per 1M output tokens
-const PRICE_STT_PER_HOUR       = 0.40   // USD/hr — scribe_v2_realtime
-const PRICE_TTS_PER_K_CHARS    = 0.04   // USD/1k chars — eleven_v4_turbo
-const MARKUP_RATIO             = 2.5    // 2.5× upstream cost
-const CREDITS_PER_DOLLAR       = 100    // 1 credit = $0.01
+const PRICE_OPUS_INPUT_PER_M        = 5.00  // USD per 1M input tokens (claude-opus-4-7)
+const PRICE_OPUS_OUTPUT_PER_M       = 25.00 // USD per 1M output tokens
+// Prompt-cache token pricing (Anthropic docs, claude-opus-4-7):
+//   cache read:  0.1× input  = $0.50/M
+//   cache write: 1.25× input = $6.25/M (5-minute TTL cache creation)
+const PRICE_OPUS_CACHE_READ_PER_M   = 0.50  // USD per 1M cache-read tokens
+const PRICE_OPUS_CACHE_WRITE_PER_M  = 6.25  // USD per 1M cache-creation tokens
+const PRICE_STT_PER_HOUR            = 0.40  // USD/hr — scribe_v2_realtime
+const PRICE_TTS_PER_K_CHARS         = 0.04  // USD/1k chars — eleven_v4_turbo
+const MARKUP_RATIO                  = 2.5   // 2.5× upstream cost
+const CREDITS_PER_DOLLAR            = 100   // 1 credit = $0.01
 // Minimum balance before a turn is blocked (20 credits ~ half a turn)
-const PREFLIGHT_MIN_CREDITS    = 20
+const PREFLIGHT_MIN_CREDITS         = 20
 // Minimum and maximum custom purchase in CENTS ($5–$500)
-export const CUSTOM_MIN_CENTS  = 500
-export const CUSTOM_MAX_CENTS  = 50_000
+export const CUSTOM_MIN_CENTS       = 500
+export const CUSTOM_MAX_CENTS       = 50_000
+
+// Fallback credits/exchange used when fewer than 100 T1 turns exist in the
+// rolling window. Derived from the §6 projection in
+// design.iris-user-facts-memory~8e5ea07a: ~$0.026/turn × 2.5 markup ×
+// 100 credits/dollar ≈ 6.5 credits/turn. Using 7 as a round conservative
+// value that is close to the projected cost.
+const CREDITS_PER_EXCHANGE_FALLBACK = 7
+
+// Fallback wall-clock seconds per exchange — baseline estimate before
+// real timing data accumulates. 60 s is a reasonable single-turn bound
+// for voice: ~10 s user speech + ~15 s Iris reply + processing latency.
+const SECONDS_PER_EXCHANGE_FALLBACK = 60
 
 // ---- Pack definitions ----
 
+// Note: `time` strings are intentionally absent from PACKS — they are
+// computed dynamically from rolling stats and injected by getBillingPageData.
+// Hard-coded time strings were removed to prevent drift (2026-12-09).
 export const PACKS = {
-  pack_1000: { credits: 1_000, amount_cents: 1_000, label: '1,000', time: '~3 hr'  },
-  pack_2500: { credits: 2_500, amount_cents: 2_500, label: '2,500', time: '~7 hr'  },
-  pack_5000: { credits: 5_000, amount_cents: 5_000, label: '5,000', time: '~14 hr' },
+  pack_1000: { credits: 1_000, amount_cents: 1_000, label: '1,000' },
+  pack_2500: { credits: 2_500, amount_cents: 2_500, label: '2,500' },
+  pack_5000: { credits: 5_000, amount_cents: 5_000, label: '5,000' },
 } as const
 export type PackId = keyof typeof PACKS
 
-// Approximate minutes per credit at current pricing (used for time estimates).
-// Cost per turn ≈ $0.048 → 2.5× → $0.12 → 12 credits/turn ÷ 2 min/turn → ~6.0 cred/min
-// (eleven_v4_turbo TTS $0.04/1k chars; Claude Opus ~4k in / 400 out; STT ~15s)
-// Inverse: 1 credit ≈ 0.167 minutes; 1,000 credits ≈ 167 min ≈ 3 hr
-const CREDITS_PER_MINUTE_ESTIMATE = 6.0  // credits consumed per minute of conversation
-
-export function creditsToMinutes(credits: number): string {
-  if (credits <= 0) return '0 min'
-  const totalMinutes = credits / CREDITS_PER_MINUTE_ESTIMATE
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = Math.round(totalMinutes % 60)
-  if (hours === 0) return `${minutes} min`
-  if (minutes === 0) return `${hours} hr`
-  return `${hours} hr ${minutes} min`
-}
-
-/** Returns approx time string for a dollar amount in cents (e.g. $40 = 4000 credits). */
-export function centsToTimeEstimate(amountCents: number): string {
-  const credits = amountCents * (CREDITS_PER_DOLLAR / 100)
-  return creditsToMinutes(credits)
+/** Format credits as "~N exchanges · about X min of conversation". */
+export function creditsToLabel(
+  credits: number,
+  creditsPerExchange: number,
+  secondsPerExchange: number,
+): string {
+  if (credits <= 0) return '0 exchanges'
+  const exchanges = Math.round(credits / creditsPerExchange)
+  const totalSec  = Math.round(exchanges * secondsPerExchange)
+  const mins      = Math.round(totalSec / 60)
+  const timePart  = mins < 60
+    ? `${mins} min`
+    : `${Math.floor(mins / 60)} hr${mins % 60 > 0 ? ` ${mins % 60} min` : ''}`
+  return `~${exchanges} exchanges · about ${timePart}`
 }
 
 // ---- Turn usage type ----
@@ -71,10 +85,19 @@ export interface TurnUsage {
   claudeModel: string
   claudeInputTokens: number
   claudeOutputTokens: number
+  // Prompt-cache token counts from Anthropic API response (0 when not cached)
+  cacheReadInputTokens?: number
+  cacheCreationInputTokens?: number
   ttsChars: number
   ttsModel?: string
   sttSeconds: number
   sttModel?: string
+  // Timing (populated by IrisConversationDO T1 path; default 0 on C path)
+  userSpeechSeconds?: number
+  irisSpeechSeconds?: number
+  turnWallSeconds?: number
+  // Weblab treatment: 'T1' = IrisConversationDO, 'C' = legacy handler
+  treatment?: 'T1' | 'C'
 }
 
 // ---- Env type (extends shared Env) ----
@@ -269,10 +292,16 @@ export async function debitTurn(
   language: string | undefined,
   usage: TurnUsage,
 ): Promise<number> {
-  // Compute provider cost in USD
+  // Compute provider cost in USD.
+  // input_tokens from the Anthropic API excludes cached tokens — cache read
+  // and write tokens are billed separately at their own rates.
+  const cacheRead  = usage.cacheReadInputTokens    ?? 0
+  const cacheWrite = usage.cacheCreationInputTokens ?? 0
   const claudeCost =
-    (usage.claudeInputTokens  * PRICE_OPUS_INPUT_PER_M  / 1_000_000) +
-    (usage.claudeOutputTokens * PRICE_OPUS_OUTPUT_PER_M / 1_000_000)
+    (usage.claudeInputTokens * PRICE_OPUS_INPUT_PER_M  / 1_000_000) +
+    (usage.claudeOutputTokens * PRICE_OPUS_OUTPUT_PER_M / 1_000_000) +
+    (cacheRead  * PRICE_OPUS_CACHE_READ_PER_M  / 1_000_000) +
+    (cacheWrite * PRICE_OPUS_CACHE_WRITE_PER_M / 1_000_000)
   const sttCost   = (usage.sttSeconds / 3600) * PRICE_STT_PER_HOUR
   const ttsCost   = (usage.ttsChars   / 1000) * PRICE_TTS_PER_K_CHARS
   const totalUsd  = claudeCost + sttCost + ttsCost
@@ -291,14 +320,22 @@ export async function debitTurn(
         `INSERT INTO turn_usage
            (id, user_id, conversation_id, language, claude_model,
             claude_input_tokens, claude_output_tokens,
+            cache_read_input_tokens, cache_creation_input_tokens,
             tts_chars, tts_model, stt_seconds, stt_model,
+            user_speech_seconds, iris_speech_seconds, turn_wall_seconds,
+            treatment,
             provider_cost_microdollars, credits_charged, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         usageId, userId, conversationId ?? null, language ?? null,
         usage.claudeModel, usage.claudeInputTokens, usage.claudeOutputTokens,
+        cacheRead, cacheWrite,
         usage.ttsChars, usage.ttsModel ?? null, usage.sttSeconds, usage.sttModel ?? null,
+        usage.userSpeechSeconds ?? 0,
+        usage.irisSpeechSeconds ?? 0,
+        usage.turnWallSeconds   ?? 0,
+        usage.treatment ?? 'C',
         microdollars, credits, now,
       ),
     db
@@ -695,9 +732,25 @@ export interface ActivityCounts {
   top: number
 }
 
+/** Rolling-median stats derived from real T1 usage. */
+export interface RollingStats {
+  /** Median credits charged per T1 turn over the last 30 days. */
+  credits_per_exchange: number
+  /** Median wall-clock seconds per T1 turn over the last 30 days. */
+  seconds_per_exchange: number
+  /** Number of T1 turns used to compute the medians. */
+  sample_size: number
+  /** True when fewer than 100 T1 turns existed and fallback constants apply. */
+  is_fallback: boolean
+}
+
 export interface BillingPageData {
   balance:          number
-  approx_minutes:   string
+  /** Dynamic label: "~N exchanges · about X min". */
+  approx_label:     string
+  /** Pack time labels keyed by pack id. */
+  pack_labels:      Record<PackId, string>
+  stats:            RollingStats
   month_usage:      MonthUsage
   activity_counts:  ActivityCounts  // total row counts (for filter chips)
   activity:         BillingActivity[]
@@ -706,18 +759,64 @@ export interface BillingPageData {
 }
 
 const ACTIVITY_PAGE_SIZE = 100
+// Minimum T1 sample size before falling back to compile-time constants
+const MIN_ROLLING_SAMPLE = 100
 
-/** Trailing average cost per turn over the last 30 days (for time estimate). */
-async function trailingCostPerTurn(db: D1Database, userId: string): Promise<number> {
+/**
+ * Compute rolling median credits/exchange and seconds/exchange from real T1
+ * turns in the last 30 days.  Uses a SQLite percentile approximation via
+ * ORDER BY + LIMIT/OFFSET (D1 has no MEDIAN aggregate).
+ *
+ * Falls back to compile-time constants when fewer than MIN_ROLLING_SAMPLE T1
+ * turns exist in the window.
+ */
+export async function getRollingStats(db: D1Database): Promise<RollingStats> {
   const cutoff = nowSec() - 30 * 86400
-  const row = await db
+  const countRow = await db
     .prepare(
-      `SELECT AVG(credits_charged) AS avg_credits
-       FROM turn_usage WHERE user_id = ? AND created_at >= ?`,
+      `SELECT COUNT(*) AS n FROM turn_usage
+       WHERE treatment = 'T1' AND created_at >= ?`,
     )
-    .bind(userId, cutoff)
-    .first<{ avg_credits: number | null }>()
-  return row?.avg_credits ?? 39 // fallback: design estimate
+    .bind(cutoff)
+    .first<{ n: number | null }>()
+
+  const n = countRow?.n ?? 0
+  if (n < MIN_ROLLING_SAMPLE) {
+    return {
+      credits_per_exchange: CREDITS_PER_EXCHANGE_FALLBACK,
+      seconds_per_exchange: SECONDS_PER_EXCHANGE_FALLBACK,
+      sample_size:          n,
+      is_fallback:          true,
+    }
+  }
+
+  // SQLite median: row at position floor(n/2) when sorted ascending.
+  const mid = Math.floor(n / 2)
+  const [credRow, secRow] = await Promise.all([
+    db
+      .prepare(
+        `SELECT credits_charged AS v FROM turn_usage
+         WHERE treatment = 'T1' AND created_at >= ?
+         ORDER BY credits_charged ASC LIMIT 1 OFFSET ?`,
+      )
+      .bind(cutoff, mid)
+      .first<{ v: number | null }>(),
+    db
+      .prepare(
+        `SELECT turn_wall_seconds AS v FROM turn_usage
+         WHERE treatment = 'T1' AND created_at >= ? AND turn_wall_seconds > 0
+         ORDER BY turn_wall_seconds ASC LIMIT 1 OFFSET ?`,
+      )
+      .bind(cutoff, mid)
+      .first<{ v: number | null }>(),
+  ])
+
+  return {
+    credits_per_exchange: credRow?.v ?? CREDITS_PER_EXCHANGE_FALLBACK,
+    seconds_per_exchange: secRow?.v  ?? SECONDS_PER_EXCHANGE_FALLBACK,
+    sample_size:          n,
+    is_fallback:          false,
+  }
 }
 
 /** Fetch one page of activity rows.  cursor = last seen created_at (exclusive). */
@@ -760,9 +859,9 @@ export async function getBillingPageData(
   userId: string,
   opts: { cursor?: number; filter?: BillingActivityFilter } = {},
 ): Promise<BillingPageData> {
-  const [balance, avgCreditsPerTurn, usageRow, countsRow, activityPage] = await Promise.all([
+  const [balance, stats, usageRow, countsRow, activityPage] = await Promise.all([
     getBalance(db, userId),
-    trailingCostPerTurn(db, userId),
+    getRollingStats(db),
     // This month usage split from turn_usage
     (async () => {
       const start = getMonthStart()
@@ -770,13 +869,17 @@ export async function getBillingPageData(
         .prepare(
           `SELECT
              SUM(tts_chars   * ? / 1000.0 * ? * ?) AS tts_credits,
-             SUM((claude_input_tokens  * ? + claude_output_tokens * ?) / 1000000.0 * ? * ?) AS claude_credits,
+             SUM((claude_input_tokens  * ? + claude_output_tokens * ?
+                  + cache_read_input_tokens * ? + cache_creation_input_tokens * ?)
+                 / 1000000.0 * ? * ?) AS claude_credits,
              SUM(stt_seconds / 3600.0  * ? * ? * ?)  AS stt_credits
            FROM turn_usage WHERE user_id = ? AND created_at >= ?`,
         )
         .bind(
           PRICE_TTS_PER_K_CHARS, MARKUP_RATIO, CREDITS_PER_DOLLAR,
-          PRICE_OPUS_INPUT_PER_M, PRICE_OPUS_OUTPUT_PER_M, MARKUP_RATIO, CREDITS_PER_DOLLAR,
+          PRICE_OPUS_INPUT_PER_M, PRICE_OPUS_OUTPUT_PER_M,
+          PRICE_OPUS_CACHE_READ_PER_M, PRICE_OPUS_CACHE_WRITE_PER_M,
+          MARKUP_RATIO, CREDITS_PER_DOLLAR,
           PRICE_STT_PER_HOUR, MARKUP_RATIO, CREDITS_PER_DOLLAR,
           userId, start,
         )
@@ -801,11 +904,26 @@ export async function getBillingPageData(
     getActivityPage(db, userId, opts.cursor, opts.filter),
   ])
 
-  const approxMinutes = creditsToMinutes(balance)
+  const { credits_per_exchange, seconds_per_exchange } = stats
+
+  // Balance label: "~N exchanges · about X min of conversation"
+  const approxLabel = balance > 0
+    ? `About ${creditsToLabel(balance, credits_per_exchange, seconds_per_exchange)} of conversation`
+    : 'No conversation credits remaining'
+
+  // Per-pack labels (dynamic)
+  const packLabels = Object.fromEntries(
+    Object.entries(PACKS).map(([k, v]) => [
+      k,
+      creditsToLabel(v.credits, credits_per_exchange, seconds_per_exchange),
+    ]),
+  ) as Record<PackId, string>
 
   return {
     balance,
-    approx_minutes: `About ${approxMinutes} of conversation`,
+    approx_label: approxLabel,
+    pack_labels:  packLabels,
+    stats,
     month_usage: {
       ...usageRow,
       total_credits: usageRow.tts_credits + usageRow.claude_credits + usageRow.stt_credits,

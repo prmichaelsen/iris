@@ -25,10 +25,21 @@ interface ActivityCounts {
   top: number
 }
 
+interface RollingStats {
+  credits_per_exchange: number
+  seconds_per_exchange: number
+  sample_size: number
+  is_fallback: boolean
+}
+
 // Returned by /api/billing (initial load)
 interface BillingData {
   balance: number
-  approx_minutes: string
+  /** Dynamic label: "About ~N exchanges · about X min of conversation" */
+  approx_label: string
+  /** Pack time labels keyed by pack id — dynamic from server rolling stats */
+  pack_labels: Record<string, string>
+  stats: RollingStats
   month_usage: MonthUsage
   activity_counts: ActivityCounts
   activity: BillingActivity[]
@@ -46,28 +57,28 @@ interface ActivityPage {
 // ---- Constants ----
 
 const PACKS = [
-  { id: 'pack_1000', credits: '1,000', price: '$10', time: '~50 min' },
-  { id: 'pack_2500', credits: '2,500', price: '$25', time: '~2 hr' },
-  { id: 'pack_5000', credits: '5,000', price: '$50', time: '~4 hr' },
+  { id: 'pack_1000', credits: '1,000', price: '$10' },
+  { id: 'pack_2500', credits: '2,500', price: '$25' },
+  { id: 'pack_5000', credits: '5,000', price: '$50' },
 ] as const
 
 type PackId = 'pack_1000' | 'pack_2500' | 'pack_5000'
 type Filter = 'all' | 'use' | 'top'
 
-const CREDITS_PER_MIN_ESTIMATE = 7.8  // must match billing.ts
-
-function creditsToTime(credits: number): string {
+/** Compute ~exchanges · time label from raw credits and rolling-stats rates. */
+function creditsToLabel(
+  credits: number,
+  creditsPerExchange: number,
+  secondsPerExchange: number,
+): string {
   if (credits <= 0) return ''
-  const totalMinutes = credits / CREDITS_PER_MIN_ESTIMATE
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = Math.round(totalMinutes % 60)
-  if (hours === 0) return `~${minutes} min`
-  if (minutes === 0) return `~${hours} hr`
-  return `~${hours} hr ${minutes} min`
-}
-
-function centsToTime(amountCents: number): string {
-  return creditsToTime(amountCents)
+  const exchanges = Math.round(credits / creditsPerExchange)
+  const totalSec  = Math.round(exchanges * secondsPerExchange)
+  const mins      = Math.round(totalSec / 60)
+  const timePart  = mins < 60
+    ? `${mins} min`
+    : `${Math.floor(mins / 60)} hr${mins % 60 > 0 ? ` ${mins % 60} min` : ''}`
+  return `~${exchanges} exchanges · about ${timePart}`
 }
 
 // ---- Time helpers ----
@@ -411,7 +422,10 @@ export default function BillingPage({ onClose }: BillingPageProps) {
     return isNaN(v) ? 0 : Math.round(v * 100)
   })()
   const customInRange = customCents >= 500 && customCents <= 50000
-  const customTimeEstimate = customInRange ? centsToTime(customCents) : ''
+  const stats = billingHeader?.stats
+  const customTimeEstimate = (customInRange && stats)
+    ? creditsToLabel(customCents, stats.credits_per_exchange, stats.seconds_per_exchange)
+    : ''
 
   // Success/cancel query param detection
   useEffect(() => {
@@ -446,8 +460,10 @@ export default function BillingPage({ onClose }: BillingPageProps) {
         if (cancelled) return
         setBillingHeader({
           balance: data.balance,
-          approx_minutes: data.approx_minutes,
-          month_usage: data.month_usage,
+          approx_label: data.approx_label,
+          pack_labels:  data.pack_labels,
+          stats:        data.stats,
+          month_usage:  data.month_usage,
           activity_counts: data.activity_counts,
         })
         setItems(buildPageItems(data.activity))
@@ -591,7 +607,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                 {billingHeader.balance.toLocaleString()}&nbsp;
                 <span style={{ fontSize: 20, fontWeight: 400, color: '#d7d0c5' }}>credits</span>
               </span>
-              <span style={{ fontSize: 15, color: '#d7d0c5' }}>{billingHeader.approx_minutes}</span>
+              <span style={{ fontSize: 15, color: '#d7d0c5' }}>{billingHeader.approx_label}</span>
             </section>
 
             {/* Top-up section */}
@@ -623,7 +639,9 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                       }}
                     >
                       <span style={{ fontSize: 18, fontWeight: 700 }}>{pack.credits}</span>
-                      <span style={{ fontSize: 12, color: '#a39b8e' }}>{pack.price} · {pack.time}</span>
+                      <span style={{ fontSize: 12, color: '#a39b8e' }}>
+                        {pack.price} · {billingHeader?.pack_labels?.[pack.id] ?? ''}
+                      </span>
                     </button>
                   )
                 })}
