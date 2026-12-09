@@ -59,6 +59,10 @@ import {
 } from '../provider-errors'
 import { findLanguage } from '../../client/languages'
 import { stripInlineMarkdown } from '../char-label-strip'
+import {
+  loadUserFacts, buildFactsBlock, updateFactUsage, runFactExtraction,
+  trimToolResultsForContext, type UserFact,
+} from '../user-facts'
 
 const DEFAULT_VOICE_ID = 'XB0fDUnXU5powFXDhCwa'
 const MODEL = 'claude-opus-4-7'
@@ -118,6 +122,12 @@ export class IrisConversationDO extends CoreChatDO {
   private history: Anthropic.MessageParam[] = []
   private scriptMode: 'native' | 'romanized' | 'both' | null = null
   private initialized = false
+
+  // ---- User-facts state (§2, §3 of design.iris-user-facts-memory~8e5ea07a) ----
+  /** Completed-turn counter; Haiku extraction fires every 2nd turn. */
+  private turnCounter = 0
+  /** Facts selected in the most recent turn (for usage tracking). */
+  private lastSelectedFacts: UserFact[] = []
 
   // ---- Live mode (server-VAD real-time STT) ----
   private liveSTT: RealtimeSTTHandle | null = null
@@ -454,9 +464,10 @@ export class IrisConversationDO extends CoreChatDO {
     )
     getOrCreateConversationState(this.conversationId, this.activeCharacterId, this.activeQuest || undefined)
 
-    // History (cap at most recent 100 turns).
+    // History cap: 20 messages sent to Claude (§4.1).
+    // Display history (loadHistoryForClient) is unaffected.
     const full = await loadHistory(this.env.DB, this.conversationId)
-    this.history = full.slice(-100)
+    this.history = full.slice(-20)
 
     // If session state was healed, inject a hidden user-side note so the model
     // knows Iris is now speaking. Not persisted to D1 — in-memory context only.
@@ -884,7 +895,7 @@ export class IrisConversationDO extends CoreChatDO {
     this.conversationId = await getOrCreateConversationForLanguage(this.env.DB, this.userId, langCode)
 
     const full = await loadHistory(this.env.DB, this.conversationId)
-    this.history = full.slice(-100)
+    this.history = full.slice(-20)
 
     await this.env.DB
       .prepare('UPDATE users SET target_lang_code = ?, target_lang_name = ?, target_lang_english = ? WHERE id = ?')
@@ -975,6 +986,17 @@ export class IrisConversationDO extends CoreChatDO {
     const vocab = targetLang
       ? await pickVocab(env.DB, userId, targetLang.code, 5)
       : []
+
+    // §3: Load user facts for injection (recency + FTS, N≤10).
+    const selectedFacts = await loadUserFacts(env.DB, userId, transcript)
+    this.lastSelectedFacts = selectedFacts
+    const factsBlock = buildFactsBlock(selectedFacts)
+
+    // §4.2: Chunked-trim — when history accumulates 30 messages, drop oldest 10.
+    // Keeps the system block prefix stable across ~10 turns for prompt caching.
+    if (this.history.length > 30) {
+      this.history = this.history.slice(-20)
+    }
 
     const tools = getTools(targetLang)
     let fullAssistantText = ''
@@ -1140,15 +1162,35 @@ export class IrisConversationDO extends CoreChatDO {
     for (let iter = 0; iter < MAX_TOOL_ITERATIONS; iter++) {
       let iterText = ''
       const emojiStrip = new EmojiStripBuffer()
+      // §4.3: Build system prompt with facts block injected (§B).
+      // factsBlock is computed once per turn above the loop — stable per turn.
       const sysprompt = await buildSystemPromptAsync(
         targetLang, vocab, this.activeCharacter, env.DB, userId,
         this.activeCharacterId, this.activeQuest || undefined, this.currentRegion,
+        factsBlock,
+      )
+      // §4.3: Annotate system block with cache_control so the prefix is cached.
+      // This is only effective when the system block text is stable across turns,
+      // which the chunked-trim scheme above ensures for ~10 turns between trims.
+      // Type cast needed because @anthropic-ai/sdk types may not expose cache_control
+      // at the top-level system block level in all SDK versions.
+      const systemBlock = [
+        {
+          type: 'text' as const,
+          text: sysprompt,
+          cache_control: { type: 'ephemeral' as const },
+        },
+      ]
+      // §4.5: Tool-result view trimming — trim large acknowledged tool_results.
+      const trimmedMessages = trimToolResultsForContext(
+        sanitizeToolMessages(this.history),
       )
       const stream = anthropic.messages.stream({
         model: MODEL,
         max_tokens: 1024,
-        system: sysprompt,
-        messages: sanitizeToolMessages(this.history),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        system: systemBlock as any,
+        messages: trimmedMessages,
         ...(tools.length > 0 ? { tools } : {}),
       })
       stream.on('error', (err) => console.error('[iris DO] stream error:', err))
@@ -1435,6 +1477,28 @@ export class IrisConversationDO extends CoreChatDO {
         } catch (err) {
           console.warn('[iris DO] romanization sidecar failed:', err)
         }
+      }
+    }
+
+    // ---- §3.3 + §2.1: Post-turn fact usage tracking + Haiku extraction ----
+    if (fullAssistantText.trim() && this.lastSelectedFacts.length > 0) {
+      const nowIso = new Date().toISOString()
+      // Update usage counters for injected facts that the assistant referenced.
+      this.state.waitUntil(
+        updateFactUsage(
+          env.DB, userId, this.lastSelectedFacts, fullAssistantText, nowIso,
+        ).catch((err) => console.warn('[iris DO] updateFactUsage failed:', err)),
+      )
+
+      // Every 2nd completed turn: run Haiku extraction to add/update facts.
+      this.turnCounter++
+      if (this.turnCounter % 2 === 0) {
+        const anthropicForExtraction = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
+        this.state.waitUntil(
+          runFactExtraction(
+            env.DB, userId, fullAssistantText, anthropicForExtraction, nowIso,
+          ).catch((err) => console.warn('[iris DO] runFactExtraction failed:', err)),
+        )
       }
     }
 

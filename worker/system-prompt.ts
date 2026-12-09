@@ -84,18 +84,21 @@ export async function buildSystemPromptAsync(
   activeCharacterId: string,
   activeQuestId: string | undefined,
   currentRegion: string,
+  /** §B facts block from user-facts.ts buildFactsBlock(); injected before injectors */
+  factsBlock = '',
 ): Promise<string> {
   const basePrompt = buildSystemPrompt(targetLang, vocab, character)
+  const withFacts = factsBlock ? `${basePrompt}${factsBlock}` : basePrompt
 
   try {
     const { prompt: injectedSections } = await injectorsBuildSystemPrompt({
       context: { userId, db, activeCharacterId, activeQuestId, currentRegion },
     })
-    if (injectedSections.trim().length === 0) return basePrompt
-    return `${basePrompt}\n\n${injectedSections}`
+    if (injectedSections.trim().length === 0) return withFacts
+    return `${withFacts}\n\n${injectedSections}`
   } catch (err) {
     console.error('Prompt injector failure (falling back to base):', err)
-    return basePrompt
+    return withFacts
   }
 }
 
