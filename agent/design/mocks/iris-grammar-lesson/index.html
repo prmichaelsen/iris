@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: design.iris-grammar-lesson-mock~0e1ebab7
+kind: design
+status: draft
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "grammar", "lesson", "akkusativ", "drills", "curriculum"]
+summary: >
+  First mock of iris grammar lessons and grammar drills, using A1
+  Akkusativ as the example topic. Screens: grammar path list (done /
+  current / locked topics), lesson card in chat (short explanation,
+  article table, examples, start practice), and four drill types where
+  grammar decides the single answer: pick the article, type the form with
+  the base word given, tap the direct object, name the case of the
+  highlighted phrase. Also: grammar lesson mock, iris grammar, Lektion,
+  accusative, identify grammatical units, tap the subject, name the case,
+  article drill, conjugation with base form, grammar curriculum list.
+rationale: >
+  Iris teaches only vocabulary; the originator asked for grammar lessons
+  and unit-identification questions. This mock is the visual proposal
+  that the architect grammar design (dispatched 2026-12-09) can accept
+  or revise.
+applies: >
+  designing iris grammar lessons, building grammar drill widgets,
+  reviewing the lesson card layout, choosing grammar drill types
+seeded_questions:
+  - "What would an iris grammar lesson look like?"
+  - "iris grammar drill types mock akkusativ"
+  - "How does a learner identify the subject or case in iris?"
+@scry.entry.end -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris — Grammar lessons</title>
+<style>
+:root {
+  --bg: #1b1a18; --surface: #211f1c; --row: #2a2420; --rowok: #242a20;
+  --line: #3a3631; --line2: #4a453e; --fg: #f0ebe1; --dim: #a39b8e;
+  --accent: #c75d3a; --wrong: #d07a55; --ok: #7fa86a;
+  --sans: system-ui,-apple-system,sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #111; color: var(--fg); font-family: Georgia,'Iowan Old Style',Palatino,serif; }
+.page { max-width: 1300px; margin: 0 auto; padding: 20px 16px 60px; }
+.grid { display: flex; flex-wrap: wrap; gap: 24px; }
+.col { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 390px; }
+.cap { font-size: 13px; color: var(--dim); font-family: var(--sans); letter-spacing: .04em; }
+.phone { background: var(--bg); border: 1px solid var(--line); border-radius: 28px; overflow: hidden; }
+.top { height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid rgba(240,235,225,.14); }
+.top b { font-size: 24px; font-style: italic; }
+.pill { border: 1px solid var(--line2); border-radius: 999px; padding: 3px 12px; font-size: 15px; font-style: italic; color: #d7d0c5; }
+.chat { padding: 14px 16px 20px; }
+.bub { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 16px; }
+.lab { font-size: 12px; letter-spacing: .12em; color: var(--dim); margin-bottom: 8px; display: block; }
+.hdr { display: flex; justify-content: space-between; color: var(--dim); font-size: 13px; margin-bottom: 14px; }
+.ask { color: var(--dim); font-size: 15px; margin-bottom: 10px; }
+.sent { font-size: 20px; line-height: 1.6; }
+.en { color: var(--dim); font-size: 15px; font-style: italic; margin: 6px 0 16px; }
+.blank { display: inline-block; min-width: 70px; border-bottom: 2px solid var(--accent); line-height: 1; }
+.base { color: var(--dim); font-style: italic; }
+.hl { background: rgba(199,93,58,.18); border-bottom: 2px solid var(--accent); padding: 0 3px; border-radius: 3px; }
+.opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.opts.three { grid-template-columns: repeat(3, 1fr); }
+.opt { height: 52px; border-radius: 10px; border: 1px solid var(--line2); background: var(--bg); color: var(--fg); font-family: inherit; font-size: 18px; font-style: italic; cursor: pointer; }
+.opt.small { font-size: 16px; }
+.inp { display: flex; gap: 8px; }
+.inp input { flex: 1; min-width: 0; height: 48px; border-radius: 10px; border: 1px solid var(--line2); background: var(--bg); color: var(--fg); font-family: inherit; font-size: 16px; padding: 0 12px; outline: none; }
+.go { height: 48px; padding: 0 20px; border: 0; border-radius: 10px; background: var(--accent); color: #fbf6ee; font-family: inherit; font-size: 17px; cursor: pointer; }
+/* tap-the-unit */
+.words { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.w { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line2); background: var(--bg); color: var(--fg); font-family: inherit; font-size: 18px; cursor: pointer; }
+.w.sel { border-color: var(--accent); color: var(--accent); background: rgba(199,93,58,.12); }
+.w.joined-l { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: -8px; border-right-color: transparent; }
+.w.joined-r { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+/* lesson card */
+.ltitle { font-size: 24px; font-style: italic; margin-bottom: 2px; }
+.lsub { color: var(--dim); font-size: 14px; margin-bottom: 14px; font-family: var(--sans); }
+.lp { font-size: 17px; line-height: 1.5; margin-bottom: 14px; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 16px; }
+th { text-align: left; font-weight: normal; color: var(--dim); font-size: 13px; padding: 6px 8px; border-bottom: 1px solid var(--line); font-family: var(--sans); }
+td { padding: 8px; border-bottom: 1px solid var(--line); }
+td.chg { color: var(--accent); font-style: italic; }
+td.same { color: var(--dim); font-style: italic; }
+.ex { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.exl { font-size: 17px; }
+.exl em { color: var(--accent); font-style: normal; }
+.exl small { display: block; color: var(--dim); font-style: italic; font-size: 14px; }
+.start { width: 100%; height: 48px; border: 0; border-radius: 10px; background: var(--accent); color: #fbf6ee; font-family: inherit; font-size: 17px; font-style: italic; cursor: pointer; }
+/* path list */
+.ptitle { padding: 16px 16px 4px; font-size: 22px; font-style: italic; }
+.psub { padding: 0 16px 12px; color: var(--dim); font-size: 14px; font-family: var(--sans); }
+.plist { border-top: 1px solid var(--line); }
+.prow { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.prow .num { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line2); display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--dim); font-family: var(--sans); flex-shrink: 0; }
+.prow.done .num { border-color: var(--ok); color: var(--ok); }
+.prow.cur .num { border-color: var(--accent); color: var(--accent); }
+.prow .pt { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.prow .pn { font-size: 17px; }
+.prow .pd { font-size: 13px; color: var(--dim); font-family: var(--sans); }
+.prow.locked .pn { color: var(--dim); }
+.prow.cur { background: rgba(199,93,58,.07); }
+.chev { color: var(--dim); }
+</style>
+</head>
+<body>
+<div class="page">
+<div class="grid">
+
+  <!-- Grammar path -->
+  <div class="col">
+    <span class="cap">Grammar path (Progress → Lessons)</span>
+    <div class="phone">
+      <div class="top"><b>Iris</b><span class="pill">Deutsch</span></div>
+      <div class="ptitle">Grammatik · A1</div>
+      <div class="psub">3 of 8 done</div>
+      <div class="plist">
+        <div class="prow done"><span class="num"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><div class="pt"><span class="pn">Präsens</span><span class="pd">ich gehe, du gehst</span></div></div>
+        <div class="prow done"><span class="num"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><div class="pt"><span class="pn">Artikel und Genus</span><span class="pd">der, die, das</span></div></div>
+        <div class="prow done"><span class="num"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><div class="pt"><span class="pn">Satzbau</span><span class="pd">the verb comes second</span></div></div>
+        <div class="prow cur"><span class="num">4</span><div class="pt"><span class="pn">Akkusativ</span><span class="pd">den, einen</span></div><svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div>
+        <div class="prow"><span class="num">5</span><div class="pt"><span class="pn">Modalverben</span><span class="pd">können, müssen, wollen</span></div></div>
+        <div class="prow"><span class="num">6</span><div class="pt"><span class="pn">Trennbare Verben</span><span class="pd">ich stehe um 7 auf</span></div></div>
+        <div class="prow"><span class="num">7</span><div class="pt"><span class="pn">Dativ mit Präpositionen</span><span class="pd">mit dem, zum, beim</span></div></div>
+        <div class="prow"><span class="num">8</span><div class="pt"><span class="pn">Perfekt</span><span class="pd">ich habe gemacht, ich bin gegangen</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lesson card -->
+  <div class="col">
+    <span class="cap">Lesson card in chat (Iris reads it aloud)</span>
+    <div class="phone">
+      <div class="top"><b>Iris</b><span class="pill">Deutsch</span></div>
+      <div class="chat"><div class="bub">
+        <span class="lab">IRIS</span>
+        <div class="ltitle">Akkusativ</div>
+        <div class="lsub">Lesson 4 · about 3 minutes</div>
+        <p class="lp">The accusative marks the direct object: the thing the action is done to. Only the masculine changes.</p>
+        <table>
+          <tr><th></th><th>who / what does it</th><th>what it's done to</th></tr>
+          <tr><td>masc.</td><td>der · ein</td><td class="chg">den · einen</td></tr>
+          <tr><td>fem.</td><td>die · eine</td><td class="same">die · eine</td></tr>
+          <tr><td>neut.</td><td>das · ein</td><td class="same">das · ein</td></tr>
+          <tr><td>plural</td><td>die</td><td class="same">die</td></tr>
+        </table>
+        <div class="ex">
+          <div class="exl">Ich sehe <em>den</em> Hund.<small>I see the dog.</small></div>
+          <div class="exl">Sie kauft <em>eine</em> Lampe.<small>She buys a lamp.</small></div>
+          <div class="exl">Wir haben <em>ein</em> Auto.<small>We have a car.</small></div>
+        </div>
+        <button class="start">Practice · 8 questions</button>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- Drill 1: pick the article -->
+  <div class="col">
+    <span class="cap">Drill — pick the article</span>
+    <div class="phone">
+      <div class="top"><b>Iris</b><span class="pill">Deutsch</span></div>
+      <div class="chat"><div class="bub">
+        <span class="lab">IRIS</span>
+        <div class="hdr"><span>Akkusativ</span><span>1 / 8</span></div>
+        <div class="sent">Ich brauche <span class="blank">&nbsp;</span> Löffel.</div>
+        <div class="en">I need the spoon.</div>
+        <div class="opts">
+          <button class="opt">der</button><button class="opt">den</button>
+          <button class="opt">dem</button><button class="opt">das</button>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- Drill 2: type with base given -->
+  <div class="col">
+    <span class="cap">Drill — type the form (base word given)</span>
+    <div class="phone">
+      <div class="top"><b>Iris</b><span class="pill">Deutsch</span></div>
+      <div class="chat"><div class="bub">
+        <span class="lab">IRIS</span>
+        <div class="hdr"><span>Akkusativ</span><span>3 / 8</span></div>
+        <div class="sent">Wir kaufen <span class="blank">&nbsp;</span> <span class="base">(ein)</span> Tisch.</div>
+        <div class="en">We're buying a table.</div>
+        <div class="inp"><input aria-label="Answer" placeholder="Type the word"><button class="go">check</button></div>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- Drill 3: tap the direct object -->
+  <div class="col">
+    <span class="cap">Drill — tap the direct object</span>
+    <div class="phone">
+      <div class="top"><b>Iris</b><span class="pill">Deutsch</span></div>
+      <div class="chat"><div class="bub">
+        <span class="lab">IRIS</span>
+        <div class="hdr"><span>Akkusativ</span><span>5 / 8</span></div>
+        <div class="ask">Tap what is being read.</div>
+        <div class="words">
+          <button class="w">Mein</button><button class="w">Bruder</button><button class="w">liest</button><button class="w">heute</button><button class="w sel">einen</button><button class="w sel">Roman</button>
+        </div>
+        <div class="en">My brother is reading a novel today.</div>
+        <button class="start">check</button>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- Drill 4: name the case -->
+  <div class="col">
+    <span class="cap">Drill — name the case</span>
+    <div class="phone">
+      <div class="top"><b>Iris</b><span class="pill">Deutsch</span></div>
+      <div class="chat"><div class="bub">
+        <span class="lab">IRIS</span>
+        <div class="hdr"><span>Akkusativ</span><span>7 / 8</span></div>
+        <div class="ask">Which case is the highlighted part?</div>
+        <div class="sent">Der Lehrer erklärt <span class="hl">die Regel</span>.</div>
+        <div class="en">The teacher explains the rule.</div>
+        <div class="opts three">
+          <button class="opt small">Nominativ</button><button class="opt small">Akkusativ</button><button class="opt small">Dativ</button>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+</div>
+</div>
+</body>
+</html>
