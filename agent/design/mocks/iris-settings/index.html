@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: design.iris-settings-mock~f77c929b
+kind: design
+status: draft
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "settings", "speech-speed", "voice", "voice-unlock", "rewards"]
+summary: >
+  First mock of an iris Settings page (opened from the header ... menu)
+  with an Iris tab: speaking speed as joined segments (0.8x to 1.2x,
+  ElevenLabs voice_settings.speed) with a sample PlayButton, and a voice
+  list where some voices are unlocked and others are locked behind a
+  level, a quest or a badge. Second screen: the sheet shown when a
+  locked voice is tapped (sample still playable, unlock condition and
+  progress). Also: iris settings page, speech speed, TTS speed, talk
+  slower, voice picker, voice rewards, locked voices, unlock by level,
+  quest reward voice, badge reward voice.
+rationale: >
+  The originator asked for a speech-speed setting and a settings page,
+  with voice changes as rewards for level, badges or quests; this is
+  the approval surface before any build.
+applies: >
+  building the iris settings page, adding a speech speed setting,
+  building the voice picker, designing voice unlock rewards
+seeded_questions:
+  - "Where does the learner change Iris's speaking speed?"
+  - "iris settings page voice picker locked voices mock"
+@scry.entry.end -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris — Settings</title>
+<style>
+:root {
+  --bg: #1b1a18; --surface: #211f1c; --row: #2a2420;
+  --line: #3a3631; --line2: #4a453e; --fg: #f0ebe1; --dim: #a39b8e;
+  --accent: #c75d3a; --ok: #7fa86a; --user-bg: #2a2420;
+  --sans: system-ui,-apple-system,sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #111; color: var(--fg); font-family: Georgia,'Iowan Old Style',Palatino,serif; }
+.page { max-width: 900px; margin: 0 auto; padding: 20px 16px 60px; }
+.grid { display: flex; flex-wrap: wrap; gap: 24px; }
+.col { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 390px; }
+.cap { font-size: 13px; color: var(--dim); font-family: var(--sans); letter-spacing: .04em; }
+.phone { position: relative; background: var(--bg); border: 1px solid var(--line); border-radius: 28px; overflow: hidden; min-height: 780px; }
+.top { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid rgba(240,235,225,.14); }
+.top b { font-size: 22px; font-style: italic; font-weight: normal; flex: 1; }
+.x { color: var(--dim); display: flex; }
+.tabs { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.tab { height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line2); color: var(--dim); font-size: 15px; font-style: italic; display: flex; align-items: center; }
+.tab.on { color: var(--accent); border-color: var(--accent); }
+.sec { padding: 18px 16px 6px; }
+.sh { font-size: 12px; letter-spacing: .12em; color: var(--dim); margin-bottom: 6px; font-family: var(--sans); }
+.sd { font-size: 14px; color: var(--dim); margin-bottom: 12px; font-family: var(--sans); line-height: 1.4; }
+/* joined segments */
+.seg { display: flex; border: 1px solid var(--line2); border-radius: 10px; overflow: hidden; }
+.seg button { flex: 1; height: 46px; background: var(--bg); color: var(--fg); border: 0; border-left: 1px solid var(--line); font-family: inherit; font-size: 16px; cursor: pointer; }
+.seg button:first-child { border-left: 0; }
+.seg button.on { background: rgba(199,93,58,.14); color: var(--accent); }
+.seglabels { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); font-family: var(--sans); margin: 8px 2px 0; }
+.sample { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 15px; color: var(--dim); font-style: italic; }
+/* PlayButton (matches client/PlayButton.css: 1.4rem accent ring, filled triangle) */
+.iris-play-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; cursor: pointer; flex-shrink: 0; }
+.iris-play-btn::before { content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); min-width: 44px; min-height: 44px; }
+.iris-play-btn__circle { display: flex; align-items: center; justify-content: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 1px solid var(--accent); color: var(--accent); }
+/* voice list */
+.vlist { border-top: 1px solid var(--line); margin-top: 4px; }
+.v { display: flex; align-items: center; gap: 12px; padding: 13px 16px; border-bottom: 1px solid var(--line); }
+.v .vt { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.v .vn { font-size: 17px; }
+.v .vd { font-size: 13px; color: var(--dim); font-family: var(--sans); }
+.v.locked .vn { color: var(--dim); }
+.v .lock { color: var(--dim); display: flex; align-items: center; gap: 6px; font-size: 13px; font-family: var(--sans); }
+.v.sel { background: rgba(199,93,58,.07); }
+.chk { color: var(--accent); display: flex; width: 20px; }
+/* sheet */
+.dim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--line2); border-radius: 18px 18px 0 0; padding: 20px 18px 28px; }
+.sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--line2); margin: 0 auto 16px; }
+.st { display: flex; align-items: center; gap: 10px; font-size: 22px; font-style: italic; margin-bottom: 4px; }
+.ss { font-size: 14px; color: var(--dim); font-family: var(--sans); margin-bottom: 18px; }
+.req { font-size: 16px; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-bottom: 6px; }
+.bar i { display: block; height: 100%; width: 13%; background: var(--accent); }
+.bl { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); font-family: var(--sans); margin-bottom: 20px; }
+.ok { width: 100%; height: 48px; border-radius: 10px; border: 1px solid var(--line2); background: transparent; color: var(--fg); font-family: inherit; font-size: 17px; font-style: italic; }
+</style>
+</head>
+<body>
+<div class="page">
+<div class="grid">
+
+  <div class="col">
+    <span class="cap">Settings → Iris (opened from the … menu)</span>
+    <div class="phone">
+      <div class="top"><b>Settings</b><span class="x"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></div>
+      <div class="tabs"><span class="tab on">Iris</span><span class="tab">Language</span><span class="tab">Account</span></div>
+
+      <div class="sec">
+        <div class="sh">SPEAKING SPEED</div>
+        <div class="seg">
+          <button>0.8×</button><button class="on">0.9×</button><button>1×</button><button>1.1×</button><button>1.2×</button>
+        </div>
+        <div class="seglabels"><span>slower</span><span>faster</span></div>
+        <div class="sample">
+          <button class="iris-play-btn" aria-label="Play sample"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5,3 19,12 5,21"/></svg></span></button>
+          Hallo! Wie war dein Tag?
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sh">IRIS'S VOICE</div>
+        <div class="sd">Earn more voices by levelling up, finishing quests and collecting badges.</div>
+      </div>
+      <div class="vlist">
+        <div class="v sel">
+          <span class="chk"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <div class="vt"><span class="vn">Iris</span><span class="vd">warm, clear</span></div>
+          <button class="iris-play-btn" aria-label="Play sample"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button>
+        </div>
+        <div class="v">
+          <span class="chk"></span>
+          <div class="vt"><span class="vn">Klara</span><span class="vd">calm, slower</span></div>
+          <button class="iris-play-btn" aria-label="Play sample"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button>
+        </div>
+        <div class="v locked">
+          <span class="chk"></span>
+          <div class="vt"><span class="vn">Lena</span><span class="lock"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Reach level 5</span></div>
+          <button class="iris-play-btn" aria-label="Play sample"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button>
+        </div>
+        <div class="v locked">
+          <span class="chk"></span>
+          <div class="vt"><span class="vn">Jonas</span><span class="lock"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Finish the quest Erste Bestellung</span></div>
+          <button class="iris-play-btn" aria-label="Play sample"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button>
+        </div>
+        <div class="v locked">
+          <span class="chk"></span>
+          <div class="vt"><span class="vn">Greta</span><span class="lock"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Earn the bronze Grammar badge</span></div>
+          <button class="iris-play-btn" aria-label="Play sample"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <span class="cap">Tapping a locked voice</span>
+    <div class="phone">
+      <div class="top"><b>Settings</b><span class="x"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></div>
+      <div class="tabs"><span class="tab on">Iris</span><span class="tab">Language</span><span class="tab">Account</span></div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <div class="st">Lena
+          <button class="iris-play-btn" aria-label="Play sample"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button>
+        </div>
+        <div class="ss">bright, quick, Berlin accent</div>
+        <div class="req"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--dim)"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Reach level 5 to unlock</div>
+        <div class="bar"><i></i></div>
+        <div class="bl"><span>Level 3</span><span>51 / 387 XP</span></div>
+        <button class="ok">Got it</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+</body>
+</html>
