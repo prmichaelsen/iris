@@ -206,7 +206,6 @@ function HomeChatPreview() {
         <div className="home-preview-turn-header">
           <span className="home-preview-label">IRIS</span>
           <PlayButton
-            size="sm"
             playing={playing}
             label={playing ? 'Pause audio' : 'Replay audio'}
             onClick={(e) => { e.stopPropagation(); togglePlay() }}

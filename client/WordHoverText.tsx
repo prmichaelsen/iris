@@ -517,7 +517,6 @@ export function WordToken({ word, lang, display }: { word: string; lang: string;
                 )}
                 {/* Word pronunciation play button */}
                 <PlayButton
-                  size="md"
                   playing={wordPlaying}
                   label={wordPlaying ? `Pause ${def.lemma}` : `Play ${def.lemma}`}
                   className="iris-play-btn--push"

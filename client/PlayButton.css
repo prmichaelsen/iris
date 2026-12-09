@@ -4,23 +4,19 @@
  * Visual style: chat bubble .replay is canonical — 1px solid accent ring,
  * filled triangle (play) or bars (pause), accent color.
  *
- * Three visual sizes:
- *   sm  — 1.4rem circle (chat bubble, home preview)
- *   md  — 2.75rem circle (word popover, word study)
- *   lg  — 3.5rem circle (future use)
+ * One size: 1.4rem visual circle (bubble, home preview, word popover,
+ * word study, Definition widget — everywhere).
  *
- * Outer element (.iris-play-btn) is the 44px minimum touch target.
- * Inner .iris-play-btn__circle is the visual circle drawn inside it.
- * This keeps the touch area iOS-safe without inflating layout flow.
+ * Touch target: 44px minimum enforced by ::before pseudo-element so the
+ * visual circle does NOT inflate layout flow. The button's box is exactly
+ * the visual circle size; ::before extends the hit area invisibly.
  */
 
 .iris-play-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* 44px minimum touch target (iOS accessibility requirement) */
-  min-width: 44px;
-  min-height: 44px;
   padding: 0;
   border: none;
   background: transparent;
@@ -28,34 +24,29 @@
   flex-shrink: 0;
 }
 
+/* Invisible 44×44px touch target — does not affect layout. */
+.iris-play-btn::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 44px;
+  min-height: 44px;
+}
+
 .iris-play-btn__circle {
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 1.4rem;
+  height: 1.4rem;
   border-radius: 50%;
   border: 1px solid var(--accent);
   color: var(--accent);
   transition: color 0.15s, border-color 0.15s, background 0.15s;
   pointer-events: none;
   flex-shrink: 0;
-}
-
-/* sm: 1.4rem — matches the former .replay (chat bubble, home preview) */
-.iris-play-btn--sm .iris-play-btn__circle {
-  width: 1.4rem;
-  height: 1.4rem;
-}
-
-/* md: 2.75rem — matches the former .word-play (word popover, word study) */
-.iris-play-btn--md .iris-play-btn__circle {
-  width: 2.75rem;
-  height: 2.75rem;
-}
-
-/* lg: 3.5rem */
-.iris-play-btn--lg .iris-play-btn__circle {
-  width: 3.5rem;
-  height: 3.5rem;
 }
 
 @media (hover: hover) {

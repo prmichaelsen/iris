@@ -253,7 +253,6 @@ export function WordStudyView({ def, onClose }: WordStudyViewProps) {
         {/* Title row */}
         <div className="word-study-title-row">
           <PlayButton
-            size="md"
             playing={wordPlaying}
             label={wordPlaying ? `Pause ${displayTitle}` : `Play ${displayTitle}`}
             onClick={async () => {

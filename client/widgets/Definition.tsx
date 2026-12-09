@@ -80,7 +80,6 @@ export function DefinitionActive({ widget, onSubmit }: ActiveProps) {
       {!speakMode && <div className="def-word">{card.word}</div>}
       {card.audio_url && (
         <PlayButton
-          size="md"
           playing={audioPlaying}
           label={audioPlaying ? `Pause ${card.word}` : `Play ${card.word}`}
           onClick={() => {

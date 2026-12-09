@@ -1,7 +1,7 @@
 /**
  * PlayButton — shared play/pause button for every audio control in iris T1.
  *
- * One component, one look, three sizes.
+ * One component, one look, one size (1.4rem bubble circle).
  * Keeps its own CSS; imports InlineSpinner for the loading state.
  *
  * Usage:
@@ -9,15 +9,10 @@
  *     playing={isPlaying}
  *     onClick={handleClick}
  *     label="Play audio"
- *     size="sm"            // 'sm' | 'md' | 'lg', default 'md'
  *   />
  *
- * Sizes:
- *   sm  — 1.4rem visual circle; chat bubble, home preview
- *   md  — 2.75rem visual circle; word popover, word study
- *   lg  — 3.5rem visual circle; future use
- *
- * Every size keeps a 44px minimum touch target around the visual circle.
+ * Touch target: 44px minimum enforced by a ::before pseudo-element;
+ * does not inflate the button's layout box.
  * Icons are inline SVG (Lucide geometry). No emoji, no unicode symbols.
  */
 
@@ -33,25 +28,19 @@ export interface PlayButtonProps {
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void
   /** Accessible label, e.g. "Play audio" or "Play erinnern". */
   label: string
-  /** Visual size of the circle. Default: 'md'. */
-  size?: 'sm' | 'md' | 'lg'
   /** Extra CSS class applied to the outer button element. */
   className?: string
 }
 
-/** SVG icon sizes per visual size. */
-const ICON_SIZE: Record<'sm' | 'md' | 'lg', number> = {
-  sm: 10,
-  md: 14,
-  lg: 18,
-}
+/** Icon size matches the 1.4rem visual circle. */
+const ICON_SIZE = 10
 
 /** Play triangle (filled). */
-function PlayIcon({ size }: { size: number }) {
+function PlayIcon() {
   return (
     <svg
-      width={size}
-      height={size}
+      width={ICON_SIZE}
+      height={ICON_SIZE}
       viewBox="0 0 24 24"
       fill="currentColor"
       aria-hidden="true"
@@ -62,11 +51,11 @@ function PlayIcon({ size }: { size: number }) {
 }
 
 /** Pause bars (filled). */
-function PauseIcon({ size }: { size: number }) {
+function PauseIcon() {
   return (
     <svg
-      width={size}
-      height={size}
+      width={ICON_SIZE}
+      height={ICON_SIZE}
       viewBox="0 0 24 24"
       fill="currentColor"
       aria-hidden="true"
@@ -82,17 +71,9 @@ export function PlayButton({
   loading = false,
   onClick,
   label,
-  size = 'md',
   className,
 }: PlayButtonProps) {
-  const iconSize = ICON_SIZE[size]
-  const outerClass = [
-    'iris-play-btn',
-    `iris-play-btn--${size}`,
-    className,
-  ]
-    .filter(Boolean)
-    .join(' ')
+  const outerClass = ['iris-play-btn', className].filter(Boolean).join(' ')
 
   return (
     <button
@@ -103,11 +84,11 @@ export function PlayButton({
     >
       <span className="iris-play-btn__circle">
         {loading ? (
-          <InlineSpinner size={iconSize} />
+          <InlineSpinner size={ICON_SIZE} />
         ) : playing ? (
-          <PauseIcon size={iconSize} />
+          <PauseIcon />
         ) : (
-          <PlayIcon size={iconSize} />
+          <PlayIcon />
         )}
       </span>
     </button>
