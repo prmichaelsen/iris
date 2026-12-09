@@ -140,6 +140,18 @@ export class IrisConversationDO extends CoreChatDO {
   // ---- Per-turn in-flight state ----
   private activityCancelPending = false
   private lastFailedActivityTool: string | null = null
+  /**
+   * True while runTurn() is executing.  Used by the live-captions queue so a
+   * committed transcript that arrives while Iris is responding doesn't start a
+   * second concurrent turn (which would interleave TTS audio).
+   */
+  private runTurnInProgress = false
+  /**
+   * Live-mode committed transcript that arrived while runTurnInProgress.
+   * Last-write-wins (a user rarely speaks twice during one Iris response;
+   * taking the most recent utterance is the most useful behaviour).
+   */
+  private pendingLiveTranscript: string | null = null
 
   // ---- Widget answer write tracking (widget_finish waits for these) ----
   private pendingAnswerWrites: Map<string, Promise<void>[]> = new Map()
@@ -616,7 +628,9 @@ export class IrisConversationDO extends CoreChatDO {
         },
         onCommitted: (text) => {
           // Committed utterance → run a turn (same path as PTT).
-          this.runTurn(text, 'scribe_v2_realtime').catch((err: unknown) => {
+          // runTurnLive queues if a turn is already in progress, so Iris
+          // finishes her current response before replying to the new input.
+          this.runTurnLive(text).catch((err: unknown) => {
             console.error('[iris DO] live onCommitted runTurn error:', err)
           })
         },
@@ -924,6 +938,34 @@ export class IrisConversationDO extends CoreChatDO {
         }
       },
     } as unknown as WebSocket
+  }
+
+  // ---- runTurnLive: live-mode turn with pending-transcript queue ----
+  //
+  // Called only from the live-STT onCommitted callback.  If a turn is already
+  // in progress, the new transcript is held in pendingLiveTranscript; the
+  // in-progress turn drains it when it completes.  This prevents concurrent
+  // runTurn() calls from interleaving TTS audio streams.
+  private async runTurnLive(text: string): Promise<void> {
+    if (this.runTurnInProgress) {
+      // Queue for after current turn; last committed transcript wins.
+      this.pendingLiveTranscript = text
+      return
+    }
+    this.runTurnInProgress = true
+    try {
+      await this.runTurn(text, 'scribe_v2_realtime')
+    } finally {
+      this.runTurnInProgress = false
+      if (this.pendingLiveTranscript) {
+        const queued = this.pendingLiveTranscript
+        this.pendingLiveTranscript = null
+        // Fire-and-forget: the outer caller already returned.
+        this.runTurnLive(queued).catch((err: unknown) => {
+          console.error('[iris DO] queued live runTurn error:', err)
+        })
+      }
+    }
   }
 
   // ---- runTurn: LLM + TTS + tools pipeline ----

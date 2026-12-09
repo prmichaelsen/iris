@@ -841,8 +841,8 @@ export default function IrisAppV2({ user, signOut }: Props) {
       liveRecorderRef.current = null
     },
     onLiveCaption: (text) => {
-      // Barge-in: stop active TTS playback when user is speaking in live mode.
-      if (text.trim()) stopActivePlayback()
+      // Show live STT captions while Iris speaks; do NOT interrupt her.
+      // The committed transcript queues server-side as the next turn.
       setLiveCaption(text)
     },
     onError: (msg) => setError(msg),
