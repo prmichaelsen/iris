@@ -52,3 +52,12 @@ crons = ["*/15 * * * *", "0 2 * * *"]
 # can be queried after the fact (not just via `wrangler tail`).
 [observability]
 enabled = true
+
+# Build-time constant injected by wrangler --define at deploy time.
+# Default is an empty string (local dev / plain wrangler dev invocations).
+# The deploy script (scripts/deploy.sh) overrides this with the git short hash
+# so every deploy embeds a unique BUILD_ID in the Worker bundle. The Worker
+# forwards it to IrisConversationDO via X-Iris-Build-Id header; the DO uses it
+# to detect stale instances after a deploy and evict them cleanly.
+[define]
+IRIS_BUILD_ID = "''"

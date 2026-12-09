@@ -82,6 +82,28 @@ export class IrisConversationDO extends CoreChatDO {
     this.env = env
   }
 
+  // ---- Build-ID version tracking for stale-instance detection ----
+  //
+  // The Worker (always latest code after a deploy) injects the current
+  // BUILD_ID via X-Iris-Build-Id on every /api/voice-v2 request.  The DO
+  // records the first BUILD_ID it sees.  On subsequent connections, if the
+  // incoming BUILD_ID differs, this instance is stale — it is running code
+  // from a previous deploy.
+  //
+  // Fix: close all existing sockets (including the new one) with code 1012
+  // (Service Restart).  The client reconnects after ~2 s (existing reconnect
+  // logic in useWebSocket.ts).  By then this DO instance has no live
+  // connections and is evicted by the CF runtime; the reconnect lands on a
+  // fresh instance running new code.
+  //
+  // CF docs reference:
+  //   https://developers.cloudflare.com/durable-objects/best-practices/
+  //     create-durable-object-stubs-and-send-requests/#evict-durable-objects
+  // "A Durable Object's in-memory state is not updated when new code is
+  //  deployed. The object continues running until it becomes idle
+  //  (all WebSocket connections closed, no pending requests)."
+  private buildId: string = ''
+
   // ---- Per-user session state (loaded from D1 on connect) ----
 
   private userId = ''
@@ -134,6 +156,36 @@ export class IrisConversationDO extends CoreChatDO {
       return new Response('Expected WebSocket upgrade', { status: 426 })
     }
 
+    // ---- Build-ID version check ----
+    // The Worker (stateless, always latest code) injects X-Iris-Build-Id on
+    // every voice-v2 request.  If this DO instance's recorded buildId differs
+    // from the incoming one, we are running stale code from a prior deploy.
+    // Close all existing sockets + the new one with code 1012 (Service Restart)
+    // so CF evicts this instance; the client reconnects in ~2 s to a fresh
+    // instance with the new code (useWebSocket.ts: setTimeout(connect, 2000)).
+    const incomingBuildId = request.headers.get('X-Iris-Build-Id') ?? ''
+    if (incomingBuildId) {
+      if (!this.buildId) {
+        // First connection after (re-)start — record our version.
+        this.buildId = incomingBuildId
+      } else if (this.buildId !== incomingBuildId) {
+        // Stale instance detected.  Close all existing sessions first.
+        console.log(
+          `[iris DO] stale instance detected: stored=${this.buildId} ` +
+          `incoming=${incomingBuildId} — closing all sockets (1012)`,
+        )
+        for (const ws of this.sessions.keys()) {
+          try { ws.close(1012, 'server-restart') } catch { /* ignore */ }
+        }
+        // Accept and immediately close the new socket so the client gets a
+        // clean CloseEvent (code 1012) rather than a connection error.
+        const { 0: client, 1: server } = new WebSocketPair()
+        server.accept()
+        try { server.close(1012, 'server-restart') } catch { /* ignore */ }
+        return new Response(null, { status: 101, webSocket: client })
+      }
+    }
+
     // Auth: validate session cookie.
     const session = await getCurrentUser(this.env.DB, request)
     if (!session) {
@@ -164,6 +216,12 @@ export class IrisConversationDO extends CoreChatDO {
   protected async onConnect(_socket: WebSocket, userId: string): Promise<void> {
     // Store userId; first connect initializes; reconnects reload state.
     this.userId = userId
+
+    // Send server_connected as the first message on every new connection.
+    // server_version lets the client (and the post-deploy check script) confirm
+    // it is talking to the correct build.  Logged via logEvent('server_version')
+    // in IrisAppV2 → useWebSocket for the instrumented test accounts.
+    this.broadcastRaw({ type: 'server_connected', server_version: this.buildId })
 
     // Drop live mode on reconnect.
     // We close the ElevenLabs session and advance liveSessionGeneration so any

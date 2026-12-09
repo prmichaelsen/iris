@@ -263,6 +263,17 @@ export function useWebSocket({
 
       const s = storeRef.current
       switch (msg.type) {
+        case 'server_connected': {
+          // Log the server version for the instrumented test accounts.
+          // server_version is the BUILD_ID injected at deploy time — the control
+          // session and post-deploy check use this to confirm the client is
+          // talking to the latest deployed build.
+          logEvent('server_version', {
+            version: (msg.server_version as string | undefined) ?? '',
+          })
+          break
+        }
+
         case 'tts_chunk': {
           // Also accept base64-encoded audio if the server sends it this way.
           const b64 = msg.audio as string | undefined

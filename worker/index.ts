@@ -1,4 +1,7 @@
 /// <reference types="@cloudflare/workers-types" />
+// IRIS_BUILD_ID is injected by wrangler --define at deploy time (see wrangler.toml
+// [define] section and scripts/deploy.sh). Empty string in local dev.
+declare const IRIS_BUILD_ID: string
 export { IrisConversationDO } from './durable-objects/IrisConversationDO'
 import Anthropic from '@anthropic-ai/sdk'
 import type {
@@ -242,7 +245,18 @@ export default {
       const userId = session.user.id
       const id = env.IRIS_CONVERSATION.idFromName(userId)
       const stub = env.IRIS_CONVERSATION.get(id)
-      return stub.fetch(request)
+      // Forward the build ID so the DO can detect stale instances.
+      // IRIS_BUILD_ID is injected by wrangler --define at deploy time; it is
+      // always the CURRENT deployed version because the Worker (stateless) always
+      // runs the latest code. The DO (stateful) checks this against its own
+      // recorded buildId and closes all sessions if they differ.
+      let doRequest: Request = request
+      if (IRIS_BUILD_ID) {
+        const h = new Headers(request.headers)
+        h.set('X-Iris-Build-Id', IRIS_BUILD_ID)
+        doRequest = new Request(request, { headers: h })
+      }
+      return stub.fetch(doRequest)
     }
 
     if (url.pathname === '/api/auth/signup' && request.method === 'POST') {

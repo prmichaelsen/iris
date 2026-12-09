@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+/**
+ * check-deploy.mjs — post-deploy verification for IrisConversationDO.
+ *
+ * Usage:
+ *   node scripts/check-deploy.mjs <expected_build_id>
+ *
+ * What it does:
+ *   1. Opens a WebSocket to wss://askiris.site/api/voice-v2 as the E2E test
+ *      account (session cookie from env var IRIS_SESSION_COOKIE or the
+ *      shared test cookie from tests/e2e/voice-helpers.ts).
+ *   2. Waits up to 15 s for a "server_connected" message.
+ *   3. Asserts msg.server_version === expected_build_id.
+ *   4. Exits 0 on pass, 1 on fail.
+ *
+ * The session cookie must belong to a user routed to T1 (IrisAppV2 /
+ * /api/voice-v2).  The E2E shared test account works.
+ */
+
+import { WebSocket } from 'ws'
+
+const SITE = 'https://askiris.site'
+const WS_URL = 'wss://askiris.site/api/voice-v2'
+
+// Shared E2E test account session cookie.
+// Override with IRIS_SESSION_COOKIE env var for CI.
+const DEFAULT_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
+const SESSION_COOKIE = process.env.IRIS_SESSION_COOKIE ?? DEFAULT_COOKIE
+const TIMEOUT_MS = 15_000
+
+const expectedBuildId = process.argv[2]
+if (!expectedBuildId) {
+  console.error('Usage: node scripts/check-deploy.mjs <expected_build_id>')
+  process.exit(1)
+}
+
+console.log(`[check-deploy] expecting server_version=${expectedBuildId}`)
+console.log(`[check-deploy] connecting to ${WS_URL}...`)
+
+await new Promise((resolve, reject) => {
+  const ws = new WebSocket(WS_URL, {
+    headers: {
+      Cookie: `session=${SESSION_COOKIE}`,
+    },
+  })
+
+  const timer = setTimeout(() => {
+    ws.close()
+    reject(new Error(`Timed out after ${TIMEOUT_MS}ms waiting for server_connected`))
+  }, TIMEOUT_MS)
+
+  ws.on('open', () => {
+    console.log('[check-deploy] WebSocket connected.')
+  })
+
+  ws.on('message', (data) => {
+    let msg
+    try {
+      msg = JSON.parse(data.toString())
+    } catch {
+      return // ignore non-JSON (binary TTS chunks should not arrive before server_connected)
+    }
+
+    if (msg.type === 'server_connected') {
+      clearTimeout(timer)
+      ws.close()
+      const actual = msg.server_version ?? ''
+      if (actual === expectedBuildId) {
+        console.log(`[check-deploy] PASS — server_version=${actual}`)
+        resolve(undefined)
+      } else {
+        reject(new Error(
+          `server_version mismatch: expected=${expectedBuildId} actual=${actual}\n` +
+          'The deployed DO instance may still be running old code.\n' +
+          'Wait a few seconds and try again, or force-evict by closing all browser tabs.'
+        ))
+      }
+    }
+    // Ignore other messages (character_state, history, etc.) before server_connected.
+  })
+
+  ws.on('close', (code, reason) => {
+    clearTimeout(timer)
+    if (code === 1012) {
+      // Service Restart — the stale DO closed us. This means the new code is
+      // already deployed and evicted the stale instance. Reconnect once.
+      console.log('[check-deploy] received 1012 Service Restart — reconnecting (stale DO evicted)...')
+      // Delay 2 s to match client reconnect cadence, then retry.
+      setTimeout(async () => {
+        try {
+          await new Promise((res2, rej2) => {
+            const ws2 = new WebSocket(WS_URL, {
+              headers: { Cookie: `session=${SESSION_COOKIE}` },
+            })
+            const t2 = setTimeout(() => { ws2.close(); rej2(new Error('Reconnect timed out')) }, TIMEOUT_MS)
+            ws2.on('open', () => console.log('[check-deploy] reconnected.'))
+            ws2.on('message', (d) => {
+              let m
+              try { m = JSON.parse(d.toString()) } catch { return }
+              if (m.type === 'server_connected') {
+                clearTimeout(t2)
+                ws2.close()
+                const actual = m.server_version ?? ''
+                if (actual === expectedBuildId) {
+                  console.log(`[check-deploy] PASS (after reconnect) — server_version=${actual}`)
+                  res2(undefined)
+                } else {
+                  rej2(new Error(
+                    `server_version mismatch after reconnect: expected=${expectedBuildId} actual=${actual}`
+                  ))
+                }
+              }
+            })
+            ws2.on('close', (c) => { clearTimeout(t2); if (c !== 1000) rej2(new Error(`ws2 closed early with code ${c}`)) })
+            ws2.on('error', (e) => { clearTimeout(t2); rej2(e) })
+          })
+          resolve(undefined)
+        } catch (err) {
+          reject(err)
+        }
+      }, 2000)
+    } else if (code !== 1000 && code !== 1001) {
+      reject(new Error(`WebSocket closed unexpectedly: code=${code} reason=${reason}`))
+    }
+  })
+
+  ws.on('error', (err) => {
+    clearTimeout(timer)
+    reject(err)
+  })
+})
