@@ -765,6 +765,44 @@ export default function IrisAppV2({ user, signOut }: Props) {
   const pendingChunksRef = useRef<ArrayBuffer[]>([])
   const PENDING_CHUNK_CAP = 50 // ~5s of 100ms PCM — mirrors C
 
+  // Mic permission gate: check on every mount — no localStorage cache.
+  // On iOS and some browsers the Permissions API may not support 'microphone';
+  // in that case fall through to 'granted' so the native getUserMedia prompt
+  // handles it at first use rather than blocking the UI.
+  const [micPermState, setMicPermState] = useState<'checking' | 'granted' | 'prompt' | 'denied'>('checking')
+
+  useEffect(() => {
+    if (!navigator.permissions) {
+      setMicPermState('granted')
+      return
+    }
+    let result: PermissionStatus | null = null
+    navigator.permissions.query({ name: 'microphone' as PermissionName })
+      .then((r) => {
+        result = r
+        setMicPermState(r.state as 'granted' | 'prompt' | 'denied')
+        r.onchange = () => {
+          setMicPermState(r.state as 'granted' | 'prompt' | 'denied')
+        }
+      })
+      .catch(() => setMicPermState('granted'))
+    return () => {
+      if (result) result.onchange = null
+    }
+  }, [])
+
+  const handleEnableMic = useCallback(async () => {
+    // Must be sync before any await — iOS loses gesture context otherwise.
+    unlockAudioPlayback()
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      stream.getTracks().forEach((t) => t.stop())
+      setMicPermState('granted')
+    } catch {
+      setMicPermState('denied')
+    }
+  }, [])
+
   // Quiz fullscreen state (mirrors v1).
   const [quizOpenId, setQuizOpenId] = useState<string | null>(null)
   const [quizProgress, setQuizProgress] = useState<Map<string, number>>(new Map())
@@ -1785,6 +1823,48 @@ export default function IrisAppV2({ user, signOut }: Props) {
           def={wordStudyDef}
           onClose={() => setWordStudyDef(null)}
         />
+      )}
+
+      {/* Mic permission gate — shown when permission is not yet granted.
+          Checked on every mount; no localStorage cache (browser may revoke). */}
+      {micPermState !== 'checking' && micPermState !== 'granted' && (
+        <div className="mic-gate-overlay" role="dialog" aria-label="Microphone access required">
+          {/* Lucide Mic icon */}
+          <svg
+            className="mic-gate-icon"
+            width="48"
+            height="48"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <line x1="12" x2="12" y1="19" y2="22" />
+          </svg>
+          <h1 className="mic-gate-title">Iris needs your microphone</h1>
+          <p className="mic-gate-body">
+            Iris uses your mic to listen to you. Hold to talk and go live
+            both need microphone access to work.
+          </p>
+          {micPermState === 'denied' ? (
+            <p className="mic-gate-error">
+              Microphone access was denied. Allow microphone access in your
+              browser settings and reload the page.
+            </p>
+          ) : (
+            <button
+              className="mic-gate-btn"
+              onClick={() => { handleEnableMic().catch(() => {/* handled inside */}) }}
+            >
+              Enable microphone
+            </button>
+          )}
+        </div>
       )}
     </IrisAppShell>
   )
