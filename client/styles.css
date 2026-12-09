@@ -5740,22 +5740,12 @@ footer {
   font-family: var(--font-sans);
 }
 
+/* .mic-gate-btn inherits hold-to-talk visual styles from .mic
+   (font-family, font-style, padding, border-radius, background,
+   color, cursor, tap handling). Only layout overrides live here. */
 .mic-gate-btn {
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  border-radius: 2rem;
-  padding: 0.75rem 2rem;
-  font-size: 16px; /* 16px minimum — iOS no-autozoom rule */
-  font-weight: 600;
-  cursor: pointer;
+  flex: none;        /* don't grow in the column flex container */
   margin-top: 0.5rem;
-  font-family: var(--font-sans);
-  -webkit-tap-highlight-color: transparent;
-}
-
-.mic-gate-btn:active {
-  opacity: 0.85;
 }
 
 .mic-gate-error {

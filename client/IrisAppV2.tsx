@@ -1858,7 +1858,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
             </p>
           ) : (
             <button
-              className="mic-gate-btn"
+              className="mic mic-gate-btn"
               onClick={() => { handleEnableMic().catch(() => {/* handled inside */}) }}
             >
               Enable microphone
