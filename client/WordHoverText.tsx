@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useLayoutEffect, useCallback, type RefObje
 import { createPortal } from 'react-dom'
 import { InlineSpinner } from './InlineSpinner'
 import { playBlob, stopActivePlayback, unlockAudioPlayback, type PlaybackHandle } from './audio'
+import { PlayButton } from './PlayButton'
 
 /**
  * Module-level word TTS cache.
@@ -515,10 +516,11 @@ export function WordToken({ word, lang, display }: { word: string; lang: string;
                   </span>
                 )}
                 {/* Word pronunciation play button */}
-                <button
-                  type="button"
-                  className="word-play word-play-popover"
-                  aria-label={wordPlaying ? `Pause ${def.lemma}` : `Play ${def.lemma}`}
+                <PlayButton
+                  size="md"
+                  playing={wordPlaying}
+                  label={wordPlaying ? `Pause ${def.lemma}` : `Play ${def.lemma}`}
+                  className="iris-play-btn--push"
                   onClick={async (e) => {
                     e.stopPropagation()
                     await unlockAudioPlayback()
@@ -555,17 +557,7 @@ export function WordToken({ word, lang, display }: { word: string; lang: string;
                       })
                     } catch { /* ignore */ }
                   }}
-                >
-                  {wordPlaying ? (
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
-                    </svg>
-                  ) : (
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <polygon points="5,3 19,12 5,21"/>
-                    </svg>
-                  )}
-                </button>
+                />
               </div>
               {def.dialect_note && (
                 <div className="word-popover-dialect-note">{def.dialect_note}</div>

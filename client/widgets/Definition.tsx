@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import type {
   DefinitionWidget,
   DefinitionAnswer,
   DefinitionCardResult,
 } from '../../shared/types/widgets'
+import { PlayButton } from '../PlayButton'
 
 interface ActiveProps {
   widget: DefinitionWidget
@@ -14,10 +15,34 @@ export function DefinitionActive({ widget, onSubmit }: ActiveProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [answers, setAnswers] = useState<Map<string, string>>(new Map())
   const [currentInput, setCurrentInput] = useState('')
+  const [audioPlaying, setAudioPlaying] = useState(false)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
 
   const card = widget.cards[currentIndex]
   const isLast = currentIndex === widget.cards.length - 1
   const hasAnswer = answers.has(card?.card_id)
+
+  // Auto-play when card changes; track playing state via audio events.
+  useEffect(() => {
+    if (!card?.audio_url) return
+    const audio = new Audio(card.audio_url)
+    audioRef.current = audio
+    setAudioPlaying(false)
+    const handlePlay = () => setAudioPlaying(true)
+    const handlePause = () => setAudioPlaying(false)
+    const handleEnded = () => setAudioPlaying(false)
+    audio.addEventListener('play', handlePlay)
+    audio.addEventListener('pause', handlePause)
+    audio.addEventListener('ended', handleEnded)
+    audio.play().catch(() => {})
+    return () => {
+      audio.removeEventListener('play', handlePlay)
+      audio.removeEventListener('pause', handlePause)
+      audio.removeEventListener('ended', handleEnded)
+      audio.pause()
+      audioRef.current = null
+    }
+  }, [card?.card_id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSubmit = () => {
     if (!card || currentInput.trim() === '') return
@@ -54,7 +79,20 @@ export function DefinitionActive({ widget, onSubmit }: ActiveProps) {
       <div className="def-progress">{currentIndex + 1} / {widget.cards.length}</div>
       {!speakMode && <div className="def-word">{card.word}</div>}
       {card.audio_url && (
-        <audio src={card.audio_url} autoPlay controls className="def-audio" />
+        <PlayButton
+          size="md"
+          playing={audioPlaying}
+          label={audioPlaying ? `Pause ${card.word}` : `Play ${card.word}`}
+          onClick={() => {
+            const audio = audioRef.current
+            if (!audio) return
+            if (audioPlaying) {
+              audio.pause()
+            } else {
+              audio.play().catch(() => {})
+            }
+          }}
+        />
       )}
       {speakMode && (
         <div className="def-speak-hint">Listen and type the English meaning</div>

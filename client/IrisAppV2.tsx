@@ -52,6 +52,7 @@ import {
 } from './widgets/GeneratedQuiz'
 import TimerCountdown from './TimerCountdown'
 import IrisAppShell from './IrisAppShell'
+import { PlayButton } from './PlayButton'
 import type { ExerciseState, TurnSegment, WidgetRecord } from '../shared/iris-types'
 import type {
   FlashcardMatchingAnswer, GenderPickAnswer, FillBlankAnswer,
@@ -1519,10 +1520,10 @@ export default function IrisAppV2({ user, signOut }: Props) {
                         {turn.speakerName ?? 'Iris'}
                         {/* Replay button — mirrors v1 lazy TTS replay */}
                         {hasText && turn.id && (
-                          <button
-                            className="replay"
-                            title={playingTurnId === turn.id ? 'Pause' : 'Play'}
-                            aria-label={playingTurnId === turn.id ? 'Pause audio' : 'Play audio'}
+                          <PlayButton
+                            size="sm"
+                            playing={playingTurnId === turn.id}
+                            label={playingTurnId === turn.id ? 'Pause audio' : 'Play audio'}
                             onClick={async () => {
                               if (playingTurnId === turn.id && playbackRef.current) {
                                 if (playbackRef.current.playing) {
@@ -1557,17 +1558,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
                                 })
                               } catch { /* ignore */ }
                             }}
-                          >
-                            {playingTurnId === turn.id ? (
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                <rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" />
-                              </svg>
-                            ) : (
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                <polygon points="5,3 19,12 5,21" />
-                              </svg>
-                            )}
-                          </button>
+                          />
                         )}
                       </span>
                     )}

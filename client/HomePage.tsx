@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react'
+import { PlayButton } from './PlayButton'
 
 // ---- Demo word definitions (no auth required) ----
 
@@ -204,23 +205,12 @@ function HomeChatPreview() {
       <div className="home-preview-turn home-preview-iris">
         <div className="home-preview-turn-header">
           <span className="home-preview-label">IRIS</span>
-          <button
-            className="replay"
+          <PlayButton
+            size="sm"
+            playing={playing}
+            label={playing ? 'Pause audio' : 'Replay audio'}
             onClick={(e) => { e.stopPropagation(); togglePlay() }}
-            aria-label={playing ? 'Pause audio' : 'Replay audio'}
-            title={playing ? 'Pause' : 'Play'}
-          >
-            {playing ? (
-              <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">
-                <rect x="1.5" y="1.5" width="2.5" height="7" rx="0.5"/>
-                <rect x="6" y="1.5" width="2.5" height="7" rx="0.5"/>
-              </svg>
-            ) : (
-              <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">
-                <path d="M2 1.5 L8.5 5 L2 8.5 Z"/>
-              </svg>
-            )}
-          </button>
+          />
         </div>
         <div className="home-preview-text" onClick={(e) => e.stopPropagation()}>
           <IrisMessageText activeDef={activeDef} onToggle={setActiveDef} />
