@@ -73,7 +73,7 @@ async function executeFillBlank(
   const result = await env.DB
     .prepare(
       `SELECT v.id, v.lemma, v.display, v.article, v.cefr_level, v.pos,
-              e.id as example_id, e.sentence_de
+              e.id as example_id, e.sentence_de, e.sentence_en
        FROM vocab_items v
        INNER JOIN vocab_examples e ON e.vocab_item_id = v.id
        LEFT JOIN user_vocab_progress p ON p.vocab_item_id = v.id AND p.user_id = ?
@@ -95,6 +95,7 @@ async function executeFillBlank(
       pos: string | null
       example_id: number
       sentence_de: string
+      sentence_en: string | null
     }>()
 
   if (!result.results || result.results.length === 0) {
@@ -142,12 +143,20 @@ async function executeFillBlank(
     blankedWords[blankIndex] = '___' + punctuation
     const blankedSentence = blankedWords.join(' ')
 
+    // For grammar-focused blanks (verbs, articles, prepositions), show the
+    // base form in brackets when the actual blanked word is an inflected form.
+    const isGrammarFocus = focus === 'verbs' || focus === 'articles' || focus === 'prepositions'
+    const wordDiffersFromLemma = normalizeGerman(originalWord) !== lemmaNormalized
+    const baseWord = (isGrammarFocus && wordDiffersFromLemma) ? row.lemma : undefined
+
     const cardId = newId()
     cards.push({
       card_id: cardId,
       sentence: blankedSentence,
-      hint: undefined, // Future enhancement
+      hint: undefined,
       vocab_id: lemma,
+      translation: row.sentence_en ?? undefined,
+      base_word: baseWord,
     })
 
     serverState[cardId] = {

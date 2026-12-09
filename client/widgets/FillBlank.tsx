@@ -140,8 +140,10 @@ export function FillBlankActive({ widget, onSubmit }: ActiveProps) {
       <div className="fb-sentence">
         {parts[0]}
         <span className="fb-blank">___</span>
+        {card.base_word && <span className="fb-base-word"> ({card.base_word})</span>}
         {parts[1]}
       </div>
+      {card.translation && <div className="fb-translation">{card.translation}</div>}
       {card.hint && <div className="fb-hint">{card.hint}</div>}
       <div className="fb-input-row">
         <input
@@ -194,6 +196,9 @@ export function FillBlankResult({ widget: _widget, cards, score, total, onRetake
             </div>
             <div className="fb-rt">
               <div className="fb-result-sentence">{card.sentence}</div>
+              {card.translation && (
+                <div className="fb-translation">{card.translation}</div>
+              )}
               {!card.correct && (
                 <div className="fb-result-answer-row">
                   <span className="fb-result-yours">{card.typed_answer || '(empty)'}</span>

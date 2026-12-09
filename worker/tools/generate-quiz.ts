@@ -46,6 +46,8 @@ export type QuizItemSpec =
       accepted_answers?: string[]  // regional/spelling variants, e.g. ['Breze', 'Brezel', 'Brezen']
       hint?: string
       target_lemma?: string
+      translation?: string   // English translation of the full sentence (required)
+      base_word?: string     // lemma when answer is an inflected form, e.g. "fahren" for "fährt"
     }
   | {
       item_id: string
@@ -235,12 +237,18 @@ Each item in the items array must have one of these shapes:
   { "kind": "fill-blank", "sentence": "<full German sentence with ___ for the blank>",
     "expected": "<the exact missing word, including capitalization>",
     "accepted_answers": ["<regional or spelling variant 1>", "<variant 2>"],
-    "hint": "<optional one-phrase hint>", "target_lemma": "<base form, optional>" }
+    "hint": "<optional one-phrase hint>",
+    "translation": "<English translation of the FULL sentence, with the blank filled in. MUST be pure English — no German words left in it. Required on every fill-blank item.>",
+    "base_word": "<the infinitive/lemma form when the expected answer is an inflected verb, article, or adjective — e.g. 'fahren' when expected is 'fährt', 'haben' when expected is 'hat'. Omit for vocabulary blanks where the expected word is already the base form.>",
+    "target_lemma": "<base form, optional>" }
 
   For accepted_answers: include common spelling and regional variants of the
   expected word. For example, Brötchen → ["Brötchen", "Breze", "Brezel", "Semmel"]
   if any of these would be acceptable in context. Leave the array empty or omit
   it if there are no meaningful variants.
+
+  REQUIRED for every fill-blank item: "translation" (English translation with blank
+  filled in, no German remaining). Items without a translation will be rejected.
 
   { "kind": "gender-pick", "noun": "<bare noun, no article, capitalized>",
     "correct_article": "der" | "die" | "das",
@@ -362,6 +370,8 @@ function parseItem(raw: unknown): QuizItemSpec | null {
     const expected = typeof r.expected === 'string' ? r.expected.trim() : ''
     if (!sentence || !sentence.includes('___') || !expected) return null
     const hint = typeof r.hint === 'string' ? r.hint : undefined
+    const translation = typeof r.translation === 'string' && r.translation.trim() ? r.translation.trim() : undefined
+    const base_word = typeof r.base_word === 'string' && r.base_word.trim() ? r.base_word.trim() : undefined
     const accepted_answers = Array.isArray(r.accepted_answers)
       ? r.accepted_answers.filter((a): a is string => typeof a === 'string' && a.length > 0)
       : undefined
@@ -372,6 +382,8 @@ function parseItem(raw: unknown): QuizItemSpec | null {
       expected,
       accepted_answers: accepted_answers?.length ? accepted_answers : undefined,
       hint,
+      translation,
+      base_word,
       target_lemma,
     }
   }
@@ -497,6 +509,11 @@ async function validateOne(
     const blankCount = (spec.sentence.match(/___/g) ?? []).length
     if (blankCount !== 1) return false
     if (!spec.expected || spec.expected.length > 40) return false
+    // Translation is required so the learner knows which word is wanted.
+    if (!spec.translation) {
+      console.warn(`[iris] generate_quiz: rejected fill-blank "${spec.sentence}" — missing translation`)
+      return false
+    }
     return true
   }
   if (spec.kind === 'multiple-choice') {
@@ -553,6 +570,7 @@ function gradeItem(
       expected: spec.expected,
       typed_answer,
       correct: normalizeGerman(typed_answer) === normalizeGerman(spec.expected),
+      translation: spec.translation,
     }
   }
   if (spec.kind === 'gender-pick') {
@@ -687,18 +705,18 @@ export async function gradeItemAsync(
   if (spec.kind === 'fill-blank') {
     const typed = answer && answer.kind === 'fill-blank' ? answer.typed_answer : ''
     if (!typed.trim()) {
-      return { item_id: spec.item_id, kind: 'fill-blank', sentence: spec.sentence, expected: spec.expected, typed_answer: typed, correct: false }
+      return { item_id: spec.item_id, kind: 'fill-blank', sentence: spec.sentence, expected: spec.expected, typed_answer: typed, correct: false, translation: spec.translation }
     }
     const normalTyped = normalizeGerman(typed)
     const normalExpected = normalizeGerman(spec.expected)
     if (normalTyped === normalExpected) {
-      return { item_id: spec.item_id, kind: 'fill-blank', sentence: spec.sentence, expected: spec.expected, typed_answer: typed, correct: true }
+      return { item_id: spec.item_id, kind: 'fill-blank', sentence: spec.sentence, expected: spec.expected, typed_answer: typed, correct: true, translation: spec.translation }
     }
     // Check accepted_answers list (regional/spelling variants) before calling Haiku
     if (spec.accepted_answers?.length) {
       for (const alt of spec.accepted_answers) {
         if (normalizeGerman(alt) === normalTyped) {
-          return { item_id: spec.item_id, kind: 'fill-blank', sentence: spec.sentence, expected: spec.expected, typed_answer: typed, correct: true }
+          return { item_id: spec.item_id, kind: 'fill-blank', sentence: spec.sentence, expected: spec.expected, typed_answer: typed, correct: true, translation: spec.translation }
         }
       }
     }
@@ -722,6 +740,7 @@ export async function gradeItemAsync(
       wrong_token_end: verdict.wrong_token_end,
       replacement: verdict.replacement,
       reason: verdict.reason,
+      translation: spec.translation,
     }
   }
 
@@ -836,6 +855,8 @@ function redactItem(spec: QuizItemSpec): GeneratedQuizItem {
       hint: spec.hint,
       expected: spec.expected,  // included for immediate client-side feedback
       target_lemma: spec.target_lemma,
+      translation: spec.translation,
+      base_word: spec.base_word,
     }
   }
   if (spec.kind === 'gender-pick') {

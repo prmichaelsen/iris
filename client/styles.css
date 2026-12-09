@@ -1554,6 +1554,19 @@ footer {
   margin-bottom: 0.75rem;
 }
 
+.fb-translation {
+  font-size: 0.875rem;
+  color: var(--muted);
+  font-style: italic;
+  line-height: 1.4;
+  margin-bottom: 0.5rem;
+}
+
+.fb-base-word {
+  color: var(--muted);
+  font-style: italic;
+}
+
 .fb-input-row {
   display: flex;
   gap: 0.5rem;
@@ -4568,6 +4581,25 @@ footer {
 .quiz-hint {
   font-size: 0.875rem;
   color: var(--muted);
+}
+
+.quiz-translation {
+  font-size: 0.875rem;
+  color: var(--muted);
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.quiz-base-word {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.quiz-result-translation {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-style: italic;
+  margin-top: 2px;
 }
 
 .quiz-input-row {

@@ -101,6 +101,8 @@ export interface FillBlankCard {
   sentence: string       // "Ich gehe ___ die Schule." (with ___ for blank)
   hint?: string         // "dative preposition" or "past participle"
   vocab_id: string      // for SM-2 lookup (lemma)
+  translation?: string  // English translation of the full sentence
+  base_word?: string    // lemma for grammar blanks, e.g. "fahren" when blank is "fährt"
 }
 
 export interface FillBlankWidget extends WidgetBase {
@@ -127,6 +129,7 @@ export interface FillBlankCardResult {
   typed_answer: string
   correct: boolean
   hint?: string
+  translation?: string  // English translation, shown in results
 }
 
 export interface FillBlankResult {
@@ -281,6 +284,8 @@ export type GeneratedQuizItem =
       hint?: string
       expected?: string // included for immediate per-answer feedback
       target_lemma?: string
+      translation?: string  // English translation of the full sentence
+      base_word?: string    // lemma for inflected blanks, e.g. "fahren" when blank is "fährt"
     }
   | {
       // Nominative der/die/das only. For case-marked articles (den, dem, des,
@@ -343,6 +348,7 @@ export type GeneratedQuizItemResult =
       wrong_token_end?: number   // exclusive end of wrong token
       replacement?: string       // correct replacement token
       reason?: string            // one-line grammatical reason (e.g. "Dativ nach mit")
+      translation?: string       // English translation shown in results
     }
   | {
       item_id: string

@@ -756,6 +756,9 @@ export function QuizResultsScreen({
                 <span className="quiz-result-icon">{icon}</span>
                 <div className="quiz-result-content">
                   <div className="quiz-result-prompt">{getPromptText(r)}</div>
+                  {r.kind === 'fill-blank' && r.translation && (
+                    <div className="quiz-result-translation">{r.translation}</div>
+                  )}
                   <div className="quiz-result-correction">
                     {needsCorrection && isAlmost &&
                       (r.kind === 'fill-blank' || r.kind === 'freeform') &&
@@ -887,8 +890,9 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
     return (
       <div className="quiz-fill">
         <div ref={args.questionHeadingRef as React.RefObject<HTMLDivElement>} className="quiz-sentence" tabIndex={-1}>
-          {parts[0]}<span className="quiz-blank">___</span>{parts[1] ?? ''}
+          {parts[0]}<span className="quiz-blank">___</span>{item.base_word && <span className="quiz-base-word"> ({item.base_word})</span>}{parts[1] ?? ''}
         </div>
+        {item.translation && <div className="quiz-translation">{item.translation}</div>}
         {item.hint && <div className="quiz-hint">{item.hint}</div>}
         <div className="quiz-input-row">
           <input

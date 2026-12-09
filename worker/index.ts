@@ -1772,7 +1772,7 @@ async function buildWidgetResult(
   }
 
   if (session.type === 'fill-blank') {
-    const cards = content.cards as Array<{ card_id: string; sentence: string }>
+    const cards = content.cards as Array<{ card_id: string; sentence: string; translation?: string }>
     const serverState = content.server_state as Record<string, { expected: string }>
     const cardResults = cards.map((card, i) => {
       const saved = savedAnswers.find((a) => a.item_index === i)
@@ -1783,6 +1783,7 @@ async function buildWidgetResult(
         expected: serverState?.[card.card_id]?.expected ?? '',
         typed_answer: typedAnswer,
         correct: saved?.is_correct ?? false,
+        translation: card.translation,
       }
     })
     const correctCount = cardResults.filter((c) => c.correct).length
@@ -1871,6 +1872,7 @@ async function buildWidgetResult(
           wrong_token_end: gd?.wrong_token_end as number | undefined,
           replacement: gd?.replacement as string | undefined,
           reason: gd?.reason as string | undefined,
+          translation: (spec as { translation?: string }).translation,
         }
       }
       if (spec.kind === 'gender-pick') {
