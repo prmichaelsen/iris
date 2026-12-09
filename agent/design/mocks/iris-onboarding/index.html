@@ -1,13 +1,13 @@
 <!-- @scry.entry
 id: design.iris-onboarding-welcome-mock~efce49a8
 kind: design
-summary: Phone mocks of Iris new-user onboarding (originator option f, 2026-12-09). Screen 1 is the first-run chat, where Iris opens with a welcome turn in English that costs no credits. Its copy follows the originator's own wording: what she can do (talk by holding the button or going live, voice quizzes, travelling to regions and quests); that she can use more English than German while you're learning; that she remembers your preference and occasionally offers more German, or more English if it's getting tough. Screen 2 is a one-time contextual hint: after a user has met about ten new words, Iris offers a quiz they can answer out loud, with a Start quiz button. Also: iris onboarding, welcome message, first run, new user, feature discovery, contextual hint, one-time hint, quiz offer, language mix, more English, no product tour, no coach marks, askiris welcome
+summary: Phone mocks of Iris guided onboarding for new users, with copy from the originator (2026-12-09). Four steps in one chat. (1) Welcome and calibration, where Iris says what she can do and asks what the user knows. (2) Right after calibration, Iris shows off flashcards. (3) After the flashcards, Iris offers to keep chatting or start the first quest (Karl the baker, Erste Bestellung). (4) After the first quest, guided mode ends: Iris lists every activity the user can ask for and asks whether to focus on the level's words, early lessons, or just chat. Also: iris onboarding, guided mode, welcome message, first run, new user, calibration, skill level, show off flashcards, first quest, exit guided mode, feature discovery, askiris welcome
 status: draft
 weight: 0.5
 tags: ["topic:iris", "iris", "topic:onboarding", "onboarding", "topic:ui", "ui", "mock", "scope:askiris", "askiris"]
-rationale: New users don't discover voice quizzes, quizzes, or the English and German mix. The originator chose a short welcome turn plus one-time hints at the right moment over a coach-mark tour or a long spoken welcome.
-applies: building the iris first-run welcome, writing Iris's welcome copy, adding one-time feature hints, reviewing iris new-user onboarding
-seeded_questions: ["How does Iris onboard new users?", "iris welcome message first run mock", "one-time hint quiz offer iris", "iris feature discovery without a tour"]
+rationale: New users don't discover quizzes, flashcards, quests or the study list. The originator specified a guided first session that calibrates the learner, then walks them through flashcards and a quest, and ends by naming everything they can ask for.
+applies: building the iris guided onboarding, writing Iris's welcome and calibration copy, sequencing the first flashcards and first quest, ending guided mode
+seeded_questions: ["How does Iris onboard new users?", "iris guided onboarding flow mock", "iris welcome calibration flashcards first quest", "when does iris exit guided mode"]
 @scry.entry.end -->
 <!DOCTYPE html>
 <title>Iris Onboarding</title>
@@ -16,41 +16,58 @@ seeded_questions: ["How does Iris onboard new users?", "iris welcome message fir
 :root{--bg:#1b1a18;--surface:#211f1c;--line:#3a3631;--line2:#4a453e;--fg:#f0ebe1;--dim:#a39b8e;--accent:#c75d3a;color-scheme:dark;background:#111}
 *{box-sizing:border-box}
 body{margin:0;background:#111;color:var(--fg);font-family:Georgia,'Iowan Old Style',Palatino,serif}
-.page{max-width:1100px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
-.phone{position:relative;width:100%;max-width:360px;height:700px;background:var(--bg);border:1px solid var(--line);border-radius:26px;overflow:hidden;display:flex;flex-direction:column}
-.apptop{height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
+.page{max-width:1560px;margin:0 auto;padding:20px 16px 40px;display:flex;flex-wrap:wrap;gap:22px;justify-content:center}
+.phone{position:relative;width:100%;max-width:350px;height:720px;background:var(--bg);border:1px solid var(--line);border-radius:26px;overflow:hidden;display:flex;flex-direction:column}
+.apptop{height:52px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid rgba(240,235,225,.14)}
 .apptop b{font-size:22px;font-style:italic;font-weight:400}.pill{border:1px solid var(--line2);border-radius:999px;padding:2px 11px;font-size:14px;font-style:italic;color:#d7d0c5}
-.chat{flex:1;padding:14px;display:flex;flex-direction:column;gap:10px;justify-content:flex-end}
+.chat{flex:1;padding:14px;display:flex;flex-direction:column;gap:10px;justify-content:flex-end;overflow:hidden}
 .b{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:11px 13px;max-width:88%;font-size:16px;line-height:1.5}
-.b p{margin:0 0 8px}.b p:last-of-type{margin:0}
+.b p{margin:0 0 8px}.b p:last-child{margin:0}
 .b.you{align-self:flex-end}
+.b.full{max-width:100%;width:100%}
 .lab{font-size:11px;letter-spacing:.12em;color:var(--dim);display:block;margin-bottom:4px}
 .de{font-style:italic}
-.act{margin-top:12px;height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--accent);background:transparent;color:var(--fg);font-family:inherit;font-size:16px;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
-.act:hover{background:rgba(199,93,58,.15)}
-.bar{display:flex;gap:8px;padding:12px 14px 16px;border-top:1px solid var(--line)}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:8px;display:flex;flex-direction:column;gap:10px}
+.meta{display:flex;justify-content:space-between;color:var(--dim);font-size:14px}
+.big{font-size:28px;font-style:italic;text-align:center;padding:10px 0 2px}
+.hint{color:var(--dim);text-align:center;font-size:15px}
+.inp{display:flex;gap:8px}.inp input{flex:1;min-width:0;height:46px;border-radius:10px;border:1px solid var(--line2);background:var(--bg);color:var(--fg);font-family:inherit;font-size:16px;padding:0 12px}
+.go{height:46px;padding:0 16px;border:0;border-radius:10px;background:var(--accent);color:#fbf6ee;font-family:inherit;font-size:16px}
+.score{text-align:center;padding:6px 0}.score b{display:block;font-size:30px;font-style:italic;font-weight:400}.score span{color:var(--dim);font-size:15px}
+.alert{display:flex;align-items:center;gap:.6rem;background:var(--accent);color:#fff;padding:.75rem 1rem;border-radius:.5rem;font-family:system-ui,sans-serif;font-size:.9rem}
+.alert svg{flex-shrink:0}
+.bar{display:flex;gap:8px;padding:12px 14px 16px;border-top:1px solid var(--line);flex-shrink:0}
 .talk{flex:1;height:46px;border-radius:999px;background:var(--accent);color:#fbf6ee;font-style:italic;font-size:17px;display:flex;align-items:center;justify-content:center}
 .live{height:46px;padding:0 15px;border-radius:999px;border:1px solid var(--line2);display:flex;align-items:center;font-size:15px}
 </style>
 <div class="page">
  <div class="phone" id="p1"></div>
  <div class="phone" id="p2"></div>
+ <div class="phone" id="p3"></div>
+ <div class="phone" id="p4"></div>
 </div>
 <script>
 const top_='<div class="apptop"><b>Iris</b><span class="pill">Deutsch</span></div>';
 const bar='<div class="bar"><div class="talk">hold to talk</div><div class="live">go live</div></div>';
-const QUIZ='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>';
-document.getElementById('p1').innerHTML=top_+`<div class="chat">
- <div class="b"><span class="lab">IRIS</span>
-  <p>Hi, I'm Iris! Here's what I can do. We can just talk, about anything: hold the button to speak, or go live for a real back-and-forth. I can quiz you on your words, and you can answer out loud. And you can travel to different regions, meet the locals and take on quests there.</p>
-  <p>I speak German and English. If you need a little mix, I can use more English than German while you're still learning. I'll remember what you prefer, and every so often I'll offer to switch to more German. If it's getting tough, we can add more English back in.</p>
-  <p>So, how much German do you know already?</p>
- </div></div>`+bar;
-document.getElementById('p2').innerHTML=top_+`<div class="chat">
- <div class="b you"><span class="lab">YOU</span>Ich möchte ein Brötchen und einen Kaffee, bitte.</div>
- <div class="b"><span class="lab">IRIS</span>
-  <p><span class="de">Perfekt bestellt!</span> That was a full order with no help.</p>
-  <p>By the way, you've met 10 new words today. Want me to quiz you on them? You can answer out loud.</p>
-  <button class="act">${QUIZ}Start quiz</button>
- </div></div>`+bar;
+const OK='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>';
+const set=(id,h)=>document.getElementById(id).innerHTML=top_+'<div class="chat">'+h+'</div>'+bar;
+const iris=(...ps)=>`<div class="b"><span class="lab">IRIS</span>${ps.map(p=>`<p>${p}</p>`).join('')}</div>`;
+const you=t=>`<div class="b you"><span class="lab">YOU</span>${t}</div>`;
+
+set('p1',iris(
+ "Hi, I'm Iris! I'm ready to help you learn German. I can put together quizzes and flashcards for you right here, remember what words you need to work on, and help you learn conversational German like you would with a real conversation partner.",
+ "Before we begin, please tell me a little bit about what you know about German so far?"
+)+you("I took a class years ago. I know some basics, like ordering food."));
+
+set('p2',you("I took a class years ago. I know some basics, like ordering food.")+iris("Great! Let's start with some flashcards!")+
+ `<div class="b full"><span class="lab">FLASHCARDS</span><div class="card"><div class="meta"><span>Food and drink</span><span>1 / 5</span></div><div class="big">das Brötchen</div><div class="hint">What does it mean?</div><div class="inp"><input placeholder="Type or say the answer" aria-label="Answer"><button class="go">Check</button></div></div></div>`);
+
+set('p3',`<div class="b full"><span class="lab">FLASHCARDS</span><div class="score"><b>4 / 5</b><span>Food and drink</span></div></div>`+
+ iris("Great work! Would you like to keep chatting with me, or would you perhaps like to head to Karl's bakery in Berlin and order your first breakfast in German?"));
+
+set('p4',`<div class="alert" role="status">${OK}<span>Quest complete — Erste Bestellung</span></div>`+
+ iris(
+  "Super! Remember, you can start a quiz, flashcards, fill-in-the-blank, <span class=\"de\">der/die/das</span> practice or word matching, add or remove words from your study list, or check in on your progress with certain words at any time just by asking me.",
+  "Would you like to focus on learning the A1 words I have for you, early lessons, or just chat?"
+ ));
 </script>
