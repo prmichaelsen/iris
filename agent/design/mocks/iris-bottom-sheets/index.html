@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: design.iris-bottom-sheet-swaps-mock~03b740ff
+kind: design
+status: draft
+weight: 0.5
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "bottom-sheet", "modal", "dialog", "mic-permission", "word-popover"]
+summary: >
+  Today-versus-proposed mocks for swapping iris centered dialogs and
+  pop-ups to bottom sheets: Delete all memories confirm, Close quiz
+  confirm (today the browser's native confirm), the microphone
+  permission gate (today full screen; option 1 bottom sheet, option 2
+  covers only the chat area and talk buttons so the header and menu stay
+  usable), and the word definition pop-up as a phone bottom sheet.
+  Built from live CSS (IrisMyMemories.css, mic-gate and word-popover
+  rules in styles.css) and the existing language sheet conventions.
+  Also: modal to bottom sheet, confirm sheet, mic gate area overlay,
+  word popover sheet, native confirm replacement.
+rationale: >
+  The originator liked the bottom sheet used in the settings voice mock
+  and asked to evaluate and see where modals could become sheets, and
+  suggested the mic prompt block only the chat area.
+applies: >
+  converting dialogs to bottom sheets, restyling the mic permission gate,
+  changing the word definition popover on phones
+seeded_questions:
+  - "Which iris dialogs should be bottom sheets?"
+  - "iris mic permission gate covers chat only mock"
+@scry.entry.end -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris — Bottom sheet swaps</title><style>
+:root{--bg:#1a1816;--fg:#f0ebe1;--muted:#999;--dim:#a39b8e;--soft:#d7d0c5;--surface:#211f1c;--user-bg:#2a2622;--assistant-bg:#221f1c;--border:#3a352f;--hairline:rgba(240,235,225,0.14);--accent:#c75d3a;--accent-alt:#b94a3a;
+--font-serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;--font-sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+--popover-bg:#2b2824;--popover-fg:#f0ebe1;--popover-muted:#a8a099;--popover-border:rgba(255,255,255,0.1);--popover-divider:rgba(255,255,255,0.08);--popover-gloss:#d7d0c5;--popover-shadow:0 4px 18px rgba(0,0,0,0.5);--cefr-default-bg:rgba(255,255,255,0.08);--cefr-default-fg:#d7d0c5;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:#111;color:var(--fg);font-family:var(--font-serif)}
+.page{max-width:1300px;margin:0 auto;padding:20px 16px 60px}
+h2.sec{font-family:var(--font-sans);font-size:15px;font-weight:500;color:var(--dim);letter-spacing:.04em;margin:28px 0 12px;padding-bottom:8px;border-bottom:1px solid #2a2622}
+.grid{display:flex;flex-wrap:wrap;gap:24px}.col{display:flex;flex-direction:column;gap:8px;width:100%;max-width:360px}
+.cap{font-size:13px;color:var(--dim);font-family:var(--font-sans);letter-spacing:.03em}
+.phone{position:relative;height:640px;border:1px solid #3a3631;border-radius:28px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
+.apphdr{height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--hairline);flex-shrink:0}
+.apphdr b{font-size:24px;font-style:italic}.pill{border:1px solid #4a453e;border-radius:999px;padding:3px 12px;font-size:15px;font-style:italic;color:#d7d0c5}.dots{margin-left:auto;color:var(--fg);display:flex}
+.content{position:relative;flex:1;display:flex;flex-direction:column;min-height:0}
+.chat{flex:1;padding:14px 16px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.bub{border-radius:14px;padding:12px 14px;font-size:17px;line-height:1.45;max-width:88%}.bub.a{background:var(--assistant-bg);border:1px solid var(--border)}.bub.u{background:var(--user-bg);align-self:flex-end}
+.lab{display:block;font-size:11px;letter-spacing:.12em;color:var(--dim);margin-bottom:4px;font-family:var(--font-sans)}
+.tapw{border-bottom:1px dotted var(--dim)}
+.wordsel .tapw{background:rgba(199,93,58,.3);border-radius:3px;position:relative;z-index:6}
+.controls{display:flex;gap:10px;padding:12px 16px 20px;border-top:1px solid var(--hairline);align-items:center}
+.mic{flex:1;max-width:300px;padding:1rem 1.5rem;font-size:1.1rem;font-family:inherit;border:2px solid var(--accent);border-radius:999px;background:var(--accent);color:#fff;font-style:italic}
+.golive{padding:1rem 1.1rem;font-size:1.05rem;font-family:inherit;font-style:italic;border:2px solid var(--accent);border-radius:999px;background:transparent;color:var(--fg)}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:5}
+.bsheet{position:absolute;left:0;right:0;bottom:0;z-index:7;background:var(--bg);border-radius:1rem 1rem 0 0;border-top:1px solid var(--border);padding:0.6rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom,0px))}
+.grab{width:40px;height:4px;border-radius:2px;background:#4a453e;margin:0 auto 14px}
+.bs-title{margin:0 0 6px;font-size:1.2rem;font-weight:400;font-style:italic}
+.bs-body{margin:0 0 18px;color:var(--dim);font-family:var(--font-sans);font-size:15px;line-height:1.5}
+.bs-actions{display:flex;flex-direction:column;gap:8px}
+.bs-btn{height:48px;border-radius:999px;border:1px solid #4a453e;background:transparent;color:var(--fg);font-family:inherit;font-size:16px}
+.bs-btn.danger{background:#b8432f;border-color:#b8432f;color:#fff}.bs-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-style:italic}
+.bs-center{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.6rem;padding:4px 0 4px}
+.mic-gate-overlay.area{position:absolute;inset:0;z-index:5}
+/* quiz approximation (structure of quiz-overlay) */
+.qz{position:relative;flex:1;display:flex;flex-direction:column}
+.qz-top{height:56px;display:flex;align-items:center;gap:.5rem;padding-left:1rem;border-bottom:1px solid var(--hairline)}.qz-title{flex:1;font-size:1rem;font-weight:500}.qz-count{font-size:.85rem;color:var(--muted)}.qz-x{width:44px;display:flex;justify-content:center}
+.qz-bar{height:3px;background:var(--hairline)}.qz-bar i{display:block;height:100%;background:var(--accent)}
+.qz-body{padding:1.5rem 1rem;display:flex;flex-direction:column;gap:1.25rem}.qz-q{font-size:1.25rem;margin:0}
+.qz-opts{display:grid;gap:.5rem}.qz-opts button{min-height:48px;border-radius:10px;border:1px solid var(--border);background:var(--assistant-bg);color:var(--fg);font-family:inherit;font-size:1rem;text-align:left;padding:0 .9rem}
+.ios-alert{position:absolute;z-index:6;left:50%;top:42%;transform:translate(-50%,-50%);width:270px;background:rgba(44,44,46,.97);border-radius:14px;text-align:center;font-family:-apple-system,system-ui,sans-serif;overflow:hidden}
+.ia-t{font-weight:600;font-size:17px;padding:18px 16px 2px}.ia-b{font-size:13px;padding:2px 16px 18px;color:#ddd}.ia-btns{display:flex;border-top:1px solid #48484a}.ia-btns span{flex:1;padding:11px;color:#0a84ff;font-size:17px}.ia-btns span+span{border-left:1px solid #48484a;font-weight:600}
+/* PlayButton */
+.iris-play-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:transparent;cursor:pointer}
+.iris-play-btn__circle{display:flex;align-items:center;justify-content:center;width:1.4rem;height:1.4rem;border-radius:50%;border:1px solid var(--accent);color:var(--accent)}
+.wp-pos{position:absolute;left:70px;top:96px;width:250px}.wp-en{color:var(--popover-muted);margin-top:2px}
+/* word sheet */
+.ws-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}.ws-lemma{font-size:1.5rem;font-style:italic}
+.ws-gloss{font-size:17px;color:var(--soft);margin-bottom:14px}
+.ws-ex{font-size:16px;padding:12px 0;border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);margin-bottom:12px}
+.ws-foot{display:flex;align-items:center;justify-content:space-between}
+.ws-link{background:none;border:0;color:var(--accent);font-family:inherit;font-size:16px;font-style:italic;min-height:44px;padding:0}
+.ws-add{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-family:inherit;font-size:15px}
+/* IrisMyMemories — styles matching mock at commit 43e2884 */
+
+.memories-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: var(--bg, #1b1a18);
+  display: flex;
+  flex-direction: column;
+}
+
+.memories-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+  max-width: 600px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* Header */
+.memories-header {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid rgba(240, 235, 225, 0.14);
+  flex-shrink: 0;
+}
+
+.memories-back {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--fg, #f0ebe1);
+  cursor: pointer;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.memories-back:hover {
+  background: rgba(240, 235, 225, 0.06);
+}
+
+.memories-title {
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-size: 22px;
+  font-style: italic;
+  font-weight: 400;
+  color: var(--fg, #f0ebe1);
+}
+
+/* Body */
+.memories-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.memories-sub {
+  margin: 0;
+  color: var(--dim, #a39b8e);
+  font-size: 17px;
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+}
+
+/* Text-link controls — per originator spec 2026-12-09T19Z */
+.memories-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  /* negative margins pull the row closer to the subheader above and
+     the search box below, targeting ~12px visual gap to search */
+  margin: -12px 0 -16px -6px;
+  font-size: 16px;
+  color: var(--dim, #a39b8e);
+}
+
+.memories-link {
+  background: none;
+  border: 0;
+  min-height: 44px;
+  padding: 0 6px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--soft, #d7d0c5);
+  text-decoration: underline;
+  text-decoration-color: rgba(240, 235, 225, 0.35);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.memories-link:hover {
+  color: var(--fg, #f0ebe1);
+}
+
+.memories-link-del {
+  color: #e08a72;
+  text-decoration-color: rgba(224, 138, 114, 0.45);
+}
+
+.memories-link:disabled {
+  opacity: 0.4;
+  cursor: default;
+  text-decoration: none;
+}
+
+/* Modal action buttons */
+.memories-btn {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(74, 69, 62, 0.8);
+  background: transparent;
+  color: var(--fg, #f0ebe1);
+  font-family: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.memories-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.memories-btn-danger {
+  border-color: #b8432f;
+  background: #b8432f;
+  color: #fff;
+  width: 100%;
+}
+
+/* Off banner */
+.memories-off-banner {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid rgba(74, 69, 62, 0.8);
+  border-radius: 12px;
+  background: var(--surface, #211f1c);
+  color: var(--soft, #d7d0c5);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.memories-off-banner svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--dim, #a39b8e);
+}
+
+/* Search */
+.memories-search {
+  position: relative;
+  display: block;
+}
+
+.memories-search-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--dim, #a39b8e);
+  pointer-events: none;
+}
+
+.memories-search input {
+  width: 100%;
+  height: 48px;
+  border-radius: 12px;
+  border: 1px solid rgba(74, 69, 62, 0.8);
+  background: var(--surface, #211f1c);
+  color: var(--fg, #f0ebe1);
+  font-family: inherit;
+  /* 16px minimum to prevent iOS autozoom */
+  font-size: 16px;
+  padding: 0 14px 0 44px;
+  outline: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+.memories-search input:focus {
+  border-color: var(--accent, #c75d3a);
+}
+
+.memories-search input::placeholder {
+  color: #7d766b;
+}
+
+/* Count */
+.memories-count {
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: var(--dim, #a39b8e);
+}
+
+/* List */
+.memories-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.memories-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(58, 54, 49, 0.8);
+  min-height: 72px;
+}
+
+.memories-row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.memories-row-text strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--fg, #f0ebe1);
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+}
+
+.memories-row-text span {
+  display: block;
+  color: var(--dim, #a39b8e);
+  font-size: 15px;
+  margin-top: 4px;
+}
+
+.memories-row mark {
+  background: rgba(199, 93, 58, 0.3);
+  color: inherit;
+  border-radius: 2px;
+}
+
+.memories-row-del {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--dim, #a39b8e);
+  cursor: pointer;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.memories-row-del:hover {
+  color: var(--fg, #f0ebe1);
+  background: rgba(240, 235, 225, 0.06);
+}
+
+/* Empty state */
+.memories-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 56px 24px;
+  color: var(--dim, #a39b8e);
+}
+
+.memories-empty p {
+  margin: 0;
+  font-size: 18px;
+  color: var(--soft, #d7d0c5);
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+}
+
+.memories-empty small {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* No match */
+.memories-no-match {
+  color: var(--dim, #a39b8e);
+  font-size: 16px;
+  padding: 24px 0;
+  text-align: center;
+}
+
+/* Delete-all modal */
+.memories-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 5;
+}
+
+.memories-modal {
+  width: 100%;
+  max-width: 380px;
+  background: var(--surface, #211f1c);
+  border: 1px solid rgba(74, 69, 62, 0.8);
+  border-radius: 16px;
+  padding: 22px 18px 18px;
+}
+
+.memories-modal-title {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--fg, #f0ebe1);
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+}
+
+.memories-modal-body {
+  margin: 0 0 20px;
+  color: var(--dim, #a39b8e);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.memories-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.memories-modal-actions .memories-btn {
+  width: 100%;
+  height: 48px;
+}
+
+.mic-gate-overlay{
+  position: absolute;
+  inset: 0;
+  z-index: 400;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2rem;
+  text-align: center;
+}
+.mic-gate-icon{
+  color: var(--accent);
+  margin-bottom: 0.25rem;
+}
+.mic-gate-title{
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--fg);
+  margin: 0;
+  font-family: var(--font-serif);
+}
+.mic-gate-body{
+  font-size: 1rem;
+  color: var(--muted);
+  max-width: 280px;
+  margin: 0;
+  line-height: 1.5;
+  font-family: var(--font-sans);
+}
+/* .mic-gate-btn inherits hold-to-talk visual styles from .mic
+   (font-family, font-style, padding, border-radius, background,
+   color, cursor, tap handling). Only layout overrides live here. */
+.mic-gate-btn{
+  flex: none;        /* don't grow in the column flex container */
+  margin-top: 0.5rem;
+}
+.mic-gate-error{
+  font-size: 0.9rem;
+  color: var(--accent-alt);
+  max-width: 280px;
+  margin: 0.5rem 0 0;
+  line-height: 1.5;
+  font-family: var(--font-sans);
+}
+.word-popover{
+  min-width: 180px;
+  max-width: 320px;
+  padding: 10px 12px;
+  background: var(--popover-bg);
+  color: var(--popover-fg);
+  border-radius: 8px;
+  box-shadow: var(--popover-shadow);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  z-index: 1000;
+  white-space: normal;
+  text-align: left;
+  border: 1px solid var(--popover-border);
+}
+.word-popover::after{
+  content: '';
+  position: absolute;
+  left: var(--arrow-left, 50%);
+  border-width: 6px;
+  border-style: solid;
+}
+.word-popover-above::after{
+  top: 100%;
+  border-color: var(--popover-bg) transparent transparent transparent;
+}
+.word-popover-below::after{
+  bottom: 100%;
+  border-color: transparent transparent var(--popover-bg) transparent;
+}
+.word-popover-header{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+.word-popover-lemma{
+  font-size: 0.95rem;
+}
+.word-popover-lemma strong{
+  font-weight: 600;
+}
+.word-popover-cefr{
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--cefr-default-bg);
+  color: var(--cefr-default-fg);
+}
+.word-popover-dialect-note{
+  font-size: 0.72rem;
+  color: var(--accent);
+  font-style: italic;
+  margin-bottom: 4px;
+}
+.word-popover-gloss{
+  color: var(--popover-gloss);
+  margin-bottom: 6px;
+}
+.word-popover-example{
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--popover-divider);
+  font-size: 0.78rem;
+}
+.word-popover-loading{
+  color: var(--popover-muted);
+  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.word-popover-footer{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--popover-divider);
+  gap: 6px;
+}
+.word-popover-learn-more{
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.82rem;
+  color: var(--accent);
+  cursor: pointer;
+  font-style: italic;
+}
+.word-popover-learn-more:hover{ text-decoration: underline; }
+.word-popover-add-icon{
+  background: none;
+  border: none;
+  padding: 2px;
+  color: var(--accent);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.word-popover-add-icon:hover{ opacity: 0.75; }
+.word-popover{position:absolute}
+</style></head><body><div class="page"><h2 class="sec">Delete all memories</h2><div class="grid"><div class="col"><span class="cap">Today: centered dialog</span><div class="phone"><div class="memories-overlay"><div class="memories-panel"><div class="memories-header"><button class="memories-back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><span class="memories-title">Iris's memories</span></div>
+<div class="memories-body"><p class="memories-sub">What Iris remembers about you.</p><div class="memories-links"><button class="memories-link">Disable</button><span>&middot;</span><button class="memories-link memories-link-del">Delete all</button></div>
+<div class="memories-count">2 MEMORIES</div><ul class="memories-list"><li class="memories-row"><div class="memories-row-text"><strong>Has studied German for a couple of years already.</strong><span>Not used yet</span></div></li><li class="memories-row"><div class="memories-row-text"><strong>Currently at B1 level in German.</strong><span>Not used yet</span></div></li></ul></div><div class="memories-scrim"><div class="memories-modal"><h2 class="memories-modal-title">Delete all memories?</h2><p class="memories-modal-body">Iris will forget everything on this list. This can't be undone.</p><div class="memories-modal-actions"><button class="memories-btn memories-btn-danger">Delete all</button><button class="memories-btn">Cancel</button></div></div></div></div></div></div></div><div class="col"><span class="cap">Proposed: bottom sheet</span><div class="phone"><div class="memories-overlay"><div class="memories-panel"><div class="memories-header"><button class="memories-back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><span class="memories-title">Iris's memories</span></div>
+<div class="memories-body"><p class="memories-sub">What Iris remembers about you.</p><div class="memories-links"><button class="memories-link">Disable</button><span>&middot;</span><button class="memories-link memories-link-del">Delete all</button></div>
+<div class="memories-count">2 MEMORIES</div><ul class="memories-list"><li class="memories-row"><div class="memories-row-text"><strong>Has studied German for a couple of years already.</strong><span>Not used yet</span></div></li><li class="memories-row"><div class="memories-row-text"><strong>Currently at B1 level in German.</strong><span>Not used yet</span></div></li></ul></div><div class="scrim"></div><div class="bsheet"><div class="grab"></div><h2 class="bs-title">Delete all memories?</h2><p class="bs-body">Iris will forget everything on this list. This can't be undone.</p><div class="bs-actions"><button class="bs-btn danger">Delete all</button><button class="bs-btn">Cancel</button></div></div></div></div></div></div></div><h2 class="sec">Close quiz</h2><div class="grid"><div class="col"><span class="cap">Today: browser confirm box</span><div class="phone"><div class="qz"><div class="qz-top"><span class="qz-title">Essen und Trinken</span><span class="qz-count">3 / 8</span><span class="qz-x"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></div><div class="qz-bar"><i style="width:37%"></i></div><div class="qz-body"><p class="qz-q">Was bedeutet „das Brötchen“?</p><div class="qz-opts"><button>bread roll</button><button>breakfast</button><button>cake</button><button>butter</button></div></div><div class="scrim"></div><div class="ios-alert"><div class="ia-t">askiris.site</div><div class="ia-b">Close quiz? Your progress will be saved.</div><div class="ia-btns"><span>Cancel</span><span>OK</span></div></div></div></div></div><div class="col"><span class="cap">Proposed: bottom sheet</span><div class="phone"><div class="qz"><div class="qz-top"><span class="qz-title">Essen und Trinken</span><span class="qz-count">3 / 8</span><span class="qz-x"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></div><div class="qz-bar"><i style="width:37%"></i></div><div class="qz-body"><p class="qz-q">Was bedeutet „das Brötchen“?</p><div class="qz-opts"><button>bread roll</button><button>breakfast</button><button>cake</button><button>butter</button></div></div><div class="scrim"></div><div class="bsheet"><div class="grab"></div><h2 class="bs-title">Close quiz?</h2><p class="bs-body">Your progress is saved. You can pick up where you left off from the quiz card in chat.</p><div class="bs-actions"><button class="bs-btn primary">Close quiz</button><button class="bs-btn">Keep going</button></div></div></div></div></div></div><h2 class="sec">Microphone permission</h2><div class="grid"><div class="col"><span class="cap">Today: covers the whole screen</span><div class="phone"><div class="mic-gate-overlay"><span class="mic-gate-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></span><h1 class="mic-gate-title">Iris needs your microphone</h1><p class="mic-gate-body">Iris uses your mic to listen to you. Hold to talk and go live both need microphone access to work.</p><button class="mic mic-gate-btn">Enable microphone</button></div></div></div><div class="col"><span class="cap">Option 1: bottom sheet over the chat</span><div class="phone "><div class="apphdr"><b>Iris</b><span class="pill">Deutsch</span><span class="dots"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span></div><div class="content"><div class="chat"><div class="bub a"><span class="lab">IRIS</span>Hallo! Wie war dein Wochenende? Hast du etwas <span class="tapw">Schönes</span> gemacht?</div><div class="bub u"><span class="lab">YOU</span>Ich war im Kino mit meiner Schwester.</div><div class="bub a"><span class="lab">IRIS</span>Toll! Welchen Film habt ihr gesehen?</div></div><div class="controls"><button class="mic">hold to talk</button><button class="golive">go live</button></div><div class="scrim"></div><div class="bsheet"><div class="grab"></div><div class="bs-center"><span class="mic-gate-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></span><h1 class="mic-gate-title">Iris needs your microphone</h1><p class="mic-gate-body">Iris uses your mic to listen to you. Hold to talk and go live both need microphone access to work.</p><button class="mic mic-gate-btn">Enable microphone</button></div></div></div></div></div><div class="col"><span class="cap">Option 2: covers chat + talk buttons; header stays usable</span><div class="phone"><div class="apphdr"><b>Iris</b><span class="pill">Deutsch</span><span class="dots"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span></div><div class="content"><div class="chat"><div class="bub a"><span class="lab">IRIS</span>Hallo! Wie war dein Wochenende? Hast du etwas <span class="tapw">Schönes</span> gemacht?</div><div class="bub u"><span class="lab">YOU</span>Ich war im Kino mit meiner Schwester.</div><div class="bub a"><span class="lab">IRIS</span>Toll! Welchen Film habt ihr gesehen?</div></div><div class="controls"><button class="mic">hold to talk</button><button class="golive">go live</button></div><div class="mic-gate-overlay area"><span class="mic-gate-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></span><h1 class="mic-gate-title">Iris needs your microphone</h1><p class="mic-gate-body">Iris uses your mic to listen to you. Hold to talk and go live both need microphone access to work.</p><button class="mic mic-gate-btn">Enable microphone</button></div></div></div></div></div><h2 class="sec">Word definition (phone)</h2><div class="grid"><div class="col"><span class="cap">Today: pop-up next to the word</span><div class="phone "><div class="apphdr"><b>Iris</b><span class="pill">Deutsch</span><span class="dots"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span></div><div class="content"><div class="chat"><div class="bub a"><span class="lab">IRIS</span>Hallo! Wie war dein Wochenende? Hast du etwas <span class="tapw">Schönes</span> gemacht?</div><div class="bub u"><span class="lab">YOU</span>Ich war im Kino mit meiner Schwester.</div><div class="bub a"><span class="lab">IRIS</span>Toll! Welchen Film habt ihr gesehen?</div></div><div class="controls"><button class="mic">hold to talk</button><button class="golive">go live</button></div><div class="word-popover word-popover-below wp-pos"><div class="word-popover-header"><span class="word-popover-lemma"><strong>schön</strong></span><span class="word-popover-cefr">A1</span><span style="margin-left:auto"><button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5,3 19,12 5,21"/></svg></span></button></span></div><div class="word-popover-gloss">beautiful, nice, lovely</div><div class="word-popover-example"><div>Das Wetter ist heute schön.</div><div class="wp-en">The weather is nice today.</div></div><div class="word-popover-footer"><button class="word-popover-learn-more">Learn more</button><button class="word-popover-add-icon" aria-label="Study schön"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div></div></div></div></div><div class="col"><span class="cap">Proposed: bottom sheet (chat dimmed, word highlighted)</span><div class="phone wordsel"><div class="apphdr"><b>Iris</b><span class="pill">Deutsch</span><span class="dots"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span></div><div class="content"><div class="chat"><div class="bub a"><span class="lab">IRIS</span>Hallo! Wie war dein Wochenende? Hast du etwas <span class="tapw">Schönes</span> gemacht?</div><div class="bub u"><span class="lab">YOU</span>Ich war im Kino mit meiner Schwester.</div><div class="bub a"><span class="lab">IRIS</span>Toll! Welchen Film habt ihr gesehen?</div></div><div class="controls"><button class="mic">hold to talk</button><button class="golive">go live</button></div><div class="scrim"></div><div class="bsheet"><div class="grab"></div><div class="ws-head"><span class="ws-lemma">schön</span><span class="word-popover-cefr">A1</span><span style="margin-left:auto"><button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5,3 19,12 5,21"/></svg></span></button></span></div><div class="ws-gloss">beautiful, nice, lovely</div><div class="ws-ex"><div>Das Wetter ist heute schön.</div><div class="wp-en">The weather is nice today.</div></div><div class="ws-foot"><button class="ws-link">Learn more</button><button class="ws-add"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Study</span></button></div></div></div></div></div></div></div></body></html>
