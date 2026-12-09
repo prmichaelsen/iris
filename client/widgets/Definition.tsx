@@ -173,7 +173,7 @@ export function DefinitionResult({ widget, cards, score, total, onRetake }: Resu
         ))}
       </div>
       {onRetake && (
-        <button className="def-retake" onClick={onRetake}>retake</button>
+        <button className="def-retake" onClick={onRetake}>Retake</button>
       )}
     </div>
   )

@@ -137,7 +137,7 @@ async function completeQuiz(page: Page): Promise<void> {
 
     // Try answering current question
     await answerCurrentQuestion(page)
-    // Wait for weiter button (feedback shown after answer)
+    // Wait for Next/Done button (feedback shown after answer)
     await page.locator('.quiz-overlay .quiz-weiter').waitFor({ state: 'visible', timeout: 5_000 })
     await advanceQuestion(page)
   }

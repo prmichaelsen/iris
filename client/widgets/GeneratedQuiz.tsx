@@ -269,7 +269,7 @@ export function QuizChatEntry({
   // Not started: no result and user is at question 0 with no saved progress.
   const notStarted = !result && currentIndex === 0
 
-  const actionLabel = notStarted ? 'Start quiz' : result ? 'review' : 'continue'
+  const actionLabel = notStarted ? 'Start quiz' : result ? 'Review' : 'Continue'
   const ariaLabel = notStarted
     ? `Start quiz: ${widget.title}`
     : result
@@ -425,8 +425,8 @@ export function QuizFullScreen({
     setPicked(a)
     // Notify parent immediately so it can send widget_answer to the server.
     onAnswer?.(a, index)
-    // Auto-advance is triggered by the "weiter" button (or for text, the submit button)
-    // so we just set the picked state here and wait for the user to tap weiter.
+    // Auto-advance is triggered by the Next/Done button (or for text, the Check button)
+    // so we just set the picked state here and wait for the user to tap it.
   }
 
   const advance = () => {
@@ -534,7 +534,7 @@ export function QuizFullScreen({
                   />
                 )}
                 <button className="quiz-weiter" onClick={advance}>
-                  {isLast ? 'fertig' : 'weiter'}
+                  {isLast ? 'Done' : 'Next'}
                 </button>
               </div>
             )
@@ -930,7 +930,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
                 if (text) args.onPick({ item_id: item.item_id, kind: 'fill-blank', typed_answer: text })
               }}
             >
-              check
+              Check
             </button>
           )}
         </div>
@@ -1008,7 +1008,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
               if (text) args.onPick({ item_id: item.item_id, kind: 'freeform', typed_answer: text })
             }}
           >
-            check
+            Check
           </button>
         )}
       </div>

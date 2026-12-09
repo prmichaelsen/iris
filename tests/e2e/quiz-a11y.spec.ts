@@ -205,7 +205,7 @@ test.describe('Quiz a11y', () => {
     // 2. Answer a question via keyboard
     await answerCurrentQuestionKbd(page)
 
-    // After answering, weiter button appears — Tab to it and press Space/Enter
+    // After answering, Next/Done button appears — Tab to it and press Space/Enter
     await overlay.locator('.quiz-weiter').waitFor({ state: 'visible', timeout: 5_000 })
     await overlay.locator('.quiz-weiter').focus()
     await page.keyboard.press('Enter')
