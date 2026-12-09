@@ -20,21 +20,25 @@ summary: >
   Design for iris user-facts memory and shorter Claude history
   window. D1 user_facts table (per-user, shared across languages,
   concise English, soft-delete). Haiku extraction off reply path
-  every 2nd turn; dedup/merge via Haiku. Turn selection: 5 recency
-  + 5 FTS relevance, N=10 cap. History window cut to 20 messages;
-  chunked-trim (drop 10 when 30 accumulate) keeps system prompt
-  stable for prompt caching. Projected ~68% reduction in Claude
-  input cost per turn (from $0.073 to ~$0.015). Targets T1
-  (IrisConversationDO) only; C is frozen during ramp. §10
-  documents GDPR/account-deletion contract: ON DELETE CASCADE
-  for user_facts, explicit delete for messages/widgets, deletion
-  handler requirements, design rule for future tables. Also:
-  user facts, user memory, iris memory feature, fact extraction,
-  prompt caching iris, history cap, HISTORY_CAP, context window,
-  chunked-trim, cache_control, fact dedup, fact merge, fact
-  view delete, privacy facts, Haiku extraction, cost reduction,
-  GDPR, right to erasure, account deletion, delete my data,
-  data deletion contract, ON DELETE CASCADE.
+  every 2nd turn; dedup/merge via Haiku (all active facts passed
+  for correct dedup). Turn selection: 5 recency + 5 FTS relevance,
+  N=10 cap. 1,000-fact storage cap (not 30 — 30-cap creates a
+  feedback loop where facts ranked 11-30 never get injected, never
+  get counters bumped, and get evicted first; 1,000 makes eviction
+  rare). History window cut to 20 messages; chunked-trim (drop 10
+  when 30 accumulate) keeps system prompt stable for prompt
+  caching. Projected ~68% reduction in Claude input cost per turn
+  (from $0.073 to ~$0.015). Targets T1 (IrisConversationDO) only;
+  C is frozen during ramp. §10 documents GDPR/account-deletion
+  contract: ON DELETE CASCADE for user_facts, explicit delete for
+  messages/widgets, deletion handler requirements, design rule for
+  future tables. Also: user facts, user memory, iris memory
+  feature, fact extraction, prompt caching iris, history cap,
+  HISTORY_CAP, context window, chunked-trim, cache_control, fact
+  dedup, fact merge, fact view delete, privacy facts, Haiku
+  extraction, cost reduction, GDPR, right to erasure, account
+  deletion, delete my data, data deletion contract, ON DELETE
+  CASCADE, 1000 fact cap, fact rotation feedback loop.
 rationale: >
   Production measurement (647 turns, 2026-12-03..09): average
   14,528 Claude input tokens per turn; Opus input is 88% of
@@ -133,10 +137,15 @@ is unchanged and the user's turn is unaffected.
 
 - System prompt: extraction instructions (see below).
 - Last assistant reply text (~400 tokens typical).
-- Existing active facts for this user (fetched from D1, up to 30
-  rows, ordered by `last_used_at DESC`).
+- Existing active facts for this user (fetched from D1, **all
+  active rows**, ordered by `last_used_at DESC, created_at DESC`).
+  At the 1,000-fact cap, this is ≤1,000 rows × ~25 tokens/fact =
+  ~25,000 tokens — well within Haiku 3.5's 200k context window.
+  Sending all facts is required for correct deduplication; a 30-row
+  limit would miss older facts and allow near-duplicate accumulation.
 
-Approximate input: 600 tokens. Output: 200 tokens (JSON).
+Approximate input: 600 tokens (small fact set) → ~25,600 tokens
+(1,000-fact pool). Output: 200 tokens (JSON).
 
 ### 2.3 Extraction prompt to Haiku
 
@@ -159,10 +168,24 @@ Rules:
 
 ### 2.4 Cap and rotation
 
-Maximum **30 active facts** per user. When a new fact would exceed
-the cap, the fact with the lowest `use_count` and oldest
+Maximum **1,000 active facts** per user. When a new fact would
+exceed the cap, the fact with the lowest `use_count` and oldest
 `last_used_at` is soft-deleted first (not hard-deleted, in case
 the user views history). This is the rotation mechanism.
+
+**Why 1,000 and not 30:** A 30-fact cap with a 10-fact injection
+window creates a feedback loop. Only the 10 facts injected per
+turn can be "used" (§3.3 tracks usage by scanning the assistant
+reply). Facts ranked 11–30 by recency/FTS are never injected →
+their counters never update → they are always first-in-line for
+eviction. The rotation mechanism would systematically delete
+valid older facts (not at the top of the injection set) before
+it ever deleted genuinely stale ones. At 1,000 facts, a user
+would need to generate more than 1,000 distinct personal facts
+before any eviction occurs — practically never. The counter
+fields (`use_count`, `last_used_at`) remain meaningful as
+relevance signals for the injection selection (§3.2), not as
+survival mechanisms.
 
 ---
 
