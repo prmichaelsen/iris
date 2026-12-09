@@ -9,7 +9,7 @@ summary: >
   Mock of a translation question kind inside the iris generated quiz,
   built from the live quiz CSS (client/styles.css quiz-* rules): a
   direction label (Translate into English / German), the full sentence,
-  a two-line answer box, and the existing almost/correct feedback with
+  a full-width answer box that grows as the learner types (capped, then scrolls inside) with check below it, right-aligned, so check is never pushed out, and the existing almost/correct feedback with
   the inline wrong-token highlight and reason. Adds an "Also correct"
   line showing a model answer when the learner's wording differs.
   Also: translation test, sentence translation quiz, translate German
@@ -35,7 +35,11 @@ seeded_questions:
 .col{display:flex;flex-direction:column;gap:8px;width:100%;max-width:390px}.cap{font-size:13px;color:#a39b8e;font-family:var(--font-sans);letter-spacing:.04em}
 .phone{height:600px;border:1px solid #3a3631;border-radius:28px;overflow:hidden;display:flex}.phone .quiz-overlay{flex:1}
 .tr-dir{font-family:var(--font-sans);font-size:0.85rem;color:var(--muted);letter-spacing:.02em;margin-bottom:-0.75rem}
-.tr-area{resize:none;line-height:1.4}
+.tr-stack{display:flex;flex-direction:column;gap:0.5rem}
+.tr-stack .quiz-input{width:100%;flex:none}
+.tr-stack .quiz-submit{align-self:flex-end}
+.tr-area{resize:none;line-height:1.4;overflow-y:auto;max-height:40vh}
+.phone .tr-area{max-height:180px}
 .tr-also{display:flex;flex-direction:column;gap:2px;font-size:1rem;line-height:1.5}
 .tr-also span{font-family:var(--font-sans);font-size:0.85rem;color:var(--muted)}
 .quiz-overlay{
@@ -251,12 +255,12 @@ seeded_questions:
 <div class="quiz-progress-bar"><div class="quiz-progress-bar-inner"><div class="quiz-progress-fill" style="width:33%"></div></div></div>
 <div class="quiz-body"><span class="tr-dir">Translate into English</span>
 <p class="quiz-question">Am Wochenende fahren wir mit dem Zug zu meinen Eltern.</p>
-<div class="quiz-input-row"><textarea class="quiz-input tr-area" rows="2" placeholder="Type your answer…" aria-label="Your translation"></textarea><button class="quiz-submit">check</button></div></div></div></div></div><div class="col"><span class="cap">English to German, almost right</span><div class="phone"><div class="quiz-overlay">
+<div class="tr-stack"><textarea class="quiz-input tr-area" rows="2" placeholder="Type your answer…" aria-label="Your translation"></textarea><button class="quiz-submit">check</button></div></div></div></div></div><div class="col"><span class="cap">English to German, almost right</span><div class="phone"><div class="quiz-overlay">
 <div class="quiz-topbar"><div class="quiz-topbar-inner"><span class="quiz-topbar-title">Übersetzen</span><span class="quiz-topbar-counter">4&thinsp;/&thinsp;6</span><button class="quiz-close-btn" aria-label="Close quiz"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div>
 <div class="quiz-progress-bar"><div class="quiz-progress-bar-inner"><div class="quiz-progress-fill" style="width:66%"></div></div></div>
 <div class="quiz-body"><span class="tr-dir">Translate into German</span>
 <p class="quiz-question">I have been living in Berlin for two years.</p>
-<div class="quiz-input-row"><textarea class="quiz-input tr-area" rows="2" disabled>Ich wohne seit zwei Jahren in Berlin gewohnt.</textarea></div>
+<div class="tr-stack"><textarea class="quiz-input tr-area" rows="2" disabled>Ich wohne seit zwei Jahren in Berlin gewohnt.</textarea></div>
 <div class="quiz-feedback-row"><p class="quiz-feedback">Fast! Alles andere stimmt.</p>
 <div class="quiz-inline-highlight"><div>Ich wohne seit zwei Jahren in Berlin <span class="quiz-inline-wrong">gewohnt</span><span class="quiz-inline-replacement"> (remove)</span>.</div>
 <div class="quiz-inline-reason">With seit, German uses the present tense: "ich wohne" already means "I have been living".</div></div>
@@ -265,7 +269,15 @@ seeded_questions:
 <div class="quiz-progress-bar"><div class="quiz-progress-bar-inner"><div class="quiz-progress-fill" style="width:83%"></div></div></div>
 <div class="quiz-body"><span class="tr-dir">Translate into German</span>
 <p class="quiz-question">Could you tell me where the station is?</p>
-<div class="quiz-input-row"><textarea class="quiz-input tr-area" rows="2" disabled>Können Sie mir sagen, wo der Bahnhof ist?</textarea></div>
+<div class="tr-stack"><textarea class="quiz-input tr-area" rows="2" disabled>Können Sie mir sagen, wo der Bahnhof ist?</textarea></div>
 <div class="quiz-feedback-row"><p class="quiz-feedback">Richtig!</p>
 <div class="tr-also"><span>Also correct</span>Könnten Sie mir sagen, wo der Bahnhof ist?</div>
-<button class="quiz-weiter">weiter</button></div></div></div></div></div></div></div></body></html>
+<button class="quiz-weiter">weiter</button></div></div></div></div></div><div class="col"><span class="cap">German to English, long answer (box grows, check stays visible)</span><div class="phone"><div class="quiz-overlay">
+<div class="quiz-topbar"><div class="quiz-topbar-inner"><span class="quiz-topbar-title">Übersetzen</span><span class="quiz-topbar-counter">3&thinsp;/&thinsp;6</span><button class="quiz-close-btn" aria-label="Close quiz"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div>
+<div class="quiz-progress-bar"><div class="quiz-progress-bar-inner"><div class="quiz-progress-fill" style="width:50%"></div></div></div>
+<div class="quiz-body"><span class="tr-dir">Translate into English</span>
+<p class="quiz-question">Wenn ich nächstes Jahr genug Geld gespart habe, möchte ich mit meiner Schwester eine lange Reise durch Italien machen.</p>
+<div class="tr-stack"><textarea class="quiz-input tr-area" rows="2" aria-label="Your translation">If I have saved enough money next year, I would like to take a long trip through Italy with my sister, maybe in the spring when it is not so hot and there are fewer tourists everywhere.</textarea><button class="quiz-submit">check</button></div>
+</div></div></div></div></div></div><script>
+document.querySelectorAll('.tr-area').forEach(function(t){function fit(){t.style.height='auto';t.style.height=t.scrollHeight+2+'px'}t.addEventListener('input',fit);fit()});
+</script></body></html>
