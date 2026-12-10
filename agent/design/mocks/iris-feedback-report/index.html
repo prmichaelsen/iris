@@ -4,171 +4,181 @@ id: design.iris-feedback-report-menu-mock~bc470366
 kind: design
 status: draft
 weight: 0.5
-tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "feedback", "bug-report", "report-a-problem", "more-menu", "bottom-sheet", "modal"]
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "interactive-mock", "feedback", "bug-report", "report-a-problem", "more-menu", "bottom-sheet", "modal"]
 summary: >
-  Mock of user-initiated feedback and problem reporting in iris T1. Two
-  new items in the header "..." menu, Send feedback and Report a
-  problem, each opening a bottom sheet on phones and a centered modal on
-  desktop. Report a problem carries an one plain line saying the report includes the time, browser
-  and device, and the deployed site version (no checkbox). Shows the sent confirmation. Built from live CSS:
-  .more-menu, .more-menu-item, BottomSheet .bs-* rules, theme tokens.
-  Also: send feedback menu, report error, report a bug, error reporting,
-  feedback form, more menu items, user feedback sheet, diagnostics opt-in.
+  Interactive mock of user-initiated feedback and problem reporting in
+  iris T1. The header "..." menu gains Send feedback and Report a
+  problem; each opens a bottom sheet on phones and a centered modal on
+  desktop (hover + fine pointer, 768px and up). Send is disabled until
+  text is entered. After sending, the confirmation shows inside the
+  sheet ("Thanks. We received your message.") and the sheet closes on
+  its own; there is no toast. Report a problem says it includes the
+  time, browser and device, and site version; no checkbox. Built from
+  live CSS: .more-menu, .more-menu-item, BottomSheet .bs-* rules, tokens.
+  Also: send feedback menu, report error, report a bug, feedback form,
+  in-sheet confirmation, no toast, interactive feedback mock.
 rationale: >
   The record_feedback tool only captures feedback when Iris offers; the
   originator wants users who come looking to report an error or send
   feedback to find a direct path in the main menu.
 applies: >
   adding feedback or bug reporting UI to iris, adding items to the iris
-  more menu, designing the report-a-problem sheet
+  more menu, designing the report-a-problem sheet, confirming a send
+  without a toast
 seeded_questions:
   - "Where do iris users report an error?"
   - "iris send feedback report a problem menu mock"
-  - "Does the iris bug report include technical details?"
+  - "How does iris confirm a feedback send without a toast?"
 @scry.entry.end -->
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Iris — Send feedback and Report a problem</title><style>
-:root{--bg:#1a1816;--fg:#f0ebe1;--muted:#999;--dim:#a39b8e;--user-bg:#2a2622;--assistant-bg:#221f1c;--border:#3a352f;--hairline:rgba(240,235,225,0.14);--accent:#c75d3a;--accent-alt:#b94a3a;
---font-serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;--font-sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color-scheme:dark}
-*{box-sizing:border-box}body{margin:0;background:#111;color:var(--fg);font-family:var(--font-serif)}
-.page{max-width:1500px;margin:0 auto;padding:20px 16px 60px}
-.grid{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
-.col{display:flex;flex-direction:column;gap:8px;width:360px}
-.col.wide{width:760px;max-width:100%}
-.cap{font-size:13px;color:var(--dim);font-family:var(--font-sans);letter-spacing:.03em}
-.phone{position:relative;height:700px;border:1px solid #3a3631;border-radius:28px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
-.desk{position:relative;height:560px;border:1px solid #3a3631;border-radius:10px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
-/* header — live .app-header */
-.hdr-wrap{border-bottom:1px solid var(--hairline)}
-.app-header{position:relative;height:56px;display:flex;align-items:center;gap:.6rem;padding:0 .75rem;max-width:720px;margin:0 auto;width:100%}
+:root{--bg:#fafaf7;--fg:#1a1a1a;--muted:#666;--dim:#6b645a;--accent:#c75d3a;--accent-alt:#b94a3a;--user-bg:#efebe3;--assistant-bg:#f7f3ea;--border:#e5e0d4;--hairline:rgba(0,0,0,0.10);
+--font-serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;--font-sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-family:var(--font-serif);color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1816;--fg:#f0ebe1;--muted:#999;--dim:#a39b8e;--user-bg:#2a2622;--assistant-bg:#221f1c;--border:#3a352f;--hairline:rgba(240,235,225,0.14)}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg)}
+.app{max-width:720px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;padding:0 .75rem 1rem}
+.app-header{position:relative;height:56px;display:flex;align-items:center;gap:.6rem;flex-shrink:0}
+.hdr-line{position:fixed;left:0;right:0;top:56px;height:1px;background:var(--hairline)}
 .app-title{font-size:1.4rem;font-style:italic;font-weight:700}
 .lang-pill{padding:.15rem .6rem;border:1px solid var(--border);border-radius:999px;font-size:.85rem;color:var(--muted);font-style:italic;line-height:1.4}
-.more-btn{margin-left:auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:none;background:var(--user-bg);color:var(--fg);border-radius:.4rem}
-.chat{flex:1;padding:14px .75rem;display:flex;flex-direction:column;gap:10px;max-width:720px;margin:0 auto;width:100%;overflow:hidden}
-.bub{background:var(--assistant-bg);border:1px solid var(--border);border-radius:.5rem;padding:10px 12px;max-width:85%;font-size:1rem;line-height:1.45}
-.bub.you{background:var(--user-bg);align-self:flex-end}
-.who{font-family:var(--font-sans);font-size:.65rem;letter-spacing:.1em;color:var(--muted);margin-bottom:4px}
-.foot{display:flex;gap:8px;padding:10px .75rem 18px;max-width:720px;margin:0 auto;width:100%}
-.mic{flex:1;height:44px;border-radius:999px;border:none;background:var(--accent);color:#fff;font-family:var(--font-serif);font-style:italic;font-size:1rem}
-.live{height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--fg);font-family:var(--font-serif);font-size:.85rem}
-/* live .more-menu */
-.more-menu{position:absolute;top:calc(100% + 4px);right:.75rem;min-width:220px;background:var(--bg);border:1px solid var(--border);border-radius:.6rem;box-shadow:0 6px 24px rgba(0,0,0,.14);z-index:100;overflow:hidden}
+.more-btn{margin-left:auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:none;background:transparent;color:var(--fg);cursor:pointer;border-radius:.4rem;flex-shrink:0}
+@media (hover:hover){.more-btn:hover{background:var(--user-bg)}}
+.more-btn[aria-expanded="true"]{background:var(--user-bg)}
+.more-btn:focus:not(:focus-visible){outline:none}
+.more-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.more-menu{position:absolute;top:calc(100% + 4px);right:0;min-width:220px;background:var(--bg);border:1px solid var(--border);border-radius:.6rem;box-shadow:0 6px 24px rgba(0,0,0,.14);z-index:100;overflow:hidden}
+.more-menu[hidden]{display:none}
 .more-menu-email{padding:.75rem 1rem .5rem;border-bottom:1px solid var(--border)}
 .more-menu-label{display:block;font-size:.65rem;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;margin-bottom:.15rem}
-.more-menu-user{display:block;font-size:.85rem;font-style:italic}
-.more-menu-item{display:flex;align-items:center;gap:.6rem;width:100%;padding:.75rem 1rem;font-size:.95rem;font-family:inherit;background:transparent;border:none;color:var(--fg);text-align:left}
+.more-menu-user{display:block;font-size:.85rem;font-style:italic;word-break:break-all}
+.more-menu-item{position:relative;display:flex;align-items:center;gap:.6rem;width:100%;padding:.75rem 1rem;font-size:.95rem;font-family:inherit;background:transparent;border:none;color:var(--fg);cursor:pointer;text-align:left;transition:background .1s}
+.more-menu-item:hover{background:var(--user-bg)}
 .more-menu-signout{color:var(--muted)}
 .more-menu-divider{height:1px;background:var(--border);margin:2px 0}
 .more-menu-legal{padding:.4rem .75rem .5rem;font-size:.75rem;color:var(--muted)}
-.more-menu-legal a{color:var(--muted)}
+.more-menu-legal a{color:var(--muted);text-decoration:underline}
 .more-menu-badge{margin-left:auto;min-width:20px;height:20px;padding:0 5px;background:var(--accent);color:#fff;font-size:.72rem;font-weight:700;border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:var(--font-sans)}
 .more-menu-balance{margin-left:auto;font-size:.75rem;color:var(--muted);font-style:italic;font-family:var(--font-sans)}
-/* live BottomSheet .bs-* */
-.bs-scrim{position:absolute;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;z-index:400}
-.bs-sheet{width:100%;background:var(--bg);border-radius:1rem 1rem 0 0;padding:10px 20px 24px;display:flex;flex-direction:column;gap:10px}
-.bs-handle{width:36px;height:4px;border-radius:2px;background:var(--border);margin:0 auto 6px}
+.chat{flex:1;overflow-y:auto;padding:14px 0;display:flex;flex-direction:column;gap:10px}
+.bub{background:var(--assistant-bg);border:1px solid var(--border);border-radius:.5rem;padding:10px 12px;max-width:85%;font-size:1rem;line-height:1.45}
+.bub.you{background:var(--user-bg);align-self:flex-end}
+.who{font-family:var(--font-sans);font-size:.65rem;letter-spacing:.1em;color:var(--muted);margin-bottom:4px}
+footer{display:flex;gap:.75rem;align-items:center;justify-content:center;border-top:1px solid var(--hairline);padding-top:1rem;flex-shrink:0}
+.mic{flex:1;height:44px;border-radius:999px;border:none;background:var(--accent);color:#fff;font-family:var(--font-serif);font-style:italic;font-size:1rem}
+.live-toggle{height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--fg);font-family:var(--font-serif);font-size:.85rem}
+.bs-scrim{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:400;display:flex;align-items:flex-end;justify-content:center}
+.bs-scrim[hidden]{display:none}
+.bs-sheet{width:100%;max-width:720px;background:var(--bg);border-radius:1rem 1rem 0 0;padding:10px 20px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;animation:bs-slide-up .22s ease-out}
+@keyframes bs-slide-up{from{transform:translateY(60px);opacity:.6}to{transform:translateY(0);opacity:1}}
+.bs-handle{width:36px;height:4px;border-radius:2px;background:var(--border);margin:0 auto 6px;flex-shrink:0}
 .bs-title{margin:0;font-size:20px;font-weight:400;font-family:var(--font-serif);font-style:italic}
 .bs-body{margin:0;font-size:16px;line-height:1.5;color:var(--dim);font-family:var(--font-serif)}
 .bs-actions{display:flex;flex-direction:column;gap:10px;margin-top:4px}
-.bs-btn-primary{height:48px;width:100%;border-radius:999px;border:1px solid var(--accent);background:var(--accent);color:#fff;font-family:var(--font-sans);font-size:16px}
-.bs-btn-primary:disabled{opacity:.4}
-.bs-btn-secondary{height:48px;width:100%;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--fg);font-family:var(--font-sans);font-size:16px}
-/* desktop modal form */
-.bs-scrim.modal{align-items:center;justify-content:center}
-.modal .bs-sheet{width:min(480px,calc(100% - 48px));border-radius:1rem;padding:20px 24px 24px}
-.modal .bs-actions{flex-direction:row-reverse}
-.modal .bs-actions button{width:auto;flex:1}
-/* form controls */
-.fb-text{width:100%;min-height:120px;resize:vertical;padding:.7rem .8rem;font-size:16px;line-height:1.45;font-family:var(--font-serif);background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:.5rem}
+.bs-btn-primary{height:48px;width:100%;border-radius:999px;border:1px solid var(--accent);background:var(--accent);color:#fff;font-family:var(--font-sans);font-size:16px;cursor:pointer}
+.bs-btn-primary:disabled{opacity:.4;cursor:default}
+.bs-btn-secondary{height:48px;width:100%;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--fg);font-family:var(--font-sans);font-size:16px;cursor:pointer}
+@media (hover:hover){.bs-btn-secondary:hover{background:var(--user-bg)}}
+@media (min-width:768px) and (hover:hover) and (pointer:fine){
+ .bs-scrim{align-items:center}
+ .bs-sheet{width:min(480px,calc(100% - 48px));border-radius:1rem;padding:20px 24px 24px;animation:bs-fade .16s ease-out}
+ .bs-handle{display:none}
+ .bs-actions{flex-direction:row-reverse}
+ .bs-actions button{flex:1;width:auto}
+}
+@keyframes bs-fade{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
+.fb-text{width:100%;min-height:120px;max-height:40dvh;resize:none;padding:.7rem .8rem;font-size:16px;line-height:1.45;font-family:var(--font-serif);background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:.5rem}
 .fb-text::placeholder{color:var(--muted);font-style:italic}
 .fb-text:focus{outline:2px solid var(--accent);outline-offset:1px}
 .fb-note{margin:0;font-family:var(--font-sans);font-size:14px;line-height:1.4;color:var(--dim)}
-.fb-check{display:flex;gap:10px;align-items:flex-start;font-family:var(--font-sans);font-size:14px;line-height:1.4;color:var(--dim)}
-.fb-check input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--accent);flex:none}
-.fb-check b{display:block;color:var(--fg);font-weight:500;font-size:15px}
-/* sent confirmation */
-.toast{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);background:var(--user-bg);border:1px solid var(--border);border-radius:999px;padding:10px 16px;display:flex;align-items:center;gap:8px;font-size:15px;white-space:nowrap;box-shadow:0 6px 24px rgba(0,0,0,.3)}
-.toast svg{color:var(--accent)}
-</style></head><body><div class="page"><div class="grid">
-
-<!-- 1. Menu -->
-<div class="col"><div class="cap">Menu</div>
-<div class="phone">
- <div class="hdr-wrap"><header class="app-header"><span class="app-title">Iris</span><span class="lang-pill">Deutsch</span>
-  <button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button>
-  <div class="more-menu">
+.fb-note[hidden]{display:none}
+.fb-form[hidden],.fb-done[hidden]{display:none}
+.fb-form{display:flex;flex-direction:column;gap:10px}
+.fb-done{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px 0}
+.fb-done svg{color:var(--accent)}
+.fb-done p{margin:0;font-size:18px;font-style:italic}
+</style></head><body>
+<main class="app">
+ <header class="app-header">
+  <span class="app-title">Iris</span><span class="lang-pill">Deutsch</span>
+  <button class="more-btn" id="moreBtn" aria-label="More" aria-expanded="false" aria-haspopup="menu"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button>
+  <div class="more-menu" id="menu" role="menu" hidden>
    <div class="more-menu-email"><span class="more-menu-label">Signed in as</span><span class="more-menu-user">learner@example.com</span></div>
-   <button class="more-menu-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="7" width="4" height="14" rx="1"/><rect x="17" y="2" width="4" height="19" rx="1"/></svg>Progress</button>
-   <button class="more-menu-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 7l10 7 10-7"/></svg>Letters<span class="more-menu-badge">2</span></button>
-   <button class="more-menu-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Billing<span class="more-menu-balance">4,180 cr</span></button>
-   <button class="more-menu-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v8l3-3 3 3V2"/><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>Memories</button>
-   <button class="more-menu-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button>
+   <button class="more-menu-item" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="7" width="4" height="14" rx="1"/><rect x="17" y="2" width="4" height="19" rx="1"/></svg>Progress</button>
+   <button class="more-menu-item" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 7l10 7 10-7"/></svg>Letters<span class="more-menu-badge">2</span></button>
+   <button class="more-menu-item" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Billing<span class="more-menu-balance">4,180 cr</span></button>
+   <button class="more-menu-item" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v8l3-3 3 3V2"/><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>Memories</button>
+   <button class="more-menu-item" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button>
    <div class="more-menu-divider"></div>
-   <button class="more-menu-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Send feedback</button>
-   <button class="more-menu-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>Report a problem</button>
+   <button class="more-menu-item" role="menuitem" data-open="feedback"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Send feedback</button>
+   <button class="more-menu-item" role="menuitem" data-open="report"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>Report a problem</button>
    <div class="more-menu-divider"></div>
-   <button class="more-menu-item"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>Change language</button>
-   <button class="more-menu-item more-menu-signout">Sign out</button>
+   <button class="more-menu-item" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>Change language</button>
+   <button class="more-menu-item more-menu-signout" role="menuitem">Sign out</button>
    <div class="more-menu-divider"></div>
    <div class="more-menu-legal"><a href="#">Terms</a> · <a href="#">Privacy</a></div>
-  </div></header></div>
- <div class="chat"><div class="bub"><div class="who">IRIS</div>Schön! Wie lange seid ihr meistens im Park unterwegs?</div></div>
- <div class="foot"><button class="mic">hold to talk</button><button class="live">go live</button></div>
-</div></div>
+  </div>
+ </header>
+ <div class="hdr-line"></div>
+ <div class="chat">
+  <div class="bub"><div class="who">IRIS</div>Ja genau, Bella! Apportiert sie den Ball brav, oder behält sie ihn lieber für sich?</div>
+  <div class="bub you"><div class="who">YOU</div>Da, da.</div>
+  <div class="bub"><div class="who">IRIS</div>Schön! Eine kluge Hündin also. Wie lange seid ihr meistens im Park unterwegs?</div>
+ </div>
+ <footer><button class="mic">hold to talk</button><button class="live-toggle">go live</button></footer>
+</main>
 
-<!-- 2. Send feedback -->
-<div class="col"><div class="cap">Send feedback</div>
-<div class="phone">
- <div class="hdr-wrap"><header class="app-header"><span class="app-title">Iris</span><span class="lang-pill">Deutsch</span><button class="more-btn" style="background:transparent"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header></div>
- <div class="chat"><div class="bub"><div class="who">IRIS</div>Schön! Wie lange seid ihr meistens im Park unterwegs?</div></div>
- <div class="foot"><button class="mic">hold to talk</button><button class="live">go live</button></div>
- <div class="bs-scrim"><div class="bs-sheet">
+<div class="bs-scrim" id="scrim" hidden>
+ <div class="bs-sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="bs-handle"></div>
-  <h2 class="bs-title">Send feedback</h2>
-  <p class="bs-body">Ideas, wishes, things you like or don't.</p>
-  <textarea class="fb-text" placeholder="What's on your mind?">I wish I could pick which topics Iris talks about.</textarea>
-  <div class="bs-actions"><button class="bs-btn-primary">Send</button><button class="bs-btn-secondary">Cancel</button></div>
- </div></div>
-</div></div>
+  <div class="fb-form" id="form">
+   <h2 class="bs-title" id="sheetTitle"></h2>
+   <p class="bs-body" id="sheetBody"></p>
+   <textarea class="fb-text" id="text" rows="4"></textarea>
+   <p class="fb-note" id="note"></p>
+   <div class="bs-actions"><button class="bs-btn-primary" id="send" disabled></button><button class="bs-btn-secondary" id="cancel">Cancel</button></div>
+  </div>
+  <div class="fb-done" id="done" hidden>
+   <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></svg>
+   <p role="status">Thanks. We received your message.</p>
+  </div>
+ </div>
+</div>
 
-<!-- 3. Report a problem -->
-<div class="col"><div class="cap">Report a problem</div>
-<div class="phone">
- <div class="hdr-wrap"><header class="app-header"><span class="app-title">Iris</span><span class="lang-pill">Deutsch</span><button class="more-btn" style="background:transparent"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header></div>
- <div class="chat"><div class="bub"><div class="who">IRIS</div>Schön! Wie lange seid ihr meistens im Park unterwegs?</div></div>
- <div class="foot"><button class="mic">hold to talk</button><button class="live">go live</button></div>
- <div class="bs-scrim"><div class="bs-sheet">
-  <div class="bs-handle"></div>
-  <h2 class="bs-title">Report a problem</h2>
-  <p class="bs-body">Describe what happened and what you expected to happen.</p>
-  <textarea class="fb-text" placeholder="What went wrong?">I held the button and talked, but Iris never answered.</textarea>
-  <p class="fb-note">We'll include the time, your browser and device, and the version of the site you were using.</p>
-  <div class="bs-actions"><button class="bs-btn-primary">Send report</button><button class="bs-btn-secondary">Cancel</button></div>
- </div></div>
-</div></div>
-
-<!-- 4. Sent -->
-<div class="col"><div class="cap">Sent</div>
-<div class="phone">
- <div class="hdr-wrap"><header class="app-header"><span class="app-title">Iris</span><span class="lang-pill">Deutsch</span><button class="more-btn" style="background:transparent"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header></div>
- <div class="chat"><div class="bub"><div class="who">IRIS</div>Schön! Wie lange seid ihr meistens im Park unterwegs?</div></div>
- <div class="foot"><button class="mic">hold to talk</button><button class="live">go live</button></div>
- <div class="toast"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>Thanks. We received your message.</div>
-</div></div>
-
-<!-- 5. Desktop modal -->
-<div class="col wide"><div class="cap">Report a problem, desktop</div>
-<div class="desk">
- <div class="hdr-wrap"><header class="app-header"><span class="app-title">Iris</span><span class="lang-pill">Deutsch</span><button class="more-btn" style="background:transparent"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header></div>
- <div class="chat"><div class="bub"><div class="who">IRIS</div>Schön! Wie lange seid ihr meistens im Park unterwegs?</div></div>
- <div class="foot"><button class="mic">hold to talk</button><button class="live">go live</button></div>
- <div class="bs-scrim modal"><div class="bs-sheet">
-  <h2 class="bs-title">Report a problem</h2>
-  <p class="bs-body">Describe what happened and what you expected to happen.</p>
-  <textarea class="fb-text" placeholder="What went wrong?"></textarea>
-  <p class="fb-note">We'll include the time, your browser and device, and the version of the site you were using.</p>
-  <div class="bs-actions"><button class="bs-btn-primary" disabled>Send report</button><button class="bs-btn-secondary">Cancel</button></div>
- </div></div>
-</div></div>
-
-</div></div></body></html>
+<script>
+const $=id=>document.getElementById(id);
+const moreBtn=$('moreBtn'),menu=$('menu'),scrim=$('scrim'),form=$('form'),done=$('done'),text=$('text'),send=$('send');
+const COPY={
+ feedback:{title:'Send feedback',body:"Ideas, wishes, things you like or don't.",ph:"What's on your mind?",send:'Send',note:''},
+ report:{title:'Report a problem',body:'Describe what happened and what you expected to happen.',ph:'What went wrong?',send:'Send report',note:"We'll include the time, your browser and device, and the version of the site you were using."}
+};
+let closeTimer=null;
+function setMenu(open){menu.hidden=!open;moreBtn.setAttribute('aria-expanded',String(open))}
+moreBtn.addEventListener('click',e=>{e.stopPropagation();setMenu(menu.hidden)});
+document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target))setMenu(false)});
+menu.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();setMenu(false);openSheet(b.dataset.open)}));
+function grow(){text.style.height='auto';text.style.height=Math.max(120,text.scrollHeight+2)+'px'}
+function openSheet(kind){
+ const c=COPY[kind];
+ $('sheetTitle').textContent=c.title;$('sheetBody').textContent=c.body;text.placeholder=c.ph;send.textContent=c.send;send.dataset.label=c.send;
+ $('note').textContent=c.note;$('note').hidden=!c.note;
+ text.value='';text.style.height='';send.disabled=true;
+ $('sheet').style.minHeight='';form.hidden=false;done.hidden=true;scrim.hidden=false;
+ const s=$('sheet');s.style.animation='none';void s.offsetHeight;s.style.animation='';
+ setTimeout(()=>text.focus(),50);
+}
+function closeSheet(){clearTimeout(closeTimer);scrim.hidden=true;moreBtn.focus()}
+text.addEventListener('input',()=>{send.disabled=!text.value.trim();grow()});
+$('cancel').addEventListener('click',closeSheet);
+scrim.addEventListener('click',e=>{if(e.target===scrim)closeSheet()});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if(!scrim.hidden)closeSheet();else if(!menu.hidden){setMenu(false);moreBtn.focus()}}
+ if(e.key==='Tab'&&!scrim.hidden){const f=[...$('sheet').querySelectorAll('textarea,button:not([disabled])')].filter(x=>x.offsetParent);if(!f.length)return;const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}
+});
+send.addEventListener('click',()=>{
+ if(send.disabled)return;
+ send.disabled=true;send.textContent='Sending…';
+ setTimeout(()=>{const sh=$('sheet');sh.style.minHeight=sh.offsetHeight+'px';form.hidden=true;done.hidden=false;send.textContent=send.dataset.label;closeTimer=setTimeout(closeSheet,1600)},450);
+});
+</script>
+</body></html>
