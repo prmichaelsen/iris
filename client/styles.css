@@ -363,6 +363,19 @@ header.app-header {
   border-color: var(--fg);
 }
 
+/* T1 only: constrain lang-sheet panel to app column on desktop.
+ * The overlay still covers the full viewport (position:fixed inset:0).
+ * justify-content:center centers the panel on the main axis.
+ * max-width: var(--col-max) caps it at 720px; on narrow viewports
+ * width:100% already fits so the cap has no effect. */
+.lang-sheet-overlay--t1 {
+  justify-content: center;
+}
+
+.lang-sheet-overlay--t1 .lang-sheet {
+  max-width: var(--col-max);
+}
+
 .transcript {
   flex: 1;
   min-height: 0;

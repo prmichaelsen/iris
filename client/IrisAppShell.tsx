@@ -240,7 +240,7 @@ export default function IrisAppShell({
 
       {/* Language change sheet */}
       {langSheetOpen && (
-        <div className="lang-sheet-overlay" onClick={() => setLangSheetOpen(false)} data-testid="lang-sheet-overlay">
+        <div className="lang-sheet-overlay lang-sheet-overlay--t1" onClick={() => setLangSheetOpen(false)} data-testid="lang-sheet-overlay">
           <div className="lang-sheet" onClick={(e) => e.stopPropagation()} data-testid="lang-sheet">
             <div className="lang-sheet-title-row">
               <h2 className="lang-sheet-title">Change language</h2>
