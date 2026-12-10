@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: design.iris-out-of-credits-mock~00800bfd
+kind: design
+status: draft
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "billing", "credits", "top-up", "low-balance"]
+summary: >
+  Interactive mock of how iris tells a user they are low on or out of
+  credits, built from the live app shell CSS (header, more menu with the
+  Billing balance, .turn bubbles, footer .mic and .live-toggle). Each
+  hold-to-talk spends 12 credits. Below 60 credits a quiet notice sits
+  above the footer with the remaining balance and a Top up button. Below
+  the 20-credit preflight minimum the notice says the user is out, the
+  talk button becomes "top up" and go live is disabled. Top up opens
+  Billing in the real app; here it adds 500 credits. Also: out of
+  credits, low balance warning, top up prompt, billing_blocked,
+  PREFLIGHT_MIN_CREDITS, credits exhausted, insufficient credits,
+  talk button top up.
+rationale: >
+  The 2026-12-10 outage showed users hitting zero credits with no
+  explanation (billing_blocked was ignored by the client); the originator
+  asked for an indication that they are out and need to top up, and asked
+  for this mock before any build.
+applies: >
+  building the low-balance warning, handling billing_blocked in the
+  client, changing the talk button for empty balances, reviewing top-up
+  prompts
+seeded_questions:
+  - "How does iris show that a user is out of credits?"
+  - "iris low balance warning top up mock"
+  - "What happens to the talk button when credits run out?"
+@scry.entry.end -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris — Out of credits</title><style>
+:root{--bg:#fafaf7;--fg:#1a1a1a;--muted:#666;--user-bg:#efebe3;--assistant-bg:#f7f3ea;--border:#e5e0d4;--hairline:rgba(0,0,0,0.10);--accent:#c75d3a;--accent-alt:#b94a3a;--header-h:56px;
+--font-serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;--font-sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1816;--fg:#f0ebe1;--muted:#999;--user-bg:#2a2622;--assistant-bg:#221f1c;--border:#3a352f;--hairline:rgba(240,235,225,0.14);color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--fg);font-family:var(--font-serif)}
+.app{max-width:720px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;padding:0 .75rem 1rem;overflow:hidden}
+header.app-header{height:var(--header-h);flex-shrink:0;display:flex;align-items:center;gap:.5rem;position:relative;border-bottom:1px solid var(--hairline);margin:0 -.75rem;padding:0 .75rem}
+.app-title{font-size:24px;font-style:italic;font-weight:bold;letter-spacing:.02em;line-height:1}
+.lang-pill{display:inline-block;padding:.2rem .65rem;border:1px solid var(--border);border-radius:999px;font-size:.85rem;color:var(--muted);font-style:italic;line-height:1.4}
+.more-btn{margin-left:auto;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:none;background:transparent;color:var(--fg);cursor:pointer;border-radius:.4rem}
+@media (hover:hover){.more-btn:hover{background:var(--user-bg)}}
+.more-menu{position:absolute;top:calc(100% + 4px);right:0;min-width:220px;background:var(--bg);border:1px solid var(--border);border-radius:.6rem;box-shadow:0 6px 24px rgba(0,0,0,.14);z-index:100;overflow:hidden}
+.more-menu[hidden]{display:none}
+.more-menu-item{display:flex;align-items:center;gap:.6rem;width:100%;padding:.75rem 1rem;font-size:.95rem;font-family:inherit;background:transparent;border:none;color:var(--fg);cursor:pointer;text-align:left}
+.more-menu-item:hover{background:var(--user-bg)}
+.more-menu-balance{margin-left:auto;font-size:.75rem;color:var(--muted);font-style:italic;font-family:var(--font-sans)}
+.more-menu-balance.low{color:var(--accent-alt)}
+.transcript{flex:1;min-height:0;overflow-y:auto;padding:.75rem 0 1.5rem;display:flex;flex-direction:column;gap:.75rem}
+.turn{padding:.75rem 1rem;border-radius:.5rem;border:1px solid var(--border);max-width:85%}
+.turn-user{margin-left:auto;background:var(--user-bg)}
+.turn-assistant{margin-right:auto;background:var(--assistant-bg)}
+.turn-speaker{display:flex;align-items:center;gap:.5rem;font-size:.75rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:.25rem}
+.turn-text{font-size:1.05rem;line-height:1.5;white-space:pre-wrap}
+footer{display:flex;gap:.75rem;align-items:center;justify-content:center;border-top:1px solid var(--hairline);padding-top:1rem;margin:0 -.75rem;padding-left:.75rem;padding-right:.75rem}
+.mic{flex:1;max-width:300px;padding:1rem 1.5rem;font-size:1.1rem;font-family:inherit;border:2px solid var(--accent);border-radius:999px;background:var(--accent);color:#fff;cursor:pointer;font-style:italic;user-select:none;-webkit-user-select:none;touch-action:manipulation;transition:transform .1s,background .2s}
+.mic:active:not(:disabled){transform:scale(.98)}
+.mic-listening{background:#b94a3a;border-color:#b94a3a}
+.mic-thinking,.mic-speaking{background:var(--muted);border-color:var(--muted)}
+.mic:disabled{cursor:not-allowed;opacity:.7}
+.live-toggle{padding:.75rem 1rem;font-size:.9rem;font-family:inherit;border:1px solid var(--border);border-radius:999px;background:transparent;color:var(--fg);cursor:pointer}
+.live-toggle:disabled{opacity:.4;cursor:not-allowed}
+/* credits notice: sits directly above the footer */
+.credit-notice{display:flex;align-items:center;gap:.75rem;padding:.6rem .6rem .6rem 1rem;margin-bottom:.75rem;border:1px solid var(--border);border-radius:.5rem;background:var(--assistant-bg);font-size:.95rem;line-height:1.4}
+.credit-notice[hidden]{display:none}
+.credit-notice svg{flex-shrink:0;color:var(--muted)}
+.credit-notice.out svg{color:var(--accent-alt)}
+.credit-notice-text{flex:1;min-width:0}
+.credit-notice-sub{display:block;color:var(--muted);font-size:.85rem}
+.credit-notice .live-toggle{flex-shrink:0;padding:.55rem 1rem}
+</style></head><body>
+<main class="app">
+  <header class="app-header">
+    <span class="app-title">Iris</span><span class="lang-pill">Deutsch</span>
+    <button class="more-btn" aria-label="More" id="moreBtn"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button>
+    <div class="more-menu" id="menu" hidden>
+      <button class="more-menu-item" id="billingItem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Billing<span class="more-menu-balance" id="menuBal"></span></button>
+    </div>
+  </header>
+  <section class="transcript" id="tx">
+    <div class="turn turn-user"><div class="turn-text">Wie sagt man "I'm looking forward to the weekend"?</div></div>
+    <div class="turn turn-assistant"><span class="turn-speaker">Iris</span><div class="turn-text">Ich freue mich auf das Wochenende. "Sich freuen auf" means to look forward to something.</div></div>
+  </section>
+  <div class="credit-notice" id="notice" role="status" hidden>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+    <span class="credit-notice-text" id="noticeText"></span>
+    <button class="live-toggle" id="noticeTop">Top up</button>
+  </div>
+  <footer>
+    <button class="mic mic-idle" id="mic">hold to talk</button>
+    <button class="live-toggle" id="live">go live</button>
+  </footer>
+</main>
+<script>
+var LOW=60,MIN=20,COST=12,TOPUP=500;
+var bal=74,state='idle',turn=0;
+var LINES=[
+ ['Und "I\'m happy about the gift"?','Ich freue mich über das Geschenk. "Über" is for something that already happened, "auf" for something ahead.'],
+ ['Kannst du mir noch ein Beispiel geben?','Wir freuen uns auf die Ferien. We are looking forward to the holidays.'],
+ ['Okay, verstanden.','Super. Möchtest du ein kleines Quiz dazu machen?'],
+ ['Ja, gerne.','Gut, dann fangen wir gleich an.']
+];
+var $=function(id){return document.getElementById(id)};
+function out(){return bal<MIN}
+function render(){
+  $('menuBal').textContent=bal.toLocaleString()+' cr';
+  $('menuBal').className='more-menu-balance'+(bal<LOW?' low':'');
+  var n=$('notice');
+  if(out()){n.hidden=false;n.className='credit-notice out';
+    $('noticeText').innerHTML='You\'re out of credits.<span class="credit-notice-sub">Top up to keep talking with Iris.</span>';
+  }else if(bal<LOW){n.hidden=false;n.className='credit-notice';
+    $('noticeText').innerHTML='You\'re running low on credits.<span class="credit-notice-sub">'+bal+' credits left.</span>';
+  }else n.hidden=true;
+  // the notice's own button is redundant once the talk button itself says top up
+  $('noticeTop').hidden=out();
+  var mic=$('mic'),live=$('live');
+  if(out()&&state==='idle'){mic.className='mic mic-idle';mic.disabled=false;mic.textContent='top up';mic.setAttribute('aria-label','Top up credits');live.disabled=true;return}
+  mic.setAttribute('aria-label',state==='listening'?'Release to send':'Hold to talk');
+  mic.className='mic mic-'+state;
+  mic.textContent={idle:'hold to talk',listening:'listening…',thinking:'thinking…',speaking:'speaking…'}[state];
+  mic.disabled=state==='thinking'||state==='speaking';
+  live.disabled=state!=='idle';
+}
+function add(cls,text){var d=document.createElement('div');d.className='turn '+cls;d.innerHTML=(cls==='turn-assistant'?'<span class="turn-speaker">Iris</span>':'')+'<div class="turn-text"></div>';d.lastChild.textContent=text;$('tx').appendChild(d);$('tx').scrollTop=$('tx').scrollHeight}
+function topUp(){bal+=TOPUP;$('menu').hidden=true;render()}
+function down(e){if(out()){topUp();return}if(state!=='idle')return;e.preventDefault();state='listening';render()}
+function up(){if(state!=='listening')return;var l=LINES[turn%LINES.length];turn++;add('turn-user',l[0]);state='thinking';render();
+  setTimeout(function(){bal=Math.max(0,bal-COST);state='speaking';add('turn-assistant',l[1]);render();
+    setTimeout(function(){state='idle';render()},1100)},700)}
+$('mic').addEventListener('pointerdown',down);
+$('mic').addEventListener('pointerup',up);
+$('mic').addEventListener('pointerleave',function(){if(state==='listening'){state='idle';render()}});
+$('noticeTop').onclick=topUp;$('billingItem').onclick=topUp;
+$('moreBtn').onclick=function(){$('menu').hidden=!$('menu').hidden};
+render();
+</script></body></html>

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: design.iris-conjugation-drill-mock~2ac70713
+kind: design
+status: draft
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "conjugation", "verbs", "activity", "grammar", "drill"]
+summary: >
+  Interactive mock of the iris conjugation activity, built from the live
+  quiz overlay CSS (client/styles.css quiz-* rules). One verb per screen
+  with its translation and tense, six person rows (ich, du, er/sie/es,
+  wir, ihr, sie/Sie) each with an input, Enter moves to the next row,
+  check grades the whole table: misses show the typed form struck through
+  and the correct form, irregular rows carry a short note (a to ä, e to
+  i, extra e). Three verbs per session with a 1 / 3 counter, then a
+  per-verb summary. Also: conjugation table, conjugate verbs, verb drill,
+  Präsens drill, Konjugieren, verb forms practice, conjugation activity,
+  conjugation quiz, irregular verbs stem change.
+rationale: >
+  The originator asked for a separate conjugation exercise where the
+  learner is given a verb and produces each form (2026-12-10), and asked
+  for it to be mocked now; this is the approval surface before any build
+  directive goes to iris-worker.
+applies: >
+  building the conjugation activity, designing verb drills, reviewing the
+  conjugation table layout, wiring grammar lessons to a verb drill
+seeded_questions:
+  - "What does the iris conjugation activity look like?"
+  - "iris conjugation table mock"
+  - "How are irregular verb forms shown in the conjugation drill?"
+@scry.entry.end -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris — Conjugation</title><style>
+:root{--bg:#fafaf7;--fg:#1a1a1a;--muted:#666;--user-bg:#efebe3;--assistant-bg:#f7f3ea;--border:#e5e0d4;--hairline:rgba(0,0,0,0.10);--accent:#c75d3a;--col-max:720px;
+--word-ok:#3d7a2e;--word-alm:#a06818;--word-hl:#fdf3dc;
+--font-serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;--font-sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1816;--fg:#f0ebe1;--muted:#999;--user-bg:#2a2622;--assistant-bg:#221f1c;--border:#3a352f;--hairline:rgba(240,235,225,0.14);
+--word-ok:#7fa86a;--word-alm:#d1a24a;--word-hl:#3a2e22;color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bg);color:var(--fg);font-family:var(--font-serif)}
+.quiz-overlay{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.quiz-topbar{height:56px;border-bottom:1px solid var(--hairline);flex-shrink:0}
+.quiz-topbar-inner{max-width:var(--col-max);margin:0 auto;width:100%;height:100%;display:flex;align-items:center;gap:.5rem;padding:0 0 0 1rem}
+.quiz-close-btn{flex-shrink:0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:none;border:none;cursor:pointer;color:var(--fg);border-radius:8px}
+.quiz-close-btn:hover{background:var(--hairline)}
+.quiz-topbar-title{flex:1;min-width:0;font-size:1rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quiz-topbar-counter{flex-shrink:0;font-size:.85rem;color:var(--muted);white-space:nowrap}
+.quiz-progress-bar{height:3px;background:var(--hairline);flex-shrink:0}
+.quiz-progress-bar-inner{max-width:var(--col-max);margin:0 auto;height:100%;overflow:hidden}
+.quiz-progress-fill{height:100%;background:var(--accent);transition:width .25s ease}
+.quiz-body{flex:1;overflow-y:auto;padding:1.5rem 1rem 2rem;display:flex;flex-direction:column;gap:1.25rem;max-width:var(--col-max);width:100%;margin:0 auto}
+.quiz-input{flex:1;padding:.75rem;font-size:16px;font-family:inherit;background:var(--assistant-bg);border:1px solid var(--border);border-radius:10px;color:var(--fg);min-height:48px;min-width:0}
+.quiz-input:focus{outline:none;border-color:var(--accent)}
+.quiz-submit,.quiz-weiter{align-self:flex-end;padding:.75rem 1.5rem;background:var(--accent);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:1rem;font-family:inherit;min-height:48px}
+.quiz-submit:focus:not(:focus-visible),.quiz-weiter:focus:not(:focus-visible){outline:none}
+.quiz-submit:focus-visible,.quiz-weiter:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.quiz-submit:disabled{opacity:.45;cursor:default}
+.quiz-feedback{margin:0;font-size:1rem}
+.quiz-inline-wrong{color:var(--word-alm);text-decoration:line-through;text-decoration-color:var(--word-alm)}
+.quiz-inline-replacement{color:var(--word-ok);font-weight:500}
+/* conjugation-specific */
+.cj-head{display:flex;flex-direction:column;gap:.25rem}
+.cj-tense{font-family:var(--font-sans);font-size:.85rem;color:var(--muted);letter-spacing:.02em}
+.cj-verb{font-size:1.75rem;margin:0;line-height:1.2}
+.cj-gloss{color:var(--muted);font-style:italic;font-size:1rem}
+.cj-table{display:flex;flex-direction:column;border-top:1px solid var(--hairline)}
+.cj-row{display:grid;grid-template-columns:6.5rem 1fr 24px;align-items:center;gap:.75rem;padding:.5rem 0;border-bottom:1px solid var(--hairline)}
+.cj-person{font-size:1rem;color:var(--muted)}
+.cj-cell{display:flex;flex-direction:column;gap:.2rem;min-width:0}
+.cj-answer{font-size:1.05rem;padding:.75rem 0;line-height:1.3}
+.cj-note{font-family:var(--font-sans);font-size:.8rem;color:var(--word-alm)}
+.cj-mark{width:24px;height:24px;display:flex;align-items:center;justify-content:center}
+.cj-ok{color:var(--word-ok)}.cj-bad{color:var(--word-alm)}
+.cj-hl{background:var(--word-hl);color:var(--word-alm);border-radius:3px;padding:0 1px}
+.cj-foot{display:flex;flex-direction:column;gap:.75rem}
+.cj-sum{display:flex;flex-direction:column;border-top:1px solid var(--hairline)}
+.cj-sum-row{display:flex;align-items:baseline;justify-content:space-between;padding:.85rem 0;border-bottom:1px solid var(--hairline);font-size:1.05rem}
+.cj-sum-row span:last-child{color:var(--muted);font-family:var(--font-sans);font-size:.9rem}
+.cj-title{font-size:1.25rem;margin:0}
+</style></head><body>
+<div class="quiz-overlay">
+  <div class="quiz-topbar"><div class="quiz-topbar-inner"><span class="quiz-topbar-title">Konjugieren</span><span class="quiz-topbar-counter" id="counter"></span><button class="quiz-close-btn" aria-label="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div>
+  <div class="quiz-progress-bar"><div class="quiz-progress-bar-inner"><div class="quiz-progress-fill" id="fill"></div></div></div>
+  <div class="quiz-body" id="body"></div>
+</div>
+<script>
+var PERSONS=['ich','du','er/sie/es','wir','ihr','sie/Sie'];
+var VERBS=[
+ {verb:'fahren',gloss:'to drive, to travel',tense:'Präsens',
+  forms:['fahre','fährst','fährt','fahren','fahrt','fahren'],
+  notes:[null,'a → ä','a → ä',null,null,null],hl:[null,[1,2],[1,2],null,null,null]},
+ {verb:'sprechen',gloss:'to speak',tense:'Präsens',
+  forms:['spreche','sprichst','spricht','sprechen','sprecht','sprechen'],
+  notes:[null,'e → i','e → i',null,null,null],hl:[null,[3,4],[3,4],null,null,null]},
+ {verb:'arbeiten',gloss:'to work',tense:'Präsens',
+  forms:['arbeite','arbeitest','arbeitet','arbeiten','arbeitet','arbeiten'],
+  notes:[null,'extra e before -st','extra e before -t',null,'extra e before -t',null],hl:[null,[6,7],[6,7],null,[6,7],null]}
+];
+var idx=0,scores=[];
+var CHECK='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+var CROSS='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+var $=function(id){return document.getElementById(id)};
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function hl(form,r){if(!r)return esc(form);return esc(form.slice(0,r[0]))+'<span class="cj-hl">'+esc(form.slice(r[0],r[1]))+'</span>'+esc(form.slice(r[1]))}
+function norm(s){return s.trim().toLowerCase().replace(/\s+/g,' ')}
+function header(){var n=VERBS.length;$('counter').innerHTML=Math.min(idx+1,n)+'&thinsp;/&thinsp;'+n;$('fill').style.width=(idx/n*100)+'%'}
+function render(){
+  header();var v=VERBS[idx];
+  var rows=PERSONS.map(function(p,i){return '<div class="cj-row"><span class="cj-person">'+p+'</span><div class="cj-cell" id="cell'+i+'"><input class="quiz-input" id="in'+i+'" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="'+(i<5?'next':'done')+'" aria-label="'+p+' form of '+v.verb+'"></div><span class="cj-mark" id="mk'+i+'"></span></div>'}).join('');
+  $('body').innerHTML='<div class="cj-head"><span class="cj-tense">'+v.tense+'</span><p class="cj-verb">'+v.verb+'</p><span class="cj-gloss">'+v.gloss+'</span></div><div class="cj-table">'+rows+'</div><div class="cj-foot" id="foot"><button class="quiz-submit" id="check" disabled>check</button></div>';
+  for(var i=0;i<6;i++)(function(i){var el=$('in'+i);
+    el.addEventListener('input',upd);
+    el.addEventListener('keydown',function(e){if(e.key!=='Enter')return;e.preventDefault();if(i<5)$('in'+(i+1)).focus();else if(!$('check').disabled)grade()});})(i);
+  $('check').onclick=grade;$('in0').focus();
+}
+function upd(){var any=false;for(var i=0;i<6;i++)if($('in'+i).value.trim())any=true;$('check').disabled=!any}
+function grade(){
+  var v=VERBS[idx],right=0;
+  for(var i=0;i<6;i++){var typed=$('in'+i).value,ok=norm(typed)===v.forms[i];if(ok)right++;
+    var html='<div class="cj-answer">'+(ok?hl(v.forms[i],v.hl[i]):(typed.trim()?'<span class="quiz-inline-wrong">'+esc(typed.trim())+'</span> ':'')+'<span class="quiz-inline-replacement">'+hl(v.forms[i],v.hl[i])+'</span>')+'</div>';
+    if(v.notes[i])html+='<span class="cj-note">'+v.notes[i]+'</span>';
+    $('cell'+i).innerHTML=html;$('mk'+i).innerHTML=ok?'<span class="cj-ok">'+CHECK+'</span>':'<span class="cj-bad">'+CROSS+'</span>';}
+  scores.push(right);
+  var msg=right===6?'Richtig! Alle sechs.':right>=4?'Fast! '+right+' von 6 richtig.':right+' von 6 richtig.';
+  $('foot').innerHTML='<p class="quiz-feedback">'+msg+'</p><button class="quiz-weiter" id="next">'+(idx<VERBS.length-1?'weiter':'fertig')+'</button>';
+  $('next').onclick=function(){idx++;idx<VERBS.length?render():summary()};$('next').focus();
+}
+function summary(){
+  $('counter').innerHTML=VERBS.length+'&thinsp;/&thinsp;'+VERBS.length;$('fill').style.width='100%';
+  var total=scores.reduce(function(a,b){return a+b},0);
+  $('body').innerHTML='<p class="cj-title">'+total+' von '+(VERBS.length*6)+' richtig</p><div class="cj-sum">'+VERBS.map(function(v,i){return '<div class="cj-sum-row"><span>'+v.verb+'</span><span>'+scores[i]+' / 6</span></div>'}).join('')+'</div><button class="quiz-weiter" id="done">done</button>';
+  $('done').onclick=function(){idx=0;scores=[];render()};
+}
+render();
+</script></body></html>
