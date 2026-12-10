@@ -107,7 +107,6 @@ function ResultRow({ result }: { result: ConjugationFormResult }) {
     <div className={`cj-row ${correct ? 'cj-ok' : 'cj-bad'}`}>
       <span className="cj-person">{person}</span>
       <div className="cj-cell">
-        <span className="cj-mark">{correct ? <IconCheck /> : <IconX />}</span>
         {correct ? (
           <span className="cj-answer-plain">{typed}</span>
         ) : isEmpty ? (
@@ -122,6 +121,7 @@ function ResultRow({ result }: { result: ConjugationFormResult }) {
           </span>
         )}
       </div>
+      <span className="cj-mark">{correct ? <IconCheck /> : <IconX />}</span>
     </div>
   )
 }
@@ -253,7 +253,7 @@ function VerbScreen({ verb, verbIndex, verbTotal, onSubmit, onClose }: VerbScree
           <div className="cj-foot">
             {!graded ? (
               <button
-                className="btn-primary btn-md"
+                className="btn btn-primary btn-md"
                 onClick={handleCheck}
                 disabled={!anyTyped}
               >
@@ -261,7 +261,7 @@ function VerbScreen({ verb, verbIndex, verbTotal, onSubmit, onClose }: VerbScree
               </button>
             ) : (
               <button
-                className="btn-primary btn-md quiz-weiter"
+                className="btn btn-primary btn-md quiz-weiter"
                 onClick={handleWeiter}
                 autoFocus
               >
@@ -315,7 +315,7 @@ function SummaryScreen({ verbs, verbResults, xpAward, onDone }: SummaryScreenPro
             )}
 
             <button
-              className="btn-primary btn-md btn--full"
+              className="btn btn-primary btn-md btn--full"
               onClick={onDone}
               autoFocus
             >
@@ -434,7 +434,7 @@ export function ConjugationDrillResult({
       <span className="cj-result-label">Conjugation</span>
       <span className="cj-result-score">{score}/{total}</span>
       {onRetake && (
-        <button className="btn-ghost btn-sm" onClick={onRetake}>
+        <button className="btn btn-ghost btn-sm" onClick={onRetake}>
           Redo
         </button>
       )}

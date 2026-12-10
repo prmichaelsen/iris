@@ -6097,11 +6097,13 @@ footer {
   color: var(--fg);
 }
 
-/* Mark icon cell */
+/* Mark icon cell — right-side column in result rows */
 .cj-mark {
   flex-shrink: 0;
+  width: 24px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
 }
 
 /* Footer (Check / Next verb button) */
