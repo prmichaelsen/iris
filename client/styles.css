@@ -1561,11 +1561,6 @@ footer {
   margin-bottom: 0.5rem;
 }
 
-.fb-base-word {
-  color: var(--muted);
-  font-style: italic;
-}
-
 .fb-input-row {
   display: flex;
   gap: 0.5rem;
@@ -4587,11 +4582,6 @@ footer {
   color: var(--muted);
   font-style: italic;
   line-height: 1.4;
-}
-
-.quiz-base-word {
-  color: var(--muted);
-  font-style: italic;
 }
 
 .quiz-result-translation {

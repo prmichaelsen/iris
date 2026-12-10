@@ -143,12 +143,6 @@ async function executeFillBlank(
     blankedWords[blankIndex] = '___' + punctuation
     const blankedSentence = blankedWords.join(' ')
 
-    // For grammar-focused blanks (verbs, articles, prepositions), show the
-    // base form in brackets when the actual blanked word is an inflected form.
-    const isGrammarFocus = focus === 'verbs' || focus === 'articles' || focus === 'prepositions'
-    const wordDiffersFromLemma = normalizeGerman(originalWord) !== lemmaNormalized
-    const baseWord = (isGrammarFocus && wordDiffersFromLemma) ? row.lemma : undefined
-
     const cardId = newId()
     cards.push({
       card_id: cardId,
@@ -156,7 +150,6 @@ async function executeFillBlank(
       hint: undefined,
       vocab_id: lemma,
       translation: row.sentence_en ?? undefined,
-      base_word: baseWord,
     })
 
     serverState[cardId] = {

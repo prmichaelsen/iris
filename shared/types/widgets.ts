@@ -102,7 +102,6 @@ export interface FillBlankCard {
   hint?: string         // "dative preposition" or "past participle"
   vocab_id: string      // for SM-2 lookup (lemma)
   translation?: string  // English translation of the full sentence
-  base_word?: string    // lemma for grammar blanks, e.g. "fahren" when blank is "fährt"
 }
 
 export interface FillBlankWidget extends WidgetBase {
@@ -285,7 +284,6 @@ export type GeneratedQuizItem =
       expected?: string // included for immediate per-answer feedback
       target_lemma?: string
       translation?: string  // English translation of the full sentence
-      base_word?: string    // lemma for inflected blanks, e.g. "fahren" when blank is "fährt"
     }
   | {
       // Nominative der/die/das only. For case-marked articles (den, dem, des,

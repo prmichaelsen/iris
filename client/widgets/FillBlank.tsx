@@ -147,7 +147,6 @@ export function FillBlankActive({ widget, onSubmit }: ActiveProps) {
       <div className="fb-sentence">
         {parts[0]}
         <span className="fb-blank">___</span>
-        {card.base_word && <span className="fb-base-word"> ({card.base_word})</span>}
         {parts[1]}
       </div>
       {card.translation && <div className="fb-translation">{card.translation}</div>}

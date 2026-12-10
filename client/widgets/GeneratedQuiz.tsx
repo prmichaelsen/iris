@@ -949,7 +949,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
     return (
       <div className="quiz-fill">
         <div ref={args.questionHeadingRef as React.RefObject<HTMLDivElement>} className="quiz-sentence" tabIndex={-1}>
-          {parts[0]}<span className="quiz-blank">___</span>{item.base_word && <span className="quiz-base-word"> ({item.base_word})</span>}{parts[1] ?? ''}
+          {parts[0]}<span className="quiz-blank">___</span>{parts[1] ?? ''}
         </div>
         {item.translation && <div className="quiz-translation">{item.translation}</div>}
         {item.hint && <div className="quiz-hint">{item.hint}</div>}

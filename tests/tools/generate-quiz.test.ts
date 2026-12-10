@@ -4,7 +4,7 @@ import type {
   GeneratedQuizItemAnswer,
 } from '../../shared/types/widgets'
 
-const { parseItem, validateOne, gradeItems, normalizeGerman, matchesFreeform } = __test__
+const { parseItem, validateOne, gradeItems, normalizeGerman, matchesFreeform, sanitizeHint } = __test__
 
 describe('generate_quiz: parseItem', () => {
   it('accepts a well-formed multiple-choice item', () => {
@@ -303,6 +303,82 @@ describe('generate_quiz: gradeItems', () => {
       expect(results[0].expected).toBe('Anna')
       expect(results[0].typed_answer).toBe('Maria')
       expect(results[0].correct).toBe(false)
+    }
+  })
+})
+
+describe('generate_quiz: base_word removed', () => {
+  it('parseItem never returns base_word on a fill-blank item', () => {
+    const out = parseItem({
+      kind: 'fill-blank',
+      sentence: 'Aura Bella ___ den Ball zurück.',
+      expected: 'bringt',
+      translation: 'Aura Bella brings the ball back.',
+      base_word: 'bringen',  // LLM might still send it; must be dropped
+    })
+    expect(out?.kind).toBe('fill-blank')
+    if (out?.kind === 'fill-blank') {
+      expect((out as Record<string, unknown>)['base_word']).toBeUndefined()
+    }
+  })
+})
+
+describe('generate_quiz: sanitizeHint', () => {
+  it('strips a "present tense of X" hint', () => {
+    expect(sanitizeHint('present tense of bringen')).toBeUndefined()
+  })
+
+  it('strips a "past tense of X" hint', () => {
+    expect(sanitizeHint('past tense of fahren')).toBeUndefined()
+  })
+
+  it('strips an "infinitive: X" hint', () => {
+    expect(sanitizeHint('infinitive: haben')).toBeUndefined()
+  })
+
+  it('strips a "past participle of X" hint', () => {
+    expect(sanitizeHint('past participle of gehen')).toBeUndefined()
+  })
+
+  it('strips a hint containing "conjugate"', () => {
+    expect(sanitizeHint('conjugate the verb gehen')).toBeUndefined()
+  })
+
+  it('passes a contextual non-grammar hint through', () => {
+    expect(sanitizeHint('a preposition used with motion verbs')).toBe('a preposition used with motion verbs')
+  })
+
+  it('passes a simple vocabulary hint through', () => {
+    expect(sanitizeHint('the dog is happy')).toBe('the dog is happy')
+  })
+})
+
+describe('generate_quiz: grammar-form hint stripped at parseItem', () => {
+  it('strips a tense hint from fill-blank via parseItem', () => {
+    const out = parseItem({
+      kind: 'fill-blank',
+      sentence: 'Er ___ das Buch.',
+      expected: 'liest',
+      hint: 'present tense of lesen',
+      translation: 'He reads the book.',
+    })
+    expect(out?.kind).toBe('fill-blank')
+    if (out?.kind === 'fill-blank') {
+      expect(out.hint).toBeUndefined()
+    }
+  })
+
+  it('keeps a valid contextual hint', () => {
+    const out = parseItem({
+      kind: 'fill-blank',
+      sentence: 'Das Kind geht ___ Schule.',
+      expected: 'zur',
+      hint: 'motion toward a place',
+      translation: 'The child goes to school.',
+    })
+    expect(out?.kind).toBe('fill-blank')
+    if (out?.kind === 'fill-blank') {
+      expect(out.hint).toBe('motion toward a place')
     }
   })
 })

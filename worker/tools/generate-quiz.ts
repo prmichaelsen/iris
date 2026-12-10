@@ -47,7 +47,6 @@ export type QuizItemSpec =
       hint?: string
       target_lemma?: string
       translation?: string   // English translation of the full sentence (required)
-      base_word?: string     // lemma when answer is an inflected form, e.g. "fahren" for "fährt"
     }
   | {
       item_id: string
@@ -245,9 +244,8 @@ Each item in the items array must have one of these shapes:
   { "kind": "fill-blank", "sentence": "<full German sentence with ___ for the blank>",
     "expected": "<the exact missing word, including capitalization>",
     "accepted_answers": ["<regional or spelling variant 1>", "<variant 2>"],
-    "hint": "<optional one-phrase hint>",
+    "hint": "<optional short contextual hint — must NOT name the lemma, the verb infinitive, the tense, or the grammatical form (do NOT write 'present tense of X', 'genitive case', 'past participle of X', 'infinitive of X', etc.). If no contextual hint can be given without naming the form, omit this field entirely.>",
     "translation": "<English translation of the FULL sentence, with the blank filled in. MUST be pure English — no German words left in it. Required on every fill-blank item.>",
-    "base_word": "<the infinitive/lemma form when the expected answer is an inflected verb, article, or adjective — e.g. 'fahren' when expected is 'fährt', 'haben' when expected is 'hat'. Omit for vocabulary blanks where the expected word is already the base form.>",
     "target_lemma": "<base form, optional>" }
 
   For accepted_answers: include common spelling and regional variants of the
@@ -367,6 +365,22 @@ Return JSON object only.`
   return { title: generatedTitle, items: specs.slice(0, opts.count) }
 }
 
+/** Returns undefined when the hint names a tense, lemma, or grammatical form.
+ *  The LLM prompt already instructs it not to include such hints; this is a
+ *  server-side safety net so grammar-form hints are never sent to the client.
+ */
+export function sanitizeHint(hint: string): string | undefined {
+  const lower = hint.toLowerCase()
+  if (/\btense\b/.test(lower)) return undefined
+  if (/\binfinitive\b/.test(lower)) return undefined
+  if (/\bparticiple\b/.test(lower)) return undefined
+  if (/\bkonjunktiv\b/.test(lower)) return undefined
+  if (/\bconjugat/.test(lower)) return undefined
+  // "of <word>" or "von <word>" followed by a probable verb lemma (-en ending)
+  if (/\b(?:of|von)\s+\w+en\b/.test(lower)) return undefined
+  return hint || undefined
+}
+
 function parseItem(raw: unknown): QuizItemSpec | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Record<string, unknown>
@@ -390,9 +404,9 @@ function parseItem(raw: unknown): QuizItemSpec | null {
     const sentence = rawSentence.replace(/_{3,}/g, '___')
     const expected = typeof r.expected === 'string' ? r.expected.trim() : ''
     if (!sentence || !sentence.includes('___') || !expected) return null
-    const hint = typeof r.hint === 'string' ? r.hint : undefined
+    const rawHint = typeof r.hint === 'string' ? r.hint : undefined
+    const hint = rawHint !== undefined ? sanitizeHint(rawHint) : undefined
     const translation = typeof r.translation === 'string' && r.translation.trim() ? r.translation.trim() : undefined
-    const base_word = typeof r.base_word === 'string' && r.base_word.trim() ? r.base_word.trim() : undefined
     const accepted_answers = Array.isArray(r.accepted_answers)
       ? r.accepted_answers.filter((a): a is string => typeof a === 'string' && a.length > 0)
       : undefined
@@ -404,7 +418,6 @@ function parseItem(raw: unknown): QuizItemSpec | null {
       accepted_answers: accepted_answers?.length ? accepted_answers : undefined,
       hint,
       translation,
-      base_word,
       target_lemma,
     }
   }
@@ -1034,7 +1047,6 @@ function redactItem(spec: QuizItemSpec): GeneratedQuizItem {
       expected: spec.expected,  // included for immediate client-side feedback
       target_lemma: spec.target_lemma,
       translation: spec.translation,
-      base_word: spec.base_word,
     }
   }
   if (spec.kind === 'gender-pick') {
@@ -1194,4 +1206,5 @@ export const __test__ = {
   matchesFreeform,
   extractPromptExpected,
   extractUserAnswer,
+  sanitizeHint,
 }
