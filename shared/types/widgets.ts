@@ -303,6 +303,14 @@ export type GeneratedQuizItem =
       expected?: string // included for immediate per-answer feedback
       target_lemma?: string
     }
+  | {
+      item_id: string
+      kind: 'translate'
+      direction: 'to_en' | 'to_target'  // to_en = DE→EN, to_target = EN→target lang
+      source: string                     // sentence to translate
+      reference: string                  // model reference translation (shown as "Also correct")
+      target_lemma?: string
+    }
 
 export interface GeneratedQuizWidget extends WidgetBase {
   type: 'generated-quiz'
@@ -317,6 +325,7 @@ export type GeneratedQuizItemAnswer =
   | { item_id: string; kind: 'fill-blank'; typed_answer: string }
   | { item_id: string; kind: 'gender-pick'; selected_article: 'der' | 'die' | 'das' }
   | { item_id: string; kind: 'freeform'; typed_answer: string }
+  | { item_id: string; kind: 'translate'; typed_answer: string }
 
 export interface GeneratedQuizResponse {
   type: 'widget_response'
@@ -371,6 +380,22 @@ export type GeneratedQuizItemResult =
       wrong_token_end?: number   // exclusive end of wrong token
       replacement?: string       // correct replacement token
       reason?: string            // one-line grammatical reason (e.g. "Dativ nach mit")
+    }
+  | {
+      item_id: string
+      kind: 'translate'
+      direction: 'to_en' | 'to_target'
+      source: string
+      reference: string
+      typed_answer: string
+      correct: boolean
+      almost?: boolean           // true = model said "almost correct"
+      feedback?: string          // short feedback from grader
+      wrong_token_start?: number
+      wrong_token_end?: number
+      replacement?: string
+      reason?: string
+      also_correct?: string      // reference translation shown when user's wording differs
     }
 
 export interface GeneratedQuizResult {

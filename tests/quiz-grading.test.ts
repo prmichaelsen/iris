@@ -13,6 +13,17 @@
  * 6. Wrong answer → Haiku returns 'wrong', marked incorrect
  * 7. Multiple-choice stays exact (no Haiku call)
  * 8. Empty freeform answer → incorrect without Haiku call
+ *
+ * Translate grader tests (9–15):
+ *  9. Correct translation → Haiku returns 'correct', result.correct = true
+ * 10. Correct but different wording → Haiku returns 'correct' + also_correct,
+ *     result includes also_correct from server
+ * 11. Almost-correct translation → Haiku returns 'almost', result.almost = true,
+ *     result.correct = false (ALMOST_COUNTS_AS_CORRECT = false for translate)
+ * 12. Wrong translation → Haiku returns 'wrong', result.correct = false
+ * 13. Empty translate answer → incorrect without Haiku call
+ * 14. Translate grader failure → result.correct = false (safe fallback)
+ * 15. Almost → token-span fields propagated onto result
  */
 
 import { describe, it, expect, vi } from 'vitest'
@@ -247,5 +258,150 @@ describe('gradeItemsAsync — Haiku failure fallback', () => {
     expect(anthropic.messages.create).toHaveBeenCalledOnce()
     // Sync matchesFreeform: exact match → correct
     expect(results[0].correct).toBe(true)
+  })
+})
+
+// ---- Translate grader tests ----
+
+function translateSpec(
+  id = 'q1',
+  direction: 'to_en' | 'to_target' = 'to_en',
+  source = 'Am Wochenende fahren wir mit dem Zug zu meinen Eltern.',
+  reference = 'At the weekend we take the train to my parents.',
+): QuizItemSpec {
+  return { item_id: id, kind: 'translate', direction, source, reference }
+}
+
+function translateAnswer(id: string, typed: string): GeneratedQuizItemAnswer {
+  return { item_id: id, kind: 'translate', typed_answer: typed }
+}
+
+/** Build a mock that also returns also_correct (for translate 'correct' + different wording). */
+function mockAnthropicWithAlsoCorrect(verdict: 'correct', alsoCorrect: string, feedback = ''): any {
+  return {
+    messages: {
+      create: vi.fn().mockResolvedValue({
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify({ verdict, feedback, also_correct: alsoCorrect }),
+          },
+        ],
+        stop_reason: 'end_turn',
+      }),
+    },
+  }
+}
+
+/** Build a mock that returns token-span data for 'almost'. */
+function mockAnthropicWithSpan(
+  verdict: 'almost',
+  feedback: string,
+  wrongStart: number,
+  wrongEnd: number,
+  replacement: string,
+  reason: string,
+): any {
+  return {
+    messages: {
+      create: vi.fn().mockResolvedValue({
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify({
+              verdict,
+              feedback,
+              wrong_token_start: wrongStart,
+              wrong_token_end: wrongEnd,
+              replacement,
+              reason,
+            }),
+          },
+        ],
+        stop_reason: 'end_turn',
+      }),
+    },
+  }
+}
+
+describe('gradeItemsAsync — translate grader verdict mapping', () => {
+  it('9: correct translation → result.correct = true', async () => {
+    const anthropic = mockAnthropic('correct', '')
+    const spec = translateSpec('q1', 'to_en')
+    const answers = [translateAnswer('q1', 'At the weekend we take the train to my parents.')]
+    const results = await gradeItemsAsync([spec], answers, anthropic, 'de')
+    expect(results[0].correct).toBe(true)
+    expect(results[0].almost).toBeFalsy()
+    expect(anthropic.messages.create).toHaveBeenCalledOnce()
+  })
+
+  it('10: correct with different wording → also_correct propagated', async () => {
+    const ref = 'At the weekend we take the train to my parents.'
+    const anthropic = mockAnthropicWithAlsoCorrect('correct', ref, '')
+    const spec = translateSpec('q1', 'to_en')
+    const answers = [translateAnswer('q1', "On the weekend, we're taking the train to visit my parents.")]
+    const results = await gradeItemsAsync([spec], answers, anthropic, 'de')
+    expect(results[0].correct).toBe(true)
+    if (results[0].kind === 'translate') {
+      expect(results[0].also_correct).toBe(ref)
+    }
+  })
+
+  it('11: almost-correct translation → almost = true, correct = false', async () => {
+    const anthropic = mockAnthropic('almost', "Wrong article: should be 'dem Zug', not 'den Zug'")
+    const spec = translateSpec('q1', 'to_en')
+    const answers = [translateAnswer('q1', "On weekends we take the train to den Zug of my parents.")]
+    const results = await gradeItemsAsync([spec], answers, anthropic, 'de')
+    // ALMOST_COUNTS_AS_CORRECT = false for translate
+    expect(results[0].correct).toBe(false)
+    expect(results[0].almost).toBe(true)
+    if (results[0].kind === 'translate') {
+      expect(results[0].feedback).toBeTruthy()
+    }
+  })
+
+  it('12: wrong translation → result.correct = false', async () => {
+    const anthropic = mockAnthropic('wrong', 'Meaning lost: "train" mistranslated as "car".')
+    const spec = translateSpec('q1', 'to_en')
+    const answers = [translateAnswer('q1', 'At the weekend we drive the car to my parents.')]
+    const results = await gradeItemsAsync([spec], answers, anthropic, 'de')
+    expect(results[0].correct).toBe(false)
+    expect(results[0].almost).toBeFalsy()
+  })
+
+  it('13: empty translate answer → incorrect without Haiku call', async () => {
+    const anthropic = mockAnthropic('correct') // should not be called
+    const spec = translateSpec('q1', 'to_en')
+    const answers = [translateAnswer('q1', '')]
+    const results = await gradeItemsAsync([spec], answers, anthropic, 'de')
+    expect(results[0].correct).toBe(false)
+    expect(anthropic.messages.create).not.toHaveBeenCalled()
+  })
+
+  it('14: translate grader Haiku failure → result.correct = false (safe fallback)', async () => {
+    const anthropic = failingAnthropic()
+    const spec = translateSpec('q1', 'to_en')
+    const answers = [translateAnswer('q1', 'At the weekend we take the train.')]
+    const results = await gradeItemsAsync([spec], answers, anthropic, 'de')
+    expect(results[0].correct).toBe(false)
+    expect(anthropic.messages.create).toHaveBeenCalledOnce()
+  })
+
+  it('15: almost with token span → wrong_token_start/end/replacement propagated', async () => {
+    const anthropic = mockAnthropicWithSpan(
+      'almost',
+      "Wrong article: 'den' should be 'dem'",
+      28, 31, 'dem', 'Dativ nach mit',
+    )
+    const spec = translateSpec('q1', 'to_en')
+    const answers = [translateAnswer('q1', 'At the weekend we travel with den Zug.')]
+    const results = await gradeItemsAsync([spec], answers, anthropic, 'de')
+    expect(results[0].almost).toBe(true)
+    if (results[0].kind === 'translate') {
+      expect(results[0].wrong_token_start).toBe(28)
+      expect(results[0].wrong_token_end).toBe(31)
+      expect(results[0].replacement).toBe('dem')
+      expect(results[0].reason).toBe('Dativ nach mit')
+    }
   })
 })

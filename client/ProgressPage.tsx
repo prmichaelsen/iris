@@ -377,6 +377,9 @@ function resultsToItems(results: GeneratedQuizItemResult[]): GeneratedQuizItem[]
     if (r.kind === 'gender-pick') {
       return { item_id: r.item_id, kind: 'gender-pick', noun: r.noun, correct_article: r.correct_article }
     }
+    if (r.kind === 'translate') {
+      return { item_id: r.item_id, kind: 'translate', direction: r.direction, source: r.source, reference: r.reference }
+    }
     return { item_id: r.item_id, kind: 'freeform', prompt: r.prompt, expected: r.expected }
   })
 }

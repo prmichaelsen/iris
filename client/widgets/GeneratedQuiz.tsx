@@ -178,6 +178,20 @@ export function buildClientResults(
       }
     }
 
+    if (item.kind === 'translate') {
+      // Client cannot grade translations — mark as pending (not correct) until server confirms.
+      const a = answer as Extract<GeneratedQuizItemAnswer, { kind: 'translate' }> | undefined
+      return {
+        item_id: item.item_id,
+        kind: 'translate',
+        direction: item.direction,
+        source: item.source,
+        reference: item.reference,
+        typed_answer: a?.typed_answer ?? '',
+        correct: false,  // server will confirm
+      }
+    }
+
     // freeform
     const a = answer as Extract<GeneratedQuizItemAnswer, { kind: 'freeform' }> | undefined
     const typed = a?.typed_answer ?? ''
@@ -213,6 +227,7 @@ export interface PerItemServerResult {
   wrong_token_end?: number
   replacement?: string
   reason?: string
+  also_correct?: string  // reference translation shown when user's wording differs (translate only)
 }
 
 // ---- Short title ----
@@ -451,7 +466,7 @@ export function QuizFullScreen({
       // If the next item needs a typed input, focus it synchronously in this
       // user-gesture tick so iOS keeps the keyboard open.
       const nextItem = widget.items[index + 1]
-      if (nextItem && (nextItem.kind === 'fill-blank' || nextItem.kind === 'freeform')) {
+      if (nextItem && (nextItem.kind === 'fill-blank' || nextItem.kind === 'freeform' || nextItem.kind === 'translate')) {
         quizInputRef.current?.focus()
       }
       setIndex((i) => i + 1)
@@ -519,7 +534,7 @@ export function QuizFullScreen({
               serverResult?.wrong_token_start !== undefined &&
               serverResult?.wrong_token_end !== undefined &&
               serverResult?.replacement !== undefined &&
-              (picked.kind === 'fill-blank' || picked.kind === 'freeform')
+              (picked.kind === 'fill-blank' || picked.kind === 'freeform' || picked.kind === 'translate')
 
             const feedbackText = serverResult
               ? serverResult.verdict === 'correct'
@@ -532,7 +547,7 @@ export function QuizFullScreen({
             return (
               <div className="quiz-feedback-row">
                 <p className="quiz-feedback">{feedbackText}</p>
-                {hasHighlight && (picked.kind === 'fill-blank' || picked.kind === 'freeform') && (
+                {hasHighlight && (picked.kind === 'fill-blank' || picked.kind === 'freeform' || picked.kind === 'translate') && (
                   <InlineHighlight
                     typedAnswer={picked.typed_answer}
                     wrongStart={serverResult!.wrong_token_start!}
@@ -540,6 +555,12 @@ export function QuizFullScreen({
                     replacement={serverResult!.replacement!}
                     reason={serverResult!.reason}
                   />
+                )}
+                {serverResult?.also_correct && picked.kind === 'translate' && (
+                  <div className="tr-also">
+                    <span className="tr-also-label">Also correct</span>
+                    {serverResult.also_correct}
+                  </div>
                 )}
                 <button className="quiz-weiter" onClick={advance}>
                   {isLast ? 'Done' : 'Next'}
@@ -754,13 +775,13 @@ export function QuizResultsScreen({
         {/* Result rows */}
         <div className="quiz-result-rows" aria-label="Answer review">
           {items.map((r) => {
-            const isAlmost = (r.kind === 'fill-blank' || r.kind === 'freeform') && !!r.almost
-            const feedback = (r.kind === 'fill-blank' || r.kind === 'freeform') ? r.feedback : undefined
+            const isAlmost = (r.kind === 'fill-blank' || r.kind === 'freeform' || r.kind === 'translate') && !!r.almost
+            const feedback = (r.kind === 'fill-blank' || r.kind === 'freeform' || r.kind === 'translate') ? r.feedback : undefined
             const needsCorrection = !r.correct || isAlmost
             const userAns = getUserAnswer(r)
             const correctAns = getCorrectAnswer(r)
             // Show inline spinner for wrong written answers while server is confirming
-            const isWritten = r.kind === 'fill-blank' || r.kind === 'freeform'
+            const isWritten = r.kind === 'fill-blank' || r.kind === 'freeform' || r.kind === 'translate'
             const isPending =
               saveState === 'saving' && isWritten && !r.correct && !r.almost
             // Show "Couldn't check" note when save timed out before server confirmed
@@ -791,7 +812,7 @@ export function QuizResultsScreen({
                   )}
                   <div className="quiz-result-correction">
                     {needsCorrection && isAlmost &&
-                      (r.kind === 'fill-blank' || r.kind === 'freeform') &&
+                      (r.kind === 'fill-blank' || r.kind === 'freeform' || r.kind === 'translate') &&
                       r.wrong_token_start !== undefined &&
                       r.wrong_token_end !== undefined &&
                       r.replacement ? (
@@ -820,6 +841,12 @@ export function QuizResultsScreen({
                     )}
                     {feedback && !isAlmost && (
                       <div className="quiz-result-feedback">{feedback}</div>
+                    )}
+                    {r.kind === 'translate' && r.also_correct && (
+                      <div className="tr-also">
+                        <span className="tr-also-label">Also correct</span>
+                        {r.also_correct}
+                      </div>
                     )}
                     {isUnconfirmed && (
                       <div className="quiz-result-unconfirmed">
@@ -1000,6 +1027,58 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
     )
   }
 
+  if (item.kind === 'translate') {
+    const dirLabel = item.direction === 'to_en' ? 'Translate into English' : 'Translate into German'
+    const targetLang = item.direction === 'to_en' ? 'en' : 'de'
+    return (
+      <div className="quiz-fill">
+        <span className="tr-dir">{dirLabel}</span>
+        <p ref={args.questionHeadingRef as React.RefObject<HTMLParagraphElement>} className="quiz-question" tabIndex={-1}>{item.source}</p>
+        <div className="tr-stack">
+          <textarea
+            className="quiz-input tr-area"
+            lang={targetLang}
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            rows={2}
+            placeholder={answered ? undefined : 'Type your answer…'}
+            aria-label="Your translation"
+            value={args.draft}
+            disabled={answered}
+            onChange={(e) => {
+              args.setDraft(e.target.value)
+              const el = e.target
+              el.style.height = 'auto'
+              el.style.height = `${el.scrollHeight + 2}px`
+            }}
+            onKeyDown={(e) => {
+              // Cmd/Ctrl+Enter submits on desktop; plain Enter inserts a newline
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                e.preventDefault()
+                const text = args.draft.trim()
+                if (text && !answered) args.onPick({ item_id: item.item_id, kind: 'translate', typed_answer: text })
+              }
+            }}
+            autoFocus={!answered}
+          />
+          {!answered && (
+            <button
+              className="quiz-submit"
+              disabled={!args.draft.trim()}
+              onClick={() => {
+                const text = args.draft.trim()
+                if (text) args.onPick({ item_id: item.item_id, kind: 'translate', typed_answer: text })
+              }}
+            >
+              Check
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
   // freeform
   return (
     <div className="quiz-fill">
@@ -1081,6 +1160,10 @@ function getFeedback(item: GeneratedQuizItem, answer: GeneratedQuizItemAnswer): 
     }
     return 'Antwort gesendet.'
   }
+  if (item.kind === 'translate') {
+    // Server grades translate items; this text shows while waiting for the server result.
+    return 'Prüfe…'
+  }
   return 'Antwort gesendet.'
 }
 
@@ -1088,6 +1171,7 @@ function getPromptText(r: GeneratedQuizItemResult): string {
   if (r.kind === 'multiple-choice') return r.prompt
   if (r.kind === 'fill-blank') return r.sentence.replace('___', `[${r.expected}]`)
   if (r.kind === 'gender-pick') return r.noun
+  if (r.kind === 'translate') return r.source
   return r.prompt
 }
 
@@ -1095,7 +1179,7 @@ function getUserAnswer(r: GeneratedQuizItemResult): string {
   if (r.kind === 'multiple-choice') {
     return r.selected_index >= 0 ? r.options[r.selected_index] : '(no answer)'
   }
-  if (r.kind === 'fill-blank' || r.kind === 'freeform') return r.typed_answer || '(empty)'
+  if (r.kind === 'fill-blank' || r.kind === 'freeform' || r.kind === 'translate') return r.typed_answer || '(empty)'
   if (r.kind === 'gender-pick') return r.selected_article
   return '?'
 }
@@ -1105,6 +1189,7 @@ function getCorrectAnswer(r: GeneratedQuizItemResult): string {
   if (r.kind === 'fill-blank') return r.expected
   if (r.kind === 'freeform') return r.expected
   if (r.kind === 'gender-pick') return r.correct_article
+  if (r.kind === 'translate') return r.reference
   return '?'
 }
 

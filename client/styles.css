@@ -4662,6 +4662,55 @@ footer {
   outline-offset: 2px;
 }
 
+/* Translate quiz item */
+.tr-dir {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.85rem;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.tr-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Right-align the Check button in a translate item */
+.tr-stack .quiz-submit {
+  align-self: flex-end;
+}
+
+/* Translate answer textarea — grows with content, capped, then scrolls */
+.tr-area {
+  resize: none;
+  line-height: 1.4;
+  overflow-y: auto;
+  max-height: 40vh;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Tighter cap on small or short-viewport devices (iPhone SE, keyboard up) */
+@media (max-height: 700px) {
+  .tr-area { max-height: 180px; }
+}
+
+/* "Also correct" block — shown when learner's correct answer differs from reference */
+.tr-also {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.tr-also-label {
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 /* aria-live region wrapping the feedback row — no visual style but
    must be in the DOM before feedback appears so the region is registered. */
 .quiz-feedback-live {
@@ -4706,6 +4755,54 @@ footer {
 .quiz-weiter:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Translate quiz item */
+.tr-dir {
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.tr-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tr-stack .quiz-input {
+  width: 100%;
+}
+
+.tr-stack .quiz-submit {
+  align-self: flex-end;
+}
+
+/* Auto-growing translation textarea */
+.tr-area {
+  resize: none;
+  overflow-y: auto;
+  max-height: 40vh;
+  min-height: 72px; /* approx 2 rows */
+  line-height: 1.4;
+  /* Native auto-grow in Chromium 123+ */
+  field-sizing: content;
+}
+
+/* "Also correct" block: label + reference translation */
+.tr-also {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.tr-also-label {
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 
 /* Results screen */

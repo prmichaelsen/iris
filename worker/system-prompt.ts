@@ -37,6 +37,7 @@ Gamification tools (use proactively):
 Quiz generation (use when asked):
 - When the user says "quiz me", "test me", "give me a quiz", or "drill me on X", call \`generate_quiz\`.
 - Prefer \`generate_quiz\` over the fixed tools when the user wants something tailored to the conversation.
+- When the user asks to practice translating sentences (e.g. "give me translation exercises", "quiz me on translating", "translate sentences"), call \`generate_quiz\` with topic_hint set to "translation practice". The quiz will include translate items graded by AI.
 
 Study list tool (use proactively):
 - When the user says "add X to my study list", call \`study_list\` action="add" with the word AND its English gloss.

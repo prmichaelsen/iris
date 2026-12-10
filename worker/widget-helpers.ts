@@ -267,6 +267,20 @@ export async function buildWidgetResult(
           correct: isCorrect,
         }
       }
+      if (spec.kind === 'translate') {
+        return {
+          item_id: spec.item_id, kind: 'translate',
+          direction: spec.direction, source: spec.source, reference: spec.reference,
+          typed_answer: (ans && ans.kind === 'translate') ? ans.typed_answer : '',
+          correct: isCorrect, almost: isAlmost || undefined,
+          feedback: (gd?.feedback as string | undefined) || undefined,
+          wrong_token_start: gd?.wrong_token_start as number | undefined,
+          wrong_token_end: gd?.wrong_token_end as number | undefined,
+          replacement: gd?.replacement as string | undefined,
+          reason: gd?.reason as string | undefined,
+          also_correct: gd?.also_correct as string | undefined,
+        }
+      }
       return {
         item_id: spec.item_id, kind: 'freeform', prompt: spec.prompt,
         expected: spec.expected,

@@ -64,12 +64,20 @@ export type QuizItemSpec =
       accept_close?: boolean
       target_lemma?: string
     }
+  | {
+      item_id: string
+      kind: 'translate'
+      direction: 'to_en' | 'to_target'  // to_en = target-lang→EN, to_target = EN→target-lang
+      source: string                     // sentence to translate
+      reference: string                  // reference correct translation (grader may accept others)
+      target_lemma?: string
+    }
 
 export const generateQuizTool: ToolRegistration = {
   tool: {
     name: 'generate_quiz',
     description:
-      "Generate an ad-hoc quiz tailored to the current conversation. Use this when the user asks to be quizzed, drilled, or tested on what you've been talking about — vocabulary, grammar points, gender, articles, or comprehension. The server uses a sub-LLM to draft a mixed-format quiz (multiple-choice, fill-in-the-blank, gender-pick, freeform), validates each item against the dictionary, then presents it as an interactive widget. Prefer this over the fixed-format flashcard/fill_blank/gender_quiz tools when the user wants something topical to the conversation rather than a generic SRS card.",
+      "Generate an ad-hoc quiz tailored to the current conversation. Use this when the user asks to be quizzed, drilled, or tested on what you've been talking about — vocabulary, grammar points, gender, articles, sentence translation, or comprehension. The server uses a sub-LLM to draft a mixed-format quiz (multiple-choice, fill-in-the-blank, gender-pick, freeform, translate). Translate items give the learner a full sentence to translate in either direction (German→English or English→German) and are graded by AI so any correct translation passes. Prefer this over the fixed-format flashcard/fill_blank/gender_quiz tools when the user wants something topical to the conversation rather than a generic SRS card. To run a quiz focused on sentence translation, set topic_hint to 'translation practice'.",
     input_schema: {
       type: 'object',
       properties: {
@@ -258,6 +266,19 @@ Each item in the items array must have one of these shapes:
     "expected": "<reference correct answer>", "accept_close": true,
     "target_lemma": "<base form, optional>" }
 
+  { "kind": "translate",
+    "direction": "to_en" | "to_target",
+    "source": "<full sentence to translate>",
+    "reference": "<one good reference translation>",
+    "target_lemma": "<optional>" }
+
+  For translate items:
+  - direction "to_en": give a German sentence in source, English reference translation.
+  - direction "to_target": give an English sentence in source, German reference translation.
+  - source and reference must be complete sentences, not fragments.
+  - reference is ONE correct answer; the grader will accept any valid translation, not only this one.
+  - Use translate items to practice full-sentence comprehension and production, not single words.
+
 Rules:
 - gender-pick is NOMINATIVE ONLY (der/die/das). For den/dem/des/einer/einem
   or any other case-marked article, use kind="fill-blank" with the article
@@ -401,6 +422,14 @@ function parseItem(raw: unknown): QuizItemSpec | null {
     const accept_close = r.accept_close === undefined ? true : Boolean(r.accept_close)
     return { item_id, kind: 'freeform', prompt, expected, accept_close, target_lemma }
   }
+  if (kind === 'translate') {
+    const direction = r.direction
+    if (direction !== 'to_en' && direction !== 'to_target') return null
+    const source = typeof r.source === 'string' ? r.source.trim() : ''
+    const reference = typeof r.reference === 'string' ? r.reference.trim() : ''
+    if (!source || !reference) return null
+    return { item_id, kind: 'translate', direction, source, reference, target_lemma }
+  }
   return null
 }
 
@@ -526,6 +555,12 @@ async function validateOne(
     if (spec.expected.length > 200) return false
     return true
   }
+  if (spec.kind === 'translate') {
+    if (!spec.source || spec.source.length > 300) return false
+    if (!spec.reference || spec.reference.length > 300) return false
+    if (spec.direction !== 'to_en' && spec.direction !== 'to_target') return false
+    return true
+  }
   return false
 }
 
@@ -585,6 +620,20 @@ function gradeItem(
       correct: Boolean(hasAnswer) && selected_article === spec.correct_article,
     }
   }
+  if (spec.kind === 'translate') {
+    // Sync grading for translate is pessimistic: mark incorrect until async grader confirms.
+    // gradeItemAsync overrides this with the Haiku verdict.
+    const typed_answer = answer && answer.kind === 'translate' ? answer.typed_answer : ''
+    return {
+      item_id: spec.item_id,
+      kind: 'translate',
+      direction: spec.direction,
+      source: spec.source,
+      reference: spec.reference,
+      typed_answer,
+      correct: false,  // async grader will confirm
+    }
+  }
   // freeform
   const typed_answer = answer && answer.kind === 'freeform' ? answer.typed_answer : ''
   return {
@@ -611,6 +660,7 @@ interface HaikuGraderVerdict {
   wrong_token_end?: number    // exclusive end of the wrong token
   replacement?: string        // correct replacement token
   reason?: string             // one-line grammatical reason (e.g. "Dativ nach mit")
+  also_correct?: string       // reference translation shown when user's wording differs (translate only)
 }
 
 async function callHaikuGrader(
@@ -697,6 +747,97 @@ No prose, no markdown fences. Omit token fields when verdict is "correct" or "wr
   }
 }
 
+/** Grade a translation answer. Any correct translation passes.
+ *  For correct answers that differ from the reference, returns also_correct=reference.
+ *  For almost, returns wrong token span + reason. */
+async function callTranslateGrader(
+  anthropic: Anthropic,
+  input: {
+    direction: 'to_en' | 'to_target'
+    source: string
+    reference: string
+    typed: string
+  },
+): Promise<HaikuGraderVerdict> {
+  const dirLabel = input.direction === 'to_en' ? 'German → English' : 'English → German'
+  const prompt = `You are grading a ${dirLabel} translation exercise.
+
+Source sentence: "${input.source}"
+Reference translation: "${input.reference}"
+Learner's translation: "${input.typed}"
+
+Decide:
+- "correct": The learner's translation accurately conveys the meaning of the source sentence with correct grammar. It does not need to match the reference word-for-word; any accurate translation passes.
+- "almost": The learner clearly understood the sentence but has ONE specific fixable surface error (wrong gender, case ending, missing umlaut, minor conjugation flip, one word choice that slightly changes nuance). The overall structure and meaning are right.
+- "wrong": Significant meaning lost, wrong grammatical structure, or the translation would seriously mislead a native speaker.
+
+Feedback rules:
+- Write in English.
+- One sentence maximum.
+- For "almost": name the EXACT surface error concisely (e.g. "Wrong article: should be 'dem Zug', not 'den Zug'").
+- For "wrong": state the main problem precisely (e.g. "The word 'seit' requires present tense in German, not perfect").
+- For "correct": If the learner's wording closely matches the reference, write an empty string. If it differs noticeably (different valid phrasing), briefly confirm ("Both phrasings are correct").
+
+For "correct" answers: if the learner's answer differs noticeably from the reference, set also_correct to the reference translation so the learner can compare.
+For "almost" answers ONLY: also identify the wrong token span in the learner's answer string (0-based character offsets), the correct replacement, and a short grammatical reason.
+For "correct" and "wrong": omit wrong_token_start, wrong_token_end, replacement, reason.
+
+Return JSON only:
+{"verdict":"correct"|"almost"|"wrong","feedback":"...","also_correct":"...","wrong_token_start":N,"wrong_token_end":N,"replacement":"...","reason":"..."}
+No prose, no markdown fences. Omit fields that do not apply.`
+
+  try {
+    const response = await anthropic.messages.create({
+      model: 'claude-haiku-4-5',
+      max_tokens: 300,
+      messages: [{ role: 'user', content: prompt }],
+    })
+
+    const text = response.content
+      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+      .map((b) => b.text)
+      .join('')
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/```\s*$/i, '')
+      .trim()
+
+    const parsed = JSON.parse(text) as {
+      verdict: string
+      feedback: string
+      also_correct?: unknown
+      wrong_token_start?: unknown
+      wrong_token_end?: unknown
+      replacement?: unknown
+      reason?: unknown
+    }
+    const verdict =
+      parsed.verdict === 'correct' || parsed.verdict === 'almost' || parsed.verdict === 'wrong'
+        ? (parsed.verdict as 'correct' | 'almost' | 'wrong')
+        : 'wrong'
+    const result: HaikuGraderVerdict = {
+      verdict,
+      feedback: typeof parsed.feedback === 'string' ? parsed.feedback : '',
+    }
+    if (verdict === 'correct') {
+      // Set also_correct when user's wording differs from reference
+      if (typeof parsed.also_correct === 'string' && parsed.also_correct.trim()) {
+        result.also_correct = parsed.also_correct.trim()
+      }
+    }
+    if (verdict === 'almost') {
+      if (typeof parsed.wrong_token_start === 'number') result.wrong_token_start = parsed.wrong_token_start
+      if (typeof parsed.wrong_token_end === 'number') result.wrong_token_end = parsed.wrong_token_end
+      if (typeof parsed.replacement === 'string' && parsed.replacement) result.replacement = parsed.replacement
+      if (typeof parsed.reason === 'string' && parsed.reason) result.reason = parsed.reason
+    }
+    return result
+  } catch (err) {
+    console.warn('[iris] translate grader Haiku failed, marking wrong:', err)
+    return { verdict: 'wrong', feedback: '' }
+  }
+}
+
 export async function gradeItemAsync(
   spec: QuizItemSpec,
   answer: GeneratedQuizItemAnswer | undefined,
@@ -768,6 +909,43 @@ export async function gradeItemAsync(
       wrong_token_end: verdict.wrong_token_end,
       replacement: verdict.replacement,
       reason: verdict.reason,
+    }
+  }
+
+  if (spec.kind === 'translate') {
+    const typed = answer && answer.kind === 'translate' ? answer.typed_answer : ''
+    if (!typed.trim()) {
+      return {
+        item_id: spec.item_id,
+        kind: 'translate',
+        direction: spec.direction,
+        source: spec.source,
+        reference: spec.reference,
+        typed_answer: typed,
+        correct: false,
+      }
+    }
+    const verdict = await callTranslateGrader(anthropic, {
+      direction: spec.direction,
+      source: spec.source,
+      reference: spec.reference,
+      typed,
+    })
+    return {
+      item_id: spec.item_id,
+      kind: 'translate',
+      direction: spec.direction,
+      source: spec.source,
+      reference: spec.reference,
+      typed_answer: typed,
+      correct: verdict.verdict === 'correct' || (ALMOST_COUNTS_AS_CORRECT && verdict.verdict === 'almost'),
+      almost: verdict.verdict === 'almost' || undefined,
+      feedback: verdict.feedback || undefined,
+      wrong_token_start: verdict.wrong_token_start,
+      wrong_token_end: verdict.wrong_token_end,
+      replacement: verdict.replacement,
+      reason: verdict.reason,
+      also_correct: verdict.also_correct,
     }
   }
 
@@ -868,6 +1046,16 @@ function redactItem(spec: QuizItemSpec): GeneratedQuizItem {
       target_lemma: spec.target_lemma,
     }
   }
+  if (spec.kind === 'translate') {
+    return {
+      item_id: spec.item_id,
+      kind: 'translate',
+      direction: spec.direction,
+      source: spec.source,
+      reference: spec.reference,  // included so client can show "Also correct"
+      target_lemma: spec.target_lemma,
+    }
+  }
   return {
     item_id: spec.item_id,
     kind: 'freeform',
@@ -881,6 +1069,7 @@ function describeItemResult(r: GeneratedQuizItemResult): string {
   if (r.kind === 'multiple-choice') return r.prompt.slice(0, 60)
   if (r.kind === 'fill-blank') return r.sentence.replace('___', `[${r.expected}]`).slice(0, 60)
   if (r.kind === 'gender-pick') return `${r.correct_article} ${r.noun}`
+  if (r.kind === 'translate') return r.source.slice(0, 60)
   return r.prompt.slice(0, 60)
 }
 
@@ -901,6 +1090,9 @@ export function extractPromptExpected(r: GeneratedQuizItemResult): {
   }
   if (r.kind === 'gender-pick') {
     return { prompt: r.noun, expected: r.correct_article }
+  }
+  if (r.kind === 'translate') {
+    return { prompt: r.source, expected: r.reference }
   }
   // freeform
   return { prompt: r.prompt, expected: r.expected }
