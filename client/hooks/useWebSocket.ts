@@ -175,6 +175,11 @@ interface UseWebSocketOpts {
    *  The client should flush any pending PCM chunks it buffered during the
    *  handshake gap (mirrors onLiveStarted / live_started for live mode). */
   onPttCaptionStarted?: () => void
+  /**
+   * Called each time the WebSocket (re)connects. Use to re-send any
+   * messages that were in-flight when the connection dropped.
+   */
+  onConnected?: () => void
 }
 
 export function useWebSocket({
@@ -183,6 +188,7 @@ export function useWebSocket({
   onTimerConfig, onTimerStart, onTimerStop, onScriptPrompt, onWidgetItemGraded,
   onWidgetResult, onRomanization, onQuestCompleted, onQuestFailed,
   onWidgetSessions, onWidgetAbandoned, onBlobFallback, onPttCaptionStarted,
+  onConnected,
 }: UseWebSocketOpts) {
   const onLiveStartedRef = useRef(onLiveStarted)
   const onLiveClosedRef = useRef(onLiveClosed)
@@ -201,6 +207,7 @@ export function useWebSocket({
   const onWidgetSessionsRef = useRef(onWidgetSessions)
   const onWidgetAbandonedRef = useRef(onWidgetAbandoned)
   const onBlobFallbackRef = useRef(onBlobFallback)
+  const onConnectedRef = useRef(onConnected)
   onLiveStartedRef.current = onLiveStarted
   onPttCaptionStartedRef.current = onPttCaptionStarted
   onLiveClosedRef.current = onLiveClosed
@@ -218,6 +225,7 @@ export function useWebSocket({
   onWidgetSessionsRef.current = onWidgetSessions
   onWidgetAbandonedRef.current = onWidgetAbandoned
   onBlobFallbackRef.current = onBlobFallback
+  onConnectedRef.current = onConnected
   const wsRef = useRef<WebSocket | null>(null)
   const store = useConversationStore()
   const storeRef = useRef(store)
@@ -231,6 +239,8 @@ export function useWebSocket({
     ws.onopen = () => {
       logEvent('ws_open')
       storeRef.current.send({ type: 'connected' })
+      // Fire reconnect callback so callers can re-send in-flight requests.
+      onConnectedRef.current?.()
     }
 
     ws.onclose = (ev: CloseEvent) => {

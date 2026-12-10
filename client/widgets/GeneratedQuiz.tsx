@@ -338,7 +338,15 @@ interface QuizFullScreenProps {
   onAnswer?: (answer: GeneratedQuizItemAnswer, itemIndex: number) => void
   /** Server grading results keyed by item_id. Used to show inline highlights. */
   perItemResults?: Map<string, PerItemServerResult>
+  /**
+   * If provided, the quiz registers a callback here whenever a translate item
+   * is pending a grade. The parent calls this on WebSocket reconnect so the
+   * quiz can re-send the pending widget_answer.
+   */
+  onRegisterPendingRetry?: (retryFn: (() => void) | null) => void
 }
+
+const GRADE_TIMEOUT_MS = 20_000
 
 export function QuizFullScreen({
   widget,
@@ -347,6 +355,7 @@ export function QuizFullScreen({
   onClose,
   onAnswer,
   perItemResults,
+  onRegisterPendingRetry,
 }: QuizFullScreenProps) {
   const [index, setIndex] = useState(initialIndex)
   const [answers, setAnswers] = useState<Map<string, GeneratedQuizItemAnswer>>(new Map())
@@ -355,6 +364,9 @@ export function QuizFullScreen({
   const [draft, setDraft] = useState('')
   // Close-quiz confirmation bottom sheet
   const [showCloseSheet, setShowCloseSheet] = useState(false)
+  // Grading timeout: set of item_ids that have timed out waiting for server result
+  const [gradeTimedOut, setGradeTimedOut] = useState<Set<string>>(new Set())
+  const gradeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const overlayRef = useRef<HTMLDivElement>(null)
   const questionHeadingRef = useRef<HTMLHeadingElement>(null)
@@ -383,6 +395,57 @@ export function QuizFullScreen({
   useEffect(() => {
     questionHeadingRef.current?.focus()
   }, [index])
+
+  // Grading timeout: start a 20s timer when a translate item is picked but
+  // the server hasn't responded yet. Clear when the result arrives or when
+  // the user advances.
+  useEffect(() => {
+    if (gradeTimerRef.current) {
+      clearTimeout(gradeTimerRef.current)
+      gradeTimerRef.current = null
+    }
+    if (!picked || item?.kind !== 'translate') return
+    const itemId = picked.item_id
+    const serverResult = perItemResults?.get(itemId)
+    if (serverResult) return  // already graded
+
+    gradeTimerRef.current = setTimeout(() => {
+      setGradeTimedOut((s) => { const n = new Set(s); n.add(itemId); return n })
+      gradeTimerRef.current = null
+    }, GRADE_TIMEOUT_MS)
+
+    return () => {
+      if (gradeTimerRef.current) {
+        clearTimeout(gradeTimerRef.current)
+        gradeTimerRef.current = null
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picked?.item_id, item?.kind, perItemResults])
+
+  // Register a "retry pending grade" function with the parent so it can
+  // re-send the widget_answer when the WebSocket reconnects.
+  useEffect(() => {
+    if (!onRegisterPendingRetry) return
+    if (!picked || item?.kind !== 'translate') {
+      onRegisterPendingRetry(null)
+      return
+    }
+    const serverResult = perItemResults?.get(picked.item_id)
+    if (serverResult) {
+      onRegisterPendingRetry(null)
+      return
+    }
+    const capturedPicked = picked
+    const capturedIndex = index
+    onRegisterPendingRetry(() => {
+      onAnswer?.(capturedPicked, capturedIndex)
+    })
+    return () => {
+      onRegisterPendingRetry(null)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picked?.item_id, item?.kind, perItemResults, index])
 
   // Trap focus within the dialog so Tab cannot escape the overlay.
   useEffect(() => {
@@ -439,13 +502,17 @@ export function QuizFullScreen({
   // cleared when advance() fires for the next item.
   const hasPickedRef = useRef(false)
 
-  const recordAndAdvance = (a: GeneratedQuizItemAnswer) => {
-    if (hasPickedRef.current) return  // fast double-tap guard
+  const recordAndAdvance = (a: GeneratedQuizItemAnswer, isRetry = false) => {
+    if (!isRetry && hasPickedRef.current) return  // fast double-tap guard
     hasPickedRef.current = true
     const next = new Map(answers)
     next.set(a.item_id, a)
     setAnswers(next)
     setPicked(a)
+    // Clear any timed-out state for this item when retrying
+    if (isRetry) {
+      setGradeTimedOut((s) => { const n = new Set(s); n.delete(a.item_id); return n })
+    }
     // Notify parent immediately so it can send widget_answer to the server.
     onAnswer?.(a, index)
     // Auto-advance is triggered by the Next/Done button (or for text, the Check button)
@@ -536,6 +603,14 @@ export function QuizFullScreen({
               serverResult?.replacement !== undefined &&
               (picked.kind === 'fill-blank' || picked.kind === 'freeform' || picked.kind === 'translate')
 
+            // A translate item that has been answered but not yet graded by the server.
+            const isAwaitingGrade =
+              item.kind === 'translate' &&
+              !serverResult
+
+            // Grading timed out for this item.
+            const timedOut = gradeTimedOut.has(item.item_id)
+
             const feedbackText = serverResult
               ? serverResult.verdict === 'correct'
                 ? 'Richtig!'
@@ -546,25 +621,46 @@ export function QuizFullScreen({
 
             return (
               <div className="quiz-feedback-row">
-                <p className="quiz-feedback">{feedbackText}</p>
-                {hasHighlight && (picked.kind === 'fill-blank' || picked.kind === 'freeform' || picked.kind === 'translate') && (
-                  <InlineHighlight
-                    typedAnswer={picked.typed_answer}
-                    wrongStart={serverResult!.wrong_token_start!}
-                    wrongEnd={serverResult!.wrong_token_end!}
-                    replacement={serverResult!.replacement!}
-                    reason={serverResult!.reason}
-                  />
+                {timedOut ? (
+                  // Timeout state: show error + retry (keeps the typed answer)
+                  <>
+                    <p className="quiz-feedback quiz-feedback-error">Couldn't check your answer.</p>
+                    <button
+                      className="quiz-retry-btn"
+                      onClick={() => {
+                        hasPickedRef.current = false
+                        recordAndAdvance(picked, true)
+                      }}
+                    >
+                      Try again
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p className="quiz-feedback">{feedbackText}</p>
+                    {hasHighlight && (picked.kind === 'fill-blank' || picked.kind === 'freeform' || picked.kind === 'translate') && (
+                      <InlineHighlight
+                        typedAnswer={picked.typed_answer}
+                        wrongStart={serverResult!.wrong_token_start!}
+                        wrongEnd={serverResult!.wrong_token_end!}
+                        replacement={serverResult!.replacement!}
+                        reason={serverResult!.reason}
+                      />
+                    )}
+                    {serverResult?.also_correct && picked.kind === 'translate' && (
+                      <div className="tr-also">
+                        <span className="tr-also-label">Also correct</span>
+                        {serverResult.also_correct}
+                      </div>
+                    )}
+                    {/* Hide Next/Done while waiting for server grading of a translate item */}
+                    {!isAwaitingGrade && (
+                      <button className="quiz-weiter" onClick={advance}>
+                        {isLast ? 'Done' : 'Next'}
+                      </button>
+                    )}
+                  </>
                 )}
-                {serverResult?.also_correct && picked.kind === 'translate' && (
-                  <div className="tr-also">
-                    <span className="tr-also-label">Also correct</span>
-                    {serverResult.also_correct}
-                  </div>
-                )}
-                <button className="quiz-weiter" onClick={advance}>
-                  {isLast ? 'Done' : 'Next'}
-                </button>
               </div>
             )
           })()}
@@ -1162,7 +1258,7 @@ function getFeedback(item: GeneratedQuizItem, answer: GeneratedQuizItemAnswer): 
   }
   if (item.kind === 'translate') {
     // Server grades translate items; this text shows while waiting for the server result.
-    return 'Prüfe…'
+    return 'Checking…'
   }
   return 'Antwort gesendet.'
 }

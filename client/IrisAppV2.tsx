@@ -875,6 +875,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
   const quizSaveTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
   const [quizPerItemResults, setQuizPerItemResults] = useState<Map<string, Map<string, PerItemServerResult>>>(new Map())
   const [quizSubmittedIds, setQuizSubmittedIds] = useState<Set<string>>(new Set())
+  // Ref to the pending grade retry function registered by QuizFullScreen.
+  // Called on WebSocket reconnect to re-send translate answers pending grading.
+  const pendingGradeRetryRef = useRef<(() => void) | null>(null)
 
   // Widget in-progress resume state (from widget_sessions server message).
   // Mirrors v1's widgetInProgress — carries saved answers + current item for reconnect.
@@ -1112,6 +1115,11 @@ export default function IrisAppV2({ user, signOut }: Props) {
       }
       pttCaptionChunksRef.current = []
       pttCaptionReadyRef.current = true
+    },
+    onConnected: () => {
+      // Re-send any translate answer that was pending a grade when the
+      // socket dropped. The DO has a fresh session and needs to re-grade.
+      pendingGradeRetryRef.current?.()
     },
   })
 
@@ -1932,6 +1940,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
                 widget={qWidget}
                 initialIndex={quizProgress.get(qWidget.widget_id) ?? 0}
                 perItemResults={quizPerItemResults.get(qWidget.widget_id)}
+                onRegisterPendingRetry={(fn) => { pendingGradeRetryRef.current = fn }}
                 onAnswer={(answer, itemIndex) => {
                   send({ type: 'widget_answer', widget_id: qWidget.widget_id, item_index: itemIndex, client_answer_id: `${qWidget.widget_id}-${itemIndex}`, answer })
                 }}
