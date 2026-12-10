@@ -235,16 +235,45 @@ export function useWebSocket({
   onConnectedRef.current = onConnected
   onBalanceUpdateRef.current = onBalanceUpdate
   const wsRef = useRef<WebSocket | null>(null)
+  // Tracks the pending reconnect timer so we can cancel it before creating a
+  // new connection. Without this, multiple rapid close events each schedule a
+  // separate setTimeout(connect, 2000) and the timers pile up — when they fire
+  // they open duplicate WebSocket connections simultaneously. With two open
+  // connections the DO broadcasts character_state to both; both onmessage
+  // handlers share the same Zustand store and can each trigger commitLiveTurn()
+  // while streaming, shattering one reply into multiple bubbles.
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const store = useConversationStore()
   const storeRef = useRef(store)
   storeRef.current = store
 
   const connect = useCallback(() => {
+    // Cancel any pending reconnect timer so we never open two connections
+    // simultaneously.
+    if (reconnectTimerRef.current !== null) {
+      clearTimeout(reconnectTimerRef.current)
+      reconnectTimerRef.current = null
+    }
+    // Detach handlers from the existing WS before creating a new one.
+    // This prevents the old onclose from scheduling yet another reconnect
+    // while the new connection is being established.
+    const existing = wsRef.current
+    if (existing) {
+      existing.onopen = null
+      existing.onclose = null
+      existing.onerror = null
+      existing.onmessage = null
+      if (existing.readyState < WebSocket.CLOSING) existing.close()
+    }
+
     const ws = new WebSocket(url)
     ws.binaryType = 'arraybuffer'
     wsRef.current = ws
 
     ws.onopen = () => {
+      // Guard: if wsRef was replaced (a newer connect() ran before onopen
+      // fired), close this stale socket and do nothing.
+      if (wsRef.current !== ws) { ws.close(); return }
       logEvent('ws_open')
       storeRef.current.send({ type: 'connected' })
       // Fire reconnect callback so callers can re-send in-flight requests.
@@ -252,24 +281,32 @@ export function useWebSocket({
     }
 
     ws.onclose = (ev: CloseEvent) => {
+      // Guard: ignore close events from a stale WS that was superseded by a
+      // newer connect() call. Without this guard, the stale socket's close
+      // schedules another reconnect on top of the one already in flight.
+      if (wsRef.current !== ws) return
       logEvent('ws_close', {
         code: ev.code,
         reason: ev.reason || null,
         wasClean: ev.wasClean,
       })
       storeRef.current.send({ type: 'disconnect' })
-      // Reconnect after a short back-off.
+      // Reconnect after a short back-off. Store the timer so connect() can
+      // cancel it if it is called again before the delay expires.
       logEvent('ws_reconnect_schedule', { delay_ms: 2000 })
-      setTimeout(connect, 2000)
+      reconnectTimerRef.current = setTimeout(connect, 2000)
     }
 
     ws.onerror = (e) => {
+      if (wsRef.current !== ws) return  // stale WS
       logEvent('ws_error', { type: (e as Event).type })
       console.error('[iris v2 ws] error', e)
       storeRef.current.send({ type: 'error', message: 'Connection error' })
     }
 
     ws.onmessage = async (event: MessageEvent) => {
+      // Guard: discard messages from a stale WS that was superseded.
+      if (wsRef.current !== ws) return
       // Binary frames: TTS audio chunks.
       if (event.data instanceof ArrayBuffer) {
         const speakerName = activeSpeakerRef.current
@@ -696,6 +733,11 @@ export function useWebSocket({
   useEffect(() => {
     connect()
     return () => {
+      // Cancel any pending reconnect timer on unmount.
+      if (reconnectTimerRef.current !== null) {
+        clearTimeout(reconnectTimerRef.current)
+        reconnectTimerRef.current = null
+      }
       const ws = wsRef.current
       wsRef.current = null
       if (ws) {
