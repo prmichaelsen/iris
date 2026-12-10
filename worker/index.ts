@@ -867,8 +867,9 @@ async function handleTTSReplay(request: Request, env: Env): Promise<Response> {
     return new Response(ttsRes.body, {
       headers: {
         'Content-Type': 'audio/mpeg',
-        // Cache for 24 h — word pronunciation is stable.
-        'Cache-Control': 'private, max-age=86400',
+        // no-store: speed is a variable parameter — cached audio at one speed
+        // must not be served for a different speed (SettingsPage preview).
+        'Cache-Control': 'no-store',
       },
     })
   }

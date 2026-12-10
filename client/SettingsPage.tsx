@@ -105,7 +105,9 @@ export default function SettingsPage({ onClose, onSpeedChange }: SettingsPagePro
     setSampleLoading(true)
     try {
       const params = new URLSearchParams({ word: SAMPLE_TEXT, speed: String(speed) })
-      const res = await fetch(`/api/tts?${params}`, { credentials: 'include' })
+      // no-store: bypass browser cache so every preview fetch hits ElevenLabs
+      // fresh — different speeds must never return a previously cached audio blob.
+      const res = await fetch(`/api/tts?${params}`, { credentials: 'include', cache: 'no-store' })
       if (!res.ok) { setSampleLoading(false); return }
       const blob = await res.blob()
       const blobUrl = URL.createObjectURL(blob)
