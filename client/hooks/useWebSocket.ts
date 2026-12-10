@@ -650,6 +650,12 @@ export function useWebSocket({
           break
         }
 
+        case 'billing_blocked': {
+          // DO signals that the user's credits are exhausted.
+          onErrorRef.current?.("You've run out of credits. Visit Billing to top up.")
+          break
+        }
+
         default:
           // Unknown message types are silently ignored.
           break
