@@ -44,9 +44,9 @@ export default function LoadingSection() {
             <span className="gallery-item-source">AuthGate.tsx</span>
             <div
               className="auth-loading"
-              style={{ position: 'relative', height: 80, width: 200, border: '1px solid var(--border)', borderRadius: 8 }}
+              style={{ position: 'relative', minHeight: 'unset', height: 80, width: 200, border: '1px solid var(--border)', borderRadius: 8 }}
             >
-              <p>…</p>
+              <InlineSpinner size={32} />
             </div>
           </div>
         </div>
