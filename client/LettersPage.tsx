@@ -189,6 +189,11 @@ export default function LettersPage({ onClose }: LettersPageProps) {
                   <textarea
                     ref={textareaRef}
                     className="letters-reply-textarea"
+                    lang="de"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    autoComplete="off"
+                    spellCheck={false}
                     placeholder="Write your reply…"
                     value={reply}
                     onChange={(e) => setReply(e.target.value)}

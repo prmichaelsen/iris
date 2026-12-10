@@ -159,6 +159,7 @@ export function FillBlankActive({ widget, onSubmit }: ActiveProps) {
           lang="de"
           autoCorrect="off"
           autoCapitalize="off"
+          autoComplete="off"
           spellCheck={false}
           value={currentInput}
           onChange={(e) => setCurrentInput(e.target.value)}

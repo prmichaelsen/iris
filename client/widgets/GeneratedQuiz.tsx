@@ -1057,6 +1057,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
             lang="de"
             autoCorrect="off"
             autoCapitalize="off"
+            autoComplete="off"
             spellCheck={false}
             value={args.draft}
             disabled={answered}
@@ -1136,6 +1137,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
             lang={targetLang}
             autoCorrect="off"
             autoCapitalize="off"
+            autoComplete="off"
             spellCheck={false}
             rows={2}
             placeholder={answered ? undefined : 'Type your answer…'}
@@ -1187,6 +1189,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
           lang="de"
           autoCorrect="off"
           autoCapitalize="off"
+          autoComplete="off"
           spellCheck={false}
           value={args.draft}
           disabled={answered}
