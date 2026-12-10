@@ -9,9 +9,8 @@ summary: >
   Mock of user-initiated feedback and problem reporting in iris T1. Two
   new items in the header "..." menu, Send feedback and Report a
   problem, each opening a bottom sheet on phones and a centered modal on
-  desktop. Report a problem carries an opt-in "include technical
-  details" checkbox (app version and recent app events, no audio or
-  conversation text). Shows the sent confirmation. Built from live CSS:
+  desktop. Report a problem carries an one plain line saying the report includes the time, browser
+  and device, and the deployed site version (no checkbox). Shows the sent confirmation. Built from live CSS:
   .more-menu, .more-menu-item, BottomSheet .bs-* rules, theme tokens.
   Also: send feedback menu, report error, report a bug, error reporting,
   feedback form, more menu items, user feedback sheet, diagnostics opt-in.
@@ -83,6 +82,7 @@ seeded_questions:
 .fb-text{width:100%;min-height:120px;resize:vertical;padding:.7rem .8rem;font-size:16px;line-height:1.45;font-family:var(--font-serif);background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:.5rem}
 .fb-text::placeholder{color:var(--muted);font-style:italic}
 .fb-text:focus{outline:2px solid var(--accent);outline-offset:1px}
+.fb-note{margin:0;font-family:var(--font-sans);font-size:14px;line-height:1.4;color:var(--dim)}
 .fb-check{display:flex;gap:10px;align-items:flex-start;font-family:var(--font-sans);font-size:14px;line-height:1.4;color:var(--dim)}
 .fb-check input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--accent);flex:none}
 .fb-check b{display:block;color:var(--fg);font-weight:500;font-size:15px}
@@ -142,7 +142,7 @@ seeded_questions:
   <h2 class="bs-title">Report a problem</h2>
   <p class="bs-body">Describe what happened and what you expected to happen.</p>
   <textarea class="fb-text" placeholder="What went wrong?">I held the button and talked, but Iris never answered.</textarea>
-  <label class="fb-check"><input type="checkbox" checked><span><b>Include technical details</b>Adds the app version and a log of your last few minutes of app activity. Audio and the text of your conversation are not included.</span></label>
+  <p class="fb-note">We'll include the time, your browser and device, and the version of the site you were using.</p>
   <div class="bs-actions"><button class="bs-btn-primary">Send report</button><button class="bs-btn-secondary">Cancel</button></div>
  </div></div>
 </div></div>
@@ -166,7 +166,7 @@ seeded_questions:
   <h2 class="bs-title">Report a problem</h2>
   <p class="bs-body">Describe what happened and what you expected to happen.</p>
   <textarea class="fb-text" placeholder="What went wrong?"></textarea>
-  <label class="fb-check"><input type="checkbox" checked><span><b>Include technical details</b>Adds the app version and a log of your last few minutes of app activity. Audio and the text of your conversation are not included.</span></label>
+  <p class="fb-note">We'll include the time, your browser and device, and the version of the site you were using.</p>
   <div class="bs-actions"><button class="bs-btn-primary" disabled>Send report</button><button class="bs-btn-secondary">Cancel</button></div>
  </div></div>
 </div></div>
