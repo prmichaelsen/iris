@@ -770,6 +770,12 @@ export default function IrisAppV2({ user, signOut }: Props) {
   // in that case fall through to 'granted' so the native getUserMedia prompt
   // handles it at first use rather than blocking the UI.
   const [micPermState, setMicPermState] = useState<'checking' | 'granted' | 'prompt' | 'denied'>('checking')
+  // Ref lets the Space-key handler read the latest perm state without
+  // adding it to the effect's dependency array (which would re-attach).
+  const micPermGrantedRef = useRef(false)
+  useEffect(() => {
+    micPermGrantedRef.current = micPermState === 'granted'
+  }, [micPermState])
 
   useEffect(() => {
     if (!navigator.permissions) {
@@ -1382,6 +1388,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
     let spaceHeld = false
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code !== 'Space') return
+      if (!micPermGrantedRef.current) return  // mic gate is showing — block shortcut
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       e.preventDefault()
       if (spaceHeld) return
@@ -1390,6 +1397,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
     }
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code !== 'Space') return
+      if (!micPermGrantedRef.current) return  // mic gate is showing — block shortcut
       if (!spaceHeld) return
       spaceHeld = false
       const { status: s } = useConversationStore.getState().machineState

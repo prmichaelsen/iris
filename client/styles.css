@@ -3,6 +3,8 @@
   --bg: #fafaf7;
   --fg: #1a1a1a;
   --muted: #666;
+  /* Layout tokens */
+  --header-h: 56px; /* app header height — used by mic-gate-overlay top offset */
   /* Brand semantic tokens — see client/theme-tokens.ts for the role table.
      --accent     #c75d3a  primary actions, selection, focus, progress
      --accent-alt #b94a3a  errors, wrong answers, pressed mic, quest failed
@@ -67,7 +69,7 @@ body {
 
 /* Compact 56px header */
 header.app-header {
-  height: 56px;
+  height: var(--header-h);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -5737,14 +5739,18 @@ footer {
 }
 
 /* ============================================================
-   Mic permission gate — full-screen overlay shown when mic
-   access has not yet been granted. z-index above all overlays.
+   Mic permission gate — covers chat content area (below header)
+   when mic access has not yet been granted. Header stays usable.
+   z-index: 20 — above chat scroll; below full-screen pages (200+).
    ============================================================ */
 
 .mic-gate-overlay {
   position: fixed;
-  inset: 0;
-  z-index: 400;
+  top: var(--header-h);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
   background: var(--bg);
   display: flex;
   flex-direction: column;
