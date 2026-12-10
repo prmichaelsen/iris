@@ -1962,16 +1962,19 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
 
   const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
 
-  // Load the user's saved target language (set last time they picked one).
-  const savedLang = await env.DB
-    .prepare('SELECT target_lang_code AS code, target_lang_name AS name, target_lang_english AS english FROM users WHERE id = ?')
+  // Load the user's saved target language and TTS speed preference.
+  const savedUserRow = await env.DB
+    .prepare('SELECT target_lang_code AS code, target_lang_name AS name, target_lang_english AS english, tts_speed FROM users WHERE id = ?')
     .bind(userId)
-    .first<{ code: string | null; name: string | null; english: string | null }>()
+    .first<{ code: string | null; name: string | null; english: string | null; tts_speed: number | null }>()
   let targetLang: { code: string; name: string; english: string } | null =
-    savedLang && savedLang.code && savedLang.name && savedLang.english
-      ? { code: savedLang.code, name: savedLang.name, english: savedLang.english }
+    savedUserRow && savedUserRow.code && savedUserRow.name && savedUserRow.english
+      ? { code: savedUserRow.code, name: savedUserRow.name, english: savedUserRow.english }
       : null
   let nextLanguage: string | undefined = targetLang?.code
+  // userTtsSpeed: persisted in D1 (tts_speed column, migration 0062).
+  // Updated live via tts_speed WS message; used in every TTS call.
+  let userTtsSpeed = savedUserRow?.tts_speed ?? 1.0
 
   // Load character state from session (or use default)
   const sessionState = await env.DB
@@ -2320,7 +2323,7 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
     /** Open streaming TTS for the given voice if not already open. */
     const openSTTS = (voiceId: string): void => {
       if (streamingTTSFailed || streamingTTSHandle || streamingTTSOpenPromise) return
-      streamingTTSOpenPromise = openStreamingTTS(server, voiceId, env)
+      streamingTTSOpenPromise = openStreamingTTS(server, voiceId, env, 'eleven_v4_turbo', userTtsSpeed)
         .then((handle) => {
           streamingTTSHandle = handle
           // Flush any text that arrived while the WS was opening.
@@ -3646,6 +3649,12 @@ async function handleWebSocket(request: Request, env: Env, ctx: ExecutionContext
           } else {
             micSuppressUntil = Date.now() + ECHO_GRACE_MS
           }
+        } else if (msg.type === 'tts_speed' && typeof msg.speed === 'number') {
+          // Live speed update from SettingsPage — takes effect on the next TTS segment.
+          // The client also persists via POST /api/settings; this updates the in-flight DO
+          // so the user doesn't need to reconnect.
+          userTtsSpeed = Math.max(0.7, Math.min(1.2, msg.speed))
+          console.log(`[iris] tts_speed updated to ${userTtsSpeed} for user=${userId}`)
         } else if (msg.type === 'text_input' && typeof msg.text === 'string' && msg.text.trim()) {
           // Debug/accessibility path: text message bypasses STT.
           // Used by E2E tests and keyboard-only users.
