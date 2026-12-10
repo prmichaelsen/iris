@@ -1134,6 +1134,7 @@ export async function storeQuizAttempt(
   specs: QuizItemSpec[],
   results: GeneratedQuizItemResult[],
   title?: string,
+  sourceWidgetId?: string,
 ): Promise<string> {
   const attemptId = newId()
   const now = nowSec()
@@ -1144,8 +1145,8 @@ export async function storeQuizAttempt(
       `INSERT INTO quiz_attempts
          (id, user_id, language, source, topic, cefr_level,
           started_at, completed_at, score_correct, score_total, created_at,
-          title, items_json)
-       VALUES (?, ?, ?, 'generate_quiz', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          title, items_json, source_widget_id)
+       VALUES (?, ?, ?, 'generate_quiz', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       attemptId,
@@ -1160,6 +1161,7 @@ export async function storeQuizAttempt(
       now,
       title ?? null,
       results.length > 0 ? JSON.stringify(results) : null,
+      sourceWidgetId ?? null,
     )
     .run()
 

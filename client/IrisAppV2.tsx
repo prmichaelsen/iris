@@ -228,12 +228,18 @@ function WidgetHistoryItems({
   quizProgress,
   onOpenQuiz,
   widgetInProgress,
+  retakeWidgetIds,
+  onRetakeStart,
+  onRetakeDone,
 }: {
   widgets: WidgetRecord[]
   send: (payload: Record<string, unknown>) => void
   quizProgress: Map<string, number>
   onOpenQuiz: (widgetId: string) => void
   widgetInProgress?: Map<string, WidgetInProgressData>
+  retakeWidgetIds?: Set<string>
+  onRetakeStart?: (widgetId: string) => void
+  onRetakeDone?: (widgetId: string) => void
 }) {
   if (!widgets.length) return null
   return (
@@ -242,17 +248,21 @@ function WidgetHistoryItems({
         const w = wt.widget
         const result = wt.result as Record<string, unknown> | undefined
         if (!w) return null
-        const isAbandoned = wt.status === 'abandoned'
-        const isInProgress = wt.status === 'in_progress' && !result
+        // In retake mode, treat the widget as not-yet-completed so the Active
+        // component is rendered instead of the Result component.
+        const inRetakeMode = retakeWidgetIds?.has(w.widget_id) ?? false
+        const effectiveResult = inRetakeMode ? undefined : result
+        const isAbandoned = wt.status === 'abandoned' && !inRetakeMode
+        const isInProgress = (wt.status === 'in_progress' && !effectiveResult) || inRetakeMode
 
         if (w.type === 'flashcard-matching') {
-          if (isAbandoned && !result) {
+          if (isAbandoned && !effectiveResult) {
             const fc = w as FlashcardMatchingWidget
             return <AbandonedExercise key={w.widget_id} widgetClass="fc-widget" title="Flashcards" count={fc.cards.length} />
           }
-          if (result) {
+          if (effectiveResult) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const r = result as any
+            const r = effectiveResult as any
             return (
               <FlashcardResult
                 key={w.widget_id}
@@ -260,13 +270,13 @@ function WidgetHistoryItems({
                 cards={r.cards as FlashcardMatchingCardResult[]}
                 score={r.score as number}
                 total={r.total as number}
-                onRetake={() => send({ type: 'widget_retake', widget_id: w.widget_id })}
+                onRetake={() => onRetakeStart?.(w.widget_id)}
               />
             )
           }
           if (isInProgress) {
             // Inline active rendering — mirrors C's FlashcardActive path.
-            const inProgress = widgetInProgress?.get(w.widget_id)
+            const inProgress = inRetakeMode ? undefined : widgetInProgress?.get(w.widget_id)
             const fcCards = (w as FlashcardMatchingWidget).cards
             let savedAnswersMap: Map<string, number> | undefined
             if (inProgress?.answers?.length) {
@@ -281,7 +291,7 @@ function WidgetHistoryItems({
             const resumeIndex = inProgress?.currentItem ?? 0
             return (
               <FlashcardActive
-                key={`${w.widget_id}-${resumeIndex}`}
+                key={`${w.widget_id}-${inRetakeMode ? 'retake' : resumeIndex}`}
                 widget={w as FlashcardMatchingWidget}
                 initialIndex={resumeIndex}
                 savedAnswers={savedAnswersMap}
@@ -290,6 +300,7 @@ function WidgetHistoryItems({
                     send({ type: 'widget_answer', widget_id: w.widget_id, item_index: i, client_answer_id: newClientAnswerId(), answer: a })
                   })
                   send({ type: 'widget_finish', widget_id: w.widget_id })
+                  if (inRetakeMode) onRetakeDone?.(w.widget_id)
                 }}
               />
             )
@@ -298,13 +309,13 @@ function WidgetHistoryItems({
         }
 
         if (w.type === 'gender-pick') {
-          if (isAbandoned && !result) {
+          if (isAbandoned && !effectiveResult) {
             const gp = w as GenderPickWidget
             return <AbandonedExercise key={w.widget_id} widgetClass="gp-widget" title="Gender" count={gp.cards.length} />
           }
-          if (result) {
+          if (effectiveResult) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const r = result as any
+            const r = effectiveResult as any
             return (
               <GenderPickResult
                 key={w.widget_id}
@@ -313,20 +324,21 @@ function WidgetHistoryItems({
                 score={r.score as number}
                 total={r.total as number}
                 xpAward={r.xp_award}
-                onRetake={() => send({ type: 'widget_retake', widget_id: w.widget_id })}
+                onRetake={() => onRetakeStart?.(w.widget_id)}
               />
             )
           }
           if (isInProgress) {
             return (
               <GenderPickActive
-                key={w.widget_id}
+                key={`${w.widget_id}${inRetakeMode ? '-retake' : ''}`}
                 widget={w as GenderPickWidget}
                 onSubmit={(answers: GenderPickAnswer[]) => {
                   answers.forEach((a, i) => {
                     send({ type: 'widget_answer', widget_id: w.widget_id, item_index: i, client_answer_id: newClientAnswerId(), answer: a })
                   })
                   send({ type: 'widget_finish', widget_id: w.widget_id })
+                  if (inRetakeMode) onRetakeDone?.(w.widget_id)
                 }}
               />
             )
@@ -335,13 +347,13 @@ function WidgetHistoryItems({
         }
 
         if (w.type === 'fill-blank') {
-          if (isAbandoned && !result) {
+          if (isAbandoned && !effectiveResult) {
             const fb = w as FillBlankWidget
             return <AbandonedExercise key={w.widget_id} widgetClass="fb-widget" title="Fill Blank" count={fb.cards.length} />
           }
-          if (result) {
+          if (effectiveResult) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const r = result as any
+            const r = effectiveResult as any
             return (
               <FillBlankResult
                 key={w.widget_id}
@@ -350,20 +362,21 @@ function WidgetHistoryItems({
                 score={r.score as number}
                 total={r.total as number}
                 xpAward={r.xp_award}
-                onRetake={() => send({ type: 'widget_retake', widget_id: w.widget_id })}
+                onRetake={() => onRetakeStart?.(w.widget_id)}
               />
             )
           }
           if (isInProgress) {
             return (
               <FillBlankActive
-                key={w.widget_id}
+                key={`${w.widget_id}${inRetakeMode ? '-retake' : ''}`}
                 widget={w as FillBlankWidget}
                 onSubmit={(answers: FillBlankAnswer[]) => {
                   answers.forEach((a, i) => {
                     send({ type: 'widget_answer', widget_id: w.widget_id, item_index: i, client_answer_id: newClientAnswerId(), answer: { typed_answer: (a as unknown as { typed_answer: string }).typed_answer } })
                   })
                   send({ type: 'widget_finish', widget_id: w.widget_id })
+                  if (inRetakeMode) onRetakeDone?.(w.widget_id)
                 }}
               />
             )
@@ -372,12 +385,12 @@ function WidgetHistoryItems({
         }
 
         if (w.type === 'definition') {
-          if (isAbandoned && !result) {
+          if (isAbandoned && !effectiveResult) {
             return <AbandonedExercise key={w.widget_id} widgetClass="def-widget" title="Definitions" count={(w as unknown as { cards?: unknown[] }).cards?.length ?? 1} />
           }
-          if (result) {
+          if (effectiveResult) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const r = result as any
+            const r = effectiveResult as any
             return (
               <DefinitionResult
                 key={w.widget_id}
@@ -385,20 +398,21 @@ function WidgetHistoryItems({
                 cards={r.cards as DefinitionCardResult[]}
                 score={r.score as number}
                 total={r.total as number}
-                onRetake={() => send({ type: 'widget_retake', widget_id: w.widget_id })}
+                onRetake={() => onRetakeStart?.(w.widget_id)}
               />
             )
           }
           if (isInProgress) {
             return (
               <DefinitionActive
-                key={w.widget_id}
+                key={`${w.widget_id}${inRetakeMode ? '-retake' : ''}`}
                 widget={w as DefinitionWidget}
                 onSubmit={(answers: DefinitionAnswer[]) => {
                   answers.forEach((a, i) => {
                     send({ type: 'widget_answer', widget_id: w.widget_id, item_index: i, client_answer_id: newClientAnswerId(), answer: a })
                   })
                   send({ type: 'widget_finish', widget_id: w.widget_id })
+                  if (inRetakeMode) onRetakeDone?.(w.widget_id)
                 }}
               />
             )
@@ -407,29 +421,30 @@ function WidgetHistoryItems({
         }
 
         if (w.type === 'flashcard-freeform') {
-          if (isAbandoned && !result) {
+          if (isAbandoned && !effectiveResult) {
             return <AbandonedExercise key={w.widget_id} widgetClass="fcf-widget" title="Translate" count={1} />
           }
-          if (result) {
+          if (effectiveResult) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const r = result as any
+            const r = effectiveResult as any
             return (
               <FlashcardFreeformResult
                 key={w.widget_id}
                 result={r as FlashcardFreeformResultType}
                 xpAward={r.xp_award}
-                onRetake={() => send({ type: 'widget_retake', widget_id: w.widget_id })}
+                onRetake={() => onRetakeStart?.(w.widget_id)}
               />
             )
           }
           if (isInProgress) {
             return (
               <FlashcardFreeformActive
-                key={w.widget_id}
+                key={`${w.widget_id}${inRetakeMode ? '-retake' : ''}`}
                 widget={w as FlashcardFreeformWidget}
                 onSubmit={(answer: string) => {
                   send({ type: 'widget_answer', widget_id: w.widget_id, item_index: 0, client_answer_id: newClientAnswerId(), answer: { typed_answer: answer } })
                   send({ type: 'widget_finish', widget_id: w.widget_id })
+                  if (inRetakeMode) onRetakeDone?.(w.widget_id)
                 }}
               />
             )
@@ -918,6 +933,10 @@ export default function IrisAppV2({ user, signOut }: Props) {
   const quizSaveTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map())
   const [quizPerItemResults, setQuizPerItemResults] = useState<Map<string, Map<string, PerItemServerResult>>>(new Map())
   const [quizSubmittedIds, setQuizSubmittedIds] = useState<Set<string>>(new Set())
+  // Widgets currently in in-place retake mode (non-quiz widget types).
+  // When a widget_id is in this set, render the Active component even if a
+  // result exists. Cleared when the retake onSubmit fires.
+  const [retakeWidgetIds, setRetakeWidgetIds] = useState<Set<string>>(new Set())
   // Ref to the pending grade retry function registered by QuizFullScreen.
   // Called on WebSocket reconnect to re-send translate answers pending grading.
   const pendingGradeRetryRef = useRef<(() => void) | null>(null)
@@ -1865,6 +1884,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
                           setQuizOpenId(widgetId)
                         }}
                         widgetInProgress={widgetInProgress}
+                        retakeWidgetIds={retakeWidgetIds}
+                        onRetakeStart={(widgetId) => setRetakeWidgetIds((s) => new Set([...s, widgetId]))}
+                        onRetakeDone={(widgetId) => setRetakeWidgetIds((s) => { const n = new Set(s); n.delete(widgetId); return n })}
                       />
                     )}
                   </div>
@@ -2016,10 +2038,12 @@ export default function IrisAppV2({ user, signOut }: Props) {
                   work_on={(qResult as unknown as GeneratedQuizResult | undefined)?.work_on}
                   xpAward={(qResult as Record<string, unknown> | undefined)?.xp_award as unknown as never}
                   exitLabel="Back to chat"
+                  widgetId={qWidget.widget_id}
+                  language={lang !== 'auto' ? lang : undefined}
                   onRetake={() => {
-                    send({ type: 'widget_retake', widget_id: qWidget.widget_id })
-                    setQuizClientResults((m) => { const n = new Map(m); n.delete(qWidget.widget_id); return n })
-                    setQuizOpenId(null)
+                    // onRetake is only called when widgetId is NOT set (ProgressPage
+                    // path). With widgetId set, QuizResultsScreen handles retake
+                    // in-place and never calls this callback.
                   }}
                   onClose={() => {
                     setQuizClientResults((m) => { const n = new Map(m); n.delete(qWidget.widget_id); return n })
@@ -2041,9 +2065,10 @@ export default function IrisAppV2({ user, signOut }: Props) {
                   work_on={(qResult as unknown as GeneratedQuizResult)?.work_on}
                   xpAward={(qResult as Record<string, unknown>)?.xp_award as unknown as never}
                   exitLabel="Back to chat"
+                  widgetId={qWidget.widget_id}
+                  language={lang !== 'auto' ? lang : undefined}
                   onRetake={() => {
-                    send({ type: 'widget_retake', widget_id: qWidget.widget_id })
-                    setQuizOpenId(null)
+                    // Handled in-place by QuizResultsScreen when widgetId is set.
                   }}
                   onClose={() => setQuizOpenId(null)}
                 />

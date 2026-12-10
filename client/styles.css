@@ -4806,6 +4806,76 @@ footer {
 
 /* .quiz-action-ghost and .quiz-action-primary migrated to .btn system */
 
+/* -- Quiz all-results screen ----------------------------------------- */
+.quiz-all-results-link {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.75rem;
+}
+.quiz-all-results-btn {
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-family: inherit;
+  padding: 0.25rem 0.5rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.quiz-all-results-btn:hover {
+  opacity: 0.8;
+}
+.quiz-all-results-loading {
+  display: flex;
+  justify-content: center;
+  padding: 2rem 0;
+}
+.quiz-all-results-empty {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.95rem;
+  padding: 1.5rem 0;
+}
+.quiz-all-results-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+.quiz-all-results-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-alt, rgba(255, 255, 255, 0.03));
+}
+.quiz-all-results-row-score {
+  font-size: 1.1rem;
+  font-family: Georgia, serif;
+  color: var(--fg);
+  font-weight: 500;
+}
+.quiz-all-results-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.quiz-all-results-row-date {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.quiz-all-results-row-current {
+  font-size: 0.75rem;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 0.1rem 0.5rem;
+  line-height: 1.4;
+}
+
 /* Inline save status under the score */
 .quiz-save-status {
   display: flex;

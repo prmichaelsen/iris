@@ -685,6 +685,41 @@ export function QuizFullScreen({
   return createPortal(overlay, document.body)
 }
 
+// ---- Helper: strip user answers to get fresh quiz items for retake ----
+
+export function resultsToRetakeItems(results: GeneratedQuizItemResult[]): GeneratedQuizItem[] {
+  return results.map((r): GeneratedQuizItem => {
+    if (r.kind === 'multiple-choice') {
+      return { item_id: r.item_id, kind: 'multiple-choice', prompt: r.prompt, options: r.options, correct_index: r.correct_index }
+    }
+    if (r.kind === 'fill-blank') {
+      return { item_id: r.item_id, kind: 'fill-blank', sentence: r.sentence, expected: r.expected }
+    }
+    if (r.kind === 'gender-pick') {
+      return { item_id: r.item_id, kind: 'gender-pick', noun: r.noun, correct_article: r.correct_article }
+    }
+    if (r.kind === 'translate') {
+      return { item_id: r.item_id, kind: 'translate', direction: r.direction, source: r.source, reference: r.reference }
+    }
+    // freeform
+    return { item_id: r.item_id, kind: 'freeform', prompt: r.prompt, expected: r.expected }
+  })
+}
+
+// ---- Past attempts types ----
+
+export interface PastAttemptRow {
+  id: string
+  topic: string | null
+  title: string | null
+  cefr_level: string | null
+  started_at: number
+  completed_at: number
+  score_correct: number
+  score_total: number
+  created_at: number
+}
+
 // ---- Results (full-screen) ----
 
 interface QuizResultsProps {
@@ -703,20 +738,29 @@ interface QuizResultsProps {
   xpAward?: XpAwardData
   /** Label for the exit button. 'Back to chat' (default) or 'Back to words'. */
   exitLabel?: string
+  /**
+   * When set, enables in-place retake and "View all results":
+   * the widget_id of the original chat widget this quiz came from.
+   */
+  widgetId?: string
+  /** BCP-47 language code (e.g. 'deu') needed to save retake attempts. */
+  language?: string
 }
 
 export function QuizResultsScreen({
   widget,
-  items,
-  score,
-  total,
-  onRetake,
+  items: initialItems,
+  score: initialScore,
+  total: initialTotal,
+  onRetake: externalOnRetake,
   onClose,
   saveState,
   onRetrySave,
   work_on,
   xpAward,
   exitLabel = 'Back to chat',
+  widgetId,
+  language,
 }: QuizResultsProps) {
   const overlayRef = useRef<HTMLDivElement>(null)
   const scoreRef = useRef<HTMLDivElement>(null)
@@ -725,6 +769,22 @@ export function QuizResultsScreen({
   // Level-up overlay state
   const [levelUpLevel, setLevelUpLevel] = useState<number | null>(null)
   const levelUpQueueRef = useRef<number[]>([])
+
+  // ---- In-place retake state ----
+  // 'results' = showing current results
+  // 'retaking' = QuizFullScreen active for retake
+  // 'all-results' = showing all-attempts history
+  type ScreenMode = 'results' | 'retaking' | 'all-results'
+  const [screenMode, setScreenMode] = useState<ScreenMode>('results')
+  // The items/score we're currently showing (updated after each retake)
+  const [items, setItems] = useState(initialItems)
+  const [score, setScore] = useState(initialScore)
+  const [total, setTotal] = useState(initialTotal)
+  const [retakeItems, setRetakeItems] = useState<GeneratedQuizItem[] | null>(null)
+  const retakeStartedAtRef = useRef(0)
+  const [savingRetake, setSavingRetake] = useState(false)
+  const [pastAttempts, setPastAttempts] = useState<PastAttemptRow[] | null>(null)
+  const [loadingPast, setLoadingPast] = useState(false)
 
   useEffect(() => {
     if (saveState !== 'saved') { setSavedFaded(false); return }
@@ -792,7 +852,104 @@ export function QuizResultsScreen({
   }, [])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Escape') { e.stopPropagation(); onClose() }
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      if (screenMode === 'all-results') { setScreenMode('results'); return }
+      onClose()
+    }
+  }
+
+  // ---- In-place retake handlers ----
+
+  const handleTakeAgain = () => {
+    if (!widgetId) {
+      // No widget context — fall back to external handler (e.g. ProgressPage)
+      externalOnRetake()
+      return
+    }
+    const fresh = resultsToRetakeItems(items)
+    setRetakeItems(fresh)
+    retakeStartedAtRef.current = Math.floor(Date.now() / 1000)
+    setScreenMode('retaking')
+  }
+
+  const handleRetakeComplete = async (answers: GeneratedQuizItemAnswer[]) => {
+    const retakeWidget: GeneratedQuizWidget = {
+      ...widget,
+      items: retakeItems!,
+    }
+    const newResults = buildClientResults(retakeWidget, answers)
+    const newScore = computeQuizScore(newResults)
+    // Persist to server
+    setSavingRetake(true)
+    if (widgetId && language) {
+      try {
+        await fetch(`/api/widget/${encodeURIComponent(widgetId)}/retake`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: widget.title,
+            topic: widget.topic_hint,
+            cefr_level: widget.cefr_level,
+            language,
+            items: newResults,
+            started_at: retakeStartedAtRef.current,
+          }),
+        })
+      } catch { /* non-fatal */ }
+    }
+    setSavingRetake(false)
+    setItems(newResults)
+    setScore(newScore)
+    setTotal(newResults.length)
+    setRetakeItems(null)
+    setScreenMode('results')
+    // Invalidate cached past attempts so "View all results" re-fetches
+    setPastAttempts(null)
+  }
+
+  const handleViewAllResults = async () => {
+    if (!widgetId) return
+    setScreenMode('all-results')
+    if (pastAttempts === null) {
+      setLoadingPast(true)
+      try {
+        const res = await fetch(`/api/widget/${encodeURIComponent(widgetId)}/attempts`)
+        if (res.ok) {
+          const data = await res.json() as { attempts: PastAttemptRow[] }
+          setPastAttempts(data.attempts ?? [])
+        }
+      } catch { /* ignore */ }
+      setLoadingPast(false)
+    }
+  }
+
+  // ---- Retaking mode: show QuizFullScreen ----
+  if (screenMode === 'retaking' && retakeItems) {
+    const retakeWidget: GeneratedQuizWidget = { ...widget, items: retakeItems }
+    return createPortal(
+      <QuizFullScreen
+        widget={retakeWidget}
+        initialIndex={0}
+        onComplete={handleRetakeComplete}
+        onClose={() => { setRetakeItems(null); setScreenMode('results') }}
+      />,
+      document.body,
+    )
+  }
+
+  // ---- All-results mode ----
+  if (screenMode === 'all-results') {
+    return createPortal(
+      <QuizAllResultsScreen
+        widget={widget}
+        pastAttempts={pastAttempts}
+        loading={loadingPast}
+        onBack={() => setScreenMode('results')}
+        onRetake={handleTakeAgain}
+      />,
+      document.body,
+    )
   }
 
   const correctCount = score
@@ -966,12 +1123,121 @@ export function QuizResultsScreen({
 
         {/* Actions */}
         <div className="quiz-result-actions">
-          <button className="btn btn-md btn-ghost" onClick={onRetake}>
+          <button
+            className="btn btn-md btn-ghost"
+            onClick={handleTakeAgain}
+            disabled={savingRetake}
+          >
             <IconRotateCcw /> Take again
           </button>
           <button className="btn btn-md btn-primary" onClick={onClose}>{exitLabel}</button>
         </div>
+        {/* View all results (only when linked to a chat widget) */}
+        {widgetId && (
+          <div className="quiz-all-results-link">
+            <button className="quiz-all-results-btn" onClick={handleViewAllResults}>
+              View all results
+            </button>
+          </div>
+        )}
 
+      </div>
+    </div>
+  )
+
+  return createPortal(overlay, document.body)
+}
+
+// ---- All-results screen ----
+
+interface QuizAllResultsProps {
+  widget: GeneratedQuizWidget
+  pastAttempts: PastAttemptRow[] | null
+  loading: boolean
+  onBack: () => void
+  onRetake: () => void
+}
+
+function QuizAllResultsScreen({
+  widget,
+  pastAttempts,
+  loading,
+  onBack,
+  onRetake,
+}: QuizAllResultsProps) {
+  const overlayRef = useRef<HTMLDivElement>(null)
+
+  // Lock body scroll
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [])
+
+  // Escape → back
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onBack() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onBack])
+
+  const formatDate = (ts: number) => {
+    try {
+      return new Date(ts * 1000).toLocaleDateString(undefined, {
+        month: 'short', day: 'numeric', year: 'numeric',
+      })
+    } catch { return '' }
+  }
+
+  const overlay = (
+    <div
+      ref={overlayRef}
+      className="quiz-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`All results: ${widget.title}`}
+      tabIndex={-1}
+    >
+      <FullScreenTopBar
+        title={shortTitle(widget.title)}
+        counter="All results"
+        onClose={onBack}
+        closeLabel="Back to results"
+      />
+      <div className="quiz-body quiz-body-results">
+        {loading && (
+          <div className="quiz-all-results-loading">
+            <InlineSpinner size={20} />
+          </div>
+        )}
+        {!loading && pastAttempts !== null && pastAttempts.length === 0 && (
+          <p className="quiz-all-results-empty">No past results yet.</p>
+        )}
+        {!loading && pastAttempts && pastAttempts.length > 0 && (
+          <div className="quiz-all-results-rows" role="list" aria-label="Past attempts">
+            {pastAttempts.map((a, i) => (
+              <div key={a.id} className="quiz-all-results-row" role="listitem">
+                <div className="quiz-all-results-row-score">
+                  {a.score_correct}&thinsp;/&thinsp;{a.score_total}
+                </div>
+                <div className="quiz-all-results-row-meta">
+                  <span className="quiz-all-results-row-date">{formatDate(a.completed_at)}</span>
+                  {i === 0 && (
+                    <span className="quiz-all-results-row-current">Latest</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="quiz-result-actions">
+          <button className="btn btn-md btn-ghost" onClick={onRetake}>
+            <IconRotateCcw /> Take again
+          </button>
+          <button className="btn btn-md btn-primary" onClick={onBack}>
+            Back to results
+          </button>
+        </div>
       </div>
     </div>
   )

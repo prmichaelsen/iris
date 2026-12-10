@@ -999,6 +999,7 @@ export class IrisConversationDO extends CoreChatDO {
             quizContent.specs,
             quizItems,
             quizContent.title,
+            widgetId,
           ).catch((err) => {
             console.warn('[iris DO] widget_finish: storeQuizAttempt failed:', err)
           })

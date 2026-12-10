@@ -316,6 +316,17 @@ export default {
     if (quizDetailMatch && request.method === 'GET') {
       return handleGetQuiz(request, env, quizDetailMatch[1])
     }
+    // All attempts for a widget (by source_widget_id) — for the in-chat
+    // "View all results" panel.
+    const widgetAttemptsMatch = url.pathname.match(/^\/api\/widget\/([A-Za-z0-9_-]+)\/attempts$/)
+    if (widgetAttemptsMatch && request.method === 'GET') {
+      return handleWidgetAttempts(request, env, widgetAttemptsMatch[1])
+    }
+    // Save a client-side retake (no server-side re-grading).
+    const widgetRetakeSaveMatch = url.pathname.match(/^\/api\/widget\/([A-Za-z0-9_-]+)\/retake$/)
+    if (widgetRetakeSaveMatch && request.method === 'POST') {
+      return handleWidgetRetakeSave(request, env, widgetRetakeSaveMatch[1])
+    }
 
     if (url.pathname === '/api/billing' && request.method === 'GET') {
       return handleBilling(request, env)
@@ -1486,6 +1497,103 @@ async function handleGetQuiz(
   }
   const { items_json: _stripped, ...attemptOut } = attempt
   return Response.json({ attempt: attemptOut, answers: answers.results ?? [], items })
+}
+
+// Return all quiz attempts linked to a widget (source_widget_id = widgetId),
+// newest first. Used by the in-chat "View all results" panel.
+async function handleWidgetAttempts(
+  request: Request,
+  env: Env,
+  widgetId: string,
+): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  const rows = await env.DB
+    .prepare(
+      `SELECT id, topic, title, cefr_level, started_at, completed_at,
+              score_correct, score_total, created_at
+       FROM quiz_attempts
+       WHERE source_widget_id = ? AND user_id = ?
+       ORDER BY completed_at DESC
+       LIMIT 50`,
+    )
+    .bind(widgetId, session.user.id)
+    .all<{
+      id: string
+      topic: string | null
+      title: string | null
+      cefr_level: string | null
+      started_at: number
+      completed_at: number
+      score_correct: number
+      score_total: number
+      created_at: number
+    }>()
+
+  return Response.json({ attempts: rows.results ?? [] })
+}
+
+// Save a client-side retake result to quiz_attempts (no server-side
+// re-grading). The client already has the full result list from client-
+// side scoring; we store it verbatim so it's retrievable later.
+async function handleWidgetRetakeSave(
+  request: Request,
+  env: Env,
+  widgetId: string,
+): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  type RetakeSaveBody = {
+    title?: string
+    topic?: string
+    cefr_level?: string
+    language?: string
+    items?: GeneratedQuizItemResult[]
+    started_at?: number
+  }
+
+  let body: RetakeSaveBody
+  try { body = await request.json() as RetakeSaveBody } catch {
+    return jsonError('Invalid JSON', 400)
+  }
+
+  const language = typeof body.language === 'string' ? body.language : null
+  if (!language) return jsonError('language required', 400)
+
+  const items = Array.isArray(body.items) ? body.items as GeneratedQuizItemResult[] : []
+  const correctCount = items.filter((r) => r.correct).length
+  const startedAt = typeof body.started_at === 'number' ? body.started_at : nowSec()
+  const attemptId = newId()
+  const now = nowSec()
+
+  await env.DB
+    .prepare(
+      `INSERT INTO quiz_attempts
+         (id, user_id, language, source, topic, cefr_level,
+          started_at, completed_at, score_correct, score_total, created_at,
+          title, items_json, source_widget_id)
+       VALUES (?, ?, ?, 'retake_client', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      attemptId,
+      session.user.id,
+      language,
+      body.topic ?? null,
+      body.cefr_level ?? 'A2',
+      startedAt,
+      now,
+      correctCount,
+      items.length,
+      now,
+      body.title ?? null,
+      items.length > 0 ? JSON.stringify(items) : null,
+      widgetId,
+    )
+    .run()
+
+  return Response.json({ attempt_id: attemptId, score: correctCount, total: items.length })
 }
 
 // ---- Billing routes ----
