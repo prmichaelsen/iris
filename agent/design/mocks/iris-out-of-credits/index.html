@@ -82,6 +82,14 @@ footer{display:flex;gap:.75rem;align-items:center;justify-content:center;border-
     </div>
   </header>
   <section class="transcript" id="tx">
+    <div class="turn turn-assistant"><span class="turn-speaker">Iris</span><div class="turn-text">Hallo! Wie war dein Tag heute?</div></div>
+    <div class="turn turn-user"><div class="turn-text">Ganz gut. Ich war heute im Park mit meinem Hund.</div></div>
+    <div class="turn turn-assistant"><span class="turn-speaker">Iris</span><div class="turn-text">Schön! Wie heißt dein Hund? Und was habt ihr im Park gemacht?</div></div>
+    <div class="turn turn-user"><div class="turn-text">Sie heißt Bella. Wir haben Ball gespielt.</div></div>
+    <div class="turn turn-assistant"><span class="turn-speaker">Iris</span><div class="turn-text">Das klingt toll. Kleiner Tipp: "Wir haben Ball gespielt" ist perfekt. Spielt Bella gern mit anderen Hunden?</div></div>
+    <div class="turn turn-user"><div class="turn-text">Ja, sehr gern. Aber manchmal bellt sie zu viel.</div></div>
+    <div class="turn turn-assistant"><span class="turn-speaker">Iris</span><div class="turn-text">Haha, das kenne ich. "Bellen" is to bark: sie bellt, sie hat gebellt. Was machst du am Wochenende?</div></div>
+    <div class="turn turn-user"><div class="turn-text">Ich weiß noch nicht. Vielleicht wandern.</div></div>
     <div class="turn turn-user"><div class="turn-text">Wie sagt man "I'm looking forward to the weekend"?</div></div>
     <div class="turn turn-assistant"><span class="turn-speaker">Iris</span><div class="turn-text">Ich freue mich auf das Wochenende. "Sich freuen auf" means to look forward to something.</div></div>
   </section>
@@ -107,6 +115,12 @@ var LINES=[
 var $=function(id){return document.getElementById(id)};
 function out(){return bal<MIN}
 function render(){
+  // keep the chat pinned to the bottom when the notice appears and shortens it
+  var tx=$('tx'),atBottom=tx.scrollHeight-tx.scrollTop-tx.clientHeight<100;
+  paint();
+  if(atBottom)tx.scrollTop=tx.scrollHeight;
+}
+function paint(){
   $('menuBal').textContent=bal.toLocaleString()+' cr';
   $('menuBal').className='more-menu-balance'+(bal<LOW?' low':'');
   var n=$('notice');
@@ -135,4 +149,5 @@ $('mic').addEventListener('pointerleave',function(){if(state==='listening'){stat
 $('noticeTop').onclick=topUp;$('billingItem').onclick=topUp;
 $('moreBtn').onclick=function(){$('menu').hidden=!$('menu').hidden};
 render();
+$('tx').scrollTop=$('tx').scrollHeight;
 </script></body></html>
