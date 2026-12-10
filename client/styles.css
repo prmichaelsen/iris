@@ -428,18 +428,7 @@ header.app-header {
   background: var(--assistant-bg);
 }
 
-.role {
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--muted);
-  margin-bottom: 0.25rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-/* v2 turn sub-elements — same visual style as v1's .role and .text */
+/* Turn sub-elements */
 .turn-speaker {
   display: flex;
   align-items: center;
@@ -922,15 +911,10 @@ footer {
 }
 
 /* IRIS label: visually inside the bubble (seamless top cap).
- * .role = C (IrisAppV1); .turn-speaker = T1 (IrisAppV2).
  * Only applies to widget-only turns (no .text sibling). */
-.turn.turn-assistant:has(.fc-widget):not(:has(.text)) .role,
 .turn.turn-assistant:has(.fc-widget):not(:has(.text)) .turn-speaker,
-.turn.turn-assistant:has(.fcf-widget):not(:has(.text)) .role,
 .turn.turn-assistant:has(.fcf-widget):not(:has(.text)) .turn-speaker,
-.turn.turn-assistant:has(.gp-widget):not(:has(.text)) .role,
 .turn.turn-assistant:has(.gp-widget):not(:has(.text)) .turn-speaker,
-.turn.turn-assistant:has(.fb-widget):not(:has(.text)) .role,
 .turn.turn-assistant:has(.fb-widget):not(:has(.text)) .turn-speaker {
   background: var(--assistant-bg);
   border: 1px solid var(--border);

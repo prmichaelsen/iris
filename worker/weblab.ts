@@ -246,7 +246,7 @@ export async function writeExposure(
 // S-WLv2-9 — Client bundle
 // ---------------------------------------------------------------------------
 
-export const FEATURE_KEYS_FOR_CLIENT = ['iris-barge-in', 'iris-architecture-v2'] as const
+export const FEATURE_KEYS_FOR_CLIENT = ['iris-barge-in'] as const
 
 export interface ClientBundleContext {
   userId: string | null
