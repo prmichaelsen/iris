@@ -51,6 +51,27 @@ function buildHtml(stylesPath: string, btnClass: string): string {
 }
 
 test.describe('mic-gate-btn comparison', () => {
+  test('mic-gate-body font starts with Georgia', async ({ browser }) => {
+    const ctx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    })
+    const page = await ctx.newPage()
+    const stylesPath = path.resolve('client/styles.css')
+    await page.setContent(buildHtml(stylesPath, 'mic mic-gate-btn'), {
+      waitUntil: 'networkidle',
+    })
+    const fontFamily = await page.locator('.mic-gate-body').evaluate(
+      (el) => window.getComputedStyle(el).fontFamily,
+    )
+    if (!fontFamily.toLowerCase().startsWith('georgia')) {
+      throw new Error(
+        `mic-gate-body font-family expected to start with "Georgia"; got: ${fontFamily}`,
+      )
+    }
+    await ctx.close()
+  })
+
+
   test('before: sans-serif button (old .mic-gate-btn only)', async ({ browser }) => {
     const ctx = await browser.newContext({
       viewport: { width: 390, height: 844 },

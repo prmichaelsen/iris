@@ -447,10 +447,10 @@ export function getTokensByGroup(group: ThemeGroup): ThemeToken[] {
 // Two font families, each with a defined role. No others without an
 // explicit decision.
 //
-// --font-serif  Iris voice: anything Iris or a character says, German
-//               words and sentences, headings, the logo, primary buttons.
-// --font-sans   Interface chrome: labels, counts and numbers, tabs,
-//               badges, timestamps, form helper text.
+// --font-serif  Primary font: Iris's voice, German, headings, primary
+//               buttons, body and explanatory prose.
+// --font-sans   Interface chrome special cases: labels, counts and
+//               numbers, tabs, badges, timestamps.
 // --font-mono   Reserved slot — define only when something needs it.
 //
 // Values are defined in :root in client/styles.css. This block is the

@@ -5890,7 +5890,7 @@ footer {
   max-width: 280px;
   margin: 0;
   line-height: 1.5;
-  font-family: var(--font-sans);
+  font-family: var(--font-serif);
 }
 
 /* .mic-gate-btn inherits hold-to-talk visual styles from .mic
