@@ -16,8 +16,10 @@ summary: >
   resume / launch / kill actions, a ramp dial over the real step values with
   a confirm step, treatment split, per-email overrides with the same
   C/T1/Tn switch, add override by email, and the audit history. Desktop
-  (1024px+) is a two-pane dashboard (table + detail panel); phone is a list
-  that opens the detail as a full-screen sheet. Also: weblab admin, feature
+  (1024px+) is a left admin nav, the weblab table, and a detail panel the
+  admin can resize by dragging (or arrow keys; double-click resets; width
+  persists); phone is a list with a drawer menu, and the detail opens as a
+  full-screen sheet. Also: weblab admin, feature
   flag dashboard, treatment override, email override, ramp dial, rollout
   controls, kill switch, iris admin page, toggle treatment for myself.
 rationale: >
@@ -126,10 +128,16 @@ button{font:inherit;color:inherit}
 .wl-row{cursor:pointer}
 @media (hover:hover){.wl-row:hover td{background:var(--assistant-bg)}}
 .wl-row[aria-selected="true"] td{background:var(--user-bg)}
-.wl-key{font-size:.95rem;color:var(--fg)}
+.wl-key{font-size:.95rem;color:var(--fg);white-space:nowrap}
 .wl-desc{color:var(--muted);font-size:.8rem;margin-top:.15rem}
 .wl-ramp{font-variant-numeric:tabular-nums;color:var(--muted)}
 .wl-cards{display:none}
+.wl-table td.c-you{white-space:nowrap}
+.adm-wrap{container-type:inline-size}
+@container (max-width:700px){.c-ov{display:none}}
+@container (max-width:600px){.c-ramp{display:none}}
+.pill-ramp{display:none}
+@container (max-width:600px){.pill-ramp{display:inline}}
 
 /* Detail panel */
 .detail{border-left:1px solid var(--hairline);padding:0 0 2rem 1.5rem}
@@ -161,10 +169,27 @@ button{font:inherit;color:inherit}
 .empty{font-family:var(--font-sans);font-size:.85rem;color:var(--muted);margin:0}
 .back{display:none}
 
-/* Desktop: two panes */
+/* Admin navigation (left panel on desktop, drawer on phone) */
+.nav{display:flex;flex-direction:column;gap:2px;padding:1rem .75rem;font-family:var(--font-sans);font-size:.9rem}
+.nav-label{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:.25rem .6rem .5rem}
+.nav a{display:flex;align-items:center;gap:.6rem;padding:.55rem .6rem;border-radius:6px;color:var(--muted);text-decoration:none}
+.nav a[aria-current="page"]{background:var(--user-bg);color:var(--fg)}
+@media (hover:hover){.nav a:not([aria-current]):hover{background:var(--hairline);color:var(--fg)}}
+.nav a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.menu-btn{display:none}
+.scrim{display:none}
+
+/* Desktop: left nav | list | resize handle | detail */
 @media (min-width:1024px){
-  .adm-grid{display:grid;grid-template-columns:minmax(0,1fr) 460px;gap:1.5rem;align-items:start}
-  .detail{position:sticky;top:72px;max-height:calc(100vh - 88px);overflow-y:auto}
+  .shell{display:grid;grid-template-columns:220px minmax(480px,1fr) 9px var(--detail-w,460px);height:calc(100vh - 56px)}
+  .side{border-right:1px solid var(--hairline);overflow-y:auto}
+  .adm-wrap{max-width:none;margin:0;padding:1rem 1.5rem;overflow-y:auto;min-width:0}
+  .adm-grid{display:contents}
+  .resizer{cursor:col-resize;position:relative;touch-action:none;outline:none}
+  .resizer::before{content:"";position:absolute;top:0;bottom:0;left:4px;width:1px;background:var(--hairline)}
+  .resizer:hover::before,.resizer.dragging::before,.resizer:focus-visible::before{left:3px;width:3px;background:var(--accent)}
+  .detail{border-left:0;padding:1rem 1.5rem 2rem;overflow-y:auto;min-width:0}
+  body.resizing{cursor:col-resize;user-select:none}
 }
 /* Phone and tablet: list, detail opens as a full-screen sheet */
 @media (max-width:1023px){
@@ -176,21 +201,37 @@ button{font:inherit;color:inherit}
   .wl-card-you{display:flex;align-items:center;gap:.6rem;font-family:var(--font-sans);font-size:.8rem;color:var(--muted)}
   .detail{display:none;position:fixed;inset:0;z-index:20;background:var(--bg);border:0;padding:0 1rem 2rem;overflow-y:auto}
   .detail.open{display:block}
+  .side{position:fixed;top:0;bottom:0;left:0;width:260px;z-index:30;background:var(--bg);border-right:1px solid var(--hairline);transform:translateX(-100%);transition:transform .2s ease}
+  .side.open{transform:none}
+  .scrim.open{display:block;position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.35)}
+  .menu-btn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin-left:-.6rem;border:0;background:none;color:var(--fg);border-radius:8px;cursor:pointer}
+  .resizer{display:none}
   .back{display:flex;align-items:center;gap:.25rem;height:56px;border:0;background:none;font-family:var(--font-sans);font-size:.9rem;color:var(--fg);cursor:pointer;padding:0;margin-bottom:.5rem}
 }
 </style></head><body>
-<header class="adm-top"><span class="adm-brand">Iris</span><span class="adm-crumb">Admin / Weblabs</span></header>
+<header class="adm-top"><button class="menu-btn" id="menu" aria-label="Open menu" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span class="adm-brand">Iris</span><span class="adm-crumb">Admin / Weblabs</span></header>
+<div class="shell" id="shell">
+<nav class="side" id="side" aria-label="Admin">
+  <div class="nav">
+    <div class="nav-label">Admin</div>
+    <a href="#" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/></svg>Weblabs</a>
+    <a href="#"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>Components</a>
+  </div>
+</nav>
+<div class="scrim" id="scrim"></div>
 <main class="adm-wrap">
   <div class="adm-grid">
     <section aria-label="Weblabs">
       <h1 class="adm-h1">Weblabs</h1>
       <p class="adm-sub">"You" switches your own treatment. Auto follows the rollout.</p>
-      <table class="wl-table"><thead><tr><th>Weblab</th><th>State</th><th>Ramp</th><th>Overrides</th><th>You</th></tr></thead><tbody id="rows"></tbody></table>
+      <table class="wl-table"><thead><tr><th>Weblab</th><th>State</th><th class="c-ramp">Ramp</th><th class="c-ov">Overrides</th><th>You</th></tr></thead><tbody id="rows"></tbody></table>
       <div class="wl-cards" id="cards"></div>
     </section>
-    <aside class="detail" id="detail" aria-label="Weblab detail"></aside>
   </div>
 </main>
+<div class="resizer" id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize detail panel" tabindex="0"></div>
+<aside class="detail" id="detail" aria-label="Weblab detail"></aside>
+</div>
 <script>
 var ME='you@example.com';
 var STEPS=[0,100,500,1000,2500,5000,6250,7500,8750,10000];
@@ -237,8 +278,8 @@ function log(w,msg){w.audit.unshift([now(),msg])}
 function renderList(){
  document.getElementById('rows').innerHTML=W.map(function(w,i){
   return '<tr class="wl-row" data-sel="'+i+'" aria-selected="'+(i===sel)+'"><td><div class="wl-key">'+esc(w.key)+'</div><div class="wl-desc">'+esc(w.desc)+'</div></td>'+
-   '<td><span class="pill pill-'+(w.kill?'killed':w.state)+'">'+(w.kill?'Killed':STATES[w.state])+'</span></td>'+
-   '<td class="wl-ramp">'+pct(w.ramp)+'</td><td class="wl-ramp">'+Object.keys(w.ov).length+'</td><td>'+youSeg(w,i)+'</td></tr>'}).join('');
+   '<td><span class="pill pill-'+(w.kill?'killed':w.state)+'">'+(w.kill?'Killed':STATES[w.state])+'<span class="pill-ramp"> · '+pct(w.ramp)+'</span></span></td>'+
+   '<td class="wl-ramp c-ramp">'+pct(w.ramp)+'</td><td class="wl-ramp c-ov">'+Object.keys(w.ov).length+'</td><td class="c-you">'+youSeg(w,i)+'</td></tr>'}).join('');
  document.getElementById('cards').innerHTML=W.map(function(w,i){
   return '<div class="wl-card"><button class="wl-card-top" data-sel="'+i+'"><span class="wl-key">'+esc(w.key)+'</span><span class="pill pill-'+(w.kill?'killed':w.state)+'">'+(w.kill?'Killed':STATES[w.state])+' · '+pct(w.ramp)+'</span></button>'+
    '<div class="wl-card-you"><span>You</span>'+youSeg(w,i)+'</div></div>'}).join('');
@@ -337,6 +378,29 @@ document.addEventListener('click',function(e){
   addErr='';log(w,(w.ov[v]?'override '+v+' changed to ':'override '+v+' set to ')+short(addT));w.ov[v]=addT;render();return}
 });
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='email'){document.getElementById('add').click()}});
+/* Mobile drawer */
+function drawer(open){document.getElementById('side').classList.toggle('open',open);document.getElementById('scrim').classList.toggle('open',open);document.getElementById('menu').setAttribute('aria-expanded',open)}
+document.getElementById('menu').onclick=function(){drawer(true)};
+document.getElementById('scrim').onclick=function(){drawer(false)};
+
+/* Resizable detail panel: drag, arrow keys, double-click resets; width persists */
+(function(){
+ var shell=document.getElementById('shell'),h=document.getElementById('resizer'),DEF=460,MIN=360,KEY='iris-admin-detail-w';
+ function max(){return Math.max(MIN,shell.clientWidth-220-9-480)}
+ function set(w){w=Math.round(Math.min(max(),Math.max(MIN,w)));shell.style.setProperty('--detail-w',w+'px');
+  h.setAttribute('aria-valuenow',w);h.setAttribute('aria-valuemin',MIN);h.setAttribute('aria-valuemax',max());return w}
+ var saved=+localStorage.getItem(KEY)||DEF; set(saved);
+ function save(w){localStorage.setItem(KEY,w)}
+ h.addEventListener('pointerdown',function(e){e.preventDefault();h.setPointerCapture(e.pointerId);h.classList.add('dragging');document.body.classList.add('resizing')});
+ h.addEventListener('pointermove',function(e){if(!h.hasPointerCapture(e.pointerId))return;var r=shell.getBoundingClientRect();set(r.right-e.clientX-4)});
+ function end(e){if(!h.classList.contains('dragging'))return;h.classList.remove('dragging');document.body.classList.remove('resizing');save(+h.getAttribute('aria-valuenow'))}
+ h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
+ h.addEventListener('keydown',function(e){var w=+h.getAttribute('aria-valuenow'),st=e.shiftKey?64:16;
+  if(e.key==='ArrowLeft')w+=st;else if(e.key==='ArrowRight')w-=st;else if(e.key==='Home')w=max();else if(e.key==='End')w=MIN;else return;
+  e.preventDefault();save(set(w))});
+ h.addEventListener('dblclick',function(){save(set(DEF))});
+ window.addEventListener('resize',function(){set(+h.getAttribute('aria-valuenow'))});
+})();
 render();
 </script>
 </body></html>
