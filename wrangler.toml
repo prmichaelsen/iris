@@ -50,12 +50,6 @@ new_classes = ["IrisConversationDO"]
 [triggers]
 crons = ["*/15 * * * *", "0 2 * * *", "10 2 * * *", "20 2 * * *"]
 
-# Browser Rendering binding — used by worker/og-handler.ts for OG share images.
-# Requires Cloudflare Browser Rendering to be enabled on this worker's account.
-# Dashboard: Workers & Pages → iris → Settings → Bindings → Add → Browser Rendering.
-[browser_rendering]
-binding = "BROWSER"
-
 # Cloudflare Observability — persist Worker and Durable Object logs so they
 # can be queried after the fact (not just via `wrangler tail`).
 [observability]
