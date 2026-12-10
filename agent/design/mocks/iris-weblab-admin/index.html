@@ -17,8 +17,8 @@ summary: >
   a confirm step, treatment split, per-email overrides with the same
   C/T1/Tn switch, add override by email, and the audit history. Desktop
   (1024px+) is a left admin nav, the weblab table, and a detail panel the
-  admin can resize by dragging (or arrow keys; double-click resets; width
-  persists); phone is a list with a drawer menu, and the detail opens as a
+  admin can resize by dragging (or arrow keys; double-click resets) until the
+  list is 300px wide; each page/panel stores its own width in localStorage; phone is a list with a drawer menu, and the detail opens as a
   full-screen sheet. Also: weblab admin, feature
   flag dashboard, treatment override, email override, ramp dial, rollout
   controls, kill switch, iris admin page, toggle treatment for myself.
@@ -137,7 +137,9 @@ button{font:inherit;color:inherit}
 @container (max-width:700px){.c-ov{display:none}}
 @container (max-width:600px){.c-ramp{display:none}}
 .pill-ramp{display:none}
+.pill-inline{display:none;margin-top:.35rem}
 @container (max-width:600px){.pill-ramp{display:inline}}
+@container (max-width:480px){.c-state,.wl-desc{display:none}.pill-inline{display:inline-block}.wl-table thead{display:none}.wl-table,.wl-table tbody,.wl-table tr{display:block}.wl-table td{display:block;border-bottom:0;padding:.2rem .75rem}.wl-table td.c-state,.wl-table td.c-ramp,.wl-table td.c-ov{display:none}.wl-table tr{border-bottom:1px solid var(--hairline);padding:.5rem 0}.wl-table td.c-you{padding-bottom:.4rem}.wl-key{white-space:normal;overflow-wrap:anywhere}}
 
 /* Detail panel */
 .detail{border-left:1px solid var(--hairline);padding:0 0 2rem 1.5rem}
@@ -181,7 +183,7 @@ button{font:inherit;color:inherit}
 
 /* Desktop: left nav | list | resize handle | detail */
 @media (min-width:1024px){
-  .shell{display:grid;grid-template-columns:220px minmax(480px,1fr) 9px var(--detail-w,460px);height:calc(100vh - 56px)}
+  .shell{display:grid;grid-template-columns:220px minmax(300px,1fr) 9px var(--detail-w,460px);height:calc(100vh - 56px)}
   .side{border-right:1px solid var(--hairline);overflow-y:auto}
   .adm-wrap{max-width:none;margin:0;padding:1rem 1.5rem;overflow-y:auto;min-width:0}
   .adm-grid{display:contents}
@@ -224,7 +226,7 @@ button{font:inherit;color:inherit}
     <section aria-label="Weblabs">
       <h1 class="adm-h1">Weblabs</h1>
       <p class="adm-sub">"You" switches your own treatment. Auto follows the rollout.</p>
-      <table class="wl-table"><thead><tr><th>Weblab</th><th>State</th><th class="c-ramp">Ramp</th><th class="c-ov">Overrides</th><th>You</th></tr></thead><tbody id="rows"></tbody></table>
+      <table class="wl-table"><thead><tr><th>Weblab</th><th class="c-state">State</th><th class="c-ramp">Ramp</th><th class="c-ov">Overrides</th><th>You</th></tr></thead><tbody id="rows"></tbody></table>
       <div class="wl-cards" id="cards"></div>
     </section>
   </div>
@@ -277,8 +279,8 @@ function log(w,msg){w.audit.unshift([now(),msg])}
 
 function renderList(){
  document.getElementById('rows').innerHTML=W.map(function(w,i){
-  return '<tr class="wl-row" data-sel="'+i+'" aria-selected="'+(i===sel)+'"><td><div class="wl-key">'+esc(w.key)+'</div><div class="wl-desc">'+esc(w.desc)+'</div></td>'+
-   '<td><span class="pill pill-'+(w.kill?'killed':w.state)+'">'+(w.kill?'Killed':STATES[w.state])+'<span class="pill-ramp"> · '+pct(w.ramp)+'</span></span></td>'+
+  return '<tr class="wl-row" data-sel="'+i+'" aria-selected="'+(i===sel)+'"><td><div class="wl-key">'+esc(w.key)+'</div><div class="wl-desc">'+esc(w.desc)+'</div><span class="pill pill-inline pill-'+(w.kill?'killed':w.state)+'">'+(w.kill?'Killed':STATES[w.state])+' · '+pct(w.ramp)+'</span></td>'+
+   '<td class="c-state"><span class="pill pill-'+(w.kill?'killed':w.state)+'">'+(w.kill?'Killed':STATES[w.state])+'<span class="pill-ramp"> · '+pct(w.ramp)+'</span></span></td>'+
    '<td class="wl-ramp c-ramp">'+pct(w.ramp)+'</td><td class="wl-ramp c-ov">'+Object.keys(w.ov).length+'</td><td class="c-you">'+youSeg(w,i)+'</td></tr>'}).join('');
  document.getElementById('cards').innerHTML=W.map(function(w,i){
   return '<div class="wl-card"><button class="wl-card-top" data-sel="'+i+'"><span class="wl-key">'+esc(w.key)+'</span><span class="pill pill-'+(w.kill?'killed':w.state)+'">'+(w.kill?'Killed':STATES[w.state])+' · '+pct(w.ramp)+'</span></button>'+
@@ -383,24 +385,30 @@ function drawer(open){document.getElementById('side').classList.toggle('open',op
 document.getElementById('menu').onclick=function(){drawer(true)};
 document.getElementById('scrim').onclick=function(){drawer(false)};
 
-/* Resizable detail panel: drag, arrow keys, double-click resets; width persists */
-(function(){
- var shell=document.getElementById('shell'),h=document.getElementById('resizer'),DEF=460,MIN=360,KEY='iris-admin-detail-w';
- function max(){return Math.max(MIN,shell.clientWidth-220-9-480)}
- function set(w){w=Math.round(Math.min(max(),Math.max(MIN,w)));shell.style.setProperty('--detail-w',w+'px');
-  h.setAttribute('aria-valuenow',w);h.setAttribute('aria-valuemin',MIN);h.setAttribute('aria-valuemax',max());return w}
- var saved=+localStorage.getItem(KEY)||DEF; set(saved);
- function save(w){localStorage.setItem(KEY,w)}
+/* Resizable panels. Each page/panel passes its own id, so every panel keeps
+   its own width in localStorage ("iris-admin:panel:<id>:width").
+   Drag, arrow keys (Shift = bigger steps), Home/End, double-click resets. */
+function makeResizable(opts){
+ var shell=opts.shell,h=opts.handle,KEY='iris-admin:panel:'+opts.id+':width';
+ function max(){return Math.max(opts.min,shell.clientWidth-opts.reserve())}
+ function set(w){w=Math.round(Math.min(max(),Math.max(opts.min,w)));shell.style.setProperty(opts.cssVar,w+'px');
+  h.setAttribute('aria-valuenow',w);h.setAttribute('aria-valuemin',opts.min);h.setAttribute('aria-valuemax',max());return w}
+ function save(w){try{localStorage.setItem(KEY,w)}catch(_){}}
+ var saved=0;try{saved=+localStorage.getItem(KEY)}catch(_){}
+ set(saved||opts.def);
  h.addEventListener('pointerdown',function(e){e.preventDefault();h.setPointerCapture(e.pointerId);h.classList.add('dragging');document.body.classList.add('resizing')});
  h.addEventListener('pointermove',function(e){if(!h.hasPointerCapture(e.pointerId))return;var r=shell.getBoundingClientRect();set(r.right-e.clientX-4)});
- function end(e){if(!h.classList.contains('dragging'))return;h.classList.remove('dragging');document.body.classList.remove('resizing');save(+h.getAttribute('aria-valuenow'))}
+ function end(){if(!h.classList.contains('dragging'))return;h.classList.remove('dragging');document.body.classList.remove('resizing');save(+h.getAttribute('aria-valuenow'))}
  h.addEventListener('pointerup',end);h.addEventListener('pointercancel',end);
  h.addEventListener('keydown',function(e){var w=+h.getAttribute('aria-valuenow'),st=e.shiftKey?64:16;
-  if(e.key==='ArrowLeft')w+=st;else if(e.key==='ArrowRight')w-=st;else if(e.key==='Home')w=max();else if(e.key==='End')w=MIN;else return;
+  if(e.key==='ArrowLeft')w+=st;else if(e.key==='ArrowRight')w-=st;else if(e.key==='Home')w=max();else if(e.key==='End')w=opts.min;else return;
   e.preventDefault();save(set(w))});
- h.addEventListener('dblclick',function(){save(set(DEF))});
+ h.addEventListener('dblclick',function(){save(set(opts.def))});
  window.addEventListener('resize',function(){set(+h.getAttribute('aria-valuenow'))});
-})();
+}
+/* Weblabs page, detail panel: the list always keeps at least 300px. */
+makeResizable({id:'weblabs.detail',shell:document.getElementById('shell'),handle:document.getElementById('resizer'),
+ cssVar:'--detail-w',def:460,min:360,reserve:function(){return 220+9+300}});
 render();
 </script>
 </body></html>
