@@ -90,6 +90,7 @@ import {
 } from './provider-errors'
 import { runProviderAlerts, sendReactiveAlert, checkStalledTurns } from './provider-checks'
 import { dispatchCronJob } from './cron-jobs'
+import { handleOgImage } from './og-handler'
 
 const BASE_PROMPT = `You are Iris, a warm and patient language tutor. The user's native language is English; you should treat English as their fallback for explanations.
 
@@ -422,6 +423,15 @@ export default {
 
     if (url.pathname === '/healthz') {
       return Response.json({ ok: true })
+    }
+
+    // ---- OG image generation ----
+    // GET /og/<variant>/<key> — renders an internal card via Browser Rendering
+    // and returns a 1200×630 PNG. Requires the BROWSER binding (CF Browser
+    // Rendering). Falls through to ASSETS when no match.
+    if (url.pathname.startsWith('/og/') && request.method === 'GET') {
+      const ogRes = await handleOgImage(request, env)
+      if (ogRes) return ogRes
     }
 
     return env.ASSETS.fetch(request)

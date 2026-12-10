@@ -34,6 +34,13 @@ export interface Env {
    * Currently gates GET /api/admin/components-access (component gallery).
    */
   ADMIN_USER_IDS?: string
+  /**
+   * Cloudflare Browser Rendering binding — used by og-handler.ts for OG
+   * share image generation. Optional so the Worker boots without it; the
+   * handler returns HTTP 503 when absent.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  BROWSER?: any
 }
 
 export interface VocabCard {
