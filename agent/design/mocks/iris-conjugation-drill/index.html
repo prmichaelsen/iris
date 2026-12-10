@@ -71,10 +71,8 @@ seeded_questions:
 .cj-person{font-size:1rem;color:var(--muted)}
 .cj-cell{display:flex;flex-direction:column;gap:.2rem;min-width:0}
 .cj-answer{font-size:1.05rem;padding:.75rem 0;line-height:1.3}
-.cj-note{font-size:.9rem;color:var(--word-alm)}
 .cj-mark{width:24px;height:24px;display:flex;align-items:center;justify-content:center}
 .cj-ok{color:var(--word-ok)}.cj-bad{color:var(--word-alm)}
-.cj-hl{background:var(--word-hl);color:var(--word-alm);border-radius:3px;padding:0 1px}
 .cj-foot{display:flex;flex-direction:column;gap:.75rem}
 .cj-sum{display:flex;flex-direction:column;border-top:1px solid var(--hairline)}
 .cj-sum-row{display:flex;align-items:baseline;justify-content:space-between;padding:.85rem 0;border-bottom:1px solid var(--hairline);font-size:1.05rem}
@@ -90,14 +88,11 @@ seeded_questions:
 var PERSONS=['ich','du','er/sie/es','wir','ihr','sie/Sie'];
 var VERBS=[
  {verb:'fahren',gloss:'to drive, to travel',tense:'Present tense',
-  forms:['fahre','fährst','fährt','fahren','fahrt','fahren'],
-  notes:[null,'a → ä','a → ä',null,null,null],hl:[null,[1,2],[1,2],null,null,null]},
+  forms:['fahre','fährst','fährt','fahren','fahrt','fahren']},
  {verb:'sprechen',gloss:'to speak',tense:'Present tense',
-  forms:['spreche','sprichst','spricht','sprechen','sprecht','sprechen'],
-  notes:[null,'e → i','e → i',null,null,null],hl:[null,[3,4],[3,4],null,null,null]},
+  forms:['spreche','sprichst','spricht','sprechen','sprecht','sprechen']},
  {verb:'arbeiten',gloss:'to work',tense:'Present tense',
-  forms:['arbeite','arbeitest','arbeitet','arbeiten','arbeitet','arbeiten'],
-  notes:[null,'extra e before -st','extra e before -t',null,'extra e before -t',null],hl:[null,[6,7],[6,7],null,[6,7],null]}
+  forms:['arbeite','arbeitest','arbeitet','arbeiten','arbeitet','arbeiten']}
 ];
 var idx=0,scores=[];
 var CHECK='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z" fill="#7fa86a" stroke="#7fa86a" stroke-width="1.3" stroke-linejoin="round" transform="skewX(-6) translate(1.5 0)"/></svg>';
@@ -105,7 +100,6 @@ var CROSS='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><p
 var ARROW='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 var $=function(id){return document.getElementById(id)};
 function esc(s){return s.replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function hl(form,r){if(!r)return esc(form);return esc(form.slice(0,r[0]))+'<span class="cj-hl">'+esc(form.slice(r[0],r[1]))+'</span>'+esc(form.slice(r[1]))}
 function norm(s){return s.trim().toLowerCase().replace(/\s+/g,' ')}
 function header(){var n=VERBS.length;$('counter').innerHTML=Math.min(idx+1,n)+'&thinsp;/&thinsp;'+n;$('fill').style.width=(idx/n*100)+'%'}
 function render(){
@@ -121,8 +115,7 @@ function upd(){var any=false;for(var i=0;i<6;i++)if($('in'+i).value.trim())any=t
 function grade(){
   var v=VERBS[idx],right=0;
   for(var i=0;i<6;i++){var typed=$('in'+i).value,ok=norm(typed)===v.forms[i];if(ok)right++;
-    var html='<div class="cj-answer">'+(ok?hl(v.forms[i],v.hl[i]):'<span class="quiz-result-correction-row">'+(typed.trim()?'<span class="quiz-result-wrong">'+esc(typed.trim())+'</span><span class="quiz-result-arrow">'+ARROW+'</span>':'')+'<span class="quiz-result-right">'+hl(v.forms[i],v.hl[i])+'</span></span>')+'</div>';
-    if(v.notes[i])html+='<span class="cj-note">'+v.notes[i]+'</span>';
+    var html='<div class="cj-answer">'+(ok?esc(v.forms[i]):'<span class="quiz-result-correction-row">'+(typed.trim()?'<span class="quiz-result-wrong">'+esc(typed.trim())+'</span><span class="quiz-result-arrow">'+ARROW+'</span>':'')+'<span class="quiz-result-right">'+esc(v.forms[i])+'</span></span>')+'</div>';
     $('cell'+i).innerHTML=html;$('mk'+i).innerHTML=ok?CHECK:CROSS;}
   scores.push(right);
   var msg=right===6?'Richtig! Alle sechs.':right>=4?'Fast! '+right+' von 6 richtig.':right+' von 6 richtig.';
