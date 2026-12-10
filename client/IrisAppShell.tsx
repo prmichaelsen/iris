@@ -21,6 +21,7 @@ import BillingPage from './BillingPage'
 import ProgressPage from './ProgressPage'
 import LettersPage from './LettersPage'
 import SettingsPage from './SettingsPage'
+import { FeedbackFormSheet } from './FeedbackFormSheet'
 import type { AuthUser } from './AuthGate'
 
 const IrisMyMemories = lazy(() => import('./IrisMyMemories'))
@@ -58,6 +59,8 @@ export default function IrisAppShell({
   const [lettersOpen, setLettersOpen] = useState(false)
   const [memoriesOpen, setMemoriesOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [reportOpen, setReportOpen] = useState(false)
   const [langSheetOpen, setLangSheetOpen] = useState(false)
   const [langSheetQuery, setLangSheetQuery] = useState('')
   const [langSheetSelection, setLangSheetSelection] = useState<string | null>(null)
@@ -209,6 +212,29 @@ export default function IrisAppShell({
               Settings
             </button>
             <div className="more-menu-divider" />
+            <button className="more-menu-item"
+              onClick={() => { setMenuOpen(false); setFeedbackOpen(true) }}
+              data-testid="send-feedback-btn"
+            >
+              {/* message-square */}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+              Send feedback
+            </button>
+            <button className="more-menu-item"
+              onClick={() => { setMenuOpen(false); setReportOpen(true) }}
+              data-testid="report-problem-btn"
+            >
+              {/* circle-alert */}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="12" />
+                <line x1="12" y1="16" x2="12.01" y2="16" />
+              </svg>
+              Report a problem
+            </button>
+            <div className="more-menu-divider" />
             <button className="more-menu-item" onClick={openLangSheet} data-testid="change-language-btn">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
@@ -332,6 +358,16 @@ export default function IrisAppShell({
           onSpeedChange={onSpeedChange}
         />
       )}
+      <FeedbackFormSheet
+        kind="feedback"
+        open={feedbackOpen}
+        onClose={() => setFeedbackOpen(false)}
+      />
+      <FeedbackFormSheet
+        kind="bug"
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+      />
     </main>
   )
 }

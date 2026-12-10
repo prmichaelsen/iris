@@ -29,7 +29,8 @@ export async function runFeedbackDigest(env: Env): Promise<void> {
   // Fetch all undigested rows, oldest first
   const result = await env.DB
     .prepare(
-      `SELECT id, kind, summary, user_quote, user_id, conversation_id, created_at
+      `SELECT id, kind, summary, user_quote, user_id, conversation_id,
+              created_at, source, site_version, user_agent
          FROM feedback
         WHERE digested_at IS NULL
         ORDER BY created_at ASC`,

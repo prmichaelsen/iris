@@ -276,8 +276,11 @@ export interface FeedbackDigestRow {
   summary: string
   user_quote: string
   user_id: string
-  conversation_id: string
-  created_at: number  // unix epoch seconds
+  conversation_id: string | null
+  created_at: number      // unix epoch seconds
+  source?: string | null
+  site_version?: string | null
+  user_agent?: string | null
 }
 
 export function renderFeedbackDigest(
@@ -296,14 +299,25 @@ export function renderFeedbackDigest(
   // Per-row HTML blocks
   const rowsHtml = rows.map((r) => {
     const ts = new Date(r.created_at * 1000).toISOString()
+    const source = r.source ?? 'iris'
+    const convPart = r.conversation_id
+      ? ` &bull; conv ${escHtml(r.conversation_id)}`
+      : ''
+    const bugMeta = r.kind === 'bug' && (r.site_version || r.user_agent)
+      ? `<p style="margin:4px 0;font-size:12px;color:#9a9088;word-break:break-all;">` +
+        (r.site_version ? `v${escHtml(r.site_version)} &nbsp; ` : '') +
+        (r.user_agent ? escHtml(r.user_agent) : '') +
+        `</p>`
+      : ''
     return `
       <div style="border-top:1px solid #e8e0d8;padding:16px 0 0;">
         <p style="margin:0 0 4px;font-size:13px;color:#9a9088;">
-          ${escHtml(r.kind)} &bull; user ${escHtml(r.user_id)} &bull;
-          conv ${escHtml(r.conversation_id)} &bull; ${escHtml(ts)}
+          ${escHtml(r.kind)} &bull; source: ${escHtml(source)} &bull;
+          user ${escHtml(r.user_id)}${convPart} &bull; ${escHtml(ts)}
         </p>
         <p style="margin:4px 0;font-weight:600;">${escHtml(r.summary)}</p>
         <p style="margin:4px 0;font-style:italic;">"${escHtml(r.user_quote)}"</p>
+        ${bugMeta}
       </div>`
   }).join('\n')
 
@@ -327,15 +341,21 @@ export function renderFeedbackDigest(
 
   const rowsText = rows.map((r) => {
     const ts = new Date(r.created_at * 1000).toISOString()
-    return [
+    const lines = [
       `---`,
       `kind: ${r.kind}`,
+      `source: ${r.source ?? 'iris'}`,
       `summary: ${r.summary}`,
       `quote: "${r.user_quote}"`,
       `user_id: ${r.user_id}`,
-      `conversation_id: ${r.conversation_id}`,
-      `created_at: ${ts}`,
-    ].join('\n')
+    ]
+    if (r.conversation_id) lines.push(`conversation_id: ${r.conversation_id}`)
+    lines.push(`created_at: ${ts}`)
+    if (r.kind === 'bug') {
+      if (r.site_version) lines.push(`site_version: ${r.site_version}`)
+      if (r.user_agent) lines.push(`user_agent: ${r.user_agent}`)
+    }
+    return lines.join('\n')
   }).join('\n')
 
   const text = [

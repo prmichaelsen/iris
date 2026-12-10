@@ -6147,3 +6147,89 @@ footer {
 .bs-btn-secondary:hover {
   background: rgba(240, 235, 225, 0.06);
 }
+
+/* -------------------------------------------------------------------------
+ * FeedbackFormSheet
+ * Extends the .bs-* pattern with a textarea and confirmation state.
+ * On desktop (hover+fine+768px+) the sheet centers as a modal.
+ * ------------------------------------------------------------------------- */
+
+/* Desktop modal variant: center in viewport, cap at 480px wide */
+@media (hover: hover) and (pointer: fine) and (min-width: 768px) {
+  .fbs-scrim {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .fbs-sheet {
+    width: 100%;
+    max-width: 480px;
+    border-radius: 1rem;
+  }
+}
+
+.fbs-textarea {
+  width: 100%;
+  min-height: 108px;
+  background: rgba(240, 235, 225, 0.06);
+  border: 1px solid var(--border, rgba(74, 69, 62, 0.8));
+  border-radius: 0.5rem;
+  padding: 10px 12px;
+  color: var(--fg, #f0ebe1);
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-size: 16px;
+  line-height: 1.5;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.fbs-textarea::placeholder {
+  color: var(--dim, #a39b8e);
+}
+
+.fbs-textarea:focus {
+  outline: none;
+  border-color: var(--accent, #c75d3a);
+}
+
+.fbs-textarea:disabled {
+  opacity: 0.5;
+}
+
+.fbs-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--dim, #a39b8e);
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.fbs-error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--error, #c0392b);
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+/* Success confirmation */
+.fbs-confirm {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0 8px;
+}
+
+.fbs-confirm-icon {
+  flex-shrink: 0;
+}
+
+.fbs-confirm-text {
+  margin: 0;
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-style: italic;
+  font-size: 18px;
+  color: var(--fg, #f0ebe1);
+  text-align: center;
+  line-height: 1.4;
+}
