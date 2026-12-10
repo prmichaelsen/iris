@@ -36,7 +36,11 @@ seeded_questions:
 --font-serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif}
 @media (prefers-color-scheme:dark){:root{--bg:#1a1816;--fg:#f0ebe1;--muted:#999;--user-bg:#2a2622;--assistant-bg:#221f1c;--border:#3a352f;--hairline:rgba(240,235,225,0.14);color-scheme:dark}}
 *{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bg);color:var(--fg);font-family:var(--font-serif)}
-.quiz-overlay{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.cmp{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;padding:20px 12px 40px}
+.cmp-col{display:flex;flex-direction:column;gap:8px;width:100%;max-width:400px}
+.cmp-cap{font-size:.95rem;color:var(--muted);padding-left:4px}
+.phone{height:900px;border:1px solid var(--border);border-radius:24px;overflow:hidden;display:flex}
+.quiz-overlay{flex:1;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;min-width:0}
 .quiz-topbar{height:56px;border-bottom:1px solid var(--hairline);flex-shrink:0}
 .quiz-topbar-inner{max-width:var(--col-max);margin:0 auto;width:100%;height:100%;display:flex;align-items:center;gap:.5rem;padding:0 0 0 1rem}
 .quiz-close-btn{flex-shrink:0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:none;border:none;cursor:pointer;color:var(--fg);border-radius:8px}
@@ -67,6 +71,8 @@ seeded_questions:
 .quiz-inline-replacement{color:#7fa86a;font-weight:500}
 .quiz-inline-reason{font-size:.85rem;color:var(--muted);font-style:italic}
 /* new: labeled "You wrote" line under the correct answer */
+.quiz-result-correction-row{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.quiz-result-arrow{color:var(--muted);display:inline-flex;align-items:center}
 .quiz-result-yours{display:flex;align-items:baseline;gap:.4rem;flex-wrap:wrap;font-size:.95rem}
 .quiz-result-yours-label{font-size:.9rem;color:var(--muted)}
 .quiz-result-actions{display:flex;gap:.75rem;justify-content:center;padding-top:.5rem;flex-wrap:wrap}
@@ -74,31 +80,35 @@ seeded_questions:
 .quiz-action-ghost{background:none;border:1px solid var(--border);color:var(--fg)}
 .quiz-action-primary{background:var(--accent);border:1px solid var(--accent);color:#fbf6ee}
 </style></head><body>
-<div class="quiz-overlay">
+<div class="cmp"><div class="cmp-col"><span class="cmp-cap">Before (live today)</span><div class="phone" id="before"></div></div><div class="cmp-col"><span class="cmp-cap">After</span><div class="phone" id="after"></div></div></div>
+<template id="tpl"><div class="quiz-overlay">
   <div class="quiz-topbar"><div class="quiz-topbar-inner"><span class="quiz-topbar-title">Dog Park Adventures</span><span class="quiz-topbar-counter">Results</span><button class="quiz-close-btn" aria-label="Close quiz"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div>
   <div class="quiz-progress-bar"><div class="quiz-progress-bar-inner"><div class="quiz-progress-fill" style="width:100%"></div></div></div>
   <div class="quiz-body">
     <div class="quiz-score-wrap"><div class="quiz-score-big">3&thinsp;/&thinsp;6</div><div class="quiz-score-sub">3 correct · 1 almost · 2 wrong</div></div>
-    <div class="quiz-result-rows" id="rows"></div>
+    <div class="quiz-result-rows" data-rows></div>
     <div class="quiz-result-actions">
       <button class="quiz-action-ghost"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> Take again</button>
       <button class="quiz-action-primary">Back to chat</button>
     </div>
   </div>
-</div>
+</div></template>
 <script>
 var CHECK='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z" fill="#7fa86a" stroke="#7fa86a" stroke-width="1.3" stroke-linejoin="round" transform="skewX(-6) translate(1.5 0)"/></svg>';
 var X='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 5.8c4.6 3.4 8.9 7.6 13.4 13.1-.2.6-.7.9-1.3.8C13.1 14.9 9.3 11 4.6 7c-.2-.6.1-1.1.6-1.2z" fill="#d07a55" stroke="#d07a55" stroke-width="1.3" stroke-linejoin="round" transform="skewX(-8) translate(1.5 0)"/><path d="M18.6 4.6c-4.1 4.6-8.4 9.4-12.6 14.6-.6 0-1-.4-1-1 3.9-5.4 8-10.4 12.3-14.8.6-.2 1.2.4 1.3 1.2z" fill="#d07a55" stroke="#d07a55" stroke-width="1.3" stroke-linejoin="round" transform="skewX(-8) translate(1.5 0)"/></svg>';
 var ALMOST='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#d1a24a" stroke-width="2.2"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="#d1a24a"/></svg>';
+var ARROW='<span class="quiz-result-arrow" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>';
+function arrowRow(wrong,right){return '<div class="quiz-result-correction-row"><span class="quiz-result-wrong">'+wrong+'</span>'+ARROW+'<span class="quiz-result-right">'+right+'</span></div>'}
 function yours(t,almost){return '<div class="quiz-result-yours"><span class="quiz-result-yours-label">You wrote</span><span class="quiz-result-wrong'+(almost?' quiz-result-wrong-almost':'')+'">'+t+'</span></div>'}
 var R=[
  {cls:'correct',icon:CHECK,prompt:'Wie sagt man „leash" auf Deutsch?',body:'<span class="quiz-result-answer-given">die Leine</span>'},
- {cls:'incorrect',icon:X,prompt:'Ich gehe mit meinem Hund an die [Leine] spazieren.',tr:'I go for a walk with my dog on the leash.',body:'<span class="quiz-result-right">Leine</span>'+yours('Leinen')},
+ {cls:'incorrect',icon:X,prompt:'Ich gehe mit meinem Hund an die [Leine] spazieren.',tr:'I go for a walk with my dog on the leash.',body:'<span class="quiz-result-right">Leine</span>'+yours('Leinen'),before:arrowRow('Leinen','Leine')},
  {cls:'correct',icon:CHECK,prompt:'___ Hund (der / die / das)',body:'<span class="quiz-result-answer-given">der</span>'},
- {cls:'incorrect',icon:X,prompt:'Was macht ein Hund, wenn er „wuff" sagt?',body:'<span class="quiz-result-right">Er bellt.</span>'+yours('Er beißt.')},
+ {cls:'incorrect',icon:X,prompt:'Was macht ein Hund, wenn er „wuff" sagt?',body:'<span class="quiz-result-right">Er bellt.</span>'+yours('Er beißt.'),before:arrowRow('Er beißt.','Er bellt.')},
  {cls:'almost',icon:ALMOST,prompt:'Translate into German: The dog is playing in the park.',body:'<div class="quiz-inline-highlight"><span>Der Hund spielt in <span class="quiz-inline-wrong">die</span><span class="quiz-inline-replacement"> dem</span> Park.</span><div class="quiz-inline-reason">"In" with a location takes the dative: in dem (im) Park.</div></div>'},
  {cls:'correct',icon:CHECK,prompt:'Bella ___ gern Ball. (spielen)',body:'<span class="quiz-result-answer-given">spielt</span>'}
 ];
-document.getElementById('rows').innerHTML=R.map(function(r){
-  return '<div class="quiz-result-row quiz-result-'+r.cls+'"><span class="quiz-result-icon">'+r.icon+'</span><div class="quiz-result-content"><div class="quiz-result-prompt">'+r.prompt+'</div>'+(r.tr?'<div class="quiz-result-translation">'+r.tr+'</div>':'')+'<div class="quiz-result-correction">'+r.body+'</div></div></div>'}).join('');
+function rows(which){return R.map(function(r){var body=which==='before'&&r.before?r.before:r.body;
+  return '<div class="quiz-result-row quiz-result-'+r.cls+'"><span class="quiz-result-icon">'+r.icon+'</span><div class="quiz-result-content"><div class="quiz-result-prompt">'+r.prompt+'</div>'+(r.tr?'<div class="quiz-result-translation">'+r.tr+'</div>':'')+'<div class="quiz-result-correction">'+body+'</div></div></div>'}).join('')}
+['before','after'].forEach(function(w){var el=document.getElementById(w);el.appendChild(document.getElementById('tpl').content.cloneNode(true));el.querySelector('[data-rows]').innerHTML=rows(w)});
 </script></body></html>
