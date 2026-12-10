@@ -36,6 +36,7 @@ import type { ScriptPreferencePrompt, WidgetItemGradedMsg } from './hooks/useWeb
 import { Recorder, LiveRecorder, unlockAudioPlayback, playBlob, stopActivePlayback, type PlaybackHandle } from './audio'
 import { initClientLog, logEvent, flushClientLog } from './client-log'
 import { isBargeinEnabled } from './barge-in'
+import { InlineSpinner } from './InlineSpinner'
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
 import {
   FlashcardFreeformActive,
@@ -626,16 +627,40 @@ function TurnSegments({
         if (seg.type === 'badge-loading') {
           return (
             <div key={i} style={{ display: 'block', margin: '4px 0' }}>
-              <CancelledBadgeChip label={seg.label} />
+              <span
+                aria-label={`${seg.label} loading`}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '5px',
+                  padding: '2px 8px', borderRadius: '10px',
+                  border: '1px solid #4a453e',
+                  fontSize: '11px', lineHeight: '1.4', color: '#a39b8e',
+                  fontFamily: 'Georgia, serif', userSelect: 'none',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <InlineSpinner size={11} />
+                {seg.label}
+              </span>
             </div>
           )
         }
         // Text segment — wrap in word-hover or translate-swap if lang is set.
+        // When a text segment follows a badge, render as a block element so
+        // there is clear visual separation between pre-tool and post-tool text
+        // (the badge creates a block break but a following inline span would
+        // otherwise share the same horizontal flow with no visible gap).
         const blockIndex = textBlockIndex++
+        const prevSeg = i > 0 ? segments[i - 1] : undefined
+        const afterBadge = prevSeg !== undefined && (
+          prevSeg.type === 'badge' ||
+          prevSeg.type === 'badge-cancelled' ||
+          prevSeg.type === 'badge-error' ||
+          prevSeg.type === 'badge-loading'
+        )
         if (lang && lang !== 'auto') {
           if (role === 'assistant' && messageId) {
             return (
-              <span key={i}>
+              <span key={i} {...(afterBadge ? { style: { display: 'block', marginTop: '2px' } } : {})}>
                 <TranslateSwapBlock
                   text={seg.text}
                   lang={lang}
@@ -645,9 +670,17 @@ function TurnSegments({
               </span>
             )
           }
-          return <span key={i}><WordHoverText text={seg.text} lang={lang} /></span>
+          return (
+            <span key={i} {...(afterBadge ? { style: { display: 'block', marginTop: '2px' } } : {})}>
+              <WordHoverText text={seg.text} lang={lang} />
+            </span>
+          )
         }
-        return <span key={i}>{seg.text}</span>
+        return (
+          <span key={i} {...(afterBadge ? { style: { display: 'block', marginTop: '2px' } } : {})}>
+            {seg.text}
+          </span>
+        )
       })}
     </>
   )
