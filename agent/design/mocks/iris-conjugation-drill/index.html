@@ -11,9 +11,9 @@ summary: >
   with its translation and tense (in plain English, e.g. Present tense), six person rows (ich, du, er/sie/es,
   wir, ihr, sie/Sie) each with an input, Enter moves to the next row,
   check grades the whole table: rows get the quiz's hand-drawn check and cross icons (IconCheck / IconX
-  from GeneratedQuiz.tsx); misses show the typed form in italic accent, an arrow, and the correct
-  form in italic green (the quiz review's .quiz-result-correction-row, no
-  strikethrough), irregular rows carry a short note (a to ä, e to
+  from GeneratedQuiz.tsx); misses show the correct form in italic green with a labeled line under
+  it, "You wrote" plus the typed form in italic accent (no strikethrough,
+  no unlabeled arrow), irregular rows carry a short note (a to ä, e to
   i, extra e). Three verbs per session with a 1 / 3 counter, then a
   per-verb summary. Also: conjugation table, conjugate verbs, verb drill,
   Präsens drill, Konjugieren, verb forms practice, conjugation activity,
@@ -57,9 +57,9 @@ seeded_questions:
 .quiz-submit:focus-visible,.quiz-weiter:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .quiz-submit:disabled{opacity:.45;cursor:default}
 .quiz-feedback{margin:0;font-size:1rem}
-.quiz-result-correction-row{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
 .quiz-result-wrong{color:var(--accent);font-style:italic}
-.quiz-result-arrow{color:var(--muted);display:inline-flex;align-items:center}
+.cj-yours{display:flex;align-items:baseline;gap:.4rem;flex-wrap:wrap;font-size:.95rem}
+.cj-yours-label{font-family:var(--font-sans);font-size:.8rem;color:var(--muted)}
 .quiz-result-right{color:#7fa86a;font-style:italic}
 /* conjugation-specific */
 .cj-head{display:flex;flex-direction:column;gap:.25rem}
@@ -121,7 +121,8 @@ function upd(){var any=false;for(var i=0;i<6;i++)if($('in'+i).value.trim())any=t
 function grade(){
   var v=VERBS[idx],right=0;
   for(var i=0;i<6;i++){var typed=$('in'+i).value,ok=norm(typed)===v.forms[i];if(ok)right++;
-    var html='<div class="cj-answer">'+(ok?hl(v.forms[i],v.hl[i]):'<span class="quiz-result-correction-row">'+(typed.trim()?'<span class="quiz-result-wrong">'+esc(typed.trim())+'</span><span class="quiz-result-arrow">'+ARROW+'</span>':'')+'<span class="quiz-result-right">'+hl(v.forms[i],v.hl[i])+'</span></span>')+'</div>';
+    var html='<div class="cj-answer">'+(ok?hl(v.forms[i],v.hl[i]):'<span class="quiz-result-right">'+hl(v.forms[i],v.hl[i])+'</span>')+'</div>';
+    if(!ok)html+='<div class="cj-yours"><span class="cj-yours-label">'+(typed.trim()?'You wrote':'No answer')+'</span>'+(typed.trim()?'<span class="quiz-result-wrong">'+esc(typed.trim())+'</span>':'')+'</div>';
     if(v.notes[i])html+='<span class="cj-note">'+v.notes[i]+'</span>';
     $('cell'+i).innerHTML=html;$('mk'+i).innerHTML=ok?CHECK:CROSS;}
   scores.push(right);
