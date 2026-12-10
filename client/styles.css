@@ -4441,6 +4441,13 @@ footer {
   opacity: 0.4;
 }
 
+/* Multiple-choice question + options wrapper */
+.quiz-mc {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
 /* Fill-blank & freeform */
 .quiz-fill {
   display: flex;
