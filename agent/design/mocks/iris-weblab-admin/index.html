@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: design.iris-weblab-admin-mock~f8277753
+kind: design
+status: draft
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:admin", "admin", "topic:weblab", "weblab", "mock", "dashboard", "feature-flags", "overrides"]
+summary: >
+  Interactive mock of an iris admin weblab dashboard, built on the live
+  weblab schema (weblab_features ramp_bp + rollout_state, weblab_treatments,
+  weblab_email_overrides, weblab_audit) and the real rollout steps in
+  worker/weblab.ts (experiment 1-5-10-25-50%, launch 50-62.5-75-87.5-100%).
+  Every weblab row carries a "You" switch (Auto / C / T1 ... Tn) so the
+  admin flips their own treatment in one tap; Auto removes the override and
+  follows the rollout. Detail panel: rollout state with start / pause /
+  resume / launch / kill actions, a ramp dial over the real step values with
+  a confirm step, treatment split, per-email overrides with the same
+  C/T1/Tn switch, add override by email, and the audit history. Desktop
+  (1024px+) is a two-pane dashboard (table + detail panel); phone is a list
+  that opens the detail as a full-screen sheet. Also: weblab admin, feature
+  flag dashboard, treatment override, email override, ramp dial, rollout
+  controls, kill switch, iris admin page, toggle treatment for myself.
+rationale: >
+  The originator asked (2026-12-10) for an admin dashboard to see weblabs,
+  dial them up or down, and assign treatment overrides by email so they can
+  switch features on and off for themselves while testing; interactive
+  mocks come first, before any build directive.
+applies: >
+  designing the iris weblab admin, building the admin dashboard, adding
+  treatment overrides, reviewing weblab rollout controls
+seeded_questions:
+  - "What does the iris weblab admin dashboard look like?"
+  - "iris weblab override toggle mock"
+  - "How do I turn a weblab on for myself in iris?"
+  - "weblab ramp dial admin"
+@scry.entry.end -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris admin — Weblabs</title>
+<style>
+/* ---- Tokens and buttons copied verbatim from iris client/styles.css ---- */
+:root {
+  color-scheme: light dark;
+  --bg: #fafaf7;
+  --fg: #1a1a1a;
+  --muted: #666;
+  --accent: #c75d3a;
+  --accent-alt: #b94a3a;
+  --user-bg: #efebe3;
+  --assistant-bg: #f7f3ea;
+  --border: #e5e0d4;
+  --hairline: rgba(0,0,0,0.10);
+  --btn-ghost-border: #c4c4c4;
+  --btn-ghost-border-disabled: #e4e4e4;
+  --font-serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-serif);
+}
+@media (prefers-color-scheme: dark) {
+:root {
+    --bg: #1a1816;
+    --fg: #f0ebe1;
+    --muted: #999;
+    --user-bg: #2a2622;
+    --assistant-bg: #221f1c;
+    --border: #3a352f;
+    --hairline: rgba(240,235,225,0.14);
+  --btn-ghost-border: #6b6b6b;
+  --btn-ghost-border-disabled: #3e3e3e;
+  }
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  font-family: inherit;
+  font-style: italic;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+}
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-sm { padding: 0.5rem 1.25rem; font-size: 0.85rem; }
+.btn-md { padding: 0 1.5rem; min-height: 46px; font-size: 1rem; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fbf6ee; }
+@media (hover: hover) { .btn-primary:hover:not(:disabled) { opacity: 0.9; } }
+.btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-ghost { background: transparent; border-color: var(--btn-ghost-border); color: var(--fg); }
+@media (hover: hover) { .btn-ghost:hover:not(:disabled) { border-color: var(--accent); background: var(--user-bg); } }
+.btn-ghost:disabled { color: var(--muted); border-color: var(--btn-ghost-border-disabled); cursor: not-allowed; }
+
+/* ---- Admin dashboard ---- */
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg)}
+button{font:inherit;color:inherit}
+.adm-top{height:56px;border-bottom:1px solid var(--hairline);display:flex;align-items:center;padding:0 1rem;gap:.75rem;position:sticky;top:0;background:var(--bg);z-index:5}
+.adm-brand{font-size:1.1rem}
+.adm-crumb{font-family:var(--font-sans);font-size:.9rem;color:var(--muted)}
+.adm-wrap{max-width:1280px;margin:0 auto;padding:1rem}
+.adm-h1{font-size:1.5rem;font-weight:400;margin:.5rem 0 .25rem}
+.adm-sub{font-family:var(--font-sans);font-size:.85rem;color:var(--muted);margin:0 0 1rem}
+.adm-label{font-family:var(--font-sans);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 .5rem}
+
+/* Joined-tile switch: square tiles, light dividers */
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:6px;overflow:hidden;font-family:var(--font-sans);font-size:.82rem;background:var(--assistant-bg)}
+.seg button{border:0;background:none;padding:.45rem .7rem;min-width:2.6rem;cursor:pointer;color:var(--muted);touch-action:manipulation}
+.seg button+button{border-left:1px solid var(--border)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fbf6ee}
+@media (hover:hover){.seg button[aria-pressed="false"]:hover{background:var(--hairline);color:var(--fg)}}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.seg-ramp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--border);width:100%;max-width:420px}
+.seg-ramp button{min-width:0;padding:.5rem .25rem;background:var(--assistant-bg)}
+.seg-ramp button+button{border-left:0}
+
+.pill{font-family:var(--font-sans);font-size:.75rem;padding:.15rem .55rem;border-radius:999px;border:1px solid var(--border);color:var(--muted);white-space:nowrap}
+.pill-experiment,.pill-experiment_hold,.pill-launch{color:var(--accent);border-color:var(--accent)}
+.pill-full{color:#7f9a6a;border-color:#7f9a6a}
+.pill-paused{color:#d1a24a;border-color:#d1a24a}
+.pill-killed{color:#fbf6ee;background:var(--accent-alt);border-color:var(--accent-alt)}
+
+/* Weblab list */
+.wl-table{width:100%;border-collapse:collapse;font-family:var(--font-sans);font-size:.9rem}
+.wl-table th{text-align:left;font-weight:500;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:.5rem .75rem;border-bottom:1px solid var(--hairline)}
+.wl-table td{padding:.75rem;border-bottom:1px solid var(--hairline);vertical-align:middle}
+.wl-row{cursor:pointer}
+@media (hover:hover){.wl-row:hover td{background:var(--assistant-bg)}}
+.wl-row[aria-selected="true"] td{background:var(--user-bg)}
+.wl-key{font-size:.95rem;color:var(--fg)}
+.wl-desc{color:var(--muted);font-size:.8rem;margin-top:.15rem}
+.wl-ramp{font-variant-numeric:tabular-nums;color:var(--muted)}
+.wl-cards{display:none}
+
+/* Detail panel */
+.detail{border-left:1px solid var(--hairline);padding:0 0 2rem 1.5rem}
+.detail-head{display:flex;align-items:flex-start;gap:.75rem;margin-bottom:1.25rem}
+.detail-title{font-size:1.35rem;font-weight:400;margin:0}
+.detail-desc{font-family:var(--font-sans);font-size:.85rem;color:var(--muted);margin:.25rem 0 0}
+.sec{padding:1rem 0;border-top:1px solid var(--hairline)}
+.sec-note{font-family:var(--font-sans);font-size:.8rem;color:var(--muted);margin:.5rem 0 0}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
+.confirm{margin-top:.75rem;padding:.75rem;border:1px solid var(--accent);border-radius:8px;font-family:var(--font-sans);font-size:.85rem}
+.confirm p{margin:0 0 .6rem}
+.split{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--hairline);margin:.25rem 0 .5rem}
+.split span{display:block;height:100%}
+.split-legend{display:flex;gap:1rem;font-family:var(--font-sans);font-size:.8rem;color:var(--muted);flex-wrap:wrap}
+.ov-list{display:flex;flex-direction:column}
+.ov{display:flex;align-items:center;gap:.75rem;padding:.6rem 0;border-bottom:1px solid var(--hairline)}
+.ov-email{flex:1;min-width:0;font-family:var(--font-sans);font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov-you{color:var(--muted)}
+.icon-btn{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;border-radius:6px;cursor:pointer;color:var(--muted);flex-shrink:0}
+@media (hover:hover){.icon-btn:hover{background:var(--hairline);color:var(--fg)}}
+.icon-btn:focus-visible{outline:2px solid var(--accent)}
+.ov-add{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.75rem}
+.input{flex:1 1 220px;min-width:0;padding:.65rem .75rem;font-size:16px;font-family:var(--font-sans);background:var(--assistant-bg);border:1px solid var(--border);border-radius:10px;color:var(--fg);min-height:44px}
+.input:focus{outline:none;border-color:var(--accent)}
+.err{font-family:var(--font-sans);font-size:.8rem;color:var(--accent-alt);margin:.4rem 0 0;width:100%}
+.audit{list-style:none;margin:0;padding:0;font-family:var(--font-sans);font-size:.8rem}
+.audit li{display:grid;grid-template-columns:5.5rem 1fr;gap:.75rem;padding:.4rem 0;border-bottom:1px solid var(--hairline)}
+.audit time{color:var(--muted);font-variant-numeric:tabular-nums}
+.empty{font-family:var(--font-sans);font-size:.85rem;color:var(--muted);margin:0}
+.back{display:none}
+
+/* Desktop: two panes */
+@media (min-width:1024px){
+  .adm-grid{display:grid;grid-template-columns:minmax(0,1fr) 460px;gap:1.5rem;align-items:start}
+  .detail{position:sticky;top:72px;max-height:calc(100vh - 88px);overflow-y:auto}
+}
+/* Phone and tablet: list, detail opens as a full-screen sheet */
+@media (max-width:1023px){
+  .wl-table{display:none}
+  .wl-cards{display:flex;flex-direction:column}
+  .wl-card{display:flex;flex-direction:column;gap:.6rem;padding:.9rem 0;border-bottom:1px solid var(--hairline)}
+  .wl-card-top{display:flex;align-items:center;gap:.6rem;font-family:var(--font-sans);border:0;background:none;padding:0;text-align:left;cursor:pointer;width:100%}
+  .wl-card-top .wl-key{flex:1;min-width:0}
+  .wl-card-you{display:flex;align-items:center;gap:.6rem;font-family:var(--font-sans);font-size:.8rem;color:var(--muted)}
+  .detail{display:none;position:fixed;inset:0;z-index:20;background:var(--bg);border:0;padding:0 1rem 2rem;overflow-y:auto}
+  .detail.open{display:block}
+  .back{display:flex;align-items:center;gap:.25rem;height:56px;border:0;background:none;font-family:var(--font-sans);font-size:.9rem;color:var(--fg);cursor:pointer;padding:0;margin-bottom:.5rem}
+}
+</style></head><body>
+<header class="adm-top"><span class="adm-brand">Iris</span><span class="adm-crumb">Admin / Weblabs</span></header>
+<main class="adm-wrap">
+  <div class="adm-grid">
+    <section aria-label="Weblabs">
+      <h1 class="adm-h1">Weblabs</h1>
+      <p class="adm-sub">"You" switches your own treatment. Auto follows the rollout.</p>
+      <table class="wl-table"><thead><tr><th>Weblab</th><th>State</th><th>Ramp</th><th>Overrides</th><th>You</th></tr></thead><tbody id="rows"></tbody></table>
+      <div class="wl-cards" id="cards"></div>
+    </section>
+    <aside class="detail" id="detail" aria-label="Weblab detail"></aside>
+  </div>
+</main>
+<script>
+var ME='you@example.com';
+var STEPS=[0,100,500,1000,2500,5000,6250,7500,8750,10000];
+var STATES={off:'Off',experiment:'Experiment',experiment_hold:'Holding',launch:'Launching',full:'Full',paused:'Paused',killed:'Killed'};
+var X='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+var BACK='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
+function now(){var d=new Date();return 'Dec 10 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+
+var W=[
+ {key:'iris-race-mode',desc:'Race mode: timed quiz against ghost runs',state:'off',ramp:0,kill:0,def:'control',
+  t:[['control',0],['T1',10000]],ov:{'you@example.com':'T1'},next:null,
+  audit:[['Dec 10 17:31','created, state off']]},
+ {key:'iris-settings',desc:'Settings page (speaking speed, TTS preview)',state:'off',ramp:0,kill:0,def:'control',
+  t:[['control',0],['T1',10000]],ov:{'you@example.com':'T1','tester@example.com':'T1'},next:null,
+  audit:[['Dec 9 21:04','override tester@example.com set to T1'],['Dec 9 20:58','created, state off']]},
+ {key:'iris-quiz-layout',desc:'Quiz answer layout: grid, rows, or stacked cards',state:'experiment',ramp:1000,kill:0,def:'control',
+  t:[['control',3400],['T1',3300],['T2',3300]],ov:{},next:'25% in 14 h',
+  audit:[['Dec 10 06:00','ramp 5% to 10% (auto step)'],['Dec 9 06:00','ramp 1% to 5% (auto step)'],['Dec 8 06:00','state off to experiment']]},
+ {key:'iris-barge-in',desc:'Barge-in: interrupt Iris mid-speech',state:'full',ramp:10000,kill:0,def:'control',
+  t:[['control',0],['T1',10000]],ov:{},next:null,
+  audit:[['Dec 4 18:10','state launch to full']]}
+];
+var sel=0, pending=null, addT='T1', addErr='';
+
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function pct(bp){var v=bp/100;return (v%1?v.toFixed(1):v)+'%'}
+function short(t){return t==='control'?'C':t}
+function treatments(w){return w.t.map(function(x){return x[0]})}
+/* What the rollout alone gives this user (no override) — mirrors worker/weblab.ts order */
+function rolloutGives(w){
+ if(w.kill) return 'nothing (killed)';
+ if(w.ramp>=10000){var top=w.t.slice().sort(function(a,b){return b[1]-a[1]})[0];return short(top[0])}
+ if(w.ramp>0) return 'C, or a treatment if your bucket is in the '+pct(w.ramp)+' ramp';
+ return short(w.def);
+}
+function seg(opts,cur,attr){return '<div class="seg" role="group">'+opts.map(function(o){return '<button type="button" '+attr+'="'+esc(o.v)+'" aria-pressed="'+(o.v===cur)+'">'+esc(o.l)+'</button>'}).join('')+'</div>'}
+function youSeg(w,i){
+ var cur=w.ov[ME]||'auto';
+ var opts=[{v:'auto',l:'Auto'}].concat(treatments(w).map(function(t){return {v:t,l:short(t)}}));
+ return seg(opts,cur,'data-you="'+i+'" data-v');
+}
+function log(w,msg){w.audit.unshift([now(),msg])}
+
+function renderList(){
+ document.getElementById('rows').innerHTML=W.map(function(w,i){
+  return '<tr class="wl-row" data-sel="'+i+'" aria-selected="'+(i===sel)+'"><td><div class="wl-key">'+esc(w.key)+'</div><div class="wl-desc">'+esc(w.desc)+'</div></td>'+
+   '<td><span class="pill pill-'+(w.kill?'killed':w.state)+'">'+(w.kill?'Killed':STATES[w.state])+'</span></td>'+
+   '<td class="wl-ramp">'+pct(w.ramp)+'</td><td class="wl-ramp">'+Object.keys(w.ov).length+'</td><td>'+youSeg(w,i)+'</td></tr>'}).join('');
+ document.getElementById('cards').innerHTML=W.map(function(w,i){
+  return '<div class="wl-card"><button class="wl-card-top" data-sel="'+i+'"><span class="wl-key">'+esc(w.key)+'</span><span class="pill pill-'+(w.kill?'killed':w.state)+'">'+(w.kill?'Killed':STATES[w.state])+' · '+pct(w.ramp)+'</span></button>'+
+   '<div class="wl-card-you"><span>You</span>'+youSeg(w,i)+'</div></div>'}).join('');
+}
+
+function renderDetail(){
+ var w=W[sel], d=document.getElementById('detail'), st=w.kill?'killed':w.state;
+ var acts=[];
+ if(w.kill){acts.push(['unkill','Restore'])}
+ else{
+  if(w.state==='off')acts.push(['start','Start experiment']);
+  if(w.state==='experiment'||w.state==='launch')acts.push(['pause','Pause auto-ramp']);
+  if(w.state==='paused')acts.push(['resume','Resume']);
+  if(w.state==='experiment_hold')acts.push(['launch','Launch']);
+  acts.push(['kill','Kill']);
+ }
+ var total=w.t.reduce(function(s,x){return s+x[1]},0)||1;
+ var colors=['var(--muted)','var(--accent)','#7f9a6a','#d1a24a','#8a7fb0'];
+ var ovs=Object.keys(w.ov).sort(function(a,b){return a===ME?-1:b===ME?1:a<b?-1:1});
+ d.innerHTML=
+  '<button class="back" id="back">'+BACK+'Weblabs</button>'+
+  '<div class="detail-head"><div style="flex:1;min-width:0"><h2 class="detail-title">'+esc(w.key)+'</h2><p class="detail-desc">'+esc(w.desc)+'</p></div><span class="pill pill-'+st+'">'+(w.kill?'Killed':STATES[w.state])+'</span></div>'+
+
+  '<div class="sec"><p class="adm-label">You</p>'+youSeg(w,sel)+
+   '<p class="sec-note">'+(w.ov[ME]?'Override: you get '+short(w.ov[ME])+'. Auto removes it.':'No override. The rollout gives you '+rolloutGives(w)+'.')+'</p></div>'+
+
+  '<div class="sec"><p class="adm-label">Rollout</p>'+
+   '<div class="seg seg-ramp" role="group" aria-label="Ramp">'+STEPS.map(function(s){return '<button type="button" data-ramp="'+s+'" aria-pressed="'+((pending&&pending.type==='ramp'?pending.v:w.ramp)===s)+'">'+pct(s)+'</button>'}).join('')+'</div>'+
+   '<p class="sec-note">'+pct(w.ramp)+' of users are enrolled. '+nextStep(w)+'</p>'+
+   (pending?'<div class="confirm" role="alert"><p>'+esc(pending.msg)+'</p><div class="actions" style="margin:0"><button class="btn btn-sm btn-ghost" id="cancel">Cancel</button><button class="btn btn-sm btn-primary" id="apply">'+esc(pending.cta)+'</button></div></div>'
+     :'<div class="actions">'+acts.map(function(a){return '<button class="btn btn-sm btn-ghost" data-act="'+a[0]+'">'+a[1]+'</button>'}).join('')+'</div>')+
+  '</div>'+
+
+  '<div class="sec"><p class="adm-label">Treatments</p><div class="split">'+w.t.map(function(x,j){return '<span style="width:'+(x[1]/total*100)+'%;background:'+colors[j%colors.length]+'"></span>'}).join('')+'</div>'+
+   '<div class="split-legend">'+w.t.map(function(x,j){return '<span>'+short(x[0])+' '+pct(x[1])+'</span>'}).join('')+'</div>'+
+   '<p class="sec-note">Split among enrolled users. Not enrolled: '+short(w.def)+'.</p></div>'+
+
+  '<div class="sec"><p class="adm-label">Overrides</p>'+
+   (ovs.length?'<div class="ov-list">'+ovs.map(function(e){return '<div class="ov"><span class="ov-email">'+esc(e)+(e===ME?' <span class="ov-you">(you)</span>':'')+'</span>'+
+     seg(treatments(w).map(function(t){return {v:t,l:short(t)}}),w.ov[e],'data-ov="'+esc(e)+'" data-v')+
+     '<button class="icon-btn" data-rm="'+esc(e)+'" aria-label="Remove override for '+esc(e)+'">'+X+'</button></div>'}).join('')+'</div>'
+     :'<p class="empty">No overrides.</p>')+
+   '<div class="ov-add"><input class="input" id="email" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Email address" aria-label="Email address">'+
+   seg(treatments(w).map(function(t){return {v:t,l:short(t)}}),addT,'data-addt')+
+   '<button class="btn btn-sm btn-primary" id="add">Add override</button>'+(addErr?'<p class="err">'+esc(addErr)+'</p>':'')+'</div></div>'+
+
+  '<div class="sec"><p class="adm-label">History</p><ul class="audit">'+w.audit.slice(0,8).map(function(a){return '<li><time>'+esc(a[0])+'</time><span>'+esc(a[1])+'</span></li>'}).join('')+'</ul></div>';
+}
+
+var EXP=[100,500,1000,2500,5000],LAUNCH=[5000,6250,7500,8750,10000];
+function nextStep(w){
+ if(w.kill) return '';
+ if(w.state==='experiment'){var n=EXP.filter(function(x){return x>w.ramp})[0];return n?'Next auto step: '+pct(n)+' in 24 h.':'Holds at 50% for evaluation next.'}
+ if(w.state==='launch'){var m=LAUNCH.filter(function(x){return x>w.ramp})[0];return m?'Next auto step: '+pct(m)+' in 48 h.':''}
+ if(w.state==='paused') return 'Auto-ramp is paused.';
+ if(w.state==='experiment_hold') return 'Holding for evaluation. Launch to keep ramping.';
+ return '';
+}
+function render(){renderList();renderDetail()}
+
+function setYou(i,v){var w=W[i];
+ if(v==='auto'){if(w.ov[ME]){delete w.ov[ME];log(w,'override '+ME+' removed')}}
+ else if(w.ov[ME]!==v){log(w,'override '+ME+' set to '+short(v));w.ov[ME]=v}
+ render();
+}
+document.addEventListener('click',function(e){
+ var t=e.target.closest('button,[data-sel]'); if(!t)return;
+ var w=W[sel];
+ if(t.dataset.you!==undefined){e.stopPropagation();setYou(+t.dataset.you,t.dataset.v);return}
+ if(t.dataset.sel!==undefined){sel=+t.dataset.sel;pending=null;addErr='';render();document.getElementById('detail').classList.add('open');return}
+ if(t.id==='back'){document.getElementById('detail').classList.remove('open');return}
+ if(t.dataset.ramp!==undefined){var v=+t.dataset.ramp;if(v===w.ramp){pending=null}else{pending={type:'ramp',v:v,cta:'Set to '+pct(v),msg:'Set '+w.key+' to '+pct(v)+' of users? This changes what real users see. Overrides still win.'}}renderDetail();return}
+ if(t.dataset.act){var a=t.dataset.act;
+  var M={start:['Start experiment','Start '+w.key+' at 1% of users? It ramps automatically: 1, 5, 10, 25, 50%.'],
+   pause:['Pause','Pause auto-ramp for '+w.key+'? Users stay at '+pct(w.ramp)+'.'],
+   resume:['Resume','Resume auto-ramp for '+w.key+' from '+pct(w.ramp)+'?'],
+   launch:['Launch','Launch '+w.key+'? It ramps 50, 62.5, 75, 87.5, 100%.'],
+   kill:['Kill','Kill '+w.key+'? Everyone, including overrides, loses the feature immediately.'],
+   unkill:['Restore','Restore '+w.key+' to '+STATES[w.state]+' at '+pct(w.ramp)+'?']}[a];
+  pending={type:a,cta:M[0],msg:M[1]};renderDetail();return}
+ if(t.id==='cancel'){pending=null;renderDetail();return}
+ if(t.id==='apply'){var p=pending;pending=null;
+  if(p.type==='ramp'){log(w,'ramp '+pct(w.ramp)+' to '+pct(p.v)+' (manual)');w.ramp=p.v;if(w.state==='off'&&p.v>0){log(w,'state off to experiment');w.state='experiment'}if(p.v===0){w.state='off';w.next=null}w.next=w.state==='experiment'?'next step in 24 h':w.next}
+  if(p.type==='start'){log(w,'state off to experiment');w.state='experiment';w.ramp=100;w.next='5% in 24 h'}
+  if(p.type==='pause'){log(w,'state '+w.state+' to paused');w.prev=w.state;w.state='paused';w.next=null}
+  if(p.type==='resume'){var to=w.prev||'experiment';log(w,'state paused to '+to);w.state=to;w.next='next step in 24 h'}
+  if(p.type==='launch'){log(w,'state experiment_hold to launch');w.state='launch';w.next='62.5% in 48 h'}
+  if(p.type==='kill'){log(w,'kill switch on');w.kill=1}
+  if(p.type==='unkill'){log(w,'kill switch off');w.kill=0}
+  render();return}
+ if(t.dataset.ov!==undefined){var em=t.dataset.ov;if(w.ov[em]!==t.dataset.v){log(w,'override '+em+' set to '+short(t.dataset.v));w.ov[em]=t.dataset.v}render();return}
+ if(t.dataset.rm!==undefined){delete w.ov[t.dataset.rm];log(w,'override '+t.dataset.rm+' removed');render();return}
+ if(t.dataset.addt!==undefined){addT=t.dataset.addt;var keep=document.getElementById('email').value;renderDetail();document.getElementById('email').value=keep;return}
+ if(t.id==='add'){var v=document.getElementById('email').value.trim().toLowerCase();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){addErr='Enter a valid email address.';renderDetail();document.getElementById('email').value=v;return}
+  addErr='';log(w,(w.ov[v]?'override '+v+' changed to ':'override '+v+' set to ')+short(addT));w.ov[v]=addT;render();return}
+});
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='email'){document.getElementById('add').click()}});
+render();
+</script>
+</body></html>
