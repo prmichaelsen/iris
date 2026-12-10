@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: design.iris-conjugation-correction-compare-mock~c8545d76
+kind: design
+status: draft
+weight: 0.5
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "conjugation", "correction", "comparison"]
+summary: >
+  Side-by-side comparison of two ways to show a missed form in the iris
+  conjugation activity after check: A, the quiz review arrow row (typed
+  form in italic accent, arrow, correct form in italic green); B, the
+  correct form first with a labeled "You wrote" line under it. Same
+  graded sprechen table in both. Also: conjugation correction layout,
+  arrow vs you wrote, which answer was mine, conjugation review results,
+  correction comparison.
+rationale: >
+  The originator first found the arrow unclear in the conjugation table,
+  then preferred the arrow for the quiz review; asked on 2026-12-10 to see
+  both options side by side for conjugation before deciding.
+applies: >
+  choosing the conjugation correction layout, comparing wrong-answer
+  displays
+seeded_questions:
+  - "Arrow or You wrote for conjugation corrections?"
+  - "iris conjugation correction comparison mock"
+@scry.entry.end -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris — Conjugation corrections: arrow vs You wrote</title><style>
+:root{--bg:#fafaf7;--fg:#1a1a1a;--muted:#666;--user-bg:#efebe3;--assistant-bg:#f7f3ea;--border:#e5e0d4;--hairline:rgba(0,0,0,0.10);--accent:#c75d3a;--col-max:720px;
+--word-ok:#3d7a2e;--word-alm:#a06818;--word-hl:#fdf3dc;
+--font-serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;--font-sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1816;--fg:#f0ebe1;--muted:#999;--user-bg:#2a2622;--assistant-bg:#221f1c;--border:#3a352f;--hairline:rgba(240,235,225,0.14);
+--word-ok:#7fa86a;--word-alm:#d1a24a;--word-hl:#3a2e22;color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bg);color:var(--fg);font-family:var(--font-serif)}
+.cmp{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;padding:20px 12px 40px}
+.cmp-col{display:flex;flex-direction:column;gap:8px;width:100%;max-width:400px}
+.cmp-cap{font-size:.95rem;color:var(--muted);padding-left:4px}
+.phone{height:780px;border:1px solid var(--border);border-radius:24px;overflow:hidden;display:flex}
+.quiz-overlay{flex:1;min-width:0;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.quiz-topbar{height:56px;border-bottom:1px solid var(--hairline);flex-shrink:0}
+.quiz-topbar-inner{max-width:var(--col-max);margin:0 auto;width:100%;height:100%;display:flex;align-items:center;gap:.5rem;padding:0 0 0 1rem}
+.quiz-close-btn{flex-shrink:0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:none;border:none;cursor:pointer;color:var(--fg);border-radius:8px}
+.quiz-close-btn:hover{background:var(--hairline)}
+.quiz-topbar-title{flex:1;min-width:0;font-size:1rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quiz-topbar-counter{flex-shrink:0;font-size:.85rem;color:var(--muted);white-space:nowrap}
+.quiz-progress-bar{height:3px;background:var(--hairline);flex-shrink:0}
+.quiz-progress-bar-inner{max-width:var(--col-max);margin:0 auto;height:100%;overflow:hidden}
+.quiz-progress-fill{height:100%;background:var(--accent);transition:width .25s ease}
+.quiz-body{flex:1;overflow-y:auto;padding:1.5rem 1rem 2rem;display:flex;flex-direction:column;gap:1.25rem;max-width:var(--col-max);width:100%;margin:0 auto}
+.quiz-input{flex:1;padding:.75rem;font-size:16px;font-family:inherit;background:var(--assistant-bg);border:1px solid var(--border);border-radius:10px;color:var(--fg);min-height:48px;min-width:0}
+.quiz-input:focus{outline:none;border-color:var(--accent)}
+.quiz-submit,.quiz-weiter{align-self:flex-end;padding:.75rem 1.5rem;background:var(--accent);color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:1rem;font-family:inherit;min-height:48px}
+.quiz-submit:focus:not(:focus-visible),.quiz-weiter:focus:not(:focus-visible){outline:none}
+.quiz-submit:focus-visible,.quiz-weiter:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.quiz-submit:disabled{opacity:.45;cursor:default}
+.quiz-feedback{margin:0;font-size:1rem}
+.quiz-result-wrong{color:var(--accent);font-style:italic}
+.quiz-result-correction-row{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.quiz-result-arrow{color:var(--muted);display:inline-flex;align-items:center}
+.quiz-result-right{color:#7fa86a;font-style:italic}
+/* conjugation-specific */
+.cj-head{display:flex;flex-direction:column;gap:.25rem}
+.cj-tense{font-size:.95rem;color:var(--muted)}
+.cj-verb{font-size:1.75rem;margin:0;line-height:1.2}
+.cj-gloss{color:var(--muted);font-style:italic;font-size:1rem}
+.cj-table{display:flex;flex-direction:column;border-top:1px solid var(--hairline)}
+.cj-row{display:grid;grid-template-columns:6.5rem 1fr 24px;align-items:center;gap:.75rem;padding:.5rem 0;border-bottom:1px solid var(--hairline)}
+.cj-person{font-size:1rem;color:var(--muted)}
+.cj-cell{display:flex;flex-direction:column;gap:.2rem;min-width:0}
+.cj-answer{font-size:1.05rem;padding:.75rem 0;line-height:1.3}
+.cj-note{font-size:.9rem;color:var(--word-alm)}
+.cj-mark{width:24px;height:24px;display:flex;align-items:center;justify-content:center}
+.cj-ok{color:var(--word-ok)}.cj-bad{color:var(--word-alm)}
+.cj-hl{background:var(--word-hl);color:var(--word-alm);border-radius:3px;padding:0 1px}
+.cj-foot{display:flex;flex-direction:column;gap:.75rem}
+.cj-sum{display:flex;flex-direction:column;border-top:1px solid var(--hairline)}
+.cj-sum-row{display:flex;align-items:baseline;justify-content:space-between;padding:.85rem 0;border-bottom:1px solid var(--hairline);font-size:1.05rem}
+.cj-sum-row span:last-child{color:var(--muted);font-size:.95rem}
+.cj-title{font-size:1.25rem;margin:0}
+
+.cj-yours{display:flex;align-items:baseline;gap:.4rem;flex-wrap:wrap;font-size:.95rem}
+.cj-yours-label{font-size:.9rem;color:var(--muted)}
+</style></head><body>
+<div class="cmp"><div class="cmp-col"><span class="cmp-cap">A. Arrow (same as quiz review)</span><div class="phone" id="a"></div></div>
+<div class="cmp-col"><span class="cmp-cap">B. You wrote</span><div class="phone" id="b"></div></div></div>
+<script>
+var CHECK='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z" fill="#7fa86a" stroke="#7fa86a" stroke-width="1.3" stroke-linejoin="round" transform="skewX(-6) translate(1.5 0)"/></svg>';
+var CROSS='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 5.8c4.6 3.4 8.9 7.6 13.4 13.1-.2.6-.7.9-1.3.8C13.1 14.9 9.3 11 4.6 7c-.2-.6.1-1.1.6-1.2z" fill="#d07a55" stroke="#d07a55" stroke-width="1.3" stroke-linejoin="round" transform="skewX(-8) translate(1.5 0)"/><path d="M18.6 4.6c-4.1 4.6-8.4 9.4-12.6 14.6-.6 0-1-.4-1-1 3.9-5.4 8-10.4 12.3-14.8.6-.2 1.2.4 1.3 1.2z" fill="#d07a55" stroke="#d07a55" stroke-width="1.3" stroke-linejoin="round" transform="skewX(-8) translate(1.5 0)"/></svg>';
+var ARROW='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+
+var P=['ich','du','er/sie/es','wir','ihr','sie/Sie'];
+var F=['spreche','sprichst','spricht','sprechen','sprecht','sprechen'];
+var T=['spreche','sprichts','spricht','sprechen','spricht',''];
+var N=[null,'e → i','e → i',null,null,null];
+var H=[null,[3,4],[3,4],null,null,null];
+function hl(f,r){return r?f.slice(0,r[0])+'<span class="cj-hl">'+f.slice(r[0],r[1])+'</span>'+f.slice(r[1]):f}
+function cell(i,mode){var ok=T[i]===F[i],h;
+  if(ok)h='<div class="cj-answer">'+hl(F[i],H[i])+'</div>';
+  else if(mode==='a')h='<div class="cj-answer"><span class="quiz-result-correction-row">'+(T[i]?'<span class="quiz-result-wrong">'+T[i]+'</span><span class="quiz-result-arrow">'+ARROW+'</span>':'')+'<span class="quiz-result-right">'+hl(F[i],H[i])+'</span></span></div>';
+  else h='<div class="cj-answer"><span class="quiz-result-right">'+hl(F[i],H[i])+'</span></div><div class="cj-yours"><span class="cj-yours-label">'+(T[i]?'You wrote':'No answer')+'</span>'+(T[i]?'<span class="quiz-result-wrong">'+T[i]+'</span>':'')+'</div>';
+  if(N[i])h+='<span class="cj-note">'+N[i]+'</span>';
+  return '<div class="cj-row"><span class="cj-person">'+P[i]+'</span><div class="cj-cell">'+h+'</div><span class="cj-mark">'+(ok?CHECK:CROSS)+'</span></div>'}
+['a','b'].forEach(function(m){
+  document.getElementById(m).innerHTML='<div class="quiz-overlay"><div class="quiz-topbar"><div class="quiz-topbar-inner"><span class="quiz-topbar-title">Konjugieren</span><span class="quiz-topbar-counter">2&thinsp;/&thinsp;3</span><button class="quiz-close-btn" aria-label="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div><div class="quiz-progress-bar"><div class="quiz-progress-bar-inner"><div class="quiz-progress-fill" style="width:33%"></div></div></div><div class="quiz-body"><div class="cj-head"><span class="cj-tense">Present tense</span><p class="cj-verb">sprechen</p><span class="cj-gloss">to speak</span></div><div class="cj-table">'+P.map(function(_,i){return cell(i,m)}).join('')+'</div><div class="cj-foot"><p class="quiz-feedback">3 von 6 richtig.</p><button class="quiz-weiter">weiter</button></div></div></div>';
+});
+</script></body></html>
