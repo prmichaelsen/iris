@@ -312,49 +312,5 @@
   text-align: center;
 }
 
-/* Delete-all modal */
-.memories-scrim {
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  z-index: 5;
-}
-
-.memories-modal {
-  width: 100%;
-  max-width: 380px;
-  background: var(--surface, #211f1c);
-  border: 1px solid rgba(74, 69, 62, 0.8);
-  border-radius: 16px;
-  padding: 22px 18px 18px;
-}
-
-.memories-modal-title {
-  margin: 0 0 8px;
-  font-size: 22px;
-  font-weight: 400;
-  color: var(--fg, #f0ebe1);
-  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
-}
-
-.memories-modal-body {
-  margin: 0 0 20px;
-  color: var(--dim, #a39b8e);
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-.memories-modal-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.memories-modal-actions .memories-btn {
-  width: 100%;
-  height: 48px;
-}
+/* Delete-all confirm: now a shared BottomSheet (client/BottomSheet.tsx).
+ * Old .memories-scrim / .memories-modal CSS removed 2026-12-10. */
