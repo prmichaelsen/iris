@@ -11,6 +11,7 @@ const GhostButtonSection = lazy(() => import('./sections/GhostButtonSection'))
 const InputSection = lazy(() => import('./sections/InputSection'))
 const PillSection = lazy(() => import('./sections/PillSection'))
 const LoadingSection = lazy(() => import('./sections/LoadingSection'))
+const TypographySection = lazy(() => import('./sections/TypographySection'))
 
 type AccessState = 'loading' | 'allowed' | 'denied'
 
@@ -24,6 +25,7 @@ const SECTIONS = [
   { id: 'gallery-loading', label: 'Loading States' },
   { id: 'gallery-shared', label: 'Shared Components' },
   { id: 'gallery-section-labels', label: 'Section Labels' },
+  { id: 'gallery-typography', label: 'Typography' },
 ]
 
 export default function ComponentGallery() {
@@ -112,6 +114,7 @@ export default function ComponentGallery() {
         <InputSection />
         <PillSection />
         <LoadingSection />
+        <TypographySection />
       </Suspense>
     </main>
   )

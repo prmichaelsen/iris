@@ -141,3 +141,51 @@
   transition: width 0.2s;
   overflow-x: auto;
 }
+
+/* Typography section — font comparison table */
+.typo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.typo-th {
+  text-align: left;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.typo-row {
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
+}
+
+.typo-row:last-child {
+  border-bottom: none;
+}
+
+.typo-cell-sample,
+.typo-cell-serif {
+  padding: 0.5rem 0.75rem;
+  vertical-align: middle;
+  min-width: 140px;
+}
+
+.typo-cell-selector {
+  padding: 0.5rem 0.75rem;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.typo-cell-role {
+  padding: 0.5rem 0.75rem;
+  vertical-align: middle;
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
