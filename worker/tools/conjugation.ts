@@ -36,7 +36,8 @@ export const conjugationTool: ToolRegistration = {
           minItems: 1,
           maxItems: MAX_VERB_COUNT,
           description:
-            `Up to ${MAX_VERB_COUNT} German infinitives to drill (e.g. ["fahren", "sprechen", "haben"]). ` +
+            `Up to ${MAX_VERB_COUNT} German verb infinitives to drill (e.g. ["fahren", "sprechen", "haben"]). ` +
+            `IMPORTANT: every item MUST be a German verb infinitive — never a noun, adjective, adverb, or particle. ` +
             `When omitted, picks ${DEFAULT_VERB_COUNT} verbs appropriate to the user's level from the conversation.`,
         },
       },
@@ -79,14 +80,23 @@ async function executeStartConjugation(
 
   const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
 
-  // Generate/fetch each verb
+  // Generate/fetch each verb; track words rejected as non-verbs
   const verbs: ConjugationDrillVerb[] = []
+  const rejectedNonVerbs: string[] = []
   for (const inf of infinitives) {
-    const verb = await fetchOrGenerateVerb(env.DB, anthropic, inf)
-    if (verb) verbs.push(verb)
+    const result = await fetchOrGenerateVerb(env.DB, anthropic, inf)
+    if (result === 'not_a_verb') {
+      rejectedNonVerbs.push(inf)
+    } else if (result) {
+      verbs.push(result)
+    }
   }
 
   if (verbs.length === 0) {
+    if (rejectedNonVerbs.length > 0) {
+      const list = rejectedNonVerbs.join(', ')
+      return `The following are not German verb infinitives: ${list}. Ask the user to provide actual verb infinitives to drill (e.g. "fahren", "sprechen", "machen").`
+    }
     return 'Could not generate conjugation tables. Tell the user to try again or choose different verbs.'
   }
 
@@ -126,13 +136,18 @@ async function executeStartConjugation(
 
 // ---- Verb generation ----
 
-/** Fetch cached conjugation or generate via Haiku, store result in D1. */
+/** Fetch cached conjugation or generate via Haiku, store result in D1.
+ *  Returns:
+ *    ConjugationDrillVerb  — success
+ *    'not_a_verb'          — word rejected: not a German verb infinitive
+ *    null                  — other failure (generation error, etc.)
+ */
 async function fetchOrGenerateVerb(
   db: D1Database,
   anthropic: Anthropic,
   infinitive: string,
-): Promise<ConjugationDrillVerb | null> {
-  // Check cache
+): Promise<ConjugationDrillVerb | 'not_a_verb' | null> {
+  // Check cache (skip cached entry if its forms are invalid/stale)
   const cached = await db
     .prepare(
       `SELECT forms_json, english FROM conjugation_tables
@@ -159,6 +174,8 @@ async function fetchOrGenerateVerb(
 
   // Generate via Haiku
   const generated = await generateVerbTable(anthropic, infinitive)
+  // If the word is not a verb, return the sentinel — do not cache
+  if (generated === 'not_a_verb') return 'not_a_verb'
   if (!generated) return null
 
   // Cache in D1
@@ -185,14 +202,20 @@ async function fetchOrGenerateVerb(
   }
 }
 
-/** Use Haiku to generate all 6 present-tense forms + English gloss. */
+/** Use Haiku to generate all 6 present-tense forms + English gloss.
+ *  Returns:
+ *    { forms, english }  — success
+ *    'not_a_verb'        — word is not a German verb infinitive
+ *    null                — generation/parse failure
+ */
 async function generateVerbTable(
   anthropic: Anthropic,
   infinitive: string,
-): Promise<{ forms: Record<ConjugationPerson, string>; english: string } | null> {
+): Promise<{ forms: Record<ConjugationPerson, string>; english: string } | 'not_a_verb' | null> {
   const prompt =
-    `Generate the German Präsens (present tense) conjugation table for the verb "${infinitive}".
-Return ONLY valid JSON in this exact shape (no prose, no markdown):
+    `You are a German grammar assistant. Determine whether "${infinitive}" is a German verb infinitive.
+
+If it IS a German verb infinitive, return ONLY valid JSON in this exact shape (no prose, no markdown):
 {
   "english": "<short English gloss, e.g. \\"to drive\\" or \\"to speak, to talk\\">",
   "forms": {
@@ -203,7 +226,10 @@ Return ONLY valid JSON in this exact shape (no prose, no markdown):
     "ihr": "<form>",
     "sie/Sie": "<form>"
   }
-}`
+}
+
+If it is NOT a German verb infinitive (e.g. it is a noun, adjective, adverb, or particle), return ONLY:
+{"not_a_verb": true}`
 
   try {
     const resp = await anthropic.messages.create({
@@ -221,8 +247,15 @@ Return ONLY valid JSON in this exact shape (no prose, no markdown):
     // Strip optional markdown code fences
     const cleaned = text.replace(/^```[a-z]*\n?|\n?```$/g, '').trim()
     const parsed = JSON.parse(cleaned) as {
+      not_a_verb?: boolean
       english?: string
       forms?: Record<ConjugationPerson, string>
+    }
+
+    // Explicit non-verb rejection
+    if (parsed.not_a_verb) {
+      console.warn(`[iris] conjugation: "${infinitive}" is not a verb — rejected`)
+      return 'not_a_verb'
     }
 
     if (!parsed.forms || !isValidForms(parsed.forms)) {
@@ -240,28 +273,43 @@ Return ONLY valid JSON in this exact shape (no prose, no markdown):
   }
 }
 
-/** Validate that all 6 persons are present and non-empty. */
+/** Validate that all 6 persons are present, non-empty, and not "N/A".
+ *  "N/A" forms appear when the generator is given a non-verb and produces
+ *  placeholder entries; they are always invalid. */
 export function isValidForms(forms: Record<string, string>): forms is Record<ConjugationPerson, string> {
-  return CONJUGATION_PERSONS.every(
-    (p) => typeof forms[p] === 'string' && forms[p].trim().length > 0,
-  )
+  return CONJUGATION_PERSONS.every((p) => {
+    const f = forms[p]
+    return (
+      typeof f === 'string' &&
+      f.trim().length > 0 &&
+      f.trim().toLowerCase() !== 'n/a'
+    )
+  })
 }
 
 // ---- Default verb picker ----
 
-/** Pick common German verbs as a fallback when no infinitives are specified. */
+/** Pick German verb infinitives when none are specified.
+ *
+ *  Priority: user's vocab progress (pos = 'verb' only) → curated fallback.
+ *  Words with pos IS NULL or any other non-'verb' pos are excluded entirely;
+ *  the curated fallback tops up to `count` when user vocab yields fewer.
+ */
 async function pickDefaultVerbs(
   env: { DB: D1Database },
   _userId: string,
   count: number,
 ): Promise<string[]> {
-  // Pull from the user's vocab progress first (prioritise words they're learning)
+  // Pull from the user's vocab progress, verbs only (pos = 'verb').
+  // The goethe seed populates pos='noun' for nouns but NULL for most other
+  // entries; filtering on 'verb' ensures we never serve adjectives or adverbs
+  // even if the seed data later gains pos='verb' rows for known verbs.
   const result = await env.DB
     .prepare(
       `SELECT DISTINCT v.lemma
        FROM vocab_items v
        JOIN user_vocab_progress p ON p.vocab_item_id = v.id AND p.user_id = ?
-       WHERE v.language = 'deu' AND v.article IS NULL AND length(v.lemma) > 3
+       WHERE v.language = 'deu' AND v.pos = 'verb'
        ORDER BY RANDOM()
        LIMIT ?`,
     )
@@ -269,19 +317,25 @@ async function pickDefaultVerbs(
     .all<{ lemma: string }>()
     .catch(() => ({ results: [] as { lemma: string }[] }))
 
-  if (result.results.length >= count) {
-    return result.results.map((r) => r.lemma).slice(0, count)
+  const userVerbs = result.results.map((r) => r.lemma)
+  if (userVerbs.length >= count) {
+    return userVerbs.slice(0, count)
   }
 
-  // Fallback: a curated list of high-frequency A1/A2 German verbs
-  const fallback = [
+  // Top up with curated high-frequency A1/A2 German verb infinitives.
+  // Every item here is a confirmed verb — no nouns, adjectives, or adverbs.
+  const curated = [
     'sein', 'haben', 'werden', 'können', 'müssen', 'wollen', 'sollen',
     'machen', 'sagen', 'gehen', 'kommen', 'nehmen', 'wissen', 'sehen',
     'fahren', 'sprechen', 'schreiben', 'lesen', 'essen', 'trinken',
     'wohnen', 'heißen', 'arbeiten', 'spielen', 'lernen', 'kaufen',
   ]
-  const shuffled = fallback.sort(() => Math.random() - 0.5)
-  return shuffled.slice(0, count)
+  const userVerbSet = new Set(userVerbs)
+  const remaining = curated
+    .filter((v) => !userVerbSet.has(v))
+    .sort(() => Math.random() - 0.5)
+
+  return [...userVerbs, ...remaining].slice(0, count)
 }
 
 // ---- Grading utility (re-exported for use in widget-helpers.ts) ----
@@ -293,6 +347,16 @@ async function pickDefaultVerbs(
  *  Does NOT collapse umlauts — exact umlaut match is required. */
 export function normalizeConjugation(s: string): string {
   return s.trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+// ---- Test exports ----
+
+/** Exported for unit testing only — not part of the public API. */
+export const __test__ = {
+  isValidForms,
+  generateVerbTable,
+  fetchOrGenerateVerb,
+  pickDefaultVerbs,
 }
 
 /** Grade all 6 forms for one verb.
