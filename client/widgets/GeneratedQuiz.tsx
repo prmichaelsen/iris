@@ -10,6 +10,7 @@ import { InlineSpinner } from '../InlineSpinner'
 import { FullScreenTopBar } from '../FullScreenTopBar'
 import { GermanText } from '../GermanText'
 import { XpBlock, LevelUpOverlay } from '../XpBlock'
+import { BottomSheet } from '../BottomSheet'
 import type { XpAwardData } from '../XpBlock'
 export type { XpAwardData }
 
@@ -337,6 +338,8 @@ export function QuizFullScreen({
   // Per-item picked state (which option the user tapped)
   const [picked, setPicked] = useState<GeneratedQuizItemAnswer | null>(null)
   const [draft, setDraft] = useState('')
+  // Close-quiz confirmation bottom sheet
+  const [showCloseSheet, setShowCloseSheet] = useState(false)
 
   const overlayRef = useRef<HTMLDivElement>(null)
   const questionHeadingRef = useRef<HTMLHeadingElement>(null)
@@ -401,16 +404,21 @@ export function QuizFullScreen({
     onClose(index)
   }, [onClose, index])
 
+  // Show confirm sheet when mid-quiz; close directly when at the start.
+  const requestClose = useCallback(() => {
+    if (index === 0 && !picked) {
+      handleClose()
+    } else {
+      setShowCloseSheet(true)
+    }
+  }, [index, picked, handleClose])
+
   // Escape closes the quiz; confirm if the user is mid-quiz.
   const handleOverlayKeyDown = useCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Escape') return
     e.stopPropagation()
-    if (index === 0 && !picked) {
-      handleClose()
-    } else if (window.confirm('Close quiz? Your progress will be saved.')) {
-      handleClose()
-    }
-  }, [index, picked, handleClose])
+    requestClose()
+  }, [requestClose])
 
   // Guards against fast double-tap re-grading: set synchronously on first pick,
   // cleared when advance() fires for the next item.
@@ -487,7 +495,7 @@ export function QuizFullScreen({
       <FullScreenTopBar
         title={shortTitle(widget.title)}
         counter={<>{index + 1}&thinsp;/&thinsp;{total}</>}
-        onClose={handleClose}
+        onClose={requestClose}
         closeLabel="Close quiz"
       />
 
@@ -541,6 +549,19 @@ export function QuizFullScreen({
           })()}
         </div>
       </div>
+
+      {/* Close quiz confirmation — bottom sheet, renders via portal to document.body */}
+      <BottomSheet
+        open={showCloseSheet}
+        onClose={() => setShowCloseSheet(false)}
+        title="Close quiz?"
+        body="Your progress is saved. You can pick up where you left off from the quiz card in chat."
+        primaryLabel="Close quiz"
+        primaryVariant="default"
+        onPrimary={handleClose}
+        secondaryLabel="Keep going"
+        onSecondary={() => setShowCloseSheet(false)}
+      />
     </div>
   )
 

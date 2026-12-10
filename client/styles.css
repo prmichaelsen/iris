@@ -5921,3 +5921,110 @@ footer {
   font-family: var(--font-sans);
   line-height: 1.4;
 }
+
+/* ============================================================
+   BOTTOM SHEET — shared component (client/BottomSheet.tsx)
+   ============================================================ */
+
+.bs-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  z-index: 400;
+  display: flex;
+  align-items: flex-end;
+}
+
+.bs-sheet {
+  width: 100%;
+  background: var(--bg, #1b1a18);
+  border-radius: 1rem 1rem 0 0;
+  padding: 10px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* Animate up from bottom */
+  animation: bs-slide-up 0.22s ease-out;
+}
+
+@keyframes bs-slide-up {
+  from { transform: translateY(60px); opacity: 0.6; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+.bs-handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border, rgba(74, 69, 62, 0.8));
+  margin: 0 auto 6px;
+  flex-shrink: 0;
+}
+
+.bs-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--fg, #f0ebe1);
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-style: italic;
+}
+
+.bs-body {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--dim, #a39b8e);
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.bs-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.bs-btn-primary {
+  height: 48px;
+  width: 100%;
+  border-radius: 999px;
+  border: 1px solid var(--accent, #c75d3a);
+  background: var(--accent, #c75d3a);
+  color: #fff;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bs-btn-primary:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.bs-btn-primary.bs-btn-danger {
+  border-color: var(--accent-alt, #b94a3a);
+  background: var(--accent-alt, #b94a3a);
+}
+
+.bs-btn-secondary {
+  height: 48px;
+  width: 100%;
+  border-radius: 999px;
+  border: 1px solid var(--border, rgba(74, 69, 62, 0.8));
+  background: transparent;
+  color: var(--fg, #f0ebe1);
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bs-btn-secondary:hover {
+  background: rgba(240, 235, 225, 0.06);
+}

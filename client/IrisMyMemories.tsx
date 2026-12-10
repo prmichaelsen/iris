@@ -15,6 +15,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import './IrisMyMemories.css'
+import { BottomSheet } from './BottomSheet'
 
 interface Fact {
   id: string
@@ -234,44 +235,19 @@ export default function IrisMyMemories({ onClose }: Props) {
           )}
         </div>
 
-        {/* Delete all confirmation modal */}
-        {showDeleteAllModal && (
-          <div
-            className="memories-scrim"
-            role="alertdialog"
-            aria-modal="true"
-            aria-label="Delete all memories confirmation"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setShowDeleteAllModal(false)
-            }}
-          >
-            <div className="memories-modal">
-              <h2 className="memories-modal-title">Delete all memories?</h2>
-              <p className="memories-modal-body">
-                This permanently deletes all {facts.length}{' '}
-                {facts.length === 1 ? 'memory' : 'memories'}. Iris will forget
-                everything she knows about you. This can't be undone.
-              </p>
-              <div className="memories-modal-actions">
-                <button
-                  className="memories-btn memories-btn-danger"
-                  onClick={() => void deleteAll()}
-                  disabled={deletingAll}
-                  data-testid="confirm-delete-all-btn"
-                >
-                  Delete all memories
-                </button>
-                <button
-                  className="memories-btn"
-                  onClick={() => setShowDeleteAllModal(false)}
-                  data-testid="cancel-delete-all-btn"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        {/* Delete all confirmation — bottom sheet */}
+        <BottomSheet
+          open={showDeleteAllModal}
+          onClose={() => setShowDeleteAllModal(false)}
+          title="Delete all memories?"
+          body={`This permanently deletes all ${facts.length} ${facts.length === 1 ? 'memory' : 'memories'}. Iris will forget everything she knows about you. This can't be undone.`}
+          primaryLabel="Delete all"
+          primaryVariant="danger"
+          onPrimary={() => void deleteAll()}
+          primaryDisabled={deletingAll}
+          secondaryLabel="Cancel"
+          onSecondary={() => setShowDeleteAllModal(false)}
+        />
       </div>
     </div>
   )
