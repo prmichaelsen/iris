@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: design.iris-quiz-review-you-wrote-mock~be6e3ea5
+kind: design
+status: draft
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "quiz", "results", "review", "correction"]
+summary: >
+  Mock of the iris generated-quiz results screen with a clearer
+  correction line, built from the live results CSS (quiz-score-*,
+  quiz-result-* in client/styles.css). Wrong rows (and almost rows that
+  fall back to the plain correction line) show the correct answer first in
+  italic green, then a labeled "You wrote" line with the learner's answer
+  in italic accent (amber for almost), replacing the unlabeled
+  "your answer -> correct answer" arrow row. Almost rows with a single
+  highlighted word still use the live InlineHighlight (strikethrough) —
+  that change is a separate open decision. Also: quiz review, results
+  screen, answer review, correction line, you wrote label, which answer
+  was mine, wrong answer display, quiz-result-correction-row, arrow
+  correction unclear.
+rationale: >
+  The originator could not tell which side of the arrow was their answer
+  ("it's not clear from the almost correction what was my answer and what
+  is the corrected answer", 2026-12-10) and chose to mock the "You wrote"
+  layout for the live quiz review (Q61 d).
+applies: >
+  changing the quiz results correction line, reviewing wrong-answer
+  display, building quiz review rows
+seeded_questions:
+  - "How does the iris quiz review show my wrong answer?"
+  - "iris quiz results You wrote correction mock"
+@scry.entry.end -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris — Quiz review</title><style>
+:root{--bg:#fafaf7;--fg:#1a1a1a;--muted:#666;--user-bg:#efebe3;--assistant-bg:#f7f3ea;--border:#e5e0d4;--hairline:rgba(0,0,0,0.10);--accent:#c75d3a;--col-max:720px;
+--font-serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1816;--fg:#f0ebe1;--muted:#999;--user-bg:#2a2622;--assistant-bg:#221f1c;--border:#3a352f;--hairline:rgba(240,235,225,0.14);color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bg);color:var(--fg);font-family:var(--font-serif)}
+.quiz-overlay{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.quiz-topbar{height:56px;border-bottom:1px solid var(--hairline);flex-shrink:0}
+.quiz-topbar-inner{max-width:var(--col-max);margin:0 auto;width:100%;height:100%;display:flex;align-items:center;gap:.5rem;padding:0 0 0 1rem}
+.quiz-close-btn{flex-shrink:0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:none;border:none;cursor:pointer;color:var(--fg);border-radius:8px}
+.quiz-topbar-title{flex:1;min-width:0;font-size:1rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quiz-topbar-counter{flex-shrink:0;font-size:.85rem;color:var(--muted)}
+.quiz-progress-bar{height:3px;background:var(--hairline);flex-shrink:0}
+.quiz-progress-bar-inner{max-width:var(--col-max);margin:0 auto;height:100%}
+.quiz-progress-fill{height:100%;background:var(--accent)}
+.quiz-body{flex:1;overflow-y:auto;padding:1.5rem 1rem 2rem;display:flex;flex-direction:column;gap:1rem;max-width:var(--col-max);width:100%;margin:0 auto}
+.quiz-score-wrap{text-align:center;padding:.25rem 0 .5rem}
+.quiz-score-big{font-size:2.5rem;font-weight:600}
+.quiz-score-sub{font-size:.9rem;color:var(--muted);margin-top:.1rem}
+.quiz-result-rows{display:flex;flex-direction:column;gap:.5rem}
+.quiz-result-row{display:flex;align-items:flex-start;gap:.75rem;padding:.75rem 1rem;border-radius:12px;background:rgba(255,255,255,.04)}
+.quiz-result-correct{background:rgba(127,154,106,.1)}
+.quiz-result-incorrect{background:rgba(190,90,55,.07)}
+.quiz-result-almost{background:rgba(209,162,74,.08)}
+.quiz-result-icon{flex-shrink:0;margin-top:3px;display:flex}
+.quiz-result-content{flex:1;min-width:0;font-size:1rem}
+.quiz-result-prompt{line-height:1.4}
+.quiz-result-translation{font-size:.8rem;color:var(--muted);font-style:italic;margin-top:2px}
+.quiz-result-correction{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem;margin-top:.3rem}
+.quiz-result-right,.quiz-result-answer-given{color:#7fa86a;font-style:italic}
+.quiz-result-wrong{color:var(--accent);font-style:italic}
+.quiz-result-wrong-almost{color:#d1a24a}
+.quiz-inline-highlight{display:flex;flex-direction:column;gap:.25rem;line-height:1.5}
+.quiz-inline-wrong{color:#d1a24a;text-decoration:line-through;text-decoration-color:#d1a24a}
+.quiz-inline-replacement{color:#7fa86a;font-weight:500}
+.quiz-inline-reason{font-size:.85rem;color:var(--muted);font-style:italic}
+/* new: labeled "You wrote" line under the correct answer */
+.quiz-result-yours{display:flex;align-items:baseline;gap:.4rem;flex-wrap:wrap;font-size:.95rem}
+.quiz-result-yours-label{font-size:.9rem;color:var(--muted)}
+.quiz-result-actions{display:flex;gap:.75rem;justify-content:center;padding-top:.5rem;flex-wrap:wrap}
+.quiz-action-ghost,.quiz-action-primary{padding:0 1.5rem;border-radius:999px;cursor:pointer;font-size:1rem;font-family:inherit;font-style:italic;min-height:46px;display:inline-flex;align-items:center;gap:.5rem}
+.quiz-action-ghost{background:none;border:1px solid var(--border);color:var(--fg)}
+.quiz-action-primary{background:var(--accent);border:1px solid var(--accent);color:#fbf6ee}
+</style></head><body>
+<div class="quiz-overlay">
+  <div class="quiz-topbar"><div class="quiz-topbar-inner"><span class="quiz-topbar-title">Dog Park Adventures</span><span class="quiz-topbar-counter">Results</span><button class="quiz-close-btn" aria-label="Close quiz"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div>
+  <div class="quiz-progress-bar"><div class="quiz-progress-bar-inner"><div class="quiz-progress-fill" style="width:100%"></div></div></div>
+  <div class="quiz-body">
+    <div class="quiz-score-wrap"><div class="quiz-score-big">3&thinsp;/&thinsp;6</div><div class="quiz-score-sub">3 correct · 1 almost · 2 wrong</div></div>
+    <div class="quiz-result-rows" id="rows"></div>
+    <div class="quiz-result-actions">
+      <button class="quiz-action-ghost"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> Take again</button>
+      <button class="quiz-action-primary">Back to chat</button>
+    </div>
+  </div>
+</div>
+<script>
+var CHECK='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z" fill="#7fa86a" stroke="#7fa86a" stroke-width="1.3" stroke-linejoin="round" transform="skewX(-6) translate(1.5 0)"/></svg>';
+var X='<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 5.8c4.6 3.4 8.9 7.6 13.4 13.1-.2.6-.7.9-1.3.8C13.1 14.9 9.3 11 4.6 7c-.2-.6.1-1.1.6-1.2z" fill="#d07a55" stroke="#d07a55" stroke-width="1.3" stroke-linejoin="round" transform="skewX(-8) translate(1.5 0)"/><path d="M18.6 4.6c-4.1 4.6-8.4 9.4-12.6 14.6-.6 0-1-.4-1-1 3.9-5.4 8-10.4 12.3-14.8.6-.2 1.2.4 1.3 1.2z" fill="#d07a55" stroke="#d07a55" stroke-width="1.3" stroke-linejoin="round" transform="skewX(-8) translate(1.5 0)"/></svg>';
+var ALMOST='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#d1a24a" stroke-width="2.2"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="#d1a24a"/></svg>';
+function yours(t,almost){return '<div class="quiz-result-yours"><span class="quiz-result-yours-label">You wrote</span><span class="quiz-result-wrong'+(almost?' quiz-result-wrong-almost':'')+'">'+t+'</span></div>'}
+var R=[
+ {cls:'correct',icon:CHECK,prompt:'Wie sagt man „leash" auf Deutsch?',body:'<span class="quiz-result-answer-given">die Leine</span>'},
+ {cls:'incorrect',icon:X,prompt:'Ich gehe mit meinem Hund an die [Leine] spazieren.',tr:'I go for a walk with my dog on the leash.',body:'<span class="quiz-result-right">Leine</span>'+yours('Leinen')},
+ {cls:'correct',icon:CHECK,prompt:'___ Hund (der / die / das)',body:'<span class="quiz-result-answer-given">der</span>'},
+ {cls:'incorrect',icon:X,prompt:'Was macht ein Hund, wenn er „wuff" sagt?',body:'<span class="quiz-result-right">Er bellt.</span>'+yours('Er beißt.')},
+ {cls:'almost',icon:ALMOST,prompt:'Translate into German: The dog is playing in the park.',body:'<div class="quiz-inline-highlight"><span>Der Hund spielt in <span class="quiz-inline-wrong">die</span><span class="quiz-inline-replacement"> dem</span> Park.</span><div class="quiz-inline-reason">"In" with a location takes the dative: in dem (im) Park.</div></div>'},
+ {cls:'correct',icon:CHECK,prompt:'Bella ___ gern Ball. (spielen)',body:'<span class="quiz-result-answer-given">spielt</span>'}
+];
+document.getElementById('rows').innerHTML=R.map(function(r){
+  return '<div class="quiz-result-row quiz-result-'+r.cls+'"><span class="quiz-result-icon">'+r.icon+'</span><div class="quiz-result-content"><div class="quiz-result-prompt">'+r.prompt+'</div>'+(r.tr?'<div class="quiz-result-translation">'+r.tr+'</div>':'')+'<div class="quiz-result-correction">'+r.body+'</div></div></div>'}).join('');
+</script></body></html>
