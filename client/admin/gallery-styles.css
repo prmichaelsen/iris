@@ -1,0 +1,143 @@
+/* Component Gallery admin page styles */
+
+.gallery-root {
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--fg);
+  padding: 2rem 1rem 4rem;
+}
+
+.gallery-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.gallery-toolbar h1 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0;
+  flex: 1;
+}
+
+.gallery-toggle-group {
+  display: flex;
+  gap: 0.25rem;
+  background: var(--assistant-bg);
+  border-radius: 8px;
+  padding: 2px;
+}
+
+.gallery-toggle {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+  border: none;
+  background: transparent;
+  color: var(--fg);
+  border-radius: 6px;
+  cursor: pointer;
+  min-height: 32px;
+}
+
+.gallery-toggle.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.gallery-section {
+  margin-bottom: 3rem;
+}
+
+.gallery-section-heading {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.gallery-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.gallery-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+  min-width: 140px;
+}
+
+.gallery-item-label {
+  font-size: 0.6875rem;
+  color: var(--muted);
+  font-family: monospace;
+  word-break: break-all;
+}
+
+.gallery-item-source {
+  font-size: 0.625rem;
+  color: var(--muted);
+  opacity: 0.7;
+  font-family: monospace;
+}
+
+/* Contained frame for overlays */
+.gallery-frame {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.gallery-frame--phone {
+  width: 390px;
+  height: 500px;
+}
+
+.gallery-frame--desktop {
+  width: 800px;
+  height: 500px;
+}
+
+/* Force overlays inside gallery frames to be static */
+.gallery-frame .mic-gate-overlay,
+.gallery-frame .bottom-sheet-overlay {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.gallery-states {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.gallery-state-label {
+  font-size: 0.625rem;
+  color: var(--muted);
+  font-family: monospace;
+  margin-bottom: 0.25rem;
+}
+
+/* Width frame for phone/desktop toggle */
+.gallery-width-frame {
+  transition: width 0.2s;
+  overflow-x: auto;
+}

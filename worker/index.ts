@@ -364,6 +364,10 @@ export default {
       return handleAdminGrantCredits(request, env)
     }
 
+    if (url.pathname === '/api/admin/components-access' && request.method === 'GET') {
+      return handleAdminComponentsAccess(request, env)
+    }
+
     if (url.pathname === '/api/client-log' && request.method === 'POST') {
       return handleClientLog(request, env)
     }
@@ -800,6 +804,23 @@ async function handleAdminGrantCredits(request: Request, env: Env): Promise<Resp
     .bind(userId).first<{ total: number | null }>()
   const newBalance = balRow?.total ?? 0
   return Response.json({ ok: true, granted: credits, new_balance: newBalance })
+}
+
+// ---- Admin: component gallery access check ----
+// GET /api/admin/components-access
+// Session-gated: returns 200 if the logged-in user is in ADMIN_USER_IDS,
+// 404 otherwise (to not reveal the page exists).
+function isAdmin(userId: string, env: Env): boolean {
+  const ids = (env.ADMIN_USER_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+  return ids.includes(userId)
+}
+
+async function handleAdminComponentsAccess(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session || !isAdmin(session.id, env)) {
+    return new Response('Not Found', { status: 404 })
+  }
+  return Response.json({ ok: true })
 }
 
 // ---- TTS replay endpoint ----

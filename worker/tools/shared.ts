@@ -29,6 +29,11 @@ export interface Env {
    * empty → reset is rejected for all users.
    */
   IRIS_E2E_USER_IDS?: string
+  /**
+   * Comma-separated list of userId values with admin access.
+   * Currently gates GET /api/admin/components-access (component gallery).
+   */
+  ADMIN_USER_IDS?: string
 }
 
 export interface VocabCard {

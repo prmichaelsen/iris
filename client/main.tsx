@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import IrisApp from './IrisApp'
 import AuthGate from './AuthGate'
@@ -8,12 +8,23 @@ import SignUpPage from './SignUpPage'
 import SignInPage from './SignInPage'
 import './styles.css'
 
+// Lazy-load the admin gallery so it adds nothing to the main bundle.
+// No link from any menu; access is session-gated server-side.
+const ComponentGallery = lazy(() => import('./admin/ComponentGallery'))
+
 function Root() {
   const path = window.location.pathname
   if (path === '/terms') return <TermsPage />
   if (path === '/privacy') return <PrivacyPage />
   if (path === '/sign-up') return <SignUpPage />
   if (path === '/sign-in') return <SignInPage />
+  if (path === '/admin/components') {
+    return (
+      <Suspense fallback={null}>
+        <ComponentGallery />
+      </Suspense>
+    )
+  }
   return (
     <AuthGate>{(user, signOut) => <IrisApp user={user} signOut={signOut} />}</AuthGate>
   )
