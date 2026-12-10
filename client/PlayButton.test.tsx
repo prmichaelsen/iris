@@ -1,9 +1,8 @@
 /**
  * PlayButton regression guard.
  *
- * Verifies that no ad-hoc play/pause button code remains in iris T1
- * outside of PlayButton.tsx itself.  IrisAppV1.tsx is the Control arm
- * and is intentionally exempt.
+ * Verifies that no ad-hoc play/pause button code remains in iris
+ * outside of PlayButton.tsx itself.
  *
  * Run as part of `npm test` via vitest.
  */
@@ -30,7 +29,6 @@ function collectTs(dir: string): string[] {
 
 /** Files that are explicitly exempt from the check. */
 const EXEMPT = new Set([
-  path.resolve(CLIENT_DIR, 'IrisAppV1.tsx'),
   path.resolve(CLIENT_DIR, 'PlayButton.tsx'),
   path.resolve(CLIENT_DIR, 'PlayButton.test.tsx'),
 ])
@@ -38,7 +36,7 @@ const EXEMPT = new Set([
 describe('PlayButton regression guard', () => {
   const files = collectTs(CLIENT_DIR).filter((f) => !EXEMPT.has(f))
 
-  it('no .replay class outside PlayButton / IrisAppV1', () => {
+  it('no .replay class outside PlayButton', () => {
     const violations: string[] = []
     for (const file of files) {
       const src = fs.readFileSync(file, 'utf8')
@@ -49,7 +47,7 @@ describe('PlayButton regression guard', () => {
     expect(violations).toEqual([])
   })
 
-  it('no .word-play class outside PlayButton / IrisAppV1', () => {
+  it('no .word-play class outside PlayButton', () => {
     const violations: string[] = []
     for (const file of files) {
       const src = fs.readFileSync(file, 'utf8')
@@ -60,7 +58,7 @@ describe('PlayButton regression guard', () => {
     expect(violations).toEqual([])
   })
 
-  it('no inline play triangle SVG (polygon points="5,3 19,12 5,21") outside PlayButton / IrisAppV1', () => {
+  it('no inline play triangle SVG (polygon points="5,3 19,12 5,21") outside PlayButton', () => {
     // Match the specific play-button triangle that PlayButton now owns.
     // Pause rects (two vertical bars) also appear as decorative icons elsewhere
     // and are not tested here — only the canonical play triangle is unique to

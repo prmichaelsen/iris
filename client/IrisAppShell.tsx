@@ -188,18 +188,16 @@ export default function IrisAppShell({
                 <span className="more-menu-balance">{balance.toLocaleString()} cr</span>
               )}
             </button>
-            {user.features?.['iris-architecture-v2']?.treatment === 'T1' && (
-              <button className="more-menu-item"
-                onClick={() => { setMenuOpen(false); setMemoriesOpen(true) }}
-                data-testid="memories-btn"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M10 2v8l3-3 3 3V2" />
-                  <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
-                </svg>
-                Memories
-              </button>
-            )}
+            <button className="more-menu-item"
+              onClick={() => { setMenuOpen(false); setMemoriesOpen(true) }}
+              data-testid="memories-btn"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M10 2v8l3-3 3 3V2" />
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" />
+              </svg>
+              Memories
+            </button>
             <button className="more-menu-item"
               onClick={() => { setMenuOpen(false); setSettingsOpen(true) }}
               data-testid="settings-btn"
