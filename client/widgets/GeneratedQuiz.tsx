@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import type {
   GeneratedQuizWidget,
@@ -1263,9 +1263,12 @@ function getFeedback(item: GeneratedQuizItem, answer: GeneratedQuizItemAnswer): 
   return 'Antwort gesendet.'
 }
 
-function getPromptText(r: GeneratedQuizItemResult): string {
+function getPromptText(r: GeneratedQuizItemResult): React.ReactNode {
   if (r.kind === 'multiple-choice') return r.prompt
-  if (r.kind === 'fill-blank') return r.sentence.replace('___', `[${r.expected}]`)
+  if (r.kind === 'fill-blank') {
+    const parts = r.sentence.split('___')
+    return <>{parts[0]}<span className="quiz-blank">___</span>{parts[1] ?? ''}</>
+  }
   if (r.kind === 'gender-pick') return r.noun
   if (r.kind === 'translate') return r.source
   return r.prompt

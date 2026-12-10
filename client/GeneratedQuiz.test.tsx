@@ -657,3 +657,53 @@ describe('QuizFullScreen fill-blank: hint/translation conditional', () => {
     expect(document.querySelector('.quiz-translation')).toBeNull()
   })
 })
+
+// ---------------------------------------------------------------------------
+// QuizResultsScreen — fill-blank prompt shows plain blank, not bracketed answer
+// ---------------------------------------------------------------------------
+
+describe('QuizResultsScreen fill-blank result row prompt', () => {
+  it('renders ___ in the prompt, not [expected]', () => {
+    const widget: GeneratedQuizWidget = {
+      type: 'generated-quiz',
+      widget_id: 'fb-w1',
+      title: 'Fill-blank Test',
+      cefr_level: 'A2',
+      items: [{
+        kind: 'fill-blank',
+        item_id: 'fb1',
+        sentence: 'Ich gehe mit meinem Hund an die ___ spazieren.',
+        expected: 'Leine',
+      }],
+    }
+    const items: GeneratedQuizItemResult[] = [{
+      item_id: 'fb1',
+      kind: 'fill-blank',
+      sentence: 'Ich gehe mit meinem Hund an die ___ spazieren.',
+      expected: 'Leine',
+      typed_answer: 'Leinen',
+      correct: false,
+    }]
+    render(
+      <QuizResultsScreen
+        widget={widget}
+        items={items}
+        score={0}
+        total={1}
+        onRetake={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    const promptEl = document.querySelector('.quiz-result-prompt')
+    expect(promptEl).toBeTruthy()
+    // The blank span should be present
+    const blankSpan = promptEl!.querySelector('.quiz-blank')
+    expect(blankSpan).toBeTruthy()
+    expect(blankSpan!.textContent).toBe('___')
+    // The bracketed expected answer must not appear in the prompt text
+    expect(promptEl!.textContent).not.toContain('[Leine]')
+    // The surrounding sentence text is present
+    expect(promptEl!.textContent).toContain('Ich gehe mit meinem Hund an die')
+    expect(promptEl!.textContent).toContain('spazieren.')
+  })
+})
