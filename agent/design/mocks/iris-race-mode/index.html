@@ -14,7 +14,7 @@ summary: >
   starts at 45 s, +3 s per correct answer, no wrong-answer penalty. Three
   ghost runs (Lena, Jonas, Mia) race alongside as lanes of correct-answer
   progress; results show score, place, personal best, standings, and
-  missed questions with the quiz review arrow row. Racers who answer all 25 are ranked by finishing time (originator, 2026-12-10). Also: race mode mock,
+  missed questions with the quiz review arrow row. Answer options are shuffled per playthrough; question order is fixed. Racers who answer all 25 are ranked by finishing time (originator, 2026-12-10). Also: race mode mock,
   timed race, ghost race, TypeRacer style quiz, speed quiz, race lanes,
   personal best, iris-race-mode weblab.
 rationale: >
@@ -117,8 +117,10 @@ seeded_questions:
   border-color: var(--accent);
   color: #fbf6ee;
 }
+@media (hover: hover) {
 .btn-primary:hover:not(:disabled) {
   opacity: 0.9;
+}
 }
 .btn-primary:disabled {
   opacity: 0.6;
@@ -129,9 +131,11 @@ seeded_questions:
   border-color: var(--btn-ghost-border);
   color: var(--fg);
 }
+@media (hover: hover) {
 .btn-ghost:hover:not(:disabled) {
   border-color: var(--accent);
   background: var(--user-bg);
+}
 }
 .btn-ghost:disabled {
   color: var(--muted);
@@ -374,9 +378,11 @@ body {
   min-height: 48px;
   transition: background 0.1s, border-color 0.1s;
 }
+@media (hover: hover) {
 .quiz-opt:hover:not(:disabled) {
   background: var(--hairline);
   border-color: var(--muted);
+}
 }
 .quiz-opt:disabled {
   cursor: default;
@@ -763,7 +769,7 @@ function countdown(){
 }
 
 function start(){
- S={screen:'race',i:0,score:0,clock:START,t0:performance.now(),picked:null,log:[],raf:0};
+ S={screen:'race',order:Q.map(function(q){var a=q[1].map(function(_,k){return k});for(var j=a.length-1;j>0;j--){var r=Math.floor(Math.random()*(j+1)),t=a[j];a[j]=a[r];a[r]=t}return a}),i:0,score:0,clock:START,t0:performance.now(),picked:null,log:[],raf:0};
  renderRace();tick();
 }
 function elapsed(){return (performance.now()-S.t0)/1000}
@@ -776,13 +782,14 @@ function lanesHtml(t){
 }
 
 function renderRace(){
+ if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
  var q=Q[S.i];counter.textContent=(S.i+1)+' / '+Q.length;
  var grid=q[1].every(function(o){return o.length<=22});
  var C=2*Math.PI*45;
  body.innerHTML='<div class="race-head"><div class="race-lanes" id="lanes">'+lanesHtml(elapsed())+'</div>'+
   '<div class="race-timer"><span class="race-bonus" id="bonus">+3 s</span><div class="timer-countdown timer-normal" id="ring"><svg class="timer-svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="6"/><circle id="arc" cx="50" cy="50" r="45" fill="none" stroke="currentColor" stroke-width="6" stroke-dasharray="'+C+'" stroke-linecap="round"/></svg><div class="timer-text" id="secs"></div></div></div></div>'+
   '<div class="quiz-mc"><p class="quiz-question" tabindex="-1">'+esc(q[0])+'</p><div class="quiz-options '+(grid?'quiz-options-grid':'quiz-options-rows')+'">'+
-  q[1].map(function(o,k){return '<button class="quiz-opt" data-k="'+k+'" style="touch-action:manipulation">'+esc(o)+'</button>'}).join('')+'</div></div>';
+  S.order[S.i].map(function(k){return '<button class="quiz-opt" data-k="'+k+'" style="touch-action:manipulation">'+esc(q[1][k])+'</button>'}).join('')+'</div></div>';
  body.querySelectorAll('.quiz-opt').forEach(function(b){b.onclick=function(){pick(+b.dataset.k)}});
  paintClock();
 }
@@ -807,7 +814,7 @@ function pick(k){
  if(S.picked!==null||S.screen!=='race')return;
  var q=Q[S.i],ok=k===q[2];S.picked=k;
  S.log.push({i:S.i,k:k,ok:ok});
- body.querySelectorAll('.quiz-opt').forEach(function(b,j){
+ body.querySelectorAll('.quiz-opt').forEach(function(b){var j=+b.dataset.k;
   if(j===q[2])b.classList.add('quiz-opt-correct');else if(j===k)b.classList.add('quiz-opt-wrong');else b.classList.add('quiz-opt-dim');
   if(j!==k)b.disabled=true});
  if(ok){S.score++;S.clock+=BONUS;var bn=document.getElementById('bonus');bn.classList.remove('show');void bn.offsetWidth;bn.classList.add('show')}
@@ -820,6 +827,7 @@ function pick(k){
 }
 
 function finish(){
+ if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
  cancelAnimationFrame(S.raf);
  var mine=S.score, allDone=S.i>=Q.length, myT=allDone?elapsed():null;
  var rows=GHOSTS.map(function(g){var f=ghostFinal(g);return {name:g.name,score:f.score,time:f.time}});
