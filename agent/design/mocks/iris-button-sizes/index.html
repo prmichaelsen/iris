@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: design.iris-button-sizes-mock~f33c14e4
+kind: design
+status: draft
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "buttons", "design-system", "components", "button-sm", "button-md"]
+summary: >
+  Mock of the proposed iris button set: two sizes (button-sm from the
+  .def-retake geometry, button-md from .quiz-action-ghost / .quiz-action-
+  primary) and two variants (primary accent pill, ghost outline pill),
+  all italic serif pills. States: default, hover (primary dims to 0.9,
+  ghost gets the accent border and user-bg fill like .def-retake:hover),
+  disabled (primary at 60% opacity like .auth-submit:disabled, ghost with
+  muted text and plain border like .lang-sheet-cancel, same pill shape
+  and italic). Shown in dark and light. Also: button sizes, button-sm,
+  button-md, primary button, ghost button, secondary button, retake
+  button, disabled button style, hover style, IrisButton, button
+  consolidation, component gallery buttons.
+rationale: >
+  The component audit found 12 primary and 8 ghost button
+  implementations; the originator picked the retake/quiz-action pills as
+  the target look on 2026-12-10 and asked for a mock to confirm the
+  sizes and states before consolidation.
+applies: >
+  consolidating iris buttons, building an IrisButton component, choosing
+  disabled and hover button styles, reviewing button sizes
+seeded_questions:
+  - "What do iris button-sm and button-md look like?"
+  - "iris primary ghost button disabled hover states"
+@scry.entry.end -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris — Buttons</title><style>
+.theme-dark{--bg:#1a1816;--fg:#f0ebe1;--muted:#999;--user-bg:#2a2622;--border:#3a352f;--hairline:rgba(240,235,225,0.14);--accent:#c75d3a;color-scheme:dark}
+.theme-light{--bg:#fafaf7;--fg:#1a1a1a;--muted:#666;--user-bg:#efebe3;--border:#e5e0d4;--hairline:rgba(0,0,0,0.10);--accent:#c75d3a;color-scheme:light}
+:root{--font-serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box}body{margin:0;background:#111;font-family:var(--font-serif)}
+.wrap{display:flex;flex-wrap:wrap}
+.panel{flex:1 1 460px;background:var(--bg);color:var(--fg);padding:28px 24px 36px}
+.grid{display:grid;grid-template-columns:7.5rem repeat(3,minmax(0,1fr));gap:18px 16px;align-items:center}
+.lbl{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+.colh{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+
+/* ---- proposed buttons ---- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border-radius:999px;font-family:inherit;font-style:italic;cursor:pointer;border:1px solid transparent;transition:border-color .15s,background .15s,opacity .15s}
+.btn-sm{padding:.5rem 1.25rem;font-size:.85rem}
+.btn-md{padding:0 1.5rem;min-height:46px;font-size:1rem}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fbf6ee}
+.btn-primary:hover:not(:disabled),.btn-primary.is-hover{opacity:.9}
+.btn-primary:disabled{opacity:.6;cursor:not-allowed}
+
+.btn-ghost{background:transparent;border-color:var(--border);color:var(--fg)}
+.btn-ghost:hover:not(:disabled),.btn-ghost.is-hover{border-color:var(--accent);background:var(--user-bg)}
+.btn-ghost:disabled{color:var(--muted);border-color:var(--border);cursor:not-allowed}
+</style></head><body><div class="wrap" id="wrap"></div>
+<script>
+var ROWS=[['primary','sm','Enable'],['primary','md','Enable'],['ghost','sm','Retake'],['ghost','md','Retake']];
+['dark','light'].forEach(function(t){
+  var h='<div class="panel theme-'+t+'"><div class="grid"><span></span><span class="colh">default</span><span class="colh">hover</span><span class="colh">disabled</span>';
+  ROWS.forEach(function(r){var c='btn btn-'+r[0]+' btn-'+r[1];
+    h+='<span class="lbl">'+r[0]+' '+r[1]+'</span><div><button class="'+c+'">'+r[2]+'</button></div><div><button class="'+c+' is-hover">'+r[2]+'</button></div><div><button class="'+c+'" disabled>'+r[2]+'</button></div>'});
+  document.getElementById('wrap').insertAdjacentHTML('beforeend',h+'</div></div>');
+});
+</script></body></html>
