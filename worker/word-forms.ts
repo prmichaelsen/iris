@@ -38,12 +38,65 @@ export interface WordForms {
   tags: WordFormTag[]
 }
 
+// ---- Validation ----
+
+// Required tab names per POS, in order.
+const VERB_TABS = ['Present', 'Simple past', 'Perfect'] as const
+const VERB_ROW_COUNT = 6
+const NOUN_TABS = ['Singular', 'Plural'] as const
+const NOUN_ROW_COUNT = 4
+
+/**
+ * Validate that a WordForms object matches the shape the FORMS_PROMPT promises.
+ *
+ * Verbs:  3 tabs (Present / Simple past / Perfect), 6 rows each,
+ *         every row's form is non-empty and not "N/A".
+ * Nouns:  2 tabs (Singular / Plural), 4 rows each, same form rules.
+ * Other:  accepted as-is (prompt never caches adj/particles anyway).
+ */
+export function validateWordForms(forms: WordForms): boolean {
+  if (!forms || typeof forms !== 'object') return false
+  if (!forms.pos || !Array.isArray(forms.tabs)) return false
+
+  // Every row in every tab must have a non-empty form that is not "N/A"
+  for (const tab of forms.tabs) {
+    if (!tab.name || !Array.isArray(tab.rows)) return false
+    for (const row of tab.rows) {
+      const f = (row.form ?? '').trim()
+      if (!f || f === 'N/A') return false
+    }
+  }
+
+  if (forms.pos === 'verb') {
+    if (forms.tabs.length !== VERB_TABS.length) return false
+    const names = forms.tabs.map(t => t.name)
+    if (!VERB_TABS.every(n => names.includes(n))) return false
+    return forms.tabs.every(t => t.rows.length === VERB_ROW_COUNT)
+  }
+
+  if (forms.pos === 'noun') {
+    if (forms.tabs.length !== NOUN_TABS.length) return false
+    const names = forms.tabs.map(t => t.name)
+    if (!NOUN_TABS.every(n => names.includes(n))) return false
+    return forms.tabs.every(t => t.rows.length === NOUN_ROW_COUNT)
+  }
+
+  return true
+}
+
 // ---- Public API ----
 
 /**
  * Get inflection forms for a German word.
  * Returns null when the word has no known inflection (particles, conjunctions, etc.)
  * or when Claude cannot determine the POS reliably.
+ *
+ * Cache contract:
+ *   - Cache reads are validated; an invalid cached row is treated as a miss,
+ *     deleted, and replaced with a fresh generation.
+ *   - Fresh generation is validated before caching; if validation fails the
+ *     first time, one retry is attempted.  A second failure returns null
+ *     without caching anything.
  */
 export async function getWordForms(
   db: D1Database,
@@ -53,7 +106,7 @@ export async function getWordForms(
 ): Promise<WordForms | null> {
   if (!lemma) return null
 
-  // 1. Cache hit
+  // 1. Cache hit — validate before serving
   const cached = await db
     .prepare(`SELECT forms_json FROM word_forms_wikt WHERE lemma = ? AND lang_code = ?`)
     .bind(lemma, langCode)
@@ -61,18 +114,40 @@ export async function getWordForms(
 
   if (cached) {
     try {
-      return JSON.parse(cached.forms_json) as WordForms
+      const parsed = JSON.parse(cached.forms_json) as WordForms
+      if (validateWordForms(parsed)) return parsed
+      // Invalid cached row — delete it so it regenerates below
+      console.warn(`[word-forms] invalid cached row for "${lemma}"; deleting and regenerating`)
+      await db
+        .prepare(`DELETE FROM word_forms_wikt WHERE lemma = ? AND lang_code = ?`)
+        .bind(lemma, langCode)
+        .run()
+        .catch((e: unknown) => console.warn('[word-forms] cache delete failed:', e))
     } catch {
-      // Corrupt cache row — fall through and re-generate
+      // Corrupt JSON — fall through and re-generate
     }
   }
 
-  // 2. Claude generation
+  // 2. Claude generation (with one retry on validation failure)
   if (!anthropicApiKey) return null
   try {
     const forms = await generateWordFormsViaClaude(anthropicApiKey, lemma, langCode)
-    if (forms) await cacheWordForms(db, lemma, langCode, forms, 'claude_generated')
-    return forms
+    if (forms && validateWordForms(forms)) {
+      await cacheWordForms(db, lemma, langCode, forms, 'claude_generated')
+      return forms
+    }
+    if (forms && !validateWordForms(forms)) {
+      // Retry once
+      console.warn(`[word-forms] first attempt for "${lemma}" failed validation; retrying`)
+      const retry = await generateWordFormsViaClaude(anthropicApiKey, lemma, langCode)
+      if (retry && validateWordForms(retry)) {
+        await cacheWordForms(db, lemma, langCode, retry, 'claude_generated')
+        return retry
+      }
+      console.warn(`[word-forms] retry for "${lemma}" also failed validation; not caching`)
+      return null
+    }
+    return null
   } catch (err) {
     console.error('word-forms generation failed:', err)
     return null
