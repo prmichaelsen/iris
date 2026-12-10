@@ -578,8 +578,10 @@ export class IrisConversationDO extends CoreChatDO {
 
       // PTT mode: transcribe the full audio blob and run a turn.
       const audio = new Uint8Array(buf)
+      console.log(`[iris DO] ptt_audio_recv: user_id=${this.userId} bytes=${buf.byteLength}`)
       const transcript = await transcribe(audio, this.nextLanguage, this.env,
         getQuestKeyterms(this.activeQuest))
+      console.log(`[iris DO] ptt_transcript: user_id=${this.userId} len=${transcript.length} empty=${!transcript.trim()}`)
       if (!transcript.trim()) {
         this.broadcastRaw({ type: 'error', message: 'No speech detected' })
         this.broadcastRaw({ type: 'done' })
@@ -704,6 +706,7 @@ export class IrisConversationDO extends CoreChatDO {
           // Committed utterance → run a turn (same path as PTT).
           // runTurnLive queues if a turn is already in progress, so Iris
           // finishes her current response before replying to the new input.
+          console.log(`[iris DO] live_committed: user_id=${this.userId} len=${text.length}`)
           this.runTurnLive(text).catch((err: unknown) => {
             console.error('[iris DO] live onCommitted runTurn error:', err)
           })
@@ -1123,11 +1126,13 @@ export class IrisConversationDO extends CoreChatDO {
     } = {},
   ): Promise<void> {
     const { env, userId, conversationId, targetLang } = this
+    const turnId = newId()
 
     // Billing preflight — block the turn if user has insufficient credits.
     // Skipped for free turns (e.g., the tutorial welcome turn).
     if (!opts.skipBilling) {
       const preflight = await preflightCheck(env.DB, userId)
+      console.log(`[iris DO] preflight: turn_id=${turnId} ok=${preflight.ok} balance=${preflight.balance}`)
       if (!preflight.ok) {
         this.broadcastRaw({ type: 'billing_blocked', balance: preflight.balance })
         this.broadcastRaw({ type: 'done' })
@@ -1171,6 +1176,7 @@ export class IrisConversationDO extends CoreChatDO {
 
     recordUserResponse(conversationId)
     const turnStartMs    = Date.now()
+    console.log(`[iris DO] turn_start: turn_id=${turnId} user_id=${userId} build_id=${this.buildId} source=${sttModel} conversation_id=${conversationId}`)
     let turnInputTokens  = 0
     let turnOutputTokens = 0
     let turnCacheRead    = 0
@@ -1218,6 +1224,7 @@ export class IrisConversationDO extends CoreChatDO {
 
     const openSTTS = (voiceId: string): void => {
       if (streamingTTSFailed || streamingTTSHandle || streamingTTSOpenPromise) return
+      console.log(`[iris DO] tts_start: turn_id=${turnId} voice_id=${voiceId} streaming=true`)
       streamingTTSOpenPromise = openStreamingTTS(broadcastWS, voiceId, env, 'eleven_v4_turbo', this.userTtsSpeed)
         .then((handle) => {
           streamingTTSHandle = handle
@@ -1392,6 +1399,7 @@ export class IrisConversationDO extends CoreChatDO {
       const trimmedMessages = trimToolResultsForContext(
         sanitizeToolMessages(this.history),
       )
+      console.log(`[iris DO] anthropic_start: turn_id=${turnId} model=${MODEL} iter=${iter}`)
       const stream = anthropic.messages.stream({
         model: MODEL,
         max_tokens: 1024,
@@ -1429,6 +1437,7 @@ export class IrisConversationDO extends CoreChatDO {
       const u = finalMsg.usage as any
       turnCacheRead  += u?.cache_read_input_tokens    ?? 0
       turnCacheWrite += u?.cache_creation_input_tokens ?? 0
+      console.log(`[iris DO] anthropic_done: turn_id=${turnId} in=${finalMsg.usage?.input_tokens ?? 0} out=${finalMsg.usage?.output_tokens ?? 0} stop=${finalMsg.stop_reason} iter=${iter}`)
       const textBlocks = stripEmoji(finalMsg.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join(''))
       if (textBlocks && !iterText) { fullAssistantText += textBlocks; contentBlockText += textBlocks; voiceSegmentText += textBlocks }
 
@@ -1603,7 +1612,7 @@ export class IrisConversationDO extends CoreChatDO {
       })
     }
     stopHeartbeat()
-    console.log(`[iris DO] turn complete: text=${fullAssistantText.length}chars ttsStarted=${Date.now() - ttsStartedAt}ms`)
+    console.log(`[iris DO] turn_done: turn_id=${turnId} user_id=${userId} build_id=${this.buildId} text_len=${fullAssistantText.length} tts_started_ms=${Date.now() - ttsStartedAt} elapsed_ms=${Date.now() - turnStartMs}`)
 
     if (fullAssistantText.trim() || turnWidgetBlocks.length > 0) {
       this.history.push({

@@ -88,7 +88,7 @@ import {
   classifyAnthropicError,
   friendlyMessage,
 } from './provider-errors'
-import { runProviderAlerts, sendReactiveAlert } from './provider-checks'
+import { runProviderAlerts, sendReactiveAlert, checkStalledTurns } from './provider-checks'
 import { dispatchCronJob } from './cron-jobs'
 
 const BASE_PROMPT = `You are Iris, a warm and patient language tutor. The user's native language is English; you should treat English as their fallback for explanations.
@@ -220,6 +220,13 @@ export default {
     // Configured via wrangler.toml [triggers] crons.
     await runWeblabRolloutAdvances(env.DB).catch((e) =>
       console.warn('[iris] runWeblabRolloutAdvances failed:', e),
+    )
+
+    // G5: Stalled-turn detector — runs on every 15-min tick.
+    // Fires a reactive alert if ≥2 messages are stuck in 'streaming' state
+    // for >60 s, which indicates a silent turn-pipeline failure.
+    await checkStalledTurns(env).catch((e) =>
+      console.warn('[iris] checkStalledTurns failed:', e),
     )
 
     // Per-cron jobs are registered in worker/cron-jobs.ts. Each runs in its

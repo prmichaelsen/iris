@@ -437,7 +437,7 @@ export async function sendReactiveAlert(
   db: D1Database,
   emailSvc: EmailService,
   adminEmail: string,
-  provider: 'elevenlabs' | 'anthropic' | 'mandrill',
+  provider: 'elevenlabs' | 'anthropic' | 'mandrill' | 'turn_pipeline',
   errorDetail: string,
   opts: { nowOverride?: number } = {},
 ): Promise<boolean> {
@@ -449,18 +449,21 @@ export async function sendReactiveAlert(
   if (alreadySent) return false
 
   const affectedMap: Record<string, string> = {
-    elevenlabs: 'voice (TTS) for all users',
-    anthropic:  'AI chat for all users',
-    mandrill:   'password reset and confirmation emails',
+    elevenlabs:    'voice (TTS) for all users',
+    anthropic:     'AI chat for all users',
+    mandrill:      'password reset and confirmation emails',
+    turn_pipeline: 'turn pipeline (turns stalled in streaming state)',
   }
   const linkMap: Record<string, string> = {
-    elevenlabs: 'https://elevenlabs.io/subscription',
-    anthropic:  'https://console.anthropic.com/settings/billing',
-    mandrill:   'https://mandrillapp.com/',
+    elevenlabs:    'https://elevenlabs.io/subscription',
+    anthropic:     'https://console.anthropic.com/settings/billing',
+    mandrill:      'https://mandrillapp.com/',
+    turn_pipeline: 'https://askiris.site',
   }
   const providerLabel =
-    provider === 'elevenlabs' ? 'ElevenLabs' :
-    provider === 'anthropic'  ? 'Anthropic'  :
+    provider === 'elevenlabs'    ? 'ElevenLabs' :
+    provider === 'anthropic'     ? 'Anthropic'  :
+    provider === 'turn_pipeline' ? 'Turn Pipeline' :
     'Mandrill'
 
   try {
@@ -482,5 +485,50 @@ export async function sendReactiveAlert(
   } catch (err) {
     console.error(`[iris/provider-checks] Failed to send reactive alert for ${provider}:`, err)
     return false
+  }
+}
+
+/**
+ * Stalled-turn detector (G5).
+ *
+ * Counts messages with status = 'streaming' whose updated_at has not
+ * advanced in the last 60 seconds but were created within the last hour.
+ * If the count exceeds STALLED_THRESHOLD, fires a reactive alert so the
+ * originator is notified without manual monitoring.
+ *
+ * Called from the 15-min scheduled cron in index.ts.
+ */
+export async function checkStalledTurns(env: Env): Promise<void> {
+  const STALLED_AGE_SECS   = 60    // streaming for >60 s without update
+  const RECENCY_WINDOW_SECS = 3600 // only look at turns started in last hour
+  const STALLED_THRESHOLD   = 2    // alert when ≥2 turns are stalled at once
+
+  const adminEmail = env.ADMIN_ALERT_EMAIL
+  if (!adminEmail) return
+  const emailSvc = emailServiceFromEnv(env)
+  if (!emailSvc) return
+
+  try {
+    const row = await env.DB
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM messages
+         WHERE status = 'streaming'
+           AND updated_at < unixepoch() - ?
+           AND created_at > unixepoch() - ?`,
+      )
+      .bind(STALLED_AGE_SECS, RECENCY_WINDOW_SECS)
+      .first<{ cnt: number }>()
+
+    const stalledCount = row?.cnt ?? 0
+    if (stalledCount >= STALLED_THRESHOLD) {
+      console.warn(`[iris/provider-checks] Stalled turns detected: count=${stalledCount}`)
+      await sendReactiveAlert(
+        env.DB, emailSvc, adminEmail,
+        'turn_pipeline',
+        `${stalledCount} turn(s) stuck in streaming state for >${STALLED_AGE_SECS}s`,
+      )
+    }
+  } catch (err) {
+    console.warn('[iris/provider-checks] checkStalledTurns query failed:', err)
   }
 }
