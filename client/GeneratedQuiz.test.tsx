@@ -18,6 +18,11 @@
  *     - shown with label when work_on is set
  *     - hidden when work_on is undefined (all correct)
  *
+ *   QuizFullScreen — fill-blank hint/translation conditional:
+ *     - hint hidden when translation present
+ *     - hint shown when no translation
+ *     - both hidden when neither present
+ *
  * Requires: jsdom, @testing-library/react
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -576,5 +581,79 @@ describe('QuizFullScreen gender-pick double-tap', () => {
     await waitFor(() => {
       expect(onComplete).toHaveBeenCalledTimes(1)
     })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// QuizFullScreen — fill-blank hint vs translation conditional
+// ---------------------------------------------------------------------------
+
+function makeFillBlankWidget(opts: {
+  hint?: string
+  translation?: string
+}): GeneratedQuizWidget {
+  return {
+    type: 'generated-quiz',
+    widget_id: 'fb-hint-w1',
+    title: 'Fill Blank Hint Test',
+    cefr_level: 'A2',
+    items: [
+      {
+        kind: 'fill-blank',
+        item_id: 'fb1',
+        sentence: 'Ich gehe mit meinem Hund an die ___ spazieren.',
+        expected: 'Leine',
+        hint: opts.hint,
+        translation: opts.translation,
+      },
+    ],
+  }
+}
+
+describe('QuizFullScreen fill-blank: hint/translation conditional', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('shows hint when no translation is present', async () => {
+    render(
+      <QuizFullScreen
+        widget={makeFillBlankWidget({ hint: 'You attach this to the dog' })}
+        initialIndex={0}
+        onComplete={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(document.querySelector('.quiz-hint')).toBeTruthy()
+    expect(document.querySelector('.quiz-translation')).toBeNull()
+  })
+
+  it('hides hint when translation is present', async () => {
+    render(
+      <QuizFullScreen
+        widget={makeFillBlankWidget({
+          hint: 'You attach this to the dog',
+          translation: 'I go for a walk with my dog on the leash.',
+        })}
+        initialIndex={0}
+        onComplete={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(document.querySelector('.quiz-hint')).toBeNull()
+    expect(document.querySelector('.quiz-translation')).toBeTruthy()
+  })
+
+  it('shows neither hint nor translation when both absent', async () => {
+    render(
+      <QuizFullScreen
+        widget={makeFillBlankWidget({})}
+        initialIndex={0}
+        onComplete={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    expect(document.querySelector('.quiz-hint')).toBeNull()
+    expect(document.querySelector('.quiz-translation')).toBeNull()
   })
 })

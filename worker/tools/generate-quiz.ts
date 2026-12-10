@@ -244,7 +244,6 @@ Each item in the items array must have one of these shapes:
   { "kind": "fill-blank", "sentence": "<full German sentence with ___ for the blank>",
     "expected": "<the exact missing word, including capitalization>",
     "accepted_answers": ["<regional or spelling variant 1>", "<variant 2>"],
-    "hint": "<optional short contextual hint — must NOT name the lemma, the verb infinitive, the tense, or the grammatical form (do NOT write 'present tense of X', 'genitive case', 'past participle of X', 'infinitive of X', etc.). If no contextual hint can be given without naming the form, omit this field entirely.>",
     "translation": "<English translation of the FULL sentence, with the blank filled in. MUST be pure English — no German words left in it. Required on every fill-blank item.>",
     "target_lemma": "<base form, optional>" }
 

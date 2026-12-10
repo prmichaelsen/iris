@@ -1048,7 +1048,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
           {parts[0]}<span className="quiz-blank">___</span>{parts[1] ?? ''}
         </div>
         {item.translation && <div className="quiz-translation">{item.translation}</div>}
-        {item.hint && <div className="quiz-hint">{item.hint}</div>}
+        {item.hint && !item.translation && <div className="quiz-hint">{item.hint}</div>}
         <div className="quiz-input-row">
           <input
             ref={args.inputRef}

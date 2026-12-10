@@ -150,7 +150,7 @@ export function FillBlankActive({ widget, onSubmit }: ActiveProps) {
         {parts[1]}
       </div>
       {card.translation && <div className="fb-translation">{card.translation}</div>}
-      {card.hint && <div className="fb-hint">{card.hint}</div>}
+      {card.hint && !card.translation && <div className="fb-hint">{card.hint}</div>}
       <div className="fb-input-row">
         <input
           ref={inputRef}
