@@ -34,34 +34,14 @@ describe('index.html OG / Twitter meta tags', () => {
     expect(html).toContain('askiris.site')
   })
 
-  it('has og:image pointing to /og/1a/default with version', () => {
-    expect(html).toContain('property="og:image"')
-    expect(html).toContain('/og/1a/default')
-    expect(html).toContain('?v=')
-  })
-
-  it('has og:image:width = 1200', () => {
-    expect(html).toContain('og:image:width')
-    expect(html).toContain('1200')
-  })
-
-  it('has og:image:height = 630', () => {
-    expect(html).toContain('og:image:height')
-    expect(html).toContain('630')
-  })
-
-  it('has og:image:type = image/png', () => {
-    expect(html).toContain('og:image:type')
-    expect(html).toContain('image/png')
-  })
-
   it('has og:site_name', () => {
     expect(html).toContain('og:site_name')
   })
 
-  it('has twitter:card = summary_large_image', () => {
+  it('has twitter:card = summary (no image until static assets arrive)', () => {
     expect(html).toContain('twitter:card')
-    expect(html).toContain('summary_large_image')
+    expect(html).toContain('summary')
+    expect(html).not.toContain('summary_large_image')
   })
 
   it('has twitter:title', () => {
@@ -72,8 +52,12 @@ describe('index.html OG / Twitter meta tags', () => {
     expect(html).toContain('twitter:description')
   })
 
-  it('has twitter:image', () => {
-    expect(html).toContain('twitter:image')
+  it('does not have og:image (no static image asset yet)', () => {
+    expect(html).not.toContain('property="og:image"')
+  })
+
+  it('does not have twitter:image (no static image asset yet)', () => {
+    expect(html).not.toContain('twitter:image')
   })
 
   it('has meta description', () => {
