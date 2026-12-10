@@ -3276,8 +3276,10 @@ footer {
   flex-shrink: 0;
 }
 
-.letters-close-btn:hover {
-  background: var(--user-bg);
+@media (hover: hover) {
+  .letters-close-btn:hover {
+    background: var(--user-bg);
+  }
 }
 
 .letters-main,
@@ -4299,8 +4301,10 @@ footer {
   color: var(--fg);
   border-radius: 8px;
 }
-.quiz-close-btn:hover {
-  background: var(--hairline);
+@media (hover: hover) {
+  .quiz-close-btn:hover {
+    background: var(--hairline);
+  }
 }
 .quiz-close-btn:focus-visible {
   outline: 2px solid var(--accent);
