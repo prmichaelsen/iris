@@ -9,3 +9,13 @@ export type FeatureBundle = Record<string, { treatment: string | null; enrolled:
 export function isBargeinEnabled(features?: FeatureBundle): boolean {
   return features?.['iris-barge-in']?.treatment === 'T1'
 }
+
+/**
+ * Returns true only when the iris-settings feature is in treatment T1.
+ * Settings page (speaking speed, TTS preview) is gated here because the
+ * TTS preview is currently broken; the flag lets us hide it for all users
+ * until fixed and re-enable per user via email_override.
+ */
+export function isSettingsEnabled(features?: FeatureBundle): boolean {
+  return features?.['iris-settings']?.treatment === 'T1'
+}
