@@ -777,6 +777,30 @@ export default function IrisAppV2({ user, signOut }: Props) {
     micPermGrantedRef.current = micPermState === 'granted'
   }, [micPermState])
 
+  // Lock document scroll while the mic gate is visible.
+  // On iOS Safari a touch-drag on a position:fixed overlay propagates to
+  // scroll containers behind it. The only reliable fix is:
+  //  1. overflow:hidden on body (stops window scroll)
+  //  2. non-passive touchmove preventDefault on the overlay element itself
+  //     (stops iOS from delivering the scroll gesture to any container)
+  const micGateOverlayRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const gateVisible = micPermState !== 'checking' && micPermState !== 'granted'
+    if (!gateVisible) return
+
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const el = micGateOverlayRef.current
+    const handleTouchMove = (e: TouchEvent) => { e.preventDefault() }
+    el?.addEventListener('touchmove', handleTouchMove, { passive: false })
+
+    return () => {
+      document.body.style.overflow = prevOverflow
+      el?.removeEventListener('touchmove', handleTouchMove)
+    }
+  }, [micPermState])
+
   useEffect(() => {
     if (!navigator.permissions) {
       setMicPermState('granted')
@@ -1920,7 +1944,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
       {/* Mic permission gate — shown when permission is not yet granted.
           Checked on every mount; no localStorage cache (browser may revoke). */}
       {micPermState !== 'checking' && micPermState !== 'granted' && (
-        <div className="mic-gate-overlay" role="dialog" aria-label="Microphone access required">
+        <div ref={micGateOverlayRef} className="mic-gate-overlay" role="dialog" aria-label="Microphone access required">
           {/* Lucide Mic icon */}
           <svg
             className="mic-gate-icon"

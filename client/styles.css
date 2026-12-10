@@ -5869,6 +5869,11 @@ footer {
   gap: 0.75rem;
   padding: 2rem;
   text-align: center;
+  /* Prevent iOS Safari from propagating touch-drags to scroll containers
+     behind this fixed overlay. The JS useEffect adds a non-passive
+     touchmove listener as an additional guard. */
+  touch-action: none;
+  overscroll-behavior: none;
 }
 
 .mic-gate-icon {
