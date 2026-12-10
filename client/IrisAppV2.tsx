@@ -57,6 +57,7 @@ import {
   ConjugationDrillActive,
   ConjugationDrillResult,
 } from './widgets/ConjugationDrill'
+import { RaceModeActive, type RaceFinishResult } from './widgets/RaceMode'
 import TimerCountdown from './TimerCountdown'
 import IrisAppShell from './IrisAppShell'
 import { PlayButton } from './PlayButton'
@@ -65,7 +66,7 @@ import type {
   FlashcardMatchingAnswer, GenderPickAnswer, FillBlankAnswer,
   DefinitionAnswer, GeneratedQuizItemAnswer, ConjugationAnswer,
   FlashcardMatchingWidget, GenderPickWidget, FillBlankWidget,
-  DefinitionWidget, FlashcardFreeformWidget, GeneratedQuizWidget, ConjugationWidget,
+  DefinitionWidget, FlashcardFreeformWidget, GeneratedQuizWidget, ConjugationWidget, RaceWidget,
   FlashcardMatchingCardResult, GenderPickCardResult, FillBlankCardResult,
   DefinitionCardResult, FlashcardFreeformResult as FlashcardFreeformResultType,
   GeneratedQuizItemResult, GeneratedQuizResult,
@@ -936,6 +937,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
   // Conjugation drill fullscreen state.
   const [conjugationOpenId, setConjugationOpenId] = useState<string | null>(null)
 
+  // Race mode fullscreen state.
+  const [raceOpenId, setRaceOpenId] = useState<string | null>(null)
+
   // Quiz fullscreen state (mirrors v1).
   const [quizOpenId, setQuizOpenId] = useState<string | null>(null)
   const [quizProgress, setQuizProgress] = useState<Map<string, number>>(new Map())
@@ -1552,6 +1556,19 @@ export default function IrisAppV2({ user, signOut }: Props) {
     setConjugationOpenId(widgetId)
   }, [activeExercise?.session_id, activeExercise?.widget])
 
+  // Auto-open race mode when it arrives as the active exercise.
+  const prevActiveRaceIdRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!activeExercise?.widget || activeExercise.widget.type !== 'race') {
+      prevActiveRaceIdRef.current = null
+      return
+    }
+    const widgetId = activeExercise.session_id
+    if (prevActiveRaceIdRef.current === widgetId) return
+    prevActiveRaceIdRef.current = widgetId
+    setRaceOpenId(widgetId)
+  }, [activeExercise?.session_id, activeExercise?.widget])
+
   // Spacebar PTT shortcut (desktop) — mirrors v1 keyboard handling.
   useEffect(() => {
     let spaceHeld = false
@@ -1945,6 +1962,46 @@ export default function IrisAppV2({ user, signOut }: Props) {
                 onClose={() => {
                   send({ type: 'widget_cancel', widget_id: cjWidget.widget_id, reason: 'user_closed' })
                   setConjugationOpenId(null)
+                }}
+              />
+            )
+          }
+        }
+        return null
+      })()}
+
+      {/* Race mode fullscreen overlay (iris-race-mode weblab gate) */}
+      {raceOpenId && (() => {
+        const turns = store.turns
+        for (let ti = turns.length - 1; ti >= 0; ti--) {
+          const turn = turns[ti]
+          if (turn.role !== 'assistant') continue
+          for (const wt of turn.widgets) {
+            if (wt.widget?.widget_id !== raceOpenId) continue
+            if (wt.widget.type !== 'race') continue
+            const raceWidget = wt.widget as RaceWidget
+            // If result already in, close the overlay.
+            if (wt.result) {
+              setRaceOpenId(null)
+              return null
+            }
+            return (
+              <RaceModeActive
+                key={raceWidget.widget_id}
+                widget={raceWidget}
+                onFinish={(result: RaceFinishResult) => {
+                  send({
+                    type: 'race_finish',
+                    widget_id: raceWidget.widget_id,
+                    score: result.score,
+                    finished: result.finished,
+                    time_ms: result.time_ms,
+                  })
+                  setRaceOpenId(null)
+                }}
+                onClose={() => {
+                  send({ type: 'widget_cancel', widget_id: raceWidget.widget_id, reason: 'user_closed' })
+                  setRaceOpenId(null)
                 }}
               />
             )

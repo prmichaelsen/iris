@@ -458,6 +458,53 @@ export interface GeneratedQuizResult {
   work_on?: string  // Claude-generated "to work on" note from almost+wrong answers
 }
 
+// ---- Race Mode ----
+
+export interface RaceQuestion {
+  question_id: string
+  prompt: string
+  /** Options in their original (server) order. Client shuffles before display. */
+  options: string[]
+  /** Correct answer index into the original (unshuffled) options array. */
+  correct_index: number
+  cefr_level: string
+}
+
+/**
+ * One ghost run: a pre-recorded (or seeded-pseudorandom) run of the same race.
+ * timeline[i] = [seconds_on_question_i, was_correct]
+ * Used to drive the ghost lanes in real-time.
+ */
+export interface GhostRun {
+  name: string
+  timeline: Array<[number, boolean]>
+}
+
+export interface RaceWidget extends WidgetBase {
+  type: 'race'
+  race_id: string
+  questions: RaceQuestion[]
+  ghost_runs: GhostRun[]
+  /** User's best score on this race from prior runs; null if first attempt. */
+  personal_best: number | null
+}
+
+export interface RaceRunResult {
+  race_id: string
+  score: number
+  /** true = answered all questions before time ran out */
+  finished: boolean
+  /** Total elapsed milliseconds; null if timed out */
+  time_ms: number | null
+}
+
+export interface RaceResult {
+  type: 'widget_result'
+  widget_id: string
+  widget_type: 'race'
+  run: RaceRunResult
+}
+
 // ---- Discriminated Union ----
 
 export type Widget =
@@ -473,6 +520,7 @@ export type Widget =
   | DefinitionWidget
   | SentenceOrderWidget
   | GeneratedQuizWidget
+  | RaceWidget
 
 // ---- Widget Result (generic envelope — extend per type) ----
 
@@ -484,6 +532,7 @@ export type WidgetResult =
   | FillBlankResult
   | GeneratedQuizResult
   | ConjugationResult
+  | RaceResult
 // Future: | DictationResult | ...
 
 // ---- Cancel ----

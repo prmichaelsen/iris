@@ -6293,3 +6293,84 @@ footer {
   text-align: center;
   line-height: 1.4;
 }
+
+/* =========================================================================
+ * Race mode (iris-race-mode weblab gate)
+ * Reuses: quiz-overlay, quiz-topbar, quiz-mc, quiz-opt, quiz-result-rows,
+ *         btn-md primary/ghost, TimerCountdown ring.
+ * New: race-* rules below (lanes, bonus pop, 3-2-1, standings, best-score).
+ * ========================================================================= */
+
+.race-head { display: flex; align-items: center; gap: 1rem; }
+.race-head .race-lanes { flex: 1; }
+.race-lanes { min-width: 0; display: flex; flex-direction: column; gap: .45rem; }
+.race-lane {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr 2rem;
+  align-items: center;
+  gap: .6rem;
+  font-family: var(--font-sans);
+  font-size: .8rem;
+  color: var(--muted);
+}
+.race-lane-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.race-lane-track { display: block; height: 3px; background: var(--hairline); border-radius: 2px; overflow: hidden; }
+.race-lane-fill { display: block; height: 100%; width: 0; background: var(--muted); transition: width .25s ease; }
+.race-lane-score { text-align: right; font-variant-numeric: tabular-nums; }
+.race-lane-you { color: var(--fg); }
+.race-lane-you .race-lane-fill { background: var(--accent); }
+.race-lane-out { opacity: .45; }
+.race-timer { position: relative; flex-shrink: 0; }
+.race-timer .timer-countdown { width: 60px; height: 60px; }
+.race-timer .timer-text { font-size: 1.5rem; }
+.race-bonus {
+  position: absolute;
+  left: 50%;
+  top: -.4rem;
+  transform: translateX(-50%);
+  font-family: var(--font-sans);
+  font-size: .8rem;
+  color: #7f9a6a;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.race-bonus.show { animation: race-bonus .8s ease-out; }
+@keyframes race-bonus {
+  0%   { opacity: 0; transform: translate(-50%, 0); }
+  20%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -14px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .race-bonus.show { animation: none; opacity: 1; }
+}
+
+.race-ready { display: flex; flex-direction: column; gap: 1.5rem; }
+.race-ready-title { font-size: 1.6rem; font-style: italic; margin: 0; }
+.race-ready-rules { margin: 0; color: var(--muted); line-height: 1.5; }
+.race-label {
+  font-family: var(--font-sans);
+  font-size: .75rem;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.race-count { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 5rem; font-style: italic; }
+.race-standings { display: flex; flex-direction: column; gap: .55rem; }
+.race-standing {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr auto;
+  gap: .75rem;
+  align-items: baseline;
+  font-size: 1rem;
+}
+.race-standing-place { font-family: var(--font-sans); font-size: .85rem; color: var(--muted); }
+.race-standing-score { font-family: var(--font-sans); font-variant-numeric: tabular-nums; color: var(--muted); }
+.race-standing-you { color: var(--fg); }
+.race-standing-you .race-standing-score { color: var(--fg); }
+.race-pb { font-family: var(--font-serif); font-size: .9rem; color: var(--muted); margin-top: .35rem; }
+.race-pb-new { color: #7f9a6a; }
+
+/* =========================================================================
+ * End race mode
+ * ========================================================================= */

@@ -629,6 +629,8 @@ export class IrisConversationDO extends CoreChatDO {
       await this.handleWidgetAnswer(msg)
     } else if (msg.type === 'widget_finish') {
       await this.handleWidgetFinish(msg)
+    } else if (msg.type === 'race_finish') {
+      await this.handleRaceFinish(msg)
     } else if (msg.type === 'timeout') {
       // C14: Client timer expired — increment strike; broadcast quest_failed when
       // max strikes reached (mirrors v1 timeout/strike logic).
@@ -1039,6 +1041,66 @@ export class IrisConversationDO extends CoreChatDO {
     await this.runTurn(debriefText, 'widget', { silent: true, msgCharacter: '__widget_finish__' })
   }
 
+  /** Handle race_finish: save run, update session, broadcast result + debrief. */
+  private async handleRaceFinish(msg: Record<string, unknown>): Promise<void> {
+    const widgetId = typeof msg.widget_id === 'string' ? msg.widget_id : null
+    const score = typeof msg.score === 'number' ? msg.score : 0
+    const finished = msg.finished === true
+    const time_ms = typeof msg.time_ms === 'number' ? msg.time_ms : null
+    if (!widgetId) return
+
+    const session = await this.env.DB
+      .prepare(`SELECT * FROM widget_sessions WHERE id = ? AND conversation_id = ?`)
+      .bind(widgetId, this.conversationId)
+      .first<{ id: string; type: string; status: string; content: string | null }>()
+    if (!session || session.status !== 'in_progress' || session.type !== 'race') return
+
+    // Mark session finished.
+    await this.env.DB
+      .prepare(`UPDATE widget_sessions SET status = 'finished', score = ?, finished_at = ? WHERE id = ?`)
+      .bind(score, nowSec(), widgetId)
+      .run()
+
+    // Load the race_id from session content (set when the widget was sent).
+    // Fall back to scanning race_questions via widget_id; for now we store it
+    // as a simple JSON blob in the widget_sessions content column.
+    let raceId = 'race-de-001'
+    try {
+      if (session.content) {
+        const c = JSON.parse(session.content) as Record<string, unknown>
+        if (typeof c.race_id === 'string') raceId = c.race_id
+      }
+    } catch { /* use default */ }
+
+    // Save the run record.
+    const runId = `run-${widgetId}`
+    await this.env.DB
+      .prepare(
+        `INSERT OR IGNORE INTO race_runs (id, race_id, user_id, score, finished, time_ms, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(runId, raceId, this.userId, score, finished ? 1 : 0, time_ms, nowSec())
+      .run()
+
+    // Load new personal best.
+    const pbRow = await this.env.DB
+      .prepare(`SELECT MAX(score) AS best FROM race_runs WHERE race_id = ? AND user_id = ?`)
+      .bind(raceId, this.userId)
+      .first<{ best: number | null }>()
+
+    const result = {
+      type: 'widget_result',
+      widget_id: widgetId,
+      widget_type: 'race',
+      run: { race_id: raceId, score, finished, time_ms },
+      personal_best: pbRow?.best ?? score,
+    }
+    this.broadcastRaw(result)
+
+    const debriefText = `[race_finished: ${JSON.stringify({ widget_id: widgetId, score, finished, time_ms })}]`
+    await this.runTurn(debriefText, 'widget', { silent: true, msgCharacter: '__widget_finish__' })
+  }
+
   private async handleLanguageChange(userId: string, langCode: string): Promise<void> {
     const { findLanguage } = await import('../../client/languages')
     const langMeta = findLanguage(langCode)
@@ -1276,12 +1338,13 @@ export class IrisConversationDO extends CoreChatDO {
     // Helper: is this tool an activity that gets a spinner / cancel badge?
     const isActivityTool = (n: string): boolean =>
       n === 'flashcard' || n === 'flashcard_freeform' || n === 'generate_quiz' ||
-      n === 'definition' || n === 'fill_blank'
+      n === 'definition' || n === 'fill_blank' || n === 'start_race'
     const activityLabel = (n: string): string => {
       if (n === 'flashcard' || n === 'flashcard_freeform') return 'Flashcard'
       if (n === 'generate_quiz') return 'Quiz'
       if (n === 'definition') return 'Definition card'
       if (n === 'fill_blank') return 'Fill-in-the-blank'
+      if (n === 'start_race') return 'Race'
       return 'Activity'
     }
     const activityIcon = (n: string): string => {
@@ -1289,6 +1352,7 @@ export class IrisConversationDO extends CoreChatDO {
       if (n === 'generate_quiz') return 'list-checks'
       if (n === 'definition') return 'book-open'
       if (n === 'fill_blank') return 'pen-line'
+      if (n === 'start_race') return 'timer'
       return 'layers'
     }
 
@@ -1362,6 +1426,8 @@ export class IrisConversationDO extends CoreChatDO {
         return { type: 'tool_badge', label: 'Definition card', status: isErr ? 'error' : 'success', icon: 'book-open', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
       if (toolName === 'fill_blank')
         return { type: 'tool_badge', label: 'Fill-in-the-blank', status: isErr ? 'error' : 'success', icon: 'pen-line', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
+      if (toolName === 'start_race')
+        return { type: 'tool_badge', label: isErr ? 'Could not start race' : 'Race started', status: isErr ? 'error' : 'success', icon: 'timer', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
       return null
     }
 

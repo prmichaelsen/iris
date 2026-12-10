@@ -15,6 +15,7 @@ import { generateQuizTool } from './generate-quiz'
 import { updateTutorialMemoryTool, completeTutorialTool } from './tutorial'
 import { recordFeedbackTool } from './feedback'
 import { conjugationTool } from './conjugation'
+import { raceTool } from './race'
 
 const TOOL_REGISTRY: ToolRegistration[] = [
   flashcardTool,
@@ -34,6 +35,7 @@ const TOOL_REGISTRY: ToolRegistration[] = [
   completeTutorialTool,
   recordFeedbackTool,
   conjugationTool,
+  raceTool,
 ]
 
 export function getTools(targetLang: { code: string } | null): Anthropic.Tool[] {
