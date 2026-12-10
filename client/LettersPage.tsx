@@ -195,7 +195,7 @@ export default function LettersPage({ onClose }: LettersPageProps) {
                     rows={4}
                   />
                   <button
-                    className="letters-send-btn"
+                    className="btn btn-sm btn-primary letters-send-btn"
                     disabled={!reply.trim() || sendingReply}
                     onClick={sendReply}
                   >

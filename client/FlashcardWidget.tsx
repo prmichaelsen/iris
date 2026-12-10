@@ -239,7 +239,7 @@ export function FlashcardResult({ widget, cards, score, total, onRetake }: Resul
       </div>
       {onRetake && (
         <div className="fc-actions">
-          <button className="fc-btn-retake" onClick={onRetake}>
+          <button className="btn btn-md btn-ghost" onClick={onRetake}>
             <IconRotateCcw />
             Take again
           </button>

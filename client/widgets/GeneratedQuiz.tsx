@@ -655,7 +655,7 @@ export function QuizFullScreen({
                     )}
                     {/* Hide Next/Done while waiting for server grading of a translate item */}
                     {!isAwaitingGrade && (
-                      <button className="quiz-weiter" onClick={advance}>
+                      <button className="btn btn-md btn-primary quiz-weiter" onClick={advance}>
                         {isLast ? 'Done' : 'Next'}
                       </button>
                     )}
@@ -966,10 +966,10 @@ export function QuizResultsScreen({
 
         {/* Actions */}
         <div className="quiz-result-actions">
-          <button className="quiz-action-ghost" onClick={onRetake}>
+          <button className="btn btn-md btn-ghost" onClick={onRetake}>
             <IconRotateCcw /> Take again
           </button>
-          <button className="quiz-action-primary" onClick={onClose}>{exitLabel}</button>
+          <button className="btn btn-md btn-primary" onClick={onClose}>{exitLabel}</button>
         </div>
 
       </div>
@@ -1067,7 +1067,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
           />
           {!answered && (
             <button
-              className="quiz-submit"
+              className="btn btn-md btn-primary quiz-submit"
               disabled={!args.draft.trim()}
               onClick={() => {
                 const text = args.draft.trim()
@@ -1160,7 +1160,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
           />
           {!answered && (
             <button
-              className="quiz-submit"
+              className="btn btn-md btn-primary quiz-submit"
               disabled={!args.draft.trim()}
               onClick={() => {
                 const text = args.draft.trim()
@@ -1197,7 +1197,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
         />
         {!answered && (
           <button
-            className="quiz-submit"
+            className="btn btn-md btn-primary quiz-submit"
             disabled={!args.draft.trim()}
             onClick={() => {
               const text = args.draft.trim()

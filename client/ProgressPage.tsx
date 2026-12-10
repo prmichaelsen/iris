@@ -521,7 +521,7 @@ export function PastQuizResultsView({
           </div>
         )}
         <div className="quiz-result-actions">
-          <button className="quiz-action-primary" onClick={onClose}>Close</button>
+          <button className="btn btn-md btn-primary" onClick={onClose}>Close</button>
         </div>
       </div>
     </div>

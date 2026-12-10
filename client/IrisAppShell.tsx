@@ -340,13 +340,13 @@ export default function IrisAppShell({
             </div>
             <div className="lang-sheet-footer">
               {selectionMeta && (
-                <button className="lang-sheet-confirm" onClick={confirmLangSheet} data-testid="lang-sheet-confirm">
+                <button className="btn btn-md btn-primary btn--full" onClick={confirmLangSheet} data-testid="lang-sheet-confirm">
                   {selectionIsExisting
                     ? `Continue in ${selectionMeta.name}`
                     : `Start in ${selectionMeta.name}`}
                 </button>
               )}
-              <button className="lang-sheet-cancel" onClick={() => setLangSheetOpen(false)} data-testid="lang-sheet-cancel">
+              <button className="btn btn-sm btn-ghost btn--full" onClick={() => setLangSheetOpen(false)} data-testid="lang-sheet-cancel">
                 Cancel
               </button>
             </div>

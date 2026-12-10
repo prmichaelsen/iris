@@ -167,7 +167,7 @@ export function FillBlankActive({ widget, onSubmit }: ActiveProps) {
           autoFocus
         />
         <button
-          className="fb-submit"
+          className="btn btn-md btn-primary"
           onClick={handleSubmit}
           disabled={currentInput.trim() === '' && !hasAnswer}
         >
@@ -229,7 +229,7 @@ export function FillBlankResult({ widget: _widget, cards, score, total, onRetake
       )}
       {onRetake && (
         <div className="fb-actions">
-          <button className="fb-btn-retake" onClick={onRetake}>
+          <button className="btn btn-md btn-ghost" onClick={onRetake}>
             <IconRotateCcw />
             Take again
           </button>

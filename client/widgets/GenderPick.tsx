@@ -219,7 +219,7 @@ export function GenderPickResult({ widget: _widget, cards, score, total, onRetak
       )}
       {onRetake && (
         <div className="gp-actions">
-          <button className="gp-btn-retake" onClick={onRetake}>
+          <button className="btn btn-md btn-ghost" onClick={onRetake}>
             <IconRotateCcw />
             Take again
           </button>

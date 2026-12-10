@@ -123,7 +123,7 @@ export function DefinitionActive({ widget, onSubmit }: ActiveProps) {
           autoFocus
         />
         <button
-          className="def-submit"
+          className="btn btn-md btn-primary"
           onClick={handleSubmit}
           disabled={currentInput.trim() === '' || hasAnswer}
         >
@@ -173,7 +173,7 @@ export function DefinitionResult({ widget, cards, score, total, onRetake }: Resu
         ))}
       </div>
       {onRetake && (
-        <button className="def-retake" onClick={onRetake}>Retake</button>
+        <button className="btn btn-sm btn-ghost" onClick={onRetake}>Retake</button>
       )}
     </div>
   )

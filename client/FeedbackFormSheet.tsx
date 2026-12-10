@@ -209,7 +209,7 @@ export function FeedbackFormSheet({ kind, open, onClose }: FeedbackFormSheetProp
             )}
             <div className="bs-actions">
               <button
-                className="bs-btn-primary"
+                className="btn btn-md btn-primary btn--full"
                 onClick={handleSubmit}
                 disabled={isEmpty || state === 'submitting'}
                 data-testid="fbs-submit"
@@ -217,7 +217,7 @@ export function FeedbackFormSheet({ kind, open, onClose }: FeedbackFormSheetProp
                 {state === 'submitting' ? 'Sending…' : cfg.primaryLabel}
               </button>
               <button
-                className="bs-btn-secondary"
+                className="btn btn-md btn-ghost btn--full"
                 onClick={onClose}
                 data-testid="fbs-cancel"
               >

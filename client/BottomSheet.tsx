@@ -116,13 +116,13 @@ export function BottomSheet({
         <p className="bs-body">{body}</p>
         <div className="bs-actions">
           <button
-            className={`bs-btn-primary${primaryVariant === 'danger' ? ' bs-btn-danger' : ''}`}
+            className={`btn btn-md btn-primary btn--full${primaryVariant === 'danger' ? ' bs-btn-danger' : ''}`}
             onClick={onPrimary}
             disabled={primaryDisabled}
           >
             {primaryLabel}
           </button>
-          <button className="bs-btn-secondary" onClick={onSecondary}>
+          <button className="btn btn-md btn-ghost btn--full" onClick={onSecondary}>
             {secondaryLabel}
           </button>
         </div>

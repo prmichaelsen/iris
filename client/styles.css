@@ -16,6 +16,9 @@
   --assistant-bg: #f7f3ea;
   --border: #e5e0d4;
   --hairline: rgba(0,0,0,0.10);
+  /* Ghost button neutral border tokens (not the warm --border) */
+  --btn-ghost-border: #c4c4c4;
+  --btn-ghost-border-disabled: #e4e4e4;
   --col-max: 720px;
   /* ----------------------------------------------------------------
    * Typography tokens — see client/theme-tokens.ts for the rule.
@@ -42,11 +45,86 @@
     --assistant-bg: #221f1c;
     --border: #3a352f;
     --hairline: rgba(240,235,225,0.14);
+  --btn-ghost-border: #6b6b6b;
+  --btn-ghost-border-disabled: #3e3e3e;
   }
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* =========================================================================
+ * Shared button system
+ * Two sizes: .btn-sm (.def-retake geometry), .btn-md (.quiz-action geometry)
+ * Two variants: .btn-primary (accent fill), .btn-ghost (outline)
+ * Modifier: .btn--full (width: 100%)
+ * Excludes talk buttons: .mic, .live-toggle
+ * ========================================================================= */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  font-family: inherit;
+  font-style: italic;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn-sm {
+  padding: 0.5rem 1.25rem;
+  font-size: 0.85rem;
+}
+
+.btn-md {
+  padding: 0 1.5rem;
+  min-height: 46px;
+  font-size: 1rem;
+}
+
+.btn--full {
+  width: 100%;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fbf6ee;
+}
+
+.btn-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: var(--btn-ghost-border);
+  color: var(--fg);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--user-bg);
+}
+
+.btn-ghost:disabled {
+  color: var(--muted);
+  border-color: var(--btn-ghost-border-disabled);
+  cursor: not-allowed;
 }
 
 body {
@@ -335,33 +413,7 @@ header.app-header {
   border-top: 1px solid var(--border);
 }
 
-.lang-sheet-confirm {
-  padding: 0.85rem 1.25rem;
-  font-size: 1rem;
-  font-family: inherit;
-  font-style: italic;
-  border: 2px solid var(--accent);
-  border-radius: 0.4rem;
-  background: var(--accent);
-  color: white;
-  cursor: pointer;
-}
-
-.lang-sheet-cancel {
-  padding: 0.65rem 1.25rem;
-  font-size: 0.9rem;
-  font-family: inherit;
-  border: 1px solid var(--border);
-  border-radius: 0.4rem;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.lang-sheet-cancel:hover {
-  color: var(--fg);
-  border-color: var(--fg);
-}
+/* .lang-sheet-confirm and .lang-sheet-cancel migrated to .btn system */
 
 /* T1 only: constrain lang-sheet panel to app column on desktop.
  * The overlay still covers the full viewport (position:fixed inset:0).
@@ -792,22 +844,7 @@ footer {
   font-size: 0.85rem;
 }
 
-.auth-submit {
-  padding: 0.75rem 1rem;
-  font-size: 1rem;
-  font-family: inherit;
-  font-style: italic;
-  border: 2px solid var(--accent);
-  border-radius: 0.4rem;
-  background: var(--accent);
-  color: white;
-  cursor: pointer;
-}
-
-.auth-submit:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
+/* .auth-submit unused; migrated to .btn system */
 
 .auth-toggle {
   background: transparent;
@@ -1099,27 +1136,7 @@ footer {
   padding-top: 0.75rem;
 }
 
-.fc-btn-retake {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 44px;
-  padding: 0 1.125rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--fg);
-  font-family: inherit;
-  font-size: 1rem;
-  font-style: italic;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-
-.fc-btn-retake:hover {
-  border-color: var(--accent);
-  background: var(--user-bg);
-}
+/* .fc-btn-retake migrated to .btn system */
 
 /* ---- Gender Pick Widget (full-width bubble, v2) ---- */
 
@@ -1287,27 +1304,7 @@ footer {
   padding-top: 0.75rem;
 }
 
-.gp-btn-retake {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 44px;
-  padding: 0 1.125rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--fg);
-  font-family: inherit;
-  font-size: 1rem;
-  font-style: italic;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-
-.gp-btn-retake:hover {
-  border-color: var(--accent);
-  background: var(--user-bg);
-}
+/* .gp-btn-retake migrated to .btn system */
 
 /* ---- Definition Widget ---- */
 
@@ -1373,26 +1370,7 @@ footer {
   border-color: var(--accent);
 }
 
-.def-submit {
-  padding: 0.75rem 1.25rem;
-  font-size: 1rem;
-  font-family: inherit;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--accent);
-  color: white;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-
-.def-submit:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.def-submit:hover:not(:disabled) {
-  opacity: 0.9;
-}
+/* .def-submit migrated to .btn system */
 
 /* ---- Definition Result ---- */
 
@@ -1493,23 +1471,7 @@ footer {
   margin-top: 0.25rem;
 }
 
-.def-retake {
-  padding: 0.5rem 1.25rem;
-  font-family: inherit;
-  font-size: 0.85rem;
-  font-style: italic;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--fg);
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-
-.def-retake:hover {
-  border-color: var(--accent);
-  background: var(--user-bg);
-}
+/* .def-retake migrated to .btn system */
 
 /* ---- Fill-Blank Widget ---- */
 
@@ -1584,26 +1546,7 @@ footer {
   border-color: var(--accent);
 }
 
-.fb-submit {
-  padding: 0.75rem 1.25rem;
-  font-family: inherit;
-  font-size: 1rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  background: var(--accent);
-  color: white;
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-
-.fb-submit:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-.fb-submit:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
+/* .fb-submit migrated to .btn system */
 
 /* ---- Fill-Blank Result (v2 rows) ---- */
 
@@ -1695,27 +1638,7 @@ footer {
   padding-top: 0.75rem;
 }
 
-.fb-btn-retake {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 44px;
-  padding: 0 1.125rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--fg);
-  font-family: inherit;
-  font-size: 1rem;
-  font-style: italic;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-
-.fb-btn-retake:hover {
-  border-color: var(--accent);
-  background: var(--user-bg);
-}
+/* .fb-btn-retake migrated to .btn system */
 
 /* ---- Flashcard Freeform Widget (v2: full-width bubble) ---- */
 /* .turn `:has(.fcf-widget)` rule lives in the fc-widget section above */
@@ -1782,28 +1705,7 @@ footer {
   cursor: not-allowed;
 }
 
-.fcf-go {
-  height: 48px;
-  padding: 0 1.125rem;
-  border: none;
-  border-radius: 0.625rem;
-  background: var(--accent);
-  color: #fbf6ee;
-  font-family: inherit;
-  font-size: 1rem;
-  cursor: pointer;
-  transition: opacity 0.15s;
-  white-space: nowrap;
-}
-
-.fcf-go:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-.fcf-go:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+/* .fcf-go migrated to .btn system */
 
 /* ---- Flashcard Freeform Result (v2) ---- */
 
@@ -1914,27 +1816,7 @@ footer {
   padding-top: 0.75rem;
 }
 
-.fcf-btn-retake {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  height: 44px;
-  padding: 0 1.125rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--fg);
-  font-family: inherit;
-  font-size: 1rem;
-  font-style: italic;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-}
-
-.fcf-btn-retake:hover {
-  border-color: var(--accent);
-  background: var(--user-bg);
-}
+/* .fcf-btn-retake migrated to .btn system */
 
 /* ---- Timer Countdown (Karl's time pressure) ---- */
 
@@ -3600,23 +3482,9 @@ footer {
   border-color: var(--accent);
 }
 
+/* Layout-only override after .btn migration */
 .letters-send-btn {
-  padding: 0.65rem 1.25rem;
-  font-size: 0.95rem;
-  font-family: var(--font-sans);
-  font-weight: 600;
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  border-radius: 0.4rem;
-  cursor: pointer;
-  transition: opacity 0.15s;
   align-self: flex-end;
-}
-
-.letters-send-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .letters-reply-sent {
@@ -4304,23 +4172,7 @@ footer {
   line-height: 1.4;
 }
 
-.authpage-submit {
-  height: 56px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #fbf6ee;
-  font-family: inherit;
-  font-size: 20px;
-  font-style: italic;
-  cursor: pointer;
-  min-height: 44px;
-  transition: opacity 0.15s;
-}
-.authpage-submit:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
+/* .authpage-submit migrated to .btn system */
 
 .authpage-forgot-link {
   align-self: flex-end;
@@ -4661,26 +4513,7 @@ footer {
   opacity: 0.6;
 }
 
-.quiz-submit {
-  padding: 0 1rem;
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  border-radius: 10px;
-  cursor: pointer;
-  font-size: 1rem;
-  font-family: inherit;
-  min-height: 48px;
-  min-width: 56px;
-}
-.quiz-submit:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.quiz-submit:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+/* .quiz-submit migrated to .btn system (layout rule .tr-stack .quiz-submit preserved below) */
 
 /* Translate quiz item */
 .tr-dir {
@@ -4781,24 +4614,9 @@ footer {
   outline-offset: 2px;
 }
 
+/* Layout-only override after .btn migration */
 .quiz-weiter {
   align-self: flex-end;
-  padding: 0.75rem 1.5rem;
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  border-radius: 10px;
-  cursor: pointer;
-  font-size: 1rem;
-  font-family: inherit;
-  min-height: 48px;
-}
-.quiz-weiter:hover {
-  opacity: 0.9;
-}
-.quiz-weiter:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 /* Translate quiz item */
@@ -4975,53 +4793,7 @@ footer {
   flex-wrap: wrap;
 }
 
-/* Ghost pill button */
-.quiz-action-ghost {
-  padding: 0 1.5rem;
-  background: none;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  cursor: pointer;
-  font-size: 1rem;
-  font-family: inherit;
-  font-style: italic;
-  color: var(--fg);
-  min-height: 46px;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.quiz-action-ghost:hover {
-  background: var(--hairline);
-}
-.quiz-action-ghost:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* Primary pill button (Exit quiz) */
-.quiz-action-primary {
-  padding: 0 1.5rem;
-  background: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: 999px;
-  cursor: pointer;
-  font-size: 1rem;
-  font-family: inherit;
-  font-style: italic;
-  color: #fbf6ee;
-  min-height: 46px;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.quiz-action-primary:hover {
-  opacity: 0.9;
-}
-.quiz-action-primary:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
-}
+/* .quiz-action-ghost and .quiz-action-primary migrated to .btn system */
 
 /* Inline save status under the score */
 .quiz-save-status {
@@ -6150,48 +5922,11 @@ footer {
   margin-top: 4px;
 }
 
-.bs-btn-primary {
-  height: 48px;
-  width: 100%;
-  border-radius: 999px;
-  border: 1px solid var(--accent, #c75d3a);
-  background: var(--accent, #c75d3a);
-  color: #fff;
-  font-family: var(--font-sans, system-ui, sans-serif);
-  font-size: 16px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.bs-btn-primary:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.bs-btn-primary.bs-btn-danger {
+/* .bs-btn-primary and .bs-btn-secondary migrated to .btn system */
+/* Danger modifier retained */
+.btn-primary.bs-btn-danger {
   border-color: var(--accent-alt, #b94a3a);
   background: var(--accent-alt, #b94a3a);
-}
-
-.bs-btn-secondary {
-  height: 48px;
-  width: 100%;
-  border-radius: 999px;
-  border: 1px solid var(--border, rgba(74, 69, 62, 0.8));
-  background: transparent;
-  color: var(--fg, #f0ebe1);
-  font-family: var(--font-sans, system-ui, sans-serif);
-  font-size: 16px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.bs-btn-secondary:hover {
-  background: rgba(240, 235, 225, 0.06);
 }
 
 /* -------------------------------------------------------------------------

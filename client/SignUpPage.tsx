@@ -178,7 +178,7 @@ export default function SignUpPage() {
 
           {error && <div className="authpage-error">{error}</div>}
 
-          <button type="submit" disabled={busy} className="authpage-submit">
+          <button type="submit" disabled={busy} className="btn btn-md btn-primary btn--full">
             {busy ? '…' : `Start talking in ${selectedLang?.name ?? 'German'}`}
           </button>
         </form>

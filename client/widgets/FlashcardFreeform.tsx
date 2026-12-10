@@ -119,7 +119,7 @@ export function FlashcardFreeformActive({ widget, onSubmit }: ActiveProps) {
           autoFocus
         />
         <button
-          className="fcf-go"
+          className="btn btn-md btn-primary"
           onClick={handleSubmit}
           disabled={submitted || !answer.trim()}
         >
@@ -188,7 +188,7 @@ export function FlashcardFreeformResult({ result, onRetake, xpAward }: ResultPro
       )}
       {onRetake && (
         <div className="fcf-actions">
-          <button className="fcf-btn-retake" onClick={onRetake}>
+          <button className="btn btn-md btn-ghost" onClick={onRetake}>
             <IconRotateCcw />
             Take again
           </button>

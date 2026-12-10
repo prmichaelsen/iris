@@ -117,7 +117,7 @@ export default function SignInPage() {
 
               {error && <div className="authpage-error">{error}</div>}
 
-              <button type="submit" disabled={busy} className="authpage-submit">
+              <button type="submit" disabled={busy} className="btn btn-md btn-primary btn--full">
                 {busy ? '…' : 'Sign in'}
               </button>
             </form>
@@ -156,7 +156,7 @@ export default function SignInPage() {
 
               {error && <div className="authpage-error">{error}</div>}
 
-              <button type="submit" disabled={busy} className="authpage-submit">
+              <button type="submit" disabled={busy} className="btn btn-md btn-primary btn--full">
                 {busy ? '…' : 'Send reset link'}
               </button>
             </form>
