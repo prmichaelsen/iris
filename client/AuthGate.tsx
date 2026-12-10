@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import HomePage from './HomePage'
+import { InlineSpinner } from './InlineSpinner'
 import type { FeatureBundle } from './barge-in'
 
 export type AuthUser = {
@@ -37,8 +38,8 @@ export default function AuthGate({ children }: Props) {
 
   if (user === 'loading') {
     return (
-      <main className="auth-loading">
-        <p>…</p>
+      <main className="auth-loading" aria-label="Loading">
+        <InlineSpinner size={32} />
       </main>
     )
   }
