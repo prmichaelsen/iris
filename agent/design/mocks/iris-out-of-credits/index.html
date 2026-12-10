@@ -9,10 +9,11 @@ summary: >
   Interactive mock of how iris tells a user they are low on or out of
   credits, built from the live app shell CSS (header, more menu with the
   Billing balance, .turn bubbles, footer .mic and .live-toggle). Each
-  hold-to-talk spends 12 credits. Below 60 credits a quiet notice sits
+  hold-to-talk spends 12 credits. Below 100 credits a quiet notice sits
   above the footer with the remaining balance and a Top up button. Below
-  the 20-credit preflight minimum the notice says the user is out, the
-  talk button becomes "top up" and go live is disabled. Top up opens
+  the 20-credit preflight minimum the same notice, in the same place and
+  with the same Top up button, says the user is out, and hold to talk
+  and go live are both disabled. Top up opens
   Billing in the real app; here it adds 500 credits. Also: out of
   credits, low balance warning, top up prompt, billing_blocked,
   PREFLIGHT_MIN_CREDITS, credits exhausted, insufficient credits,
@@ -95,8 +96,8 @@ footer{display:flex;gap:.75rem;align-items:center;justify-content:center;border-
   </footer>
 </main>
 <script>
-var LOW=60,MIN=20,COST=12,TOPUP=500;
-var bal=74,state='idle',turn=0;
+var LOW=100,MIN=20,COST=12,TOPUP=500;
+var bal=106,state='idle',turn=0;
 var LINES=[
  ['Und "I\'m happy about the gift"?','Ich freue mich über das Geschenk. "Über" is for something that already happened, "auf" for something ahead.'],
  ['Kannst du mir noch ein Beispiel geben?','Wir freuen uns auf die Ferien. We are looking forward to the holidays.'],
@@ -114,10 +115,8 @@ function render(){
   }else if(bal<LOW){n.hidden=false;n.className='credit-notice';
     $('noticeText').innerHTML='You\'re running low on credits.<span class="credit-notice-sub">'+bal+' credits left.</span>';
   }else n.hidden=true;
-  // the notice's own button is redundant once the talk button itself says top up
-  $('noticeTop').hidden=out();
   var mic=$('mic'),live=$('live');
-  if(out()&&state==='idle'){mic.className='mic mic-idle';mic.disabled=false;mic.textContent='top up';mic.setAttribute('aria-label','Top up credits');live.disabled=true;return}
+  if(out()&&state==='idle'){mic.className='mic mic-idle';mic.disabled=true;mic.textContent='hold to talk';mic.setAttribute('aria-label','Hold to talk (out of credits)');live.disabled=true;return}
   mic.setAttribute('aria-label',state==='listening'?'Release to send':'Hold to talk');
   mic.className='mic mic-'+state;
   mic.textContent={idle:'hold to talk',listening:'listening…',thinking:'thinking…',speaking:'speaking…'}[state];
@@ -126,7 +125,7 @@ function render(){
 }
 function add(cls,text){var d=document.createElement('div');d.className='turn '+cls;d.innerHTML=(cls==='turn-assistant'?'<span class="turn-speaker">Iris</span>':'')+'<div class="turn-text"></div>';d.lastChild.textContent=text;$('tx').appendChild(d);$('tx').scrollTop=$('tx').scrollHeight}
 function topUp(){bal+=TOPUP;$('menu').hidden=true;render()}
-function down(e){if(out()){topUp();return}if(state!=='idle')return;e.preventDefault();state='listening';render()}
+function down(e){if(out()||state!=='idle')return;e.preventDefault();state='listening';render()}
 function up(){if(state!=='listening')return;var l=LINES[turn%LINES.length];turn++;add('turn-user',l[0]);state='thinking';render();
   setTimeout(function(){bal=Math.max(0,bal-COST);state='speaking';add('turn-assistant',l[1]);render();
     setTimeout(function(){state='idle';render()},1100)},700)}
