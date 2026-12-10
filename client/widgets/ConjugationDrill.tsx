@@ -294,11 +294,13 @@ function SummaryScreen({ verbs, verbResults, xpAward, onDone }: SummaryScreenPro
       {/* No progress bar on summary */}
       <div className="quiz-body">
         <div className="quiz-body-inner">
-          <div className="cj-sum">
-            <div className="cj-title">
-              {totalCorrect}/{totalPossible} correct
-            </div>
+          {/* Score headline — above the per-verb table, matching mock */}
+          <p className="cj-title">
+            {totalCorrect}/{totalPossible} correct
+          </p>
 
+          {/* Per-verb score rows */}
+          <div className="cj-sum">
             {verbResults.map((vr, i) => {
               const verb = verbs[i]
               const score = vr.formResults.filter((f) => f.correct).length
@@ -309,13 +311,16 @@ function SummaryScreen({ verbs, verbResults, xpAward, onDone }: SummaryScreenPro
                 </div>
               )
             })}
+          </div>
 
-            {xpAward && (
-              <XpBlock xpAward={xpAward} />
-            )}
+          {xpAward && (
+            <XpBlock xpAward={xpAward} />
+          )}
 
+          {/* Done button — right-aligned in cj-foot, matching mock */}
+          <div className="cj-foot">
             <button
-              className="btn btn-primary btn-md btn--full"
+              className="btn btn-primary btn-md"
               onClick={onDone}
               autoFocus
             >
