@@ -1468,18 +1468,25 @@ export default function IrisAppV2({ user, signOut }: Props) {
   }, [])
 
   // V12: Exit live mode when quiz fullscreen opens.
+  // liveStarting is intentionally NOT in deps — including it caused a
+  // regression where tapping "go live" while a quiz was open (or while
+  // widget_sessions re-opened the quiz on reconnect) would immediately
+  // call exitLive() in the same render cycle as setLiveStarting(true),
+  // reverting the button to "go live" before the mic was even acquired.
+  // We read liveStartingRef.current to get the current value without
+  // making it a dependency.
   useEffect(() => {
-    if (quizOpenId && (liveActive || liveStarting)) {
+    if (quizOpenId && (liveActive || liveStartingRef.current)) {
       exitLive()
     }
-  }, [quizOpenId, liveActive, liveStarting, exitLive])
+  }, [quizOpenId, liveActive, exitLive])  // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Exit live mode when conjugation drill opens.
+  // Exit live mode when conjugation drill opens. Same rationale as quiz effect above.
   useEffect(() => {
-    if (conjugationOpenId && (liveActive || liveStarting)) {
+    if (conjugationOpenId && (liveActive || liveStartingRef.current)) {
       exitLive()
     }
-  }, [conjugationOpenId, liveActive, liveStarting, exitLive])
+  }, [conjugationOpenId, liveActive, exitLive])  // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-open generated-quiz when a live quiz widget arrives.
   // Mirrors C's onOpen callback triggered immediately after the QuizChatEntry
@@ -1608,13 +1615,15 @@ export default function IrisAppV2({ user, signOut }: Props) {
           onClick={liveActive ? exitLive : () => { enterLive().catch(console.error) }}
           disabled={
             creditBlocked ||
+            !!quizOpenId ||
+            !!conjugationOpenId ||
             liveStarting ||
             status === 'Connecting' ||
             status === 'Reconnecting' ||
             status === 'Error' ||
             (!liveActive && status !== 'Idle' && status !== 'Speaking')
           }
-          title={liveActive ? 'Stop live call' : creditBlocked ? 'Top up to go live' : 'Start live call (continuous mic, server VAD)'}
+          title={liveActive ? 'Stop live call' : creditBlocked ? 'Top up to go live' : quizOpenId || conjugationOpenId ? 'Go live paused while exercise is open' : 'Start live call (continuous mic, server VAD)'}
         >
           {liveStarting ? 'starting…' : liveActive ? 'live ●' : 'go live'}
         </button>
