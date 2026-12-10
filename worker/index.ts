@@ -828,7 +828,7 @@ function isAdmin(userId: string, env: Env): boolean {
 
 async function handleAdminComponentsAccess(request: Request, env: Env): Promise<Response> {
   const session = await getCurrentUser(env.DB, request)
-  if (!session || !isAdmin(session.id, env)) {
+  if (!session || !isAdmin(session.user.id, env)) {
     return new Response('Not Found', { status: 404 })
   }
   return Response.json({ ok: true })
