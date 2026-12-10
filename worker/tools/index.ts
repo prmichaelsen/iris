@@ -13,6 +13,7 @@ import { sendPenPalLetterTool, checkPenPalAttentionTool } from './pen-pals'
 import { studyListTool } from './study-list'
 import { generateQuizTool } from './generate-quiz'
 import { updateTutorialMemoryTool, completeTutorialTool } from './tutorial'
+import { recordFeedbackTool } from './feedback'
 
 const TOOL_REGISTRY: ToolRegistration[] = [
   flashcardTool,
@@ -30,6 +31,7 @@ const TOOL_REGISTRY: ToolRegistration[] = [
   generateQuizTool,
   updateTutorialMemoryTool,
   completeTutorialTool,
+  recordFeedbackTool,
 ]
 
 export function getTools(targetLang: { code: string } | null): Anthropic.Tool[] {
