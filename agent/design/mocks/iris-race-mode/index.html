@@ -10,7 +10,7 @@ summary: >
   CSS copied verbatim from client/styles.css (quiz-overlay, quiz-topbar,
   quiz-close-btn, quiz-mc, quiz-opt grid and states, quiz-result rows,
   btn-md primary/ghost, TimerCountdown ring). Flow: ready screen ->
-  3-2-1 -> one fixed 40-question race rising A1 to B2 -> results. Clock
+  3-2-1 -> one fixed 25-question race rising A1 to B2 -> results. Clock
   starts at 60 s, +5 s per correct answer, no wrong-answer penalty. Three
   ghost runs (Lena, Jonas, Mia) race alongside as lanes of correct-answer
   progress; results show score, place, personal best, standings, and
@@ -719,6 +719,8 @@ var Q=[
  ['What does „ausgerechnet" mean?',['of all things','calculated out','exceptionally','entirely'],0]
 ];
 
+/* 25 questions, spread evenly across the difficulty ramp. */
+Q=Q.filter(function(_,i){return [0,2,3,5,6,8,10,11,13,15,16,18,19,21,23,24,26,28,29,31,32,34,36,37,39].indexOf(i)>=0});
 /* Ghost runs: recorded past races on this exact race. Each entry: [seconds spent on the question, correct?]. */
 function seededRun(seed,acc,secs){var s=seed,out=[];function r(){s=(s*9301+49297)%233280;return s/233280}
  for(var i=0;i<Q.length;i++){var hard=i/Q.length;out.push([secs+r()*1.6+hard*1.4, r()<acc-hard*0.35])}return out}
@@ -742,7 +744,7 @@ function ready(){
  S={screen:'ready'};counter.textContent='';
  body.innerHTML='<div class="race-ready">'+
   
-  '<p class="race-ready-title">40 questions, getting harder</p>'+
+  '<p class="race-ready-title">25 questions, getting harder</p>'+
   '<p class="race-ready-rules">You start with 60 seconds. Every right answer adds 5. Wrong answers cost nothing but time.</p>'+
   '<div class="race-lanes">'+
   GHOSTS.map(function(g){return '<div class="race-lane"><span class="race-lane-name">'+g.name+'</span><span class="race-lane-track"></span><span class="race-lane-score"></span></div>'}).join('')+
@@ -829,7 +831,7 @@ function finish(){
  var ord=['1st','2nd','3rd','4th'];
  body.className='quiz-body quiz-body-results';
  body.innerHTML='<div class="quiz-score-wrap"><div class="quiz-score-big">'+mine+'</div>'+
-  '<div class="quiz-score-sub">'+(allDone?'All 40 answered':'Time\'s up')+' · '+ord[place-1]+' of '+rows.length+'</div>'+
+  '<div class="quiz-score-sub">'+(allDone?'All '+Q.length+' answered':'Time\'s up')+' · '+ord[place-1]+' of '+rows.length+'</div>'+
   '<div class="race-pb'+(newBest?' race-pb-new':'')+'">'+(newBest?'New best, up from '+prevBest:'Your best: '+best)+'</div></div>'+
   '<div class="race-standings">'+rows.map(function(r,j){return '<div class="race-standing'+(r.you?' race-standing-you':'')+'"><span class="race-standing-place">'+(j+1)+'</span><span>'+r.name+'</span><span class="race-standing-score">'+r.score+'</span></div>'}).join('')+'</div>'+
   (misses.length?'<p class="race-label" style="margin:.75rem 0 0">Missed</p><div class="quiz-result-rows" aria-label="Missed questions" style="display:flex;flex-direction:column;gap:.5rem">'+misses.map(function(e){var q=Q[e.i];return '<div class="quiz-result-row quiz-result-incorrect"><span class="quiz-result-icon">'+CROSS+'</span><div class="quiz-result-content"><div class="quiz-result-prompt">'+esc(q[0])+'</div><div class="quiz-result-correction"><div class="quiz-result-correction-row"><span class="quiz-result-wrong">'+esc(q[1][e.k])+'</span><span class="quiz-result-arrow">'+ARROW+'</span><span class="quiz-result-right">'+esc(q[1][q[2]])+'</span></div></div></div></div>'}).join('')+'</div>':'')+
