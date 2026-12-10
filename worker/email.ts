@@ -20,7 +20,9 @@ import {
   renderSignupConfirmation,
   renderProviderLowBalance,
   renderSecretExpiry,
+  renderFeedbackDigest,
   type RenderedEmail,
+  type FeedbackDigestRow,
 } from './email-templates'
 
 // ---------------------------------------------------------------------------
@@ -136,7 +138,7 @@ export class TestTransport implements EmailTransport {
 // EmailService
 // ---------------------------------------------------------------------------
 
-export type EmailTemplate = 'reset-password' | 'signup-confirmation' | 'provider-low-balance' | 'secret-expiry'
+export type EmailTemplate = 'reset-password' | 'signup-confirmation' | 'provider-low-balance' | 'secret-expiry' | 'feedback-digest'
 
 export interface EmailRequest {
   to: string
@@ -198,6 +200,9 @@ export class EmailService {
           expires_date: req.data.expires_date ?? '',
           action: req.data.action ?? '',
         })
+      case 'feedback-digest':
+        // feedback-digest rows are structured; use sendFeedbackDigest() instead.
+        throw new Error('Use sendFeedbackDigest() for feedback-digest template')
       default: {
         // TypeScript exhaustiveness check
         const _exhaustive: never = req.template
@@ -205,7 +210,28 @@ export class EmailService {
       }
     }
   }
+
+  /** Send the daily feedback digest. Use this instead of sendEmail() for
+   *  feedback-digest because the rows are structured, not string fields. */
+  async sendFeedbackDigest(to: string, date: string, rows: FeedbackDigestRow[]): Promise<SendResult> {
+    const rendered = renderFeedbackDigest(date, rows)
+
+    if (this.transport instanceof TestTransport) {
+      this.transport._pendingMeta = { template: 'feedback-digest', locale: 'en' }
+    }
+
+    return this.transport.send({
+      to,
+      fromEmail: FROM_EMAIL,
+      fromName: FROM_NAME,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    })
+  }
 }
+
+export type { FeedbackDigestRow }
 
 /** Build an EmailService from env, or null if MANDRILL_API_KEY is unset. */
 export function emailServiceFromEnv(env: { MANDRILL_API_KEY?: string }): EmailService | null {

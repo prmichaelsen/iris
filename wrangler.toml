@@ -44,9 +44,11 @@ new_classes = ["IrisConversationDO"]
 
 # Cron triggers
 # "*/15 * * * *" — weblab rollout step advancement (every 15 minutes).
-# "0 2 * * *"   — daily: expired credit refunds + provider alerts.
+# "0 2 * * *"   — expired credit refunds (02:00 UTC daily).
+# "10 2 * * *"  — provider balance and secret expiry alerts (02:10 UTC daily).
+# "20 2 * * *"  — feedback digest email to ADMIN_ALERT_EMAIL (02:20 UTC daily).
 [triggers]
-crons = ["*/15 * * * *", "0 2 * * *"]
+crons = ["*/15 * * * *", "0 2 * * *", "10 2 * * *", "20 2 * * *"]
 
 # Cloudflare Observability — persist Worker and Durable Object logs so they
 # can be queried after the fact (not just via `wrangler tail`).

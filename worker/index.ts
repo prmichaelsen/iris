@@ -88,6 +88,7 @@ import {
   friendlyMessage,
 } from './provider-errors'
 import { runProviderAlerts, sendReactiveAlert } from './provider-checks'
+import { dispatchCronJob } from './cron-jobs'
 
 const BASE_PROMPT = `You are Iris, a warm and patient language tutor. The user's native language is English; you should treat English as their fallback for explanations.
 
@@ -214,22 +215,15 @@ function maybeSendBillingAlert(err: unknown, env: Env): void {
 
 export default {
   async scheduled(event: ScheduledEvent, env: Env, _ctx: ExecutionContext): Promise<void> {
-    // 15-min cron: advance weblab rollout steps.
-    // Configured via wrangler.toml [triggers] crons = ["*/15 * * * *"].
+    // Every cron fires the 15-min weblab job regardless of trigger string.
+    // Configured via wrangler.toml [triggers] crons.
     await runWeblabRolloutAdvances(env.DB).catch((e) =>
       console.warn('[iris] runWeblabRolloutAdvances failed:', e),
     )
 
-    // Daily cron (0 2 * * *): only run time-sensitive daily jobs at 02:00.
-    // The 15-min cron also fires at 02:00 so guard with cron string check.
-    if (event.cron === '0 2 * * *') {
-      // Refund purchased credits still unused after 12 months.
-      await runExpiredCreditRefunds(env)
-      // Daily provider balance checks and secret expiry reminders.
-      await runProviderAlerts(env).catch((e) =>
-        console.warn('[iris] runProviderAlerts failed:', e),
-      )
-    }
+    // Per-cron jobs are registered in worker/cron-jobs.ts. Each runs in its
+    // own try/catch so a throwing job cannot affect another.
+    await dispatchCronJob(event.cron, env)
   },
 
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
