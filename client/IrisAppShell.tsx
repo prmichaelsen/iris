@@ -105,6 +105,19 @@ export default function IrisAppShell({
     return () => document.removeEventListener('mousedown', onDocClick)
   }, [menuOpen])
 
+  // Escape key dismisses the lang sheet on desktop.
+  useEffect(() => {
+    if (!langSheetOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        setLangSheetOpen(false)
+      }
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
+  }, [langSheetOpen])
+
   const openLangSheet = useCallback(() => {
     setMenuOpen(false)
     setLangSheetQuery('')

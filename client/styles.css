@@ -428,6 +428,16 @@ header.app-header {
   max-width: var(--col-max);
 }
 
+/* Desktop: lang-sheet becomes a centered modal dialog. */
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .lang-sheet-overlay--t1 {
+    align-items: center;
+  }
+  .lang-sheet-overlay--t1 .lang-sheet {
+    border-radius: 1rem;
+  }
+}
+
 .transcript {
   flex: 1;
   min-height: 0;
@@ -3604,6 +3614,18 @@ footer {
   min-height: 44px;
 }
 
+/* Desktop: script-pref sheet becomes a centered modal dialog. */
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .script-pref-overlay {
+    align-items: center;
+    justify-content: center;
+  }
+  .script-pref-sheet {
+    width: min(480px, 90vw);
+    border-radius: 1rem;
+  }
+}
+
 /* ============================================================
    HOMEPAGE
    ============================================================ */
@@ -6008,6 +6030,19 @@ footer {
 .btn-primary.bs-btn-danger {
   border-color: var(--accent-alt, #b94a3a);
   background: var(--accent-alt, #b94a3a);
+}
+
+/* Desktop: BottomSheet becomes a centered modal dialog. */
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .bs-scrim {
+    align-items: center;
+    justify-content: center;
+  }
+  .bs-sheet {
+    width: min(480px, 90vw);
+    border-radius: 1rem;
+    animation: none;
+  }
 }
 
 /* -------------------------------------------------------------------------

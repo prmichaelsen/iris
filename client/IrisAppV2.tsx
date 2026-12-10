@@ -100,6 +100,18 @@ function ScriptPreferenceModal({
   onSelect: (mode: 'native' | 'romanized' | 'both') => void
   onDismiss: () => void
 }) {
+  // Escape key dismisses on desktop.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        onDismiss()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
+  }, [onDismiss])
+
   return (
     <div className="script-pref-overlay" onClick={onDismiss} data-testid="script-pref-overlay">
       <div className="script-pref-sheet" onClick={(e) => e.stopPropagation()} data-testid="script-pref-sheet">
