@@ -5,12 +5,14 @@
  * footer) without changing IrisAppV1 behavior. Shell manages:
  *   - App header with ... menu (Progress, Letters, Billing, Lang,
  *     Sign out)
- *   - Balance + unread letters fetch on mount
+ *   - Unread letters fetch on mount
  *   - Language change sheet
  *   - BillingPage / ProgressPage / LettersPage overlays
  *   - WordStudyView (registered via WordHoverText callback)
+ *   - CreditNotice (low-balance / out-of-credits) above the footer
  *
- * IrisAppV1.tsx stays frozen and does NOT import this component.
+ * Balance is supplied by the caller (IrisAppV2) so it can be kept in
+ * sync with WS balance_update messages without a reload.
  */
 
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -23,6 +25,8 @@ import LettersPage from './LettersPage'
 import SettingsPage from './SettingsPage'
 import { FeedbackFormSheet } from './FeedbackFormSheet'
 import { isSettingsEnabled } from './barge-in'
+import { CreditNotice } from './CreditNotice'
+import { LOW_BALANCE_THRESHOLD } from '../shared/billing-constants'
 import type { AuthUser } from './AuthGate'
 
 const IrisMyMemories = lazy(() => import('./IrisMyMemories'))
@@ -42,10 +46,18 @@ interface AppShellProps {
    * Caller should forward to the live DO via WS message.
    */
   onSpeedChange?: (speed: number) => void
+  /**
+   * Current credit balance. When set, the shell shows the balance in the
+   * ... menu and renders a CreditNotice above the footer when it falls
+   * below LOW_BALANCE_THRESHOLD (100) or PREFLIGHT_MIN_CREDITS (20).
+   * Null while the first /api/billing fetch is in flight.
+   */
+  balance?: number | null
 }
 
 export default function IrisAppShell({
   user, signOut, lang: langProp, onLangChange, footer, children, onSpeedChange,
+  balance = null,
 }: AppShellProps) {
   const [lang, setLang] = useState<string>(langProp ?? user.targetLang?.code ?? 'auto')
 
@@ -65,18 +77,10 @@ export default function IrisAppShell({
   const [langSheetOpen, setLangSheetOpen] = useState(false)
   const [langSheetQuery, setLangSheetQuery] = useState('')
   const [langSheetSelection, setLangSheetSelection] = useState<string | null>(null)
-  const [balance, setBalance] = useState<number | null>(null)
   const [lettersUnread, setLettersUnread] = useState(0)
   const [wordStudyDef, setWordStudyDef] = useState<WordDefinition | null>(null)
 
   useEffect(() => {
-    fetch('/api/billing')
-      .then((r) => r.json())
-      .then((d: unknown) => {
-        const data = d as Record<string, unknown>
-        if (typeof data.balance === 'number') setBalance(data.balance)
-      })
-      .catch(() => {/* silent */})
     fetch('/api/letters/unread-count')
       .then((r) => r.json())
       .then((d: unknown) => {
@@ -189,7 +193,12 @@ export default function IrisAppShell({
               </svg>
               Billing
               {balance !== null && (
-                <span className="more-menu-balance">{balance.toLocaleString()} cr</span>
+                <span
+                  className={`more-menu-balance${balance < LOW_BALANCE_THRESHOLD ? ' more-menu-balance-low' : ''}`}
+                  data-testid="menu-balance"
+                >
+                  {balance.toLocaleString()} cr
+                </span>
               )}
             </button>
             <button className="more-menu-item"
@@ -259,6 +268,13 @@ export default function IrisAppShell({
 
       {/* Main content area */}
       {children}
+
+      {/* Low-balance / out-of-credits notice — sits between conversation
+          and footer; shortens the transcript area, Virtuoso followOutput
+          keeps the user pinned to the bottom automatically. */}
+      {balance !== null && (
+        <CreditNotice balance={balance} onTopUp={() => { setMenuOpen(false); setBillingOpen(true) }} />
+      )}
 
       {/* Footer (talk button slot) */}
       <footer data-testid="app-shell-footer">

@@ -25,6 +25,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso'
 import { findLanguage } from './languages'
+import { isOutOfCredits } from './CreditNotice'
+import { PREFLIGHT_MIN_CREDITS } from '../shared/billing-constants'
 import { WordHoverText, claimPopover, usePopoverPosition, registerWordStudyCallback, type WordDefinition } from './WordHoverText'
 import { WordStudyView } from './WordStudyView'
 import { TranslateSwapBlock } from './TranslateSwap'
@@ -716,6 +718,22 @@ export default function IrisAppV2({ user, signOut }: Props) {
   // Error display (mirrors v1's error state).
   const [error, setError] = useState<string | null>(null)
 
+  // Credit balance — fetched on mount, updated via balance_update WS messages.
+  // Null while the initial fetch is in flight.
+  const [balance, setBalance] = useState<number | null>(null)
+  const balanceRef = useRef<number | null>(null)
+  balanceRef.current = balance
+
+  useEffect(() => {
+    fetch('/api/billing')
+      .then((r) => r.json())
+      .then((d: unknown) => {
+        const data = d as Record<string, unknown>
+        if (typeof data.balance === 'number') setBalance(data.balance)
+      })
+      .catch(() => {/* silent — shell shows nothing while null */})
+  }, [])
+
   // Virtualized chat list (mirrors v1's Virtuoso setup).
   const virtuosoRef = useRef<VirtuosoHandle>(null)
   const atBottomRef = useRef(true)
@@ -1121,6 +1139,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
       // socket dropped. The DO has a fresh session and needs to re-grade.
       pendingGradeRetryRef.current?.()
     },
+    onBalanceUpdate: (newBalance: number) => {
+      setBalance(newBalance)
+    },
   })
 
   // PTT recording state.
@@ -1455,6 +1476,8 @@ export default function IrisAppV2({ user, signOut }: Props) {
       if (e.code !== 'Space') return
       if (!micPermGrantedRef.current) return  // mic gate is showing — block shortcut
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      // Block Space shortcut when user is out of credits.
+      if (balanceRef.current !== null && isOutOfCredits(balanceRef.current)) return
       e.preventDefault()
       if (spaceHeld) return
       spaceHeld = true
@@ -1478,6 +1501,8 @@ export default function IrisAppV2({ user, signOut }: Props) {
   }, [startTalk, stopTalk, cancelTalk])
 
   const disabled = status === 'Thinking' || status === 'Speaking' || status === 'ActivityPreparing'
+  // True when the user has fewer credits than the preflight minimum.
+  const creditBlocked = balance !== null && isOutOfCredits(balance)
 
   // Footer matches C (IrisAppV1) DOM structure exactly: left button + right button.
   // In live mode: left = "end call" (mic mic-live), right = "live ●" (live-toggle live-toggle-on).
@@ -1511,9 +1536,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
           onMouseUp={() => { if (recording) stopTalk().catch(console.error) }}
           onTouchEnd={() => { if (recording) stopTalk().catch(console.error) }}
           onMouseLeave={() => { if (recording) cancelTalk() }}
-          disabled={disabled || !!quizOpenId}
-          aria-label={recording ? 'Release to send' : 'Hold to talk'}
-          title={quizOpenId ? 'Mic paused while quiz is open' : undefined}
+          disabled={disabled || !!quizOpenId || creditBlocked}
+          aria-label={recording ? 'Release to send' : creditBlocked ? 'Hold to talk (out of credits)' : 'Hold to talk'}
+          title={quizOpenId ? 'Mic paused while quiz is open' : creditBlocked ? 'Top up to talk' : undefined}
         >
           {status === 'Idle' && 'hold to talk'}
           {status === 'Listening' && 'listening…'}
@@ -1537,13 +1562,14 @@ export default function IrisAppV2({ user, signOut }: Props) {
           className={`live-toggle${liveActive ? ' live-toggle-on' : ''}`}
           onClick={liveActive ? exitLive : () => { enterLive().catch(console.error) }}
           disabled={
+            creditBlocked ||
             liveStarting ||
             status === 'Connecting' ||
             status === 'Reconnecting' ||
             status === 'Error' ||
             (!liveActive && status !== 'Idle' && status !== 'Speaking')
           }
-          title={liveActive ? 'Stop live call' : 'Start live call (continuous mic, server VAD)'}
+          title={liveActive ? 'Stop live call' : creditBlocked ? 'Top up to go live' : 'Start live call (continuous mic, server VAD)'}
         >
           {liveStarting ? 'starting…' : liveActive ? 'live ●' : 'go live'}
         </button>
@@ -1569,6 +1595,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
       }}
       footer={talkButton}
       onSpeedChange={(speed) => send({ type: 'tts_speed', speed })}
+      balance={balance}
     >
       {/* Status indicator — read by voice e2e harness */}
       <span

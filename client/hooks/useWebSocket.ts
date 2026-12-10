@@ -180,6 +180,12 @@ interface UseWebSocketOpts {
    * messages that were in-flight when the connection dropped.
    */
   onConnected?: () => void
+  /**
+   * Called when the server sends an updated balance after a turn debit.
+   * Use this to keep the credit notice and menu balance in sync without
+   * a full page reload.
+   */
+  onBalanceUpdate?: (balance: number) => void
 }
 
 export function useWebSocket({
@@ -188,7 +194,7 @@ export function useWebSocket({
   onTimerConfig, onTimerStart, onTimerStop, onScriptPrompt, onWidgetItemGraded,
   onWidgetResult, onRomanization, onQuestCompleted, onQuestFailed,
   onWidgetSessions, onWidgetAbandoned, onBlobFallback, onPttCaptionStarted,
-  onConnected,
+  onConnected, onBalanceUpdate,
 }: UseWebSocketOpts) {
   const onLiveStartedRef = useRef(onLiveStarted)
   const onLiveClosedRef = useRef(onLiveClosed)
@@ -208,6 +214,7 @@ export function useWebSocket({
   const onWidgetAbandonedRef = useRef(onWidgetAbandoned)
   const onBlobFallbackRef = useRef(onBlobFallback)
   const onConnectedRef = useRef(onConnected)
+  const onBalanceUpdateRef = useRef(onBalanceUpdate)
   onLiveStartedRef.current = onLiveStarted
   onPttCaptionStartedRef.current = onPttCaptionStarted
   onLiveClosedRef.current = onLiveClosed
@@ -226,6 +233,7 @@ export function useWebSocket({
   onWidgetAbandonedRef.current = onWidgetAbandoned
   onBlobFallbackRef.current = onBlobFallback
   onConnectedRef.current = onConnected
+  onBalanceUpdateRef.current = onBalanceUpdate
   const wsRef = useRef<WebSocket | null>(null)
   const store = useConversationStore()
   const storeRef = useRef(store)
@@ -662,7 +670,19 @@ export function useWebSocket({
 
         case 'billing_blocked': {
           // DO signals that the user's credits are exhausted.
-          onErrorRef.current?.("You've run out of credits. Visit Billing to top up.")
+          // Update balance if the server sent it, then let CreditNotice
+          // handle the UI — no separate error banner needed.
+          if (typeof msg.balance === 'number') {
+            onBalanceUpdateRef.current?.(msg.balance)
+          }
+          break
+        }
+
+        case 'balance_update': {
+          // Server sends the new balance after every turn debit.
+          if (typeof msg.balance === 'number') {
+            onBalanceUpdateRef.current?.(msg.balance)
+          }
           break
         }
 

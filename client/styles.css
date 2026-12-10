@@ -2814,6 +2814,52 @@ footer {
   font-family: var(--font-sans);
 }
 
+.more-menu-balance-low {
+  color: var(--accent-alt);
+}
+
+/* ---- Credit notice (low-balance / out-of-credits, above footer) ---- */
+
+.credit-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.6rem 0.6rem 1rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--assistant-bg);
+  font-size: 0.95rem;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+.credit-notice-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.credit-notice-out .credit-notice-icon {
+  color: var(--accent-alt);
+}
+
+.credit-notice-text {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-serif);
+}
+
+.credit-notice-sub {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.credit-notice-topup {
+  flex-shrink: 0;
+  padding: 0.55rem 1rem;
+}
+
 /* ---- Quest notice inline (in-chat full-width alert, mock B) ---- */
 
 .quest-notice-inline {

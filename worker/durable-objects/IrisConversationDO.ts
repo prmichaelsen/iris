@@ -51,7 +51,7 @@ import { openStreamingTTS, type StreamingTTSHandle } from '../streaming-tts'
 import { transcribe, streamTTSBatch, getQuestKeyterms } from '../transcribe'
 import { openRealtimeSTT, type RealtimeSTTHandle } from '../realtime-stt'
 import {
-  preflightCheck, debitTurn, grantWelcomeCredits, maybeGrantCompTopUp,
+  preflightCheck, debitTurn, grantWelcomeCredits, maybeGrantCompTopUp, getBalance,
 } from '../billing'
 import { sanitizeToolMessages } from '../sanitize-tool-messages'
 import {
@@ -1692,7 +1692,13 @@ export class IrisConversationDO extends CoreChatDO {
         irisSpeechSeconds:        irisSpeechSec,
         turnWallSeconds:          turnWallSec,
         treatment:                'T1',
-      }).catch((err) => console.warn('[iris DO] billing debit failed:', err))
+      })
+        .then(() => getBalance(env.DB, userId))
+        .then((newBalance) => {
+          // Notify the client so the credit notice updates without a reload.
+          this.broadcastRaw({ type: 'balance_update', balance: newBalance })
+        })
+        .catch((err) => console.warn('[iris DO] billing debit failed:', err))
       // §4.6: Auto comp top-up — mirrors the C/T0 path in worker/index.ts.
       // Fire-and-forget; a failure here is not fatal to the turn.
       maybeGrantCompTopUp(env.DB, userId).catch((err) =>

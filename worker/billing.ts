@@ -19,6 +19,7 @@
  */
 
 import { newId, nowSec } from './auth'
+import { PREFLIGHT_MIN_CREDITS } from '../shared/billing-constants'
 
 // ---- Pricing constants ----
 
@@ -33,8 +34,7 @@ const PRICE_STT_PER_HOUR            = 0.40  // USD/hr — scribe_v2_realtime
 const PRICE_TTS_PER_K_CHARS         = 0.04  // USD/1k chars — eleven_v4_turbo
 const MARKUP_RATIO                  = 2.5   // 2.5× upstream cost
 const CREDITS_PER_DOLLAR            = 100   // 1 credit = $0.01
-// Minimum balance before a turn is blocked (20 credits ~ half a turn)
-const PREFLIGHT_MIN_CREDITS         = 20
+// PREFLIGHT_MIN_CREDITS imported from shared/billing-constants (20 credits ~ half a turn)
 // Minimum and maximum custom purchase in CENTS ($5–$500)
 export const CUSTOM_MIN_CENTS       = 500
 export const CUSTOM_MAX_CENTS       = 50_000
