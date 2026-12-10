@@ -200,15 +200,67 @@ export interface PluralizationWidget extends WidgetBase {
   cefr_level: string
 }
 
-// ---- Conjugation (future) ----
+// ---- Conjugation Drill ----
 
+/** The 6 person labels used in German conjugation tables. */
+export type ConjugationPerson = 'ich' | 'du' | 'er/sie/es' | 'wir' | 'ihr' | 'sie/Sie'
+
+export const CONJUGATION_PERSONS: ConjugationPerson[] = [
+  'ich', 'du', 'er/sie/es', 'wir', 'ihr', 'sie/Sie',
+]
+
+/** One verb in the conjugation drill.  Correct forms are sent to the client
+ *  for immediate per-row grading — same pattern as generated-quiz. */
+export interface ConjugationDrillVerb {
+  verb_id: string
+  infinitive: string            // e.g. "fahren"
+  english: string              // e.g. "to drive, to travel"
+  tense: string                // plain English, e.g. "Present tense"
+  forms: Record<ConjugationPerson, string>  // correct forms
+}
+
+/** Full-table conjugation drill.  Shows one verb at a time, all 6 persons. */
 export interface ConjugationWidget extends WidgetBase {
   type: 'conjugation'
-  verb: string
-  subject: string
-  tense: string
-  context_sentence?: string
-  cefr_level: string
+  verbs: ConjugationDrillVerb[]   // 1–5 verbs; default 3
+}
+
+/** Per-verb answer: the learner's typed form for each person. */
+export interface ConjugationAnswer {
+  verb_id: string
+  typed_forms: Record<ConjugationPerson, string>
+}
+
+export interface ConjugationResponse {
+  type: 'widget_response'
+  widget_id: string
+  answers: ConjugationAnswer[]
+}
+
+/** Per-row result for one person form. */
+export interface ConjugationFormResult {
+  person: ConjugationPerson
+  typed: string
+  expected: string
+  correct: boolean
+}
+
+/** Per-verb result with per-row breakdown. */
+export interface ConjugationVerbResult {
+  verb_id: string
+  infinitive: string
+  score: number          // correct form count (0–6)
+  total: number          // always 6
+  form_results: ConjugationFormResult[]
+}
+
+export interface ConjugationResult {
+  type: 'widget_result'
+  widget_id: string
+  widget_type: 'conjugation'
+  score: number               // total correct forms
+  total: number               // total possible (6 × verbs.length)
+  verb_results: ConjugationVerbResult[]
 }
 
 // ---- Definition (Phase 2) ----
@@ -431,6 +483,7 @@ export type WidgetResult =
   | DefinitionResult
   | FillBlankResult
   | GeneratedQuizResult
+  | ConjugationResult
 // Future: | DictationResult | ...
 
 // ---- Cancel ----
@@ -455,6 +508,7 @@ export interface WidgetContentBlock {
     | DefinitionResponse
     | FillBlankResponse
     | GeneratedQuizResponse
+    | ConjugationResponse
     | null
   result?: WidgetResult | null
   status: 'active' | 'completed' | 'timed_out' | 'cancelled'

@@ -53,15 +53,19 @@ import {
   buildClientResults, computeQuizScore, loadProgress,
   type PerItemServerResult,
 } from './widgets/GeneratedQuiz'
+import {
+  ConjugationDrillActive,
+  ConjugationDrillResult,
+} from './widgets/ConjugationDrill'
 import TimerCountdown from './TimerCountdown'
 import IrisAppShell from './IrisAppShell'
 import { PlayButton } from './PlayButton'
 import type { ExerciseState, TurnSegment, WidgetRecord } from '../shared/iris-types'
 import type {
   FlashcardMatchingAnswer, GenderPickAnswer, FillBlankAnswer,
-  DefinitionAnswer, GeneratedQuizItemAnswer,
+  DefinitionAnswer, GeneratedQuizItemAnswer, ConjugationAnswer,
   FlashcardMatchingWidget, GenderPickWidget, FillBlankWidget,
-  DefinitionWidget, FlashcardFreeformWidget, GeneratedQuizWidget,
+  DefinitionWidget, FlashcardFreeformWidget, GeneratedQuizWidget, ConjugationWidget,
   FlashcardMatchingCardResult, GenderPickCardResult, FillBlankCardResult,
   DefinitionCardResult, FlashcardFreeformResult as FlashcardFreeformResultType,
   GeneratedQuizItemResult, GeneratedQuizResult,
@@ -450,6 +454,24 @@ function WidgetHistoryItems({
               onOpen={() => onOpenQuiz(qWidget.widget_id)}
             />
           )
+        }
+
+        if (w.type === 'conjugation') {
+          if (isAbandoned && !result) {
+            return <AbandonedExercise key={w.widget_id} widgetClass="cj-result-entry" title="Conjugation" count={(w as ConjugationWidget).verbs.length} />
+          }
+          if (result) {
+            return (
+              <ConjugationDrillResult
+                key={w.widget_id}
+                widget={w as ConjugationWidget}
+                score={result.score as number}
+                total={result.total as number}
+              />
+            )
+          }
+          // In-progress: will be handled by conjugationOpenId overlay
+          return null
         }
 
         return null
@@ -883,6 +905,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
       setMicPermState('denied')
     }
   }, [])
+
+  // Conjugation drill fullscreen state.
+  const [conjugationOpenId, setConjugationOpenId] = useState<string | null>(null)
 
   // Quiz fullscreen state (mirrors v1).
   const [quizOpenId, setQuizOpenId] = useState<string | null>(null)
@@ -1449,6 +1474,13 @@ export default function IrisAppV2({ user, signOut }: Props) {
     }
   }, [quizOpenId, liveActive, liveStarting, exitLive])
 
+  // Exit live mode when conjugation drill opens.
+  useEffect(() => {
+    if (conjugationOpenId && (liveActive || liveStarting)) {
+      exitLive()
+    }
+  }, [conjugationOpenId, liveActive, liveStarting, exitLive])
+
   // Auto-open generated-quiz when a live quiz widget arrives.
   // Mirrors C's onOpen callback triggered immediately after the QuizChatEntry
   // renders — the quiz card appears in chat AND the full-screen opens at once.
@@ -1467,6 +1499,19 @@ export default function IrisAppV2({ user, signOut }: Props) {
     const idx = loadProgress(widgetId)
     setQuizProgress((m) => { const n = new Map(m); n.set(widgetId, idx); return n })
     setQuizOpenId(widgetId)
+  }, [activeExercise?.session_id, activeExercise?.widget])
+
+  // Auto-open conjugation drill when it arrives as the active exercise.
+  const prevActiveConjugationIdRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!activeExercise?.widget || activeExercise.widget.type !== 'conjugation') {
+      prevActiveConjugationIdRef.current = null
+      return
+    }
+    const widgetId = activeExercise.session_id
+    if (prevActiveConjugationIdRef.current === widgetId) return
+    prevActiveConjugationIdRef.current = widgetId
+    setConjugationOpenId(widgetId)
   }, [activeExercise?.session_id, activeExercise?.widget])
 
   // Spacebar PTT shortcut (desktop) — mirrors v1 keyboard handling.
@@ -1536,9 +1581,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
           onMouseUp={() => { if (recording) stopTalk().catch(console.error) }}
           onTouchEnd={() => { if (recording) stopTalk().catch(console.error) }}
           onMouseLeave={() => { if (recording) cancelTalk() }}
-          disabled={disabled || !!quizOpenId || creditBlocked}
+          disabled={disabled || !!quizOpenId || !!conjugationOpenId || creditBlocked}
           aria-label={recording ? 'Release to send' : creditBlocked ? 'Hold to talk (out of credits)' : 'Hold to talk'}
-          title={quizOpenId ? 'Mic paused while quiz is open' : creditBlocked ? 'Top up to talk' : undefined}
+          title={quizOpenId ? 'Mic paused while quiz is open' : conjugationOpenId ? 'Mic paused while drill is open' : creditBlocked ? 'Top up to talk' : undefined}
         >
           {status === 'Idle' && 'hold to talk'}
           {status === 'Listening' && 'listening…'}
@@ -1820,6 +1865,51 @@ export default function IrisAppV2({ user, signOut }: Props) {
           />
         )
       })()}
+      {/* Conjugation drill fullscreen overlay */}
+      {conjugationOpenId && (() => {
+        const turns = store.turns
+        for (let ti = turns.length - 1; ti >= 0; ti--) {
+          const turn = turns[ti]
+          if (turn.role !== 'assistant') continue
+          for (const wt of turn.widgets) {
+            if (wt.widget?.widget_id !== conjugationOpenId) continue
+            if (wt.widget.type !== 'conjugation') continue
+            const cjWidget = wt.widget as ConjugationWidget
+            const cjResult = wt.result as Record<string, unknown> | undefined
+            // If already completed, close the overlay
+            if (cjResult) {
+              setConjugationOpenId(null)
+              return null
+            }
+            return (
+              <ConjugationDrillActive
+                key={cjWidget.widget_id}
+                widget={cjWidget}
+                xpAward={null}
+                onSubmit={(answers: ConjugationAnswer[]) => {
+                  answers.forEach((ans, i) => {
+                    send({
+                      type: 'widget_answer',
+                      widget_id: cjWidget.widget_id,
+                      item_index: i,
+                      client_answer_id: newClientAnswerId(),
+                      answer: { verb_id: ans.verb_id, typed_forms: ans.typed_forms },
+                    })
+                  })
+                  send({ type: 'widget_finish', widget_id: cjWidget.widget_id })
+                  setConjugationOpenId(null)
+                }}
+                onClose={() => {
+                  send({ type: 'widget_cancel', widget_id: cjWidget.widget_id, reason: 'user_closed' })
+                  setConjugationOpenId(null)
+                }}
+              />
+            )
+          }
+        }
+        return null
+      })()}
+
       {/* O2: Timer countdown (timed quests — Karl) */}
       {timerEnabled && (
         <div className="timer-container">

@@ -14,6 +14,7 @@ import { studyListTool } from './study-list'
 import { generateQuizTool } from './generate-quiz'
 import { updateTutorialMemoryTool, completeTutorialTool } from './tutorial'
 import { recordFeedbackTool } from './feedback'
+import { conjugationTool } from './conjugation'
 
 const TOOL_REGISTRY: ToolRegistration[] = [
   flashcardTool,
@@ -32,6 +33,7 @@ const TOOL_REGISTRY: ToolRegistration[] = [
   updateTutorialMemoryTool,
   completeTutorialTool,
   recordFeedbackTool,
+  conjugationTool,
 ]
 
 export function getTools(targetLang: { code: string } | null): Anthropic.Tool[] {
@@ -62,3 +64,4 @@ export async function executeToolCall(
 export type { ToolContext, ToolRegistration } from './shared'
 export { pickVocab, updateSm2, newId, nowSec, ensureUserProgress, type Env, type VocabCard } from './shared'
 export { gradeItemAsync, normalizeGerman, storeQuizAttempt, qualityFilter, type QuizItemSpec } from './generate-quiz'
+export { gradeVerbForms, normalizeConjugation } from './conjugation'

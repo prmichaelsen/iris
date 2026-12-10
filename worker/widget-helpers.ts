@@ -9,10 +9,18 @@
  */
 
 import Anthropic from '@anthropic-ai/sdk'
-import type { GeneratedQuizItemAnswer, GeneratedQuizItemResult } from '../shared/types/widgets'
+import type {
+  GeneratedQuizItemAnswer,
+  GeneratedQuizItemResult,
+  ConjugationDrillVerb,
+  ConjugationPerson,
+  ConjugationFormResult,
+} from '../shared/types/widgets'
+import { CONJUGATION_PERSONS } from '../shared/types/widgets'
 import {
   gradeItemAsync,
   normalizeGerman,
+  gradeVerbForms,
   type QuizItemSpec,
 } from './tools'
 
@@ -114,6 +122,23 @@ export async function gradeWidgetItem(
       const u = typed.toLowerCase().trim()
       const e = correctAnswer.toLowerCase().trim()
       return { isCorrect: u === e || u.includes(e) || e.includes(u), gradingData: null }
+    }
+    if (sessionType === 'conjugation') {
+      const verbs = content.verbs as ConjugationDrillVerb[]
+      const verb = verbs?.[itemIndex]
+      if (!verb) return { isCorrect: null, gradingData: null }
+      const ans = answer as { verb_id?: string; typed_forms?: Record<string, string> }
+      if (!ans?.typed_forms) return { isCorrect: null, gradingData: null }
+      const { correct, formResults } = gradeVerbForms(ans.typed_forms, verb.forms)
+      // isCorrect = all 6 forms correct (strict); gradingData carries per-form breakdown
+      return {
+        isCorrect: correct === 6,
+        gradingData: {
+          correct_count: correct,
+          total: 6,
+          form_results: formResults,
+        },
+      }
     }
     return { isCorrect: null, gradingData: null }
   } catch {
@@ -295,6 +320,41 @@ export async function buildWidgetResult(
     })
     const correctCount = items.filter((it) => it.correct).length
     return { ...base, widget_type: 'generated-quiz', score: correctCount, total: items.length, items }
+  }
+  if (session.type === 'conjugation') {
+    const verbs = content.verbs as ConjugationDrillVerb[]
+    const verbResults = verbs.map((verb, i) => {
+      const saved = savedAnswers.find((a) => a.item_index === i)
+      const gd = saved?.grading_data ?? null
+      const typedForms = (saved?.answer as { typed_forms?: Record<string, string> })?.typed_forms ?? {}
+      // Re-derive per-form results from grading_data or recompute
+      let formResults: ConjugationFormResult[]
+      let correctCount = 0
+      if (gd?.form_results) {
+        formResults = gd.form_results as ConjugationFormResult[]
+        correctCount = formResults.filter((r) => r.correct).length
+      } else {
+        // Recompute from stored forms (fallback if grading_data missing)
+        const { correct, formResults: computed } = gradeVerbForms(typedForms, verb.forms)
+        formResults = computed
+        correctCount = correct
+      }
+      return {
+        verb_id: verb.verb_id,
+        infinitive: verb.infinitive,
+        score: correctCount,
+        total: 6,
+        form_results: formResults,
+      }
+    })
+    const totalCorrect = verbResults.reduce((s, r) => s + r.score, 0)
+    return {
+      ...base,
+      widget_type: 'conjugation',
+      score: totalCorrect,
+      total: verbs.length * 6,
+      verb_results: verbResults,
+    }
   }
   return { ...base, total: 0 }
 }
