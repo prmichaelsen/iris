@@ -25,13 +25,13 @@ import { GermanText } from '../GermanText'
 import { useConversationStore } from '../store/conversation'
 
 // ---------------------------------------------------------------------------
-// Cast colour palette (dot indicator only — bubble bg comes from CSS tokens)
+// Cast config — name lookup for speaker labels
 // ---------------------------------------------------------------------------
 
-const CAST_CONFIG: Record<SceneSpeakerId, { name: string; color: string }> = {
-  lena:   { name: 'Lena',   color: '#c75d3a' },
-  max:    { name: 'Max',    color: '#6a8fa8' },
-  sophie: { name: 'Sophie', color: '#7fa86a' },
+const CAST_CONFIG: Record<SceneSpeakerId, { name: string }> = {
+  lena:   { name: 'Lena' },
+  max:    { name: 'Max' },
+  sophie: { name: 'Sophie' },
 }
 
 // ---------------------------------------------------------------------------
@@ -306,7 +306,7 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd 
 
       {/* Scene lines: standard .turn layout with IRIS speaker-label and GermanText */}
       {widget.lines.slice(0, shownCount).map((line, i) => {
-        const cast = CAST_CONFIG[line.speaker_id] ?? { name: line.speaker_id, color: '#888' }
+        const cast = CAST_CONFIG[line.speaker_id] ?? { name: line.speaker_id }
         const speaking = speakingIdx === i
         const showEn = !!engLines[i]
         return (
@@ -317,13 +317,8 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd 
             data-testid={`scene-line-${i}`}
           >
             {/* Speaker label inherits .turn-speaker (uppercase, letter-spaced, muted)
-                to match the IRIS label style. The colour dot stays as is. */}
+                to match the IRIS label style. */}
             <div className="turn-speaker">
-              <span
-                className="cs-dot"
-                style={{ backgroundColor: cast.color }}
-                aria-hidden="true"
-              />
               {cast.name}
               <button
                 className="replay"
