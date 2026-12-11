@@ -45,13 +45,23 @@ async function executeStartRace(
   _input: Record<string, unknown>,
   ctx: ToolContext,
 ): Promise<string> {
-  const { env, send, userId, conversationId, currentAssistantMsgId } = ctx
+  const { env, send, userId, email, conversationId, currentAssistantMsgId } = ctx
   const db = env.DB
 
   // Gate: iris-race-mode must be T1 for this user.
-  const feature = await evaluateFeature(db, 'iris-race-mode', { userId })
+  // Pass email so admin email overrides are respected (email_override
+  // is step 2 in the 7-step evaluateFeature precedence chain).
+  const feature = await evaluateFeature(db, 'iris-race-mode', {
+    userId,
+    email: email ?? undefined,
+  })
   if (feature.treatment !== 'T1') {
-    return 'Race mode is not available yet. The originator is rolling it out gradually — tell the user their account is not enrolled in the beta yet.'
+    // Return a JSON error so the client badge reflects the refusal
+    // correctly (shows "Could not start race" instead of "Race started").
+    return JSON.stringify({
+      error: 'not_enrolled',
+      message: 'Race mode is not available yet. Tell the user their account is not enrolled in the race beta yet.',
+    })
   }
 
   // Load race questions from D1.

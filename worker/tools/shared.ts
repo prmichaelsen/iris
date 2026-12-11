@@ -48,6 +48,8 @@ export interface VocabCard {
 export interface ToolContext {
   env: Env
   userId: string
+  /** User's email address — required for weblab email-override checks. */
+  email?: string | null
   server: WebSocket
   send: (payload: Record<string, unknown>) => void
   targetLang: { code: string; name: string; english: string } | null

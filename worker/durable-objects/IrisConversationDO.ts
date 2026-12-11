@@ -1567,7 +1567,8 @@ export class IrisConversationDO extends CoreChatDO {
       for (const block of toolUseBlocks) {
         const result = await executeToolCall(
           block.name, block.input as Record<string, unknown>,
-          { env, userId, server: {} as unknown as WebSocket, send: interceptSend,
+          { env, userId, email: this.userEmail || undefined,
+            server: {} as unknown as WebSocket, send: interceptSend,
             targetLang, turnWidgetBlocks, conversationId, currentAssistantMsgId,
             conversationHistory: this.history, ttsSpeed: this.userTtsSpeed },
         )
