@@ -1506,6 +1506,7 @@ export class IrisConversationDO extends CoreChatDO {
     // ---- Claude tool loop ----
     for (let iter = 0; iter < MAX_TOOL_ITERATIONS; iter++) {
       let iterText = ''
+      let iterHasBadge = false  // set when any tool this iteration produces a visible badge
       const emojiStrip = new EmojiStripBuffer()
       // §4.3: Build system prompt with facts + tutorial blocks injected.
       // Both are computed once per turn above the loop — stable per turn.
@@ -1586,8 +1587,11 @@ export class IrisConversationDO extends CoreChatDO {
         if (isActivityTool(sb.name))
           this.broadcastRaw({ type: 'tool_start', label: activityLabel(sb.name), icon: activityIcon(sb.name) })
       }
-      await flushSTTS()
-      streamingTTSFailed = false; streamingTTSOpenPromise = null
+      // Do NOT flush TTS here. Letting TTS run in parallel with tool execution
+      // allows sentence-1 audio to start streaming before the tool call and
+      // segment-2 text complete. The same handle stays open; subsequent
+      // sendText() calls for segment 2 chain onto the same _flushChain.
+      // The post-loop flushSTTS() handles the final drain.
 
       this.history.push({ role: 'assistant', content: finalMsg.content })
       await persistMessage(env.DB, conversationId, 'assistant',
@@ -1659,6 +1663,7 @@ export class IrisConversationDO extends CoreChatDO {
             ...(badge.tool_input    !== undefined && { tool_input:    badge.tool_input    }),
           })
           contentBlocks.push(badge)
+          iterHasBadge = true  // badge provides visual separation; separator not needed
           if (badge.status === 'error' && isActivityTool(block.name)) this.lastFailedActivityTool = block.name
         }
         toolResults.push({ type: 'tool_result', tool_use_id: block.id, content: result })
@@ -1748,6 +1753,27 @@ export class IrisConversationDO extends CoreChatDO {
           this.activeQuest = nextQ; this.currentRegion = nextR
         }
       }
+
+      // ---- Paragraph separator between iterations ----
+      // When a silent tool (set_context, view_progress, regions, pen_pal tools, etc.)
+      // produces no badge, the client's appendDelta will concatenate the next
+      // iteration's text directly onto this iteration's text segment, e.g.
+      // "...first.Let's start with...". Inject '\n\n' so the segments are
+      // visually separated as a paragraph break (.turn-text has white-space: pre-wrap).
+      //
+      // Skip on character switch: the char-switch path already finalises and
+      // opens a new message bubble, so no separator is needed.
+      //
+      // Skip when a badge was produced: the badge creates its own block-level
+      // visual break, and an extra '\n\n' would add an unwanted blank line
+      // before the badge.
+      if (!interceptedCharSwitch && !iterHasBadge && iterText.trim()) {
+        const sep = '\n\n'
+        fullAssistantText += sep
+        contentBlockText += sep
+        voiceSegmentText += sep
+        this.broadcastRaw({ type: 'response_text', delta: sep })
+      }
     } // end tool loop
 
     // ---- Post-loop: flush text, finalize history & D1 ----
@@ -1770,9 +1796,13 @@ export class IrisConversationDO extends CoreChatDO {
       const persistBlocks: ContentBlock[] = [...contentBlocks, ...turnWidgetBlocks]
       if (persistBlocks.length > 0) {
         const hasSpecialBlocks = persistBlocks.some((b) => b.type !== 'text')
+        // Join text blocks with '\n\n' so a silent-tool separator between
+        // iterations is preserved in D1. Single-block messages are unaffected
+        // (single-element join adds no separator). The join must match the
+        // separator broadcast in the per-iteration separator injection above.
         const finalText = persistBlocks
           .filter((b): b is import('../../shared/types/widgets').TextContentBlock => b.type === 'text')
-          .map((b) => b.text).join('')
+          .map((b) => b.text).join('\n\n')
         if (finalText.trim() || hasSpecialBlocks) {
           const finalContent: ContentBlock[] | string = hasSpecialBlocks ? persistBlocks : finalText
           await completeMessage(env.DB, conversationId, currentAssistantMsgId, finalContent)
