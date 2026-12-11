@@ -292,11 +292,6 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd 
             data-testid={`scene-line-${i}`}
           >
             <div className="turn-speaker">
-              <span
-                className="cs-dot"
-                style={{ background: cast.color }}
-                aria-hidden="true"
-              />
               <span className="cs-role">{cast.name}</span>
               <button
                 className="replay"

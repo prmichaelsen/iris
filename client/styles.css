@@ -7220,15 +7220,6 @@ footer {
   border-color: var(--accent);
 }
 
-/* Colour dot next to character name in .turn-speaker */
-.cs-dot {
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 50%;
-  display: inline-block;
-  flex-shrink: 0;
-}
-
 /* Character name label — override .turn-speaker uppercase/tracking */
 .cs-role {
   text-transform: none;
