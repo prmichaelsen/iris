@@ -1187,8 +1187,28 @@ async function handleStudyListAdd(request: Request, env: Env): Promise<Response>
   if (!lemma) return jsonError('lemma required', 400)
   if (!gloss) return jsonError('gloss required', 400)
 
-  const normalized = lemma.trim().toLowerCase().replace(/[.,!?;:"'()\[\]]/g, '')
-  if (!normalized) return jsonError('lemma empty after normalization', 400)
+  const stripped = lemma.trim().replace(/[.,!?;:"'()\[\]]/g, '')
+  if (!stripped) return jsonError('lemma empty after normalization', 400)
+
+  // Capitalise German nouns: check vocab_items for the POS.
+  // If the word is a noun, the first letter must be uppercase regardless of
+  // how Claude provided it.  This prevents "die tasse" being stored instead
+  // of "die Tasse".
+  const posRow = await env.DB
+    .prepare(`SELECT pos FROM vocab_items WHERE lemma = ? AND language = ? AND source = 'goethe' LIMIT 1`)
+    .bind(stripped.toLowerCase(), 'deu')
+    .first<{ pos: string | null }>()
+
+  let normalized: string
+  if (posRow?.pos === 'noun') {
+    // Capitalise every token (handles "das Essen", "die Bundesrepublik")
+    normalized = stripped.toLowerCase()
+      .split(' ')
+      .map((t) => t.charAt(0).toUpperCase() + t.slice(1))
+      .join(' ')
+  } else {
+    normalized = stripped.toLowerCase()
+  }
 
   const now = Math.floor(Date.now() / 1000)
   const INSERT_PRIORITY = 0.65
@@ -2480,6 +2500,43 @@ const CHAPTER_GLOSS: Record<string, string> = {
   'Verkehr und Tourismus': 'Transport and Tourism',
   'Kleine Wörter': 'Short Words',
   'Verben und Ausdrücke': 'Verbs and Phrases',
+  // Additional chapter names added 2026-12-11
+  'Zahlen und Zeitmaße': 'Numbers and Measures',
+  'Wochentage und Tageszeiten': 'Weekdays and Times of Day',
+  'Monate, Jahreszeiten und Datum': 'Months, Seasons and Dates',
+  'Jahreszeiten, Monate und Wochentage': 'Seasons, Months and Weekdays',
+  'Länder, Nationalitäten und Sprachen': 'Countries, Nationalities and Languages',
+  'Länder, Kontinente und Nationalitäten': 'Countries, Continents and Nationalities',
+  'Berufe': 'Jobs and Professions',
+  'Personalien und Familie': 'Personal Details and Family',
+  'Alltagsleben und Routinen': 'Daily Life and Routines',
+  'Alltagsroutinen und Gewohnheiten': 'Daily Routines and Habits',
+  'Bildung und Schule': 'Education and School',
+  'Einkaufen und Bezahlen': 'Shopping and Paying',
+  'Einkaufen und Konsum': 'Shopping and Consumption',
+  'Freizeit, Sport und Hobbys': 'Leisure, Sports and Hobbies',
+  'Gesellschaft und Organisationen': 'Society and Organizations',
+  'Gesellschaft und Soziales': 'Society and Social Life',
+  'Gesundheit und Körper': 'Health and Body',
+  'Kleidung und Aussehen': 'Clothing and Appearance',
+  'Kleidung, Mode und Stil': 'Clothing, Fashion and Style',
+  'Kommunikation und Medien': 'Communication and Media',
+  'Kommunikation und digitale Medien': 'Communication and Digital Media',
+  'Kultur, Kunst und Freizeit': 'Culture, Art and Leisure',
+  'Lebensmittel und Ernährung': 'Food and Nutrition',
+  'Medien und Information': 'Media and Information',
+  'Persönlichkeit und Gefühle': 'Personality and Feelings',
+  'Politische Begriffe': 'Political Terms',
+  'Reisen und Tourismus': 'Travel and Tourism',
+  'Restaurants und Esskultur': 'Restaurants and Food Culture',
+  'Restaurants und Mahlzeiten': 'Restaurants and Meals',
+  'Soziale Beziehungen und Familie': 'Social Relationships and Family',
+  'Sport und Fitness': 'Sports and Fitness',
+  'Tiere': 'Animals',
+  'Verkehr und Transport': 'Traffic and Transport',
+  'Werte und Normen': 'Values and Norms',
+  'Wirtschaft und Finanzen': 'Economy and Finance',
+  'Wohnen und Haushalt': 'Home and Household',
 }
 
 async function handleProgressWords(request: Request, env: Env): Promise<Response> {
@@ -2516,13 +2573,15 @@ async function handleProgressWords(request: Request, env: Env): Promise<Response
       .all<{ lemma: string; gloss: string; pct: number; is_due: number; seen_count: number; used_count: number }>(),
 
     env.DB.prepare(
-      `SELECT usl.lemma, COALESCE(usl.gloss, '') as gloss,
+      `SELECT usl.lemma,
+              COALESCE(vi.gloss_en, usl.gloss, '') as gloss,
               CAST(ROUND(COALESCE(vm.mastery_level, 0) * 100) AS INTEGER) as pct
        FROM user_study_list usl
+       LEFT JOIN vocab_items vi ON vi.lemma = usl.lemma AND vi.language = ? AND vi.source = 'goethe'
        LEFT JOIN vocab_mastery vm ON vm.user_id = ? AND vm.language = ? AND vm.lemma = usl.lemma
        WHERE usl.user_id = ?
        ORDER BY usl.last_touched_at DESC LIMIT 200`,
-    ).bind(userId, language, userId).all<{ lemma: string; gloss: string; pct: number }>(),
+    ).bind(language, userId, language, userId).all<{ lemma: string; gloss: string; pct: number }>(),
 
     env.DB.prepare(
       `SELECT vi.lemma,
@@ -2667,6 +2726,52 @@ async function handlePracticeWords(request: Request, env: Env): Promise<Response
       widget_id: widgetId,
       cefr_level: cefrLevel,
       cards,
+    })
+  }
+
+  if (format === 'typed') {
+    // "Type the meaning": freeform items — user types the English gloss
+    const items = []
+    for (const r of vocabRows) {
+      const word = r.article ? `${r.article} ${r.lemma}` : r.lemma
+      items.push({
+        item_id: newId(),
+        kind: 'freeform' as const,
+        prompt: `What does "${word}" mean in English?`,
+        expected: r.gloss_en!,
+      })
+      if (items.length >= count) break
+    }
+    if (items.length === 0) return jsonError('No vocab items found', 404)
+    return Response.json({
+      type: 'generated-quiz',
+      widget_id: widgetId,
+      title: 'Type the Meaning',
+      cefr_level: cefrLevel,
+      items,
+    })
+  }
+
+  if (format === 'blank') {
+    // "Fill in the blank": user types the German word given its English meaning
+    const items = []
+    for (const r of vocabRows) {
+      const word = r.article ? `${r.article} ${r.lemma}` : r.lemma
+      items.push({
+        item_id: newId(),
+        kind: 'fill-blank' as const,
+        sentence: `'${r.gloss_en}' auf Deutsch: ___.`,
+        expected: word,
+      })
+      if (items.length >= count) break
+    }
+    if (items.length === 0) return jsonError('No vocab items found', 404)
+    return Response.json({
+      type: 'generated-quiz',
+      widget_id: widgetId,
+      title: 'Fill in the Blank',
+      cefr_level: cefrLevel,
+      items,
     })
   }
 

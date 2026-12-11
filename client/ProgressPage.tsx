@@ -85,7 +85,7 @@ interface WordsTabData {
 }
 
 type WordsPill = 'practice' | 'learning' | 'study' | 'seen' | 'level'
-type PracticeFormat = 'quiz' | 'flashcard' | 'gender'
+type PracticeFormat = 'quiz' | 'flashcard' | 'gender' | 'typed' | 'blank'
 
 /** Backend returns cards with correct_index + correct_answer for grading. */
 interface PracticeFlashcardCard extends FlashcardMatchingCard {
@@ -387,6 +387,8 @@ export function WordsTabV2({ lang }: { lang: string }) {
   const [practiceState, setPracticeState] = useState<PracticeState | null>(null)
   const [practiceLoading, setPracticeLoading] = useState(false)
   const [practiceError, setPracticeError] = useState<string | null>(null)
+  // Which round we're on within a due-word session (each round = 12 words)
+  const [practiceOffset, setPracticeOffset] = useState(0)
 
   // Sort / search for learning + seen tabs
   const [learnSort, setLearnSort] = useState<'revisit' | 'weakest' | 'strongest'>('revisit')
@@ -448,7 +450,7 @@ export function WordsTabV2({ lang }: { lang: string }) {
         return
       }
       const widget = await r.json()
-      if (format === 'quiz') {
+      if (format === 'quiz' || format === 'typed' || format === 'blank') {
         const q = widget as GeneratedQuizWidget
         if (!Array.isArray(q.items) || q.items.length === 0) {
           setPracticeError("No practice items found for these words. Try a chapter instead.")
@@ -494,6 +496,17 @@ export function WordsTabV2({ lang }: { lang: string }) {
   if (practiceState) {
     if (practiceState.format === 'quiz') {
       if (practiceState.phase === 'results') {
+        // "Keep going" appears when there are more due words beyond this round
+        const dueTotal = data?.due_count ?? 0
+        const nextOffset = practiceOffset + 12
+        const remaining = dueTotal - nextOffset
+        const keepGoingProps = remaining > 0 ? {
+          onKeepGoing: () => {
+            setPracticeOffset(nextOffset)
+            startPractice(dueLemmas.slice(nextOffset, nextOffset + 12), 'quiz')
+          },
+          keepGoingLabel: `Keep going · ${remaining} more to revisit`,
+        } : {}
         return createPortal(
           <QuizResultsScreen
             widget={practiceState.widget}
@@ -501,7 +514,9 @@ export function WordsTabV2({ lang }: { lang: string }) {
             score={practiceState.score}
             total={practiceState.widget.items?.length ?? 0}
             onRetake={() => setPracticeState({ format: 'quiz', phase: 'active', widget: practiceState.widget })}
-            onClose={() => setPracticeState(null)}
+            onClose={() => { setPracticeState(null); setPracticeOffset(0) }}
+            exitLabel="Back to words"
+            {...keepGoingProps}
           />,
           document.body,
         )
@@ -654,57 +669,94 @@ export function WordsTabV2({ lang }: { lang: string }) {
       {loadingData && <div className="progress-loading">Loading…</div>}
 
       {/* ---- Practice pill ---- */}
-      {!loadingData && pill === 'practice' && (
-        <div className="wtab-practice">
-          {dueCount > 0 ? (
-            <div className="wtab-due-card">
-              <div className="wtab-due-count">{dueCount}</div>
-              <div className="wtab-due-label">words to revisit</div>
-              <button
-                className="btn btn-md btn-primary"
-                disabled={practiceLoading}
-                onClick={() => startPractice(dueLemmas.slice(0, 12), 'quiz')}
-              >
-                {practiceLoading ? 'Loading…' : 'Start quiz'}
-              </button>
-            </div>
-          ) : (
-            <p className="progress-empty-hint">
-              You're all caught up — no words to revisit right now.
-            </p>
-          )}
-          {dueLemmas.length > 0 && (
-            <div className="wtab-alt-formats">
-              <span className="wtab-alt-label">Also practice as:</span>
-              <div className="wtab-alt-row">
+      {!loadingData && pill === 'practice' && (() => {
+        const weakestLemmas = [...learningWords].sort((a, b) => a.pct - b.pct).map((w) => w.lemma)
+        const studyLemmas = (data?.study_list ?? []).map((w) => w.lemma)
+        const recentLemmas = [...(data?.seen ?? [])].sort((a, b) => b.seen_count - a.seen_count).map((w) => w.lemma)
+        const moreSections = [
+          { label: 'Weakest words', desc: 'Your lowest mastery, whether or not it\'s time to revisit', lemmas: weakestLemmas },
+          { label: 'Study list', desc: 'Every word you chose to learn', lemmas: studyLemmas },
+          { label: 'Recently seen', desc: 'Words from your recent conversations', lemmas: recentLemmas },
+        ]
+        return (
+          <div className="wtab-practice">
+            {dueCount > 0 ? (
+              <div className="wtab-due-card">
+                <div className="wtab-due-count">{dueCount}</div>
+                <div className="wtab-due-label">words to revisit</div>
                 <button
-                  className="btn btn-md btn-ghost"
+                  className="btn btn-md btn-primary"
                   disabled={practiceLoading}
-                  onClick={() => startPractice(dueLemmas.slice(0, 12), 'flashcard')}
-                >Flashcards</button>
-                <button
-                  className="btn btn-md btn-ghost"
-                  disabled={practiceLoading}
-                  onClick={() => startPractice(dueLemmas.slice(0, 12), 'gender')}
-                >Der / Die / Das</button>
+                  onClick={() => { setPracticeOffset(0); startPractice(dueLemmas.slice(0, 12), 'quiz') }}
+                >
+                  {practiceLoading ? 'Loading…' : 'Start quiz'}
+                </button>
               </div>
-            </div>
-          )}
-          {learningWords.length > 0 && dueLemmas.length < learningWords.length && (
+            ) : (
+              <p className="progress-empty-hint">
+                You're all caught up — no words to revisit right now.
+              </p>
+            )}
+            {dueLemmas.length > 0 && (
+              <div className="wtab-alt-formats">
+                <span className="wtab-alt-label">Also practice as:</span>
+                <div className="wtab-alt-row">
+                  <button
+                    className="btn btn-md btn-ghost"
+                    disabled={practiceLoading}
+                    onClick={() => startPractice(dueLemmas.slice(0, 12), 'flashcard')}
+                  >Flashcards</button>
+                  <button
+                    className="btn btn-md btn-ghost"
+                    disabled={practiceLoading}
+                    onClick={() => startPractice(dueLemmas.slice(0, 12), 'typed')}
+                  >Type the meaning</button>
+                  <button
+                    className="btn btn-md btn-ghost"
+                    disabled={practiceLoading}
+                    onClick={() => startPractice(dueLemmas.slice(0, 12), 'blank')}
+                  >Fill in the blank</button>
+                  <button
+                    className="btn btn-md btn-ghost"
+                    disabled={practiceLoading}
+                    onClick={() => startPractice(dueLemmas.slice(0, 12), 'gender')}
+                  >Der / Die / Das</button>
+                </div>
+              </div>
+            )}
             <div className="wtab-more-practice">
               <span className="wtab-alt-label">Practice more:</span>
+              {moreSections.map((s) => (
+                <button
+                  key={s.label}
+                  className="wtab-more-row"
+                  disabled={practiceLoading || s.lemmas.length === 0}
+                  onClick={() => startPractice(s.lemmas.slice(0, 12), 'quiz')}
+                >
+                  <div className="wtab-more-info">
+                    <div className="wtab-more-name">{s.label}</div>
+                    <div className="wtab-more-desc">{s.desc}</div>
+                  </div>
+                  <span className="wtab-more-count">{Math.min(s.lemmas.length, 12)} words</span>
+                </button>
+              ))}
               <button
-                className="btn btn-md btn-ghost"
-                disabled={practiceLoading}
-                onClick={() => startPractice(learningWords.map((w) => w.lemma).slice(0, 12), 'quiz')}
-              >All learning words ({learningWords.length})</button>
+                className="wtab-more-row"
+                onClick={() => { setPill('level'); setLevelView(null) }}
+              >
+                <div className="wtab-more-info">
+                  <div className="wtab-more-name">A chapter or level</div>
+                  <div className="wtab-more-desc">Pick one in By level</div>
+                </div>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a39b8e" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+              </button>
             </div>
-          )}
-          {practiceError && (
-            <p className="progress-empty-hint" style={{ marginTop: 8 }}>{practiceError}</p>
-          )}
-        </div>
-      )}
+            {practiceError && (
+              <p className="progress-empty-hint" style={{ marginTop: 8 }}>{practiceError}</p>
+            )}
+          </div>
+        )
+      })()}
 
       {/* ---- Learning pill ---- */}
       {!loadingData && pill === 'learning' && (

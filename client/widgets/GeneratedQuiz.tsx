@@ -780,6 +780,13 @@ interface QuizResultsProps {
   /** Label for the exit button. 'Back to chat' (default) or 'Back to words'. */
   exitLabel?: string
   /**
+   * When set, adds a "Keep going" button as the primary CTA.
+   * Useful for the words-tab practice flow where more due rounds follow.
+   */
+  onKeepGoing?: () => void
+  /** Label for the keep-going button. E.g. "Keep going · 8 more to revisit". */
+  keepGoingLabel?: string
+  /**
    * When set, enables in-place retake and "View all results":
    * the widget_id of the original chat widget this quiz came from.
    */
@@ -802,6 +809,8 @@ export function QuizResultsScreen({
   exitLabel = 'Back to chat',
   widgetId,
   language,
+  onKeepGoing,
+  keepGoingLabel = 'Keep going',
 }: QuizResultsProps) {
   const overlayRef = useRef<HTMLDivElement>(null)
   const scoreRef = useRef<HTMLDivElement>(null)
@@ -1171,7 +1180,14 @@ export function QuizResultsScreen({
           >
             <IconRotateCcw /> Take again
           </button>
-          <button className="btn btn-md btn-primary" onClick={onClose}>{exitLabel}</button>
+          {onKeepGoing ? (
+            <>
+              <button className="btn btn-md btn-primary" onClick={onKeepGoing}>{keepGoingLabel}</button>
+              <button className="btn btn-md btn-ghost" onClick={onClose}>{exitLabel}</button>
+            </>
+          ) : (
+            <button className="btn btn-md btn-primary" onClick={onClose}>{exitLabel}</button>
+          )}
         </div>
         {/* View all results (only when linked to a chat widget) */}
         {widgetId && (

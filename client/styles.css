@@ -3385,6 +3385,50 @@ footer {
   flex-wrap: wrap;
 }
 
+/* Practice more rows */
+.wtab-more-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+}
+.wtab-more-row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (hover: hover) {
+  .wtab-more-row:hover:not(:disabled) { background: var(--user-bg); }
+}
+.wtab-more-info {
+  flex: 1;
+  min-width: 0;
+}
+.wtab-more-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--fg);
+  font-family: var(--font-sans);
+}
+.wtab-more-desc {
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-family: var(--font-sans);
+}
+.wtab-more-count {
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  white-space: nowrap;
+}
+
 /* List sections (learning, study, seen) */
 .wtab-list-section {
   display: flex;
@@ -3525,8 +3569,10 @@ footer {
   text-align: left;
   width: 100%;
 }
-.wtab-level-row:hover,
-.wtab-chapter-row:hover { background: var(--user-bg); }
+@media (hover: hover) {
+  .wtab-level-row:hover,
+  .wtab-chapter-row:hover { background: var(--user-bg); }
+}
 
 .wtab-level-cefr {
   font-size: 1rem;
