@@ -18,6 +18,7 @@ export function createTestDb(): D1Database {
     '0003_curriculum_schema.sql',
     '0006_vocab_gloss.sql',
     '0007_vocab_distractors.sql',
+    '0070_introduce_words.sql',
   ]
   for (const file of schemaMigrations) {
     const sql = readFileSync(join(MIGRATIONS_DIR, file), 'utf-8')

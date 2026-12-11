@@ -74,8 +74,28 @@ export async function pickVocab(
   langCode: string,
   count = 5,
   cefrLevel?: string,
+  seenOnly = false,
 ): Promise<VocabCard[]> {
   const cefrFilter = cefrLevel ? `AND v.cefr_level = '${cefrLevel}'` : ''
+
+  // When seenOnly is requested, enforce that only introduced words are drilled.
+  // Safety valve: if the user has zero introduced words (brand-new user pre-tutorial),
+  // fall back to the unrestricted query so the tutorial can introduce + drill in one
+  // turn without an empty result blocking the flow.
+  let seenFilter = ''
+  if (seenOnly) {
+    const countRow = await db
+      .prepare(
+        `SELECT COUNT(*) AS c FROM user_vocab_progress
+         WHERE user_id = ? AND first_seen_at IS NOT NULL`,
+      )
+      .bind(userId)
+      .first<{ c: number }>()
+    if ((countRow?.c ?? 0) > 0) {
+      seenFilter = 'AND p.first_seen_at IS NOT NULL'
+    }
+  }
+
   const result = await db
     .prepare(
       `SELECT v.lemma, v.display, v.article, v.cefr_level,
@@ -83,7 +103,7 @@ export async function pickVocab(
        FROM vocab_items v
        LEFT JOIN vocab_examples e ON e.vocab_item_id = v.id
        LEFT JOIN user_vocab_progress p ON p.vocab_item_id = v.id AND p.user_id = ?
-       WHERE v.language = ? ${cefrFilter}
+       WHERE v.language = ? ${cefrFilter} ${seenFilter}
        ORDER BY
          CASE WHEN p.due_at IS NULL THEN 0 ELSE 1 END,
          CASE WHEN p.due_at IS NOT NULL AND p.due_at <= ? THEN 0 ELSE 1 END,
@@ -146,16 +166,17 @@ export async function updateSm2(
 
   await db
     .prepare(
-      `INSERT INTO user_vocab_progress (user_id, vocab_item_id, ease, interval_days, due_at, last_seen_at, correct_count, incorrect_count)
-       SELECT ?, v.id, ?, ?, ?, ?, ?, ?
+      `INSERT INTO user_vocab_progress (user_id, vocab_item_id, ease, interval_days, due_at, last_seen_at, first_seen_at, correct_count, incorrect_count)
+       SELECT ?, v.id, ?, ?, ?, ?, ?, ?, ?
        FROM vocab_items v WHERE v.lemma = ? AND v.language = ? AND v.source = 'goethe' LIMIT 1
        ON CONFLICT (user_id, vocab_item_id)
        DO UPDATE SET ease = excluded.ease, interval_days = excluded.interval_days,
          due_at = excluded.due_at, last_seen_at = excluded.last_seen_at,
+         first_seen_at = COALESCE(user_vocab_progress.first_seen_at, excluded.first_seen_at),
          correct_count = correct_count + excluded.correct_count,
          incorrect_count = incorrect_count + excluded.incorrect_count`,
     )
-    .bind(userId, newEase, newInterval, dueAt, now, correct ? 1 : 0, correct ? 0 : 1, lemma, langCode)
+    .bind(userId, newEase, newInterval, dueAt, now, now, correct ? 1 : 0, correct ? 0 : 1, lemma, langCode)
     .run()
 }
 

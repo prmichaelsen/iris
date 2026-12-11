@@ -1,15 +1,93 @@
 /**
  * tutorial.ts — Tools for iris first-session tutorial tracking.
  *
- * Two tools:
+ * Three tools:
+ *   introduce_words         — mark vocab words as introduced before drilling
  *   update_tutorial_memory  — write a plain-English note of progress
  *   complete_tutorial       — mark the tutorial done for this user
  *
- * Both update D1 directly.  The DO intercepts the JSON result to sync
- * its in-memory tutorialMemory / tutorialComplete fields without a
- * re-read from D1.
+ * Both update_tutorial_memory and complete_tutorial update D1 directly.
+ * The DO intercepts the JSON result to sync its in-memory tutorialMemory /
+ * tutorialComplete fields without a re-read from D1.
  */
-import type { ToolRegistration } from './shared'
+import { nowSec, type ToolRegistration } from './shared'
+
+// ---- introduce_words ----
+
+export const introduceWordsTool: ToolRegistration = {
+  tool: {
+    name: 'introduce_words',
+    description: [
+      'Mark a list of target-language words as introduced to this learner so they will',
+      'appear in flashcards and drills. Call this AFTER Iris has explicitly taught or',
+      'reviewed the words in conversation.',
+      'For beginners (A1): call after teaching greetings/basics in STEP 2b.',
+      'For non-beginners (A2/B1): call after reviewing the words they claim to know.',
+      'Produce NO text before this tool call.',
+    ].join(' '),
+    input_schema: {
+      type: 'object' as const,
+      properties: {
+        lemmas: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Target-language lemmas Iris just taught or reviewed (e.g. ["hallo","danke","bitte"]).',
+          minItems: 1,
+          maxItems: 20,
+        },
+      },
+      required: ['lemmas'],
+    },
+  },
+
+  async execute(input, ctx) {
+    const raw = input.lemmas
+    if (!Array.isArray(raw) || raw.length === 0) {
+      return JSON.stringify({ error: 'lemmas array is required' })
+    }
+    const lemmas = raw.filter((x): x is string => typeof x === 'string').slice(0, 20)
+    if (lemmas.length === 0) return JSON.stringify({ error: 'lemmas must be strings' })
+
+    const { env, userId, targetLang } = ctx
+    if (!targetLang) return JSON.stringify({ error: 'no target language selected' })
+
+    const now = nowSec()
+    const introduced: string[] = []
+    const notFound: string[] = []
+
+    for (const lemma of lemmas) {
+      const vocabItem = await env.DB
+        .prepare('SELECT id FROM vocab_items WHERE lemma = ? AND language = ? LIMIT 1')
+        .bind(lemma, targetLang.code)
+        .first<{ id: number }>()
+
+      if (!vocabItem) {
+        notFound.push(lemma)
+        continue
+      }
+
+      try {
+        await env.DB
+          .prepare(
+            `INSERT INTO user_vocab_progress
+             (user_id, vocab_item_id, ease, interval_days, due_at, last_seen_at,
+              first_seen_at, correct_count, incorrect_count)
+             VALUES (?, ?, 2.5, 0, ?, ?, ?, 0, 0)
+             ON CONFLICT(user_id, vocab_item_id)
+             DO UPDATE SET
+               first_seen_at = COALESCE(user_vocab_progress.first_seen_at, excluded.first_seen_at)`,
+          )
+          .bind(userId, vocabItem.id, now, now, now)
+          .run()
+        introduced.push(lemma)
+      } catch (err) {
+        console.error('[tutorial] introduce_words DB error for lemma', lemma, err)
+      }
+    }
+
+    return JSON.stringify({ introduced, not_found: notFound, count: introduced.length })
+  },
+}
 
 // ---- update_tutorial_memory ----
 

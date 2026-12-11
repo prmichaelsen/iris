@@ -5,6 +5,15 @@ import type {
 } from '../../shared/types/widgets'
 import { newId, nowSec, abandonOtherSessions, type ToolContext, type ToolRegistration } from './shared'
 
+/** Cheap check: returns true when the user has at least one introduced word. */
+async function hasIntroducedWords(db: D1Database, userId: string): Promise<boolean> {
+  const row = await db
+    .prepare('SELECT COUNT(*) AS c FROM user_vocab_progress WHERE user_id = ? AND first_seen_at IS NOT NULL')
+    .bind(userId)
+    .first<{ c: number }>()
+  return (row?.c ?? 0) > 0
+}
+
 export function normalizeGerman(s: string): string {
   return s
     .toLowerCase()
@@ -69,6 +78,10 @@ async function executeFillBlank(
 
   const cefrFilter = cefrLevel ? `AND v.cefr_level = '${cefrLevel}'` : ''
 
+  // Enforce seen-only filter: only drill words the learner has been introduced to.
+  // Falls back to unrestricted if no introduced words exist (brand-new user).
+  const seenFilter = await hasIntroducedWords(env.DB, userId) ? 'AND p.first_seen_at IS NOT NULL' : ''
+
   // Query vocab items that have example sentences
   const result = await env.DB
     .prepare(
@@ -77,7 +90,7 @@ async function executeFillBlank(
        FROM vocab_items v
        INNER JOIN vocab_examples e ON e.vocab_item_id = v.id
        LEFT JOIN user_vocab_progress p ON p.vocab_item_id = v.id AND p.user_id = ?
-       WHERE v.language = ? ${cefrFilter} ${partOfSpeechFilter}
+       WHERE v.language = ? ${cefrFilter} ${partOfSpeechFilter} ${seenFilter}
        ORDER BY
          CASE WHEN p.due_at IS NULL THEN 0 ELSE 1 END,
          CASE WHEN p.due_at IS NOT NULL AND p.due_at <= ? THEN 0 ELSE 1 END,

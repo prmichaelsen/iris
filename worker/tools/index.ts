@@ -12,7 +12,7 @@ import { questsTool } from './quests'
 import { sendPenPalLetterTool, checkPenPalAttentionTool } from './pen-pals'
 import { studyListTool } from './study-list'
 import { generateQuizTool } from './generate-quiz'
-import { updateTutorialMemoryTool, completeTutorialTool } from './tutorial'
+import { introduceWordsTool, updateTutorialMemoryTool, completeTutorialTool } from './tutorial'
 import { recordFeedbackTool } from './feedback'
 import { conjugationTool } from './conjugation'
 import { raceTool } from './race'
@@ -31,6 +31,7 @@ const TOOL_REGISTRY: ToolRegistration[] = [
   checkPenPalAttentionTool,
   studyListTool,
   generateQuizTool,
+  introduceWordsTool,
   updateTutorialMemoryTool,
   completeTutorialTool,
   recordFeedbackTool,

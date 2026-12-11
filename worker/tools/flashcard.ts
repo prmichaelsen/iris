@@ -39,7 +39,7 @@ async function executeFlashcard(
   const count = Math.max(1, Math.min(20, Number(input.count) || 10))
   const cefrLevel = (input.cefr_level as string) || undefined
 
-  const vocabCards = await pickVocab(env.DB, userId, targetLang.code, count, cefrLevel)
+  const vocabCards = await pickVocab(env.DB, userId, targetLang.code, count, cefrLevel, true)
   if (vocabCards.length === 0) {
     return `No vocabulary available for ${targetLang.english}. Try a different CEFR level.`
   }
