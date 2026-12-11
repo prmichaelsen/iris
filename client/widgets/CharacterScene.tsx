@@ -117,18 +117,45 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd,
   // stop any in-flight playback loop.
   const runRef = useRef(0)
   // Progress 0–100 for the cancel button fill (readable by parent via getProgress).
+  // Used as fallback when totalWallMsRef is not yet set.
   const progressRef = useRef(0)
   // Currently-playing HTMLAudioElement (null when speechSynthesis or idle).
   // Cleared by playLine's done() callback so it always reflects the active clip.
   const currentAudioRef = useRef<HTMLAudioElement | null>(null)
-  // Per-line estimated duration in ms (recalculated when slow changes).
+  // Per-line content duration in ms as reported by HTMLAudioElement.duration.
+  // null = not yet known; falls back to text-length estimate when null.
+  const lineDurActualMsRef = useRef<(number | null)[]>(
+    widget.lines.map(() => null)
+  )
+  // Wall-clock ms of completed lines + inter-line gaps, accumulated by playFrom.
+  const elapsedWallMsRef = useRef<number>(0)
+  // Total wall-clock scene duration in ms, computed at the start of each playFrom
+  // run; used by getProgress to convert elapsed into 0–100.
+  const totalWallMsRef = useRef<number>(0)
+  // Playback rate (0.75 or 1.0) for the currently-playing line.
+  const currentRateRef = useRef<number>(1)
+  // Per-line estimated wall-clock duration in ms (recalculated when slow changes).
   const lineDur = useCallback(
     (lineText: string) => ((900 + lineText.length * 75) / (slow ? 0.75 : 1)),
     [slow],
   )
 
-  // Expose progress getter for the parent's cancel button animation.
-  const getProgress = useCallback(() => progressRef.current, [])
+  // Expose progress getter for the parent's rAF loop.
+  // Computes continuously from the live audio position when audio is playing,
+  // so the cancel button fill advances without per-line jumps.
+  const getProgress = useCallback(() => {
+    const total = totalWallMsRef.current
+    if (!total) return progressRef.current
+    const audio = currentAudioRef.current
+    if (!audio || audio.paused || audio.ended) {
+      return Math.min(100, (elapsedWallMsRef.current / total) * 100)
+    }
+    const rate = currentRateRef.current || 1
+    // audio.currentTime is the content position in seconds; dividing by rate
+    // converts to wall-clock seconds (slower playback = longer wall time).
+    const currentLineWallMs = (audio.currentTime * 1000) / rate
+    return Math.min(100, ((elapsedWallMsRef.current + currentLineWallMs) / total) * 100)
+  }, [])
 
   // Notify parent after each line reveal so the transcript can follow the
   // growing item to the bottom (Virtuoso followOutput only fires on new items;
@@ -156,12 +183,26 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd,
           audio.playbackRate = rate
           currentAudioRef.current = audio
 
+          // Capture real content duration as soon as metadata arrives.
+          // This populates lineDurActualMsRef so playFrom can use accurate
+          // durations for the totalWallMs calculation on replay.
+          audio.addEventListener('loadedmetadata', () => {
+            if (audio.duration && isFinite(audio.duration)) {
+              lineDurActualMsRef.current[lineIndex] = audio.duration * 1000
+            }
+          }, { once: true })
+
           let resolveHandle!: () => void
           const handleDone = new Promise<void>((r) => { resolveHandle = r })
           let finished = false
           const done = () => {
             if (finished) return
             finished = true
+            // Final chance: capture duration if loadedmetadata was late.
+            if (audio.duration && isFinite(audio.duration) &&
+                lineDurActualMsRef.current[lineIndex] == null) {
+              lineDurActualMsRef.current[lineIndex] = audio.duration * 1000
+            }
             if (currentAudioRef.current === audio) currentAudioRef.current = null
             setActivePlayback(null)
             resolve()
@@ -222,10 +263,24 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd,
       cancelCurrentAudio()
 
       const totalLines = widget.lines.length
-      const totalDur = widget.lines
-        .slice(startIdx)
-        .reduce((sum, l) => sum + lineDur(l.text_de) + 300, 0)
-      let elapsed = 0
+      const rate = slow ? 0.75 : 1.0
+
+      // Compute total wall-clock duration for this run.
+      // Use the real audio content duration when available; fall back to the
+      // text-length estimate. lineDur() already applies the slow rate factor,
+      // so for the estimate path no further adjustment is needed.
+      // For real durations: contentMs / rate = wall-clock ms.
+      const lines = widget.lines.slice(startIdx)
+      const totalWallMs = lines.reduce((sum, l, j) => {
+        const realContentMs = lineDurActualMsRef.current[startIdx + j]
+        const wallMs = realContentMs != null
+          ? realContentMs / rate
+          : lineDur(l.text_de)
+        // Add 300ms gap after every line except the last.
+        return sum + wallMs + (j < lines.length - 1 ? 300 : 0)
+      }, 0)
+      totalWallMsRef.current = totalWallMs
+      elapsedWallMsRef.current = 0
 
       onScenePlayStart?.(getProgress, () => {
         runRef.current++
@@ -238,19 +293,30 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd,
           setShownCount(i + 1)
         }
         setSpeakingIdx(i)
-        progressRef.current = Math.min(100, (elapsed / totalDur) * 100)
+        currentRateRef.current = rate
 
-        const lineDuration = lineDur(widget.lines[i].text_de)
-        const rate = slow ? 0.75 : 1.0
         await playLine(i, rate)
         if (runRef.current !== thisRun) break
 
-        elapsed += lineDuration + 300
-        progressRef.current = Math.min(100, (elapsed / totalDur) * 100)
-        await new Promise<void>((r) => setTimeout(r, 300))
+        // Advance elapsed by the actual wall-clock duration of this line
+        // (use real content duration if metadata loaded, otherwise estimate).
+        const realContentMs = lineDurActualMsRef.current[i]
+        const lineWallMs = realContentMs != null
+          ? realContentMs / rate
+          : lineDur(widget.lines[i].text_de)
+        elapsedWallMsRef.current += lineWallMs
+        // Also update the fallback scalar so it stays close to live.
+        progressRef.current = Math.min(100, (elapsedWallMsRef.current / totalWallMs) * 100)
+
+        if (i < totalLines - 1) {
+          await new Promise<void>((r) => setTimeout(r, 300))
+          if (runRef.current !== thisRun) break
+          elapsedWallMsRef.current += 300
+        }
       }
 
       if (runRef.current === thisRun) {
+        elapsedWallMsRef.current = totalWallMs
         progressRef.current = 100
         setSpeakingIdx(-1)
         if (!done) setDone(true)
@@ -267,19 +333,28 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd,
       cancelCurrentAudio()
       setSpeakingIdx(idx)
 
-      onScenePlayStart?.(getProgress, () => { runRef.current++ })
+      const rate = slow ? 0.75 : 1.0
+      currentRateRef.current = rate
+      elapsedWallMsRef.current = 0
+      // Set an estimated total so getProgress has a denominator immediately.
+      const realContentMs = lineDurActualMsRef.current[idx]
+      totalWallMsRef.current = realContentMs != null
+        ? realContentMs / rate
+        : lineDur(widget.lines[idx]?.text_de ?? '')
       progressRef.current = 0
 
-      const rate = slow ? 0.75 : 1.0
+      onScenePlayStart?.(getProgress, () => { runRef.current++ })
+
       await playLine(idx, rate)
 
       if (runRef.current === thisRun) {
+        elapsedWallMsRef.current = totalWallMsRef.current
         progressRef.current = 100
         setSpeakingIdx(-1)
         onScenePlayEnd?.()
       }
     },
-    [slow, playLine, cancelCurrentAudio, getProgress, onScenePlayStart, onScenePlayEnd],
+    [slow, playLine, cancelCurrentAudio, getProgress, onScenePlayStart, onScenePlayEnd, lineDur, widget.lines],
   )
 
   // Auto-play on mount — defers until Iris's lead-in line finishes speaking.

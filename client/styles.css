@@ -7287,13 +7287,18 @@ footer {
 }
 
 /* Footer mic button in scene-cancel mode.
-   --p is a CSS custom property (0% – 100%) set via JS rAF. */
+   --p is a CSS custom property (0% – 100%) set via JS rAF.
+   background-origin: border-box aligns the gradient's 0%/100% with the
+   outer border edges, eliminating the 2px wrapping artifact that appears
+   as an orange sliver on the right and a ragged edge on the left when
+   background-origin defaults to padding-box. */
 .mic.cs-cancel {
   background: linear-gradient(
     to right,
     var(--accent) var(--p, 0%),
     #4a453e var(--p, 0%)
   );
+  background-origin: border-box;
   border-color: transparent;
   animation: none; /* suppress any existing pulse animation */
 }
