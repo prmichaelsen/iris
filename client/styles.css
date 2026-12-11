@@ -14,12 +14,16 @@
   --brand-mark: #b8613f;
   --user-bg: #efebe3;
   --assistant-bg: #f7f3ea;
-  /* Per-character scene bubble tints — slight monochrome variants of
-   * --assistant-bg. Lena: slightly grayer. Max: slightly warmer/orange.
-   * Sophie: slightly lighter/neutral. All WCAG AA at standard font sizes. */
-  --cs-bg-lena:   #f2f0ee;
-  --cs-bg-max:    #f5ede2;
-  --cs-bg-sophie: #f8f5ef;
+  /* Character scene bubble tints — 5-slot set, monochrome variants of
+   * --assistant-bg. Slot 0 is the base bubble colour. Slots 1/3 are
+   * grays (darker / lighter than base); slots 2/4 are warm variants.
+   * Slot 1 is close to --bg in dark mode — border separates them.
+   * Assignment: sophie→0, lena→1, max→2; slots 3+4 for future cast. */
+  --cs-tint-0: #f7f3ea;  /* base   — Sophie            */
+  --cs-tint-1: #ebe6dc;  /* darker gray                */
+  --cs-tint-2: #f6e8df;  /* warm                       */
+  --cs-tint-3: #fdfbf6;  /* lighter gray               */
+  --cs-tint-4: #eed8cd;  /* warmer                     */
   --border: #e5e0d4;
   --hairline: rgba(0,0,0,0.10);
   /* Ghost button neutral border tokens (not the warm --border) */
@@ -49,10 +53,12 @@
     --muted: #999;
     --user-bg: #2a2622;
     --assistant-bg: #221f1c;
-    /* Per-character scene bubble tints — dark-mode variants */
-    --cs-bg-lena:   #201f1d;
-    --cs-bg-max:    #261f1a;
-    --cs-bg-sophie: #221f1c;
+    /* Character scene bubble tints — 5-slot dark-mode values */
+    --cs-tint-0: #221f1c;  /* base   — Sophie            */
+    --cs-tint-1: #171513;  /* darker gray                */
+    --cs-tint-2: #30241c;  /* warm                       */
+    --cs-tint-3: #34312d;  /* lighter gray               */
+    --cs-tint-4: #422e24;  /* warmer                     */
     --border: #3a352f;
     --hairline: rgba(240,235,225,0.14);
   --btn-ghost-border: #6b6b6b;
@@ -7222,15 +7228,15 @@ footer {
 }
 
 /* Individual scene line — transition border to accent when speaking.
- * Per-speaker background tints: subtle monochrome variations of
- * --assistant-bg; defined as CSS tokens in :root / dark-mode. */
+ * Per-speaker background tints: 5-slot set (--cs-tint-0..4).
+ * Character → slot: sophie=0, lena=1, max=2; future cast gets 3-4. */
 .cs-line {
   transition: border-color 0.2s;
 }
 
-.cs-line[data-speaker="lena"]   { background: var(--cs-bg-lena); }
-.cs-line[data-speaker="max"]    { background: var(--cs-bg-max); }
-.cs-line[data-speaker="sophie"] { background: var(--cs-bg-sophie); }
+.cs-line[data-speaker="sophie"] { background: var(--cs-tint-0); }
+.cs-line[data-speaker="lena"]   { background: var(--cs-tint-1); }
+.cs-line[data-speaker="max"]    { background: var(--cs-tint-2); }
 
 .cs-line.speaking {
   border-color: var(--accent);
