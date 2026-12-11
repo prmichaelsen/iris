@@ -15,6 +15,7 @@ import { logEvent } from '../client-log'
 import type { AudioQueueHandle } from './useAudioQueue'
 import type {
   ContentBlock, WidgetContentBlock, ToolBadgeContentBlock,
+  PronunciationAttempt,
 } from '../../shared/types/widgets'
 import type { TurnSegment, WidgetRecord } from '../../shared/iris-types'
 
@@ -186,6 +187,14 @@ interface UseWebSocketOpts {
    * a full page reload.
    */
   onBalanceUpdate?: (balance: number) => void
+  /** Called when Azure returns a pronunciation attempt result. */
+  onPronunciationResult?: (widgetId: string, attempt: PronunciationAttempt, error?: string) => void
+  /** Called when a pronunciation check completes (all units good). */
+  onPronunciationComplete?: (widgetId: string) => void
+  /** Called when user skips a pronunciation check. */
+  onPronunciationSkipped?: (widgetId: string) => void
+  /** Called when a pronunciation-check widget arrives (check is now active). */
+  onPronunciationStarted?: (widgetId: string) => void
 }
 
 export function useWebSocket({
@@ -195,6 +204,7 @@ export function useWebSocket({
   onWidgetResult, onRomanization, onQuestCompleted, onQuestFailed,
   onWidgetSessions, onWidgetAbandoned, onBlobFallback, onPttCaptionStarted,
   onConnected, onBalanceUpdate,
+  onPronunciationResult, onPronunciationComplete, onPronunciationSkipped, onPronunciationStarted,
 }: UseWebSocketOpts) {
   const onLiveStartedRef = useRef(onLiveStarted)
   const onLiveClosedRef = useRef(onLiveClosed)
@@ -215,6 +225,10 @@ export function useWebSocket({
   const onBlobFallbackRef = useRef(onBlobFallback)
   const onConnectedRef = useRef(onConnected)
   const onBalanceUpdateRef = useRef(onBalanceUpdate)
+  const onPronunciationResultRef = useRef(onPronunciationResult)
+  const onPronunciationCompleteRef = useRef(onPronunciationComplete)
+  const onPronunciationSkippedRef = useRef(onPronunciationSkipped)
+  const onPronunciationStartedRef = useRef(onPronunciationStarted)
   onLiveStartedRef.current = onLiveStarted
   onPttCaptionStartedRef.current = onPttCaptionStarted
   onLiveClosedRef.current = onLiveClosed
@@ -234,6 +248,10 @@ export function useWebSocket({
   onBlobFallbackRef.current = onBlobFallback
   onConnectedRef.current = onConnected
   onBalanceUpdateRef.current = onBalanceUpdate
+  onPronunciationResultRef.current = onPronunciationResult
+  onPronunciationCompleteRef.current = onPronunciationComplete
+  onPronunciationSkippedRef.current = onPronunciationSkipped
+  onPronunciationStartedRef.current = onPronunciationStarted
   const wsRef = useRef<WebSocket | null>(null)
   // Tracks the pending reconnect timer so we can cancel it before creating a
   // new connection. Without this, multiple rapid close events each schedule a
@@ -519,11 +537,40 @@ export function useWebSocket({
           break
         }
 
+        case 'pronunciation_result': {
+          if (msg.widget_id) {
+            onPronunciationResultRef.current?.(
+              msg.widget_id as string,
+              msg.attempt as PronunciationAttempt,
+              msg.error as string | undefined,
+            )
+          }
+          break
+        }
+
+        case 'pronunciation_check_complete': {
+          if (msg.widget_id) {
+            onPronunciationCompleteRef.current?.(msg.widget_id as string)
+          }
+          break
+        }
+
+        case 'pronunciation_check_skipped': {
+          if (msg.widget_id) {
+            onPronunciationSkippedRef.current?.(msg.widget_id as string)
+          }
+          break
+        }
+
         case 'widget': {
           // Server sent a widget to present to the user.
           const w = msg.widget as { type?: string; widget_id?: string } | undefined
           if (w && w.widget_id) {
             const widgetPayload = msg.widget as import('../../shared/types/widgets').Widget
+            // Notify IrisAppV2 when a pronunciation check starts.
+            if (w.type === 'pronunciation-check') {
+              onPronunciationStartedRef.current?.(w.widget_id)
+            }
             s.setActiveExercise({
               session_id: w.widget_id,
               widget_type: w.type ?? 'unknown',

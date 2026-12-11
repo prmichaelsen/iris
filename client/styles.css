@@ -6395,3 +6395,192 @@ footer {
 /* =========================================================================
  * End race mode
  * ========================================================================= */
+
+/* =========================================================================
+ * Pronunciation check card (.sq-*)
+ * ========================================================================= */
+
+.sq-card {
+  background: var(--surface-raised, #2a2520);
+  border: 1px solid var(--hairline, #3a352e);
+  border-radius: 8px;
+  padding: 1rem 1.125rem;
+  margin: 0.25rem 0;
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.sq-ref-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+
+.sq-ref {
+  font-size: 1.5rem;
+  font-family: Georgia, serif;
+  line-height: 1.4;
+  flex: 1;
+  flex-wrap: wrap;
+  display: inline;
+}
+
+.sq-play-wrap {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.sq-translation {
+  font-size: 0.8125rem;
+  color: var(--text-muted, #9b948b);
+  margin-top: 0.125rem;
+  margin-bottom: 0.5rem;
+}
+
+/* Word/syllable mark spans */
+.sq-unit-wrap {
+  display: inline;
+  position: relative;
+}
+
+.sq-word {
+  display: inline;
+  margin-right: 0.05em;
+}
+
+.sq-word.sq-good {
+  color: #7fa86a;
+}
+
+.sq-word.sq-almost {
+  color: #d1a24a;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: #d1a24a;
+}
+
+.sq-word.sq-missed {
+  color: var(--accent, #c8784b);
+}
+
+.sq-word.sq-tappable {
+  cursor: pointer;
+}
+
+.sq-word.sq-tappable:hover,
+.sq-word.sq-tappable:focus {
+  opacity: 0.85;
+  outline: none;
+}
+
+/* Hint popup */
+.sq-hint {
+  display: none;
+  font-size: 0.75rem;
+  margin-top: 0.35rem;
+  line-height: 1.55;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-inset, #221e1a);
+  border-radius: 6px;
+  border: 1px solid var(--hairline, #3a352e);
+  color: var(--text-secondary, #c8bfb3);
+}
+
+.sq-hint.open {
+  display: block;
+}
+
+.sq-hint-sub {
+  display: block;
+  color: var(--text-muted, #9b948b);
+  margin-top: 0.2rem;
+}
+
+.sq-hint-unreliable {
+  color: var(--text-muted, #9b948b);
+  font-style: italic;
+}
+
+/* Score bar */
+.sq-score-bar {
+  height: 3px;
+  background: var(--hairline, #3a352e);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-top: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+.sq-score-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.4s ease;
+}
+
+.sq-score-fill.sq-good { background: #7fa86a; }
+.sq-score-fill.sq-almost { background: #d1a24a; }
+.sq-score-fill.sq-missed { background: var(--accent, #c8784b); }
+
+/* Iris in-card reply */
+.sq-iris-reply {
+  font-size: 0.875rem;
+  color: var(--text-secondary, #c8bfb3);
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--hairline, #3a352e);
+  font-family: Georgia, serif;
+  font-style: italic;
+  line-height: 1.55;
+}
+
+/* Actions row */
+.sq-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-top: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.sq-try-again-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted, #9b948b);
+  font-style: italic;
+  font-family: Georgia, serif;
+}
+
+.sq-btn-skip {
+  font-size: 0.8125rem;
+  padding: 0.3rem 0.875rem;
+  border-radius: 20px;
+  border: 1px solid var(--hairline, #3a352e);
+  background: transparent;
+  color: var(--text-muted, #9b948b);
+  cursor: pointer;
+  font-style: italic;
+  font-family: Georgia, serif;
+}
+
+.sq-btn-skip:hover {
+  border-color: var(--muted, #5a5349);
+  color: var(--text-secondary, #c8bfb3);
+}
+
+/* Done state */
+.sq-status-done {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.875rem;
+  color: #7fa86a;
+  margin-top: 0.5rem;
+  font-family: Georgia, serif;
+  font-style: italic;
+}
+
+/* Suppress fade-in re-animation when user tries again (previous marks stay) */
+.sq-still {
+  animation: none !important;
+}
+
+/* =========================================================================
+ * End pronunciation check card
+ * ========================================================================= */

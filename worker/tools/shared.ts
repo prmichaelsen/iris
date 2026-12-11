@@ -34,6 +34,10 @@ export interface Env {
    * Currently gates GET /api/admin/components-access (component gallery).
    */
   ADMIN_USER_IDS?: string
+  /** Azure Cognitive Services Speech key — for Pronunciation Assessment (de-DE). */
+  AZURE_SPEECH_KEY?: string
+  /** Azure region for speech endpoint (e.g. "westus2"). */
+  AZURE_SPEECH_REGION?: string
 }
 
 export interface VocabCard {

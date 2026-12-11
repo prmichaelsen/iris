@@ -60,6 +60,7 @@ import {
 } from './widgets/ConjugationDrill'
 import { RaceModeActive, RaceChatEntry, type RaceFinishResult } from './widgets/RaceMode'
 import { RaceErrorBoundary } from './ErrorBoundary'
+import { PronunciationCard } from './widgets/PronunciationCard'
 import TimerCountdown from './TimerCountdown'
 import IrisAppShell from './IrisAppShell'
 import { PlayButton } from './PlayButton'
@@ -69,6 +70,7 @@ import type {
   DefinitionAnswer, GeneratedQuizItemAnswer, ConjugationAnswer,
   FlashcardMatchingWidget, GenderPickWidget, FillBlankWidget,
   DefinitionWidget, FlashcardFreeformWidget, GeneratedQuizWidget, ConjugationWidget, RaceWidget,
+  PronunciationCheckWidget, PronunciationAttempt,
   FlashcardMatchingCardResult, GenderPickCardResult, FillBlankCardResult,
   DefinitionCardResult, FlashcardFreeformResult as FlashcardFreeformResultType,
   GeneratedQuizItemResult, GeneratedQuizResult,
@@ -248,6 +250,9 @@ function WidgetHistoryItems({
   retakeWidgetIds,
   onRetakeStart,
   onRetakeDone,
+  activePronunciationId,
+  pronunciationAttemptsMap,
+  finishedPronunciationIds,
 }: {
   widgets: WidgetRecord[]
   send: (payload: Record<string, unknown>) => void
@@ -258,6 +263,9 @@ function WidgetHistoryItems({
   retakeWidgetIds?: Set<string>
   onRetakeStart?: (widgetId: string) => void
   onRetakeDone?: (widgetId: string) => void
+  activePronunciationId?: string | null
+  pronunciationAttemptsMap?: Map<string, PronunciationAttempt[]>
+  finishedPronunciationIds?: Set<string>
 }) {
   if (!widgets.length) return null
   return (
@@ -521,6 +529,31 @@ function WidgetHistoryItems({
               widget={w as RaceWidget}
               result={raceResult}
               onOpen={() => onOpenRace?.(w.widget_id)}
+            />
+          )
+        }
+
+        if (w.type === 'pronunciation-check') {
+          const pcWidget = w as PronunciationCheckWidget
+          const extraAttempts = pronunciationAttemptsMap?.get(pcWidget.widget_id) ?? []
+          const baseAttempts = pcWidget.attempts ?? []
+          // Live attempts supersede persisted ones when more have arrived
+          const attempts = extraAttempts.length > baseAttempts.length ? extraAttempts : baseAttempts
+          const isDone =
+            finishedPronunciationIds?.has(pcWidget.widget_id) ||
+            pcWidget.final_status === 'finished'
+          const enrichedWidget: PronunciationCheckWidget = {
+            ...pcWidget,
+            attempts,
+            final_status: isDone ? 'finished' : pcWidget.final_status,
+          }
+          const isActive = activePronunciationId === pcWidget.widget_id
+          return (
+            <PronunciationCard
+              key={pcWidget.widget_id}
+              widget={enrichedWidget}
+              isActive={isActive}
+              onSkip={() => send({ type: 'pronunciation_skip', widget_id: pcWidget.widget_id })}
             />
           )
         }
@@ -984,6 +1017,17 @@ export default function IrisAppV2({ user, signOut }: Props) {
   // Mirrors v1's widgetInProgress — carries saved answers + current item for reconnect.
   const [widgetInProgress, setWidgetInProgress] = useState<Map<string, WidgetInProgressData>>(new Map())
 
+  // Pronunciation check state.
+  // activePronunciationId: widget_id of the check the DO is routing audio to.
+  const [activePronunciationId, setActivePronunciationId] = useState<string | null>(null)
+  // Per-widget accumulated attempts (arrive via pronunciation_result WS messages).
+  const [pronunciationAttemptsMap, setPronunciationAttemptsMap] = useState<Map<string, PronunciationAttempt[]>>(new Map())
+  // Track finished checks (do not show skip after all_good).
+  const [finishedPronunciationIds, setFinishedPronunciationIds] = useState<Set<string>>(new Set())
+  // Ref for access inside stopTalk closure without stale state.
+  const activePronunciationIdRef = useRef<string | null>(null)
+  activePronunciationIdRef.current = activePronunciationId
+
   // Timer state (Karl timer — from DO timer_config/timer_start/timer_stop).
   const [timerEnabled, setTimerEnabled] = useState(false)
   const [timerDuration, setTimerDuration] = useState(5000)
@@ -1225,6 +1269,28 @@ export default function IrisAppV2({ user, signOut }: Props) {
     onBalanceUpdate: (newBalance: number) => {
       setBalance(newBalance)
     },
+    onPronunciationStarted: (widgetId) => {
+      setActivePronunciationId(widgetId)
+    },
+    onPronunciationResult: (widgetId, attempt, error) => {
+      if (error) {
+        console.warn('[iris] pronunciation scoring error:', error)
+        return
+      }
+      setPronunciationAttemptsMap((m) => {
+        const n = new Map(m)
+        const existing = n.get(widgetId) ?? []
+        n.set(widgetId, [...existing, attempt])
+        return n
+      })
+    },
+    onPronunciationComplete: (widgetId) => {
+      setFinishedPronunciationIds((s) => new Set([...s, widgetId]))
+      setActivePronunciationId((cur) => (cur === widgetId ? null : cur))
+    },
+    onPronunciationSkipped: (widgetId) => {
+      setActivePronunciationId((cur) => (cur === widgetId ? null : cur))
+    },
   })
 
   // PTT recording state.
@@ -1306,6 +1372,11 @@ export default function IrisAppV2({ user, signOut }: Props) {
     const rec = recorderRef.current
     if (!rec) return
     recorderRef.current = null
+    // When a pronunciation check is active, give the recorder an extra 250ms
+    // to capture the tail of the spoken audio before stopping.
+    if (activePronunciationIdRef.current) {
+      await new Promise<void>((r) => setTimeout(r, 250))
+    }
     const blob = await rec.stop()
     if (blob) {
       const buf = await blob.arrayBuffer()
@@ -1652,7 +1723,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
           aria-label={recording ? 'Release to send' : creditBlocked ? 'Hold to talk (out of credits)' : 'Hold to talk'}
           title={quizOpenId ? 'Mic paused while quiz is open' : conjugationOpenId ? 'Mic paused while drill is open' : creditBlocked ? 'Top up to talk' : undefined}
         >
-          {status === 'Idle' && 'hold to talk'}
+          {status === 'Idle' && (activePronunciationId ? 'hold to say it' : 'hold to talk')}
           {status === 'Listening' && 'listening…'}
           {status === 'Thinking' && 'thinking…'}
           {status === 'Speaking' && 'speaking…'}
@@ -1930,6 +2001,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
                         retakeWidgetIds={retakeWidgetIds}
                         onRetakeStart={(widgetId) => setRetakeWidgetIds((s) => new Set([...s, widgetId]))}
                         onRetakeDone={(widgetId) => setRetakeWidgetIds((s) => { const n = new Set(s); n.delete(widgetId); return n })}
+                        activePronunciationId={activePronunciationId}
+                        pronunciationAttemptsMap={pronunciationAttemptsMap}
+                        finishedPronunciationIds={finishedPronunciationIds}
                       />
                     )}
                   </div>

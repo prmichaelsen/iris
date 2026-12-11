@@ -16,6 +16,13 @@ import { introduceWordsTool, updateTutorialMemoryTool, completeTutorialTool } fr
 import { recordFeedbackTool } from './feedback'
 import { conjugationTool } from './conjugation'
 import { raceTool } from './race'
+import { pronunciationCheckTool } from './pronunciation-check'
+
+// Tools that require a specific weblab feature to be enabled.
+// Key = tool name, value = feature key (must be in treatment 'T1').
+const FEATURE_GATED_TOOLS: Record<string, string> = {
+  check_pronunciation: 'iris-pronunciation-check',
+}
 
 const TOOL_REGISTRY: ToolRegistration[] = [
   flashcardTool,
@@ -37,11 +44,23 @@ const TOOL_REGISTRY: ToolRegistration[] = [
   recordFeedbackTool,
   conjugationTool,
   raceTool,
+  pronunciationCheckTool,
 ]
 
-export function getTools(targetLang: { code: string } | null): Anthropic.Tool[] {
+export function getTools(
+  targetLang: { code: string } | null,
+  enabledFeatures?: Set<string>,
+): Anthropic.Tool[] {
   if (!targetLang) return []
-  return TOOL_REGISTRY.map((r) => r.tool)
+  return TOOL_REGISTRY
+    .filter((r) => {
+      const featureKey = FEATURE_GATED_TOOLS[r.tool.name]
+      if (featureKey) {
+        return enabledFeatures?.has(featureKey) ?? false
+      }
+      return true
+    })
+    .map((r) => r.tool)
 }
 
 export async function executeToolCall(

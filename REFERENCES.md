@@ -196,15 +196,15 @@ here for completeness and so the specific usage context is recorded.
 
 ---
 
-### Azure Speech (pending)
+### Azure Speech
 
 | Field       | Value |
 |-------------|-------|
 | URL         | https://azure.microsoft.com/products/ai-services/speech |
 | Terms       | https://www.microsoft.com/licensing/terms/product/MicrosoftAzure |
-| Used for    | Pronunciation assessment (planned; not yet integrated) |
-| Code        | None yet — planned for future integration |
-| Date first used  | — |
+| Used for    | Pronunciation Assessment REST API (de-DE, word/phoneme granularity, HundredMark grading) |
+| Code        | `worker/durable-objects/IrisConversationDO.ts` — `scoreWithAzure()` |
+| Date first used  | 2026-12-11 |
 | Date last checked | 2026-12-11 |
 
 ---

@@ -18,6 +18,8 @@ import type {
   WidgetContentBlock,
   ToolBadgeContentBlock,
   ContentBlock,
+  PronunciationUnit,
+  PronunciationAttempt,
 } from '../../shared/types/widgets'
 import { CoreChatDO } from '@prmichaelsen/chat-core/server'
 import { getCurrentUser, newId, nowSec } from '../auth'
@@ -120,6 +122,8 @@ export class IrisConversationDO extends CoreChatDO {
   private nextLanguage: string | undefined = undefined
   /** True when iris-multi-language is in treatment T1; false = German only. */
   private multiLangEnabled = false
+  /** True when iris-pronunciation-check weblab is T1 for this user. */
+  private pronunciationCheckEnabled = false
   private activeCharacterId = 'iris'
   private activeCharacter: Character = getCharacter('iris')!
   private activeVoiceId = DEFAULT_VOICE_ID
@@ -181,6 +185,16 @@ export class IrisConversationDO extends CoreChatDO {
 
   // ---- Widget answer write tracking (widget_finish waits for these) ----
   private pendingAnswerWrites: Map<string, Promise<void>[]> = new Map()
+
+  // ---- Pronunciation check in-flight state ----
+  /** Widget ID of an active pronunciation check, or null when none. */
+  private pronunciationCheckWidgetId: string | null = null
+  /** D1 session ID for the active pronunciation check (equals widget_id). */
+  private pronunciationCheckSessionId: string | null = null
+  /** Reference text to score against when in pronunciation check mode. */
+  private pronunciationCheckReferenceText = ''
+  /** Number of attempts already scored in the current check. */
+  private pronunciationCheckAttemptIndex = 0
 
   // ---- Helpers ----
 
@@ -507,6 +521,14 @@ export class IrisConversationDO extends CoreChatDO {
     )
     this.multiLangEnabled = mlResult.treatment === 'T1'
 
+    // Evaluate iris-pronunciation-check weblab.
+    const pcResult = await evaluateFeature(
+      this.env.DB,
+      'iris-pronunciation-check',
+      { userId, email: this.userEmail || undefined },
+    )
+    this.pronunciationCheckEnabled = pcResult.treatment === 'T1'
+
     const storedLang = savedLang && savedLang.code && savedLang.name && savedLang.english
       ? { code: savedLang.code, name: savedLang.name, english: savedLang.english }
       : null
@@ -596,8 +618,15 @@ export class IrisConversationDO extends CoreChatDO {
         return
       }
 
-      // PTT mode: transcribe the full audio blob and run a turn.
       const audio = new Uint8Array(buf)
+
+      // Pronunciation check mode: score with Azure instead of running a chat turn.
+      if (this.pronunciationCheckWidgetId && this.pronunciationCheckReferenceText) {
+        await this.handlePronunciationAttempt(audio)
+        return
+      }
+
+      // PTT mode: transcribe the full audio blob and run a turn.
       console.log(`[iris DO] ptt_audio_recv: user_id=${this.userId} bytes=${buf.byteLength}`)
       const transcript = await transcribe(audio, this.nextLanguage, this.env,
         getQuestKeyterms(this.activeQuest))
@@ -654,6 +683,17 @@ export class IrisConversationDO extends CoreChatDO {
       await this.handleWidgetFinish(msg)
     } else if (msg.type === 'race_finish') {
       await this.handleRaceFinish(msg)
+    } else if (msg.type === 'pronunciation_skip' && typeof msg.widget_id === 'string') {
+      await this.handlePronunciationSkip(msg.widget_id as string)
+    } else if (msg.type === 'pronunciation_check_start') {
+      // Echoed from the tool executor via ctx.send(); sets routing state for the
+      // next binary audio blob. The tool already created the DB row.
+      if (typeof msg.widget_id === 'string' && typeof msg.reference_text === 'string') {
+        this.pronunciationCheckWidgetId = msg.widget_id as string
+        this.pronunciationCheckSessionId = msg.widget_id as string  // session_id == widget_id
+        this.pronunciationCheckReferenceText = msg.reference_text as string
+        this.pronunciationCheckAttemptIndex = 0
+      }
     } else if (msg.type === 'timeout') {
       // C14: Client timer expired — increment strike; broadcast quest_failed when
       // max strikes reached (mirrors v1 timeout/strike logic).
@@ -1291,7 +1331,9 @@ export class IrisConversationDO extends CoreChatDO {
       this.history = this.history.slice(-20)
     }
 
-    const tools = getTools(targetLang)
+    const enabledFeatures = new Set<string>()
+    if (this.pronunciationCheckEnabled) enabledFeatures.add('iris-pronunciation-check')
+    const tools = getTools(targetLang, enabledFeatures)
     let fullAssistantText = ''
     const turnWidgetBlocks: WidgetContentBlock[] = []
 
@@ -1562,6 +1604,16 @@ export class IrisConversationDO extends CoreChatDO {
             questId:     (payload.quest_id as string | null) ?? null,
             region:      (payload.region as string)       || this.currentRegion,
           }
+        }
+        // pronunciation_check_start: set DO routing state; do NOT forward to clients.
+        if (payload.type === 'pronunciation_check_start') {
+          if (typeof payload.widget_id === 'string' && typeof payload.reference_text === 'string') {
+            this.pronunciationCheckWidgetId = payload.widget_id as string
+            this.pronunciationCheckSessionId = payload.widget_id as string
+            this.pronunciationCheckReferenceText = payload.reference_text as string
+            this.pronunciationCheckAttemptIndex = 0
+          }
+          return
         }
         if (this.activityCancelPending && payload.type === 'widget') return
         this.broadcastRaw(payload)
@@ -1867,5 +1919,252 @@ export class IrisConversationDO extends CoreChatDO {
     }
 
     this.broadcastRaw({ type: 'done' })
+  }
+
+  // ---- Pronunciation Assessment helpers ----
+
+  /** Detect audio content type from magic bytes for Azure REST API. */
+  private detectAudioContentType(buf: Uint8Array): string {
+    if (buf.length < 4) return 'audio/webm;codecs=opus'
+    // WebM: EBML magic 0x1A 0x45 0xDF 0xA3
+    if (buf[0] === 0x1A && buf[1] === 0x45 && buf[2] === 0xDF && buf[3] === 0xA3) {
+      return 'audio/webm;codecs=opus'
+    }
+    // OGG: OggS
+    if (buf[0] === 0x4F && buf[1] === 0x67 && buf[2] === 0x67 && buf[3] === 0x53) {
+      return 'audio/ogg;codecs=opus'
+    }
+    // WAV/RIFF
+    if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46) {
+      return 'audio/wav;codecs=audio/pcm;samplerate=16000'
+    }
+    // MP4: ftyp at offset 4
+    if (buf.length > 8 &&
+        buf[4] === 0x66 && buf[5] === 0x74 && buf[6] === 0x79 && buf[7] === 0x70) {
+      return 'audio/mp4'
+    }
+    return 'audio/webm;codecs=opus'
+  }
+
+  /** Call Azure Speech Pronunciation Assessment and return scored units. */
+  private async scoreWithAzure(
+    audio: Uint8Array,
+    referenceText: string,
+  ): Promise<{ units: PronunciationUnit[]; overallScore: number }> {
+    const key = this.env.AZURE_SPEECH_KEY
+    const region = this.env.AZURE_SPEECH_REGION
+    if (!key || !region) {
+      throw new Error('Azure speech credentials not configured (AZURE_SPEECH_KEY / AZURE_SPEECH_REGION)')
+    }
+
+    const isSingleWord = !referenceText.includes(' ')
+    const paConfig = {
+      ReferenceText: referenceText,
+      GradingSystem: 'HundredMark',
+      Granularity: isSingleWord ? 'Phoneme' : 'Word',
+      Dimension: 'Comprehensive',
+      EnableMiscue: true,
+    }
+    const paBase64 = btoa(JSON.stringify(paConfig))
+    const contentType = this.detectAudioContentType(audio)
+
+    const url =
+      `https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/` +
+      `cognitiveservices/v1?language=de-DE&format=detailed`
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Ocp-Apim-Subscription-Key': key,
+        'Content-Type': contentType,
+        'Pronunciation-Assessment': paBase64,
+      },
+      body: audio,
+    })
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '')
+      throw new Error(`Azure PA ${response.status}: ${errText.slice(0, 200)}`)
+    }
+
+    interface AzureWordResult {
+      Word: string
+      PronunciationAssessment: {
+        AccuracyScore: number
+        ErrorType: 'None' | 'Mispronunciation' | 'Omission' | 'Insertion'
+      }
+      Syllables?: Array<{
+        Syllable: string
+        PronunciationAssessment: { AccuracyScore: number }
+      }>
+    }
+    interface AzureResponse {
+      RecognitionStatus: string
+      NBest?: Array<{
+        PronunciationAssessment?: { AccuracyScore: number; PronScore: number }
+        Words?: AzureWordResult[]
+      }>
+    }
+
+    const data: AzureResponse = await response.json()
+    const best = data.NBest?.[0]
+
+    if (!best?.Words?.length) {
+      // No recognition → all units failed
+      const words = referenceText.trim().split(/\s+/)
+      return {
+        units: words.map((w) => ({
+          grapheme: w, score: 0, errorType: 'Omission' as const,
+        })),
+        overallScore: 0,
+      }
+    }
+
+    const overallScore = best.PronunciationAssessment?.PronScore ?? 0
+
+    let units: PronunciationUnit[]
+    if (isSingleWord && best.Words[0]?.Syllables?.length) {
+      // Single word with syllable data
+      units = best.Words[0].Syllables.map((syl) => ({
+        grapheme: syl.Syllable,
+        score: syl.PronunciationAssessment.AccuracyScore,
+        errorType: 'None' as const,
+      }))
+    } else {
+      // Phrase or no syllable data: word-level
+      units = best.Words.map((w) => ({
+        grapheme: w.Word,
+        score: w.PronunciationAssessment.AccuracyScore,
+        errorType: w.PronunciationAssessment.ErrorType,
+      }))
+    }
+
+    return { units, overallScore }
+  }
+
+  /** Generate a short in-card Iris reply for the attempt. */
+  private async generateIrisReply(
+    units: PronunciationUnit[],
+    overallScore: number,
+    referenceText: string,
+    attemptIndex: number,
+  ): Promise<string> {
+    const missed = units.filter((u) => u.score < 60 || u.errorType !== 'None')
+    const almost = units.filter((u) => u.score >= 60 && u.score < 80 && u.errorType === 'None')
+    const allGood = missed.length === 0 && almost.length === 0
+    const charName = this.activeCharacter.name
+
+    let prompt: string
+    if (allGood) {
+      prompt =
+        `The student scored ${overallScore.toFixed(0)}/100 on "${referenceText}" — excellent, all units ≥ 80. ` +
+        `Give ONE brief warm German-teacher response (1 sentence). Stay in character as ${charName}. ` +
+        `Plain text, no formatting, no stars.`
+    } else {
+      const missedList = missed.map((u) => u.grapheme).join(', ')
+      const almostList = almost.map((u) => `${u.grapheme} (${u.score.toFixed(0)})`).join(', ')
+      const details = [
+        missedList ? `needs work: ${missedList}` : '',
+        almostList ? `almost: ${almostList}` : '',
+      ].filter(Boolean).join('; ')
+      prompt =
+        `The student scored ${overallScore.toFixed(0)}/100 on "${referenceText}" (attempt ${attemptIndex + 1}). ` +
+        `${details}. Give ONE brief encouraging German-teacher response (1 sentence). ` +
+        `Stay in character as ${charName}. Mention the specific sounds to focus on. ` +
+        `Plain text, no formatting, no stars.`
+    }
+
+    try {
+      const resp = await this.anthropic.messages.create({
+        model: 'claude-haiku-4-5',
+        max_tokens: 128,
+        messages: [{ role: 'user', content: prompt }],
+      })
+      const text = resp.content
+        .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+        .map((b) => b.text)
+        .join('')
+        .trim()
+      return text || (allGood ? 'Perfekt! Deine Aussprache klingt sehr natürlich.' : 'Gut gemacht! Versuch es noch einmal.')
+    } catch {
+      return allGood ? 'Sehr gut!' : 'Versuch es noch einmal!'
+    }
+  }
+
+  /** Handle a PTT audio blob when in pronunciation-check mode. */
+  private async handlePronunciationAttempt(audio: Uint8Array): Promise<void> {
+    const widgetId = this.pronunciationCheckWidgetId
+    const sessionId = this.pronunciationCheckSessionId
+    const referenceText = this.pronunciationCheckReferenceText
+    const attemptIndex = this.pronunciationCheckAttemptIndex
+
+    if (!widgetId || !sessionId || !referenceText) return
+
+    try {
+      const { units, overallScore } = await this.scoreWithAzure(audio, referenceText)
+      const irisReply = await this.generateIrisReply(units, overallScore, referenceText, attemptIndex)
+      const allGood = units.every((u) => u.score >= 80 && u.errorType === 'None')
+
+      const attempt: PronunciationAttempt = {
+        attempt_index: attemptIndex,
+        units,
+        overall_score: overallScore,
+        iris_reply: irisReply,
+        all_good: allGood,
+      }
+
+      // Persist to D1
+      await this.env.DB
+        .prepare(
+          `INSERT INTO pronunciation_check_attempts
+           (id, session_id, attempt_index, scores_json, overall_score, iris_reply, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(newId(), sessionId, attemptIndex, JSON.stringify(units), overallScore, irisReply, nowSec())
+        .run()
+
+      // Broadcast result to client
+      this.broadcastRaw({ type: 'pronunciation_result', widget_id: widgetId, attempt })
+
+      if (allGood) {
+        // Mark session complete and clear routing state
+        await this.env.DB
+          .prepare(`UPDATE pronunciation_check_sessions SET status = 'finished' WHERE id = ?`)
+          .bind(sessionId)
+          .run()
+        this.broadcastRaw({ type: 'pronunciation_check_complete', widget_id: widgetId })
+        this.pronunciationCheckWidgetId = null
+        this.pronunciationCheckSessionId = null
+        this.pronunciationCheckReferenceText = ''
+        this.pronunciationCheckAttemptIndex = 0
+      } else {
+        this.pronunciationCheckAttemptIndex++
+      }
+    } catch (err) {
+      console.error('[iris DO] pronunciation scoring error:', err)
+      this.broadcastRaw({
+        type: 'pronunciation_result',
+        widget_id: widgetId,
+        error: err instanceof Error ? err.message : 'Scoring failed',
+      })
+    }
+  }
+
+  /** Handle a pronunciation_skip message from the client. */
+  private async handlePronunciationSkip(widgetId: string): Promise<void> {
+    // Clear routing state if this widget is active
+    if (this.pronunciationCheckWidgetId === widgetId) {
+      this.pronunciationCheckWidgetId = null
+      this.pronunciationCheckSessionId = null
+      this.pronunciationCheckReferenceText = ''
+      this.pronunciationCheckAttemptIndex = 0
+    }
+
+    await this.env.DB
+      .prepare(`UPDATE pronunciation_check_sessions SET status = 'skipped' WHERE id = ?`)
+      .bind(widgetId)
+      .run()
+
+    this.broadcastRaw({ type: 'pronunciation_check_skipped', widget_id: widgetId })
   }
 }
