@@ -227,6 +227,9 @@ Earlier in the tutorial, the user declined the first quest. This session, offer 
 - Offer exactly once this session. After offering (accepted or declined), the obligation is fulfilled.`
 }
 
+const CHARACTER_SCENES_NOTE = `\n\nCharacter scenes (use show_scene tool):
+You have access to a \`show_scene\` tool that plays a short acted dialogue featuring three recurring characters: Lena, Max, and Sophie. These are example-conversation characters — they are NOT quest characters and are not tied to any adventure. When the learner asks for an example conversation, asks about Lena, Max, or Sophie, or says things like "What about Lena?" or "Can we try a character scene?", call \`show_scene\`. Do not describe what the scene will look like; just call the tool.`
+
 export async function buildSystemPromptAsync(
   targetLang: { code: string; name: string; english: string } | null,
   vocab: VocabCard[],
@@ -240,9 +243,12 @@ export async function buildSystemPromptAsync(
   factsBlock = '',
   /** Tutorial block from buildTutorialBlock(); injected when tutorial_complete=0 */
   tutorialBlock = '',
+  /** When true (iris-character-scenes T1), injects the character-scenes note. */
+  characterScenesEnabled = false,
 ): Promise<string> {
   const basePrompt = buildSystemPrompt(targetLang, vocab, character)
-  const withFacts = factsBlock ? `${basePrompt}${factsBlock}` : basePrompt
+  const withScenes = characterScenesEnabled ? `${basePrompt}${CHARACTER_SCENES_NOTE}` : basePrompt
+  const withFacts = factsBlock ? `${withScenes}${factsBlock}` : withScenes
   const withTutorial = tutorialBlock ? `${withFacts}${tutorialBlock}` : withFacts
 
   try {

@@ -21,7 +21,9 @@ import { showSceneTool } from './show-scene'
 
 // Tools that require a specific weblab feature to be enabled.
 // Key = tool name, value = feature key (must be in treatment 'T1').
-const FEATURE_GATED_TOOLS: Record<string, string> = {
+// EXPORTED so IrisConversationDO can iterate over all entries and evaluate
+// every feature at loadStateFromD1 time — no new gated tool can be missed.
+export const FEATURE_GATED_TOOLS: Record<string, string> = {
   check_pronunciation: 'iris-pronunciation-check',
   show_scene: 'iris-character-scenes',
 }

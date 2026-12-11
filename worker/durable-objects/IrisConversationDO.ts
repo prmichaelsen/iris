@@ -25,7 +25,7 @@ import { CoreChatDO } from '@prmichaelsen/chat-core/server'
 import { getCurrentUser, newId, nowSec } from '../auth'
 import {
   getTools, executeToolCall, pickVocab, ensureUserProgress,
-  storeQuizAttempt,
+  storeQuizAttempt, FEATURE_GATED_TOOLS,
   type Env, type QuizItemSpec,
 } from '../tools'
 import { awardActivityXp } from '../xp'
@@ -122,8 +122,19 @@ export class IrisConversationDO extends CoreChatDO {
   private nextLanguage: string | undefined = undefined
   /** True when iris-multi-language is in treatment T1; false = German only. */
   private multiLangEnabled = false
-  /** True when iris-pronunciation-check weblab is T1 for this user. */
-  private pronunciationCheckEnabled = false
+  /**
+   * Feature flags evaluated at loadStateFromD1 time for every key in
+   * FEATURE_GATED_TOOLS.  Map: feature-key → treatment=T1.
+   * Any tool added to FEATURE_GATED_TOOLS is automatically evaluated here.
+   */
+  private featureFlags = new Map<string, boolean>()
+  /**
+   * Convenience accessor — derived from featureFlags.
+   * Kept for the many existing reference sites inside the DO.
+   */
+  private get pronunciationCheckEnabled(): boolean {
+    return this.featureFlags.get('iris-pronunciation-check') ?? false
+  }
   private activeCharacterId = 'iris'
   private activeCharacter: Character = getCharacter('iris')!
   private activeVoiceId = DEFAULT_VOICE_ID
@@ -527,13 +538,18 @@ export class IrisConversationDO extends CoreChatDO {
     )
     this.multiLangEnabled = mlResult.treatment === 'T1'
 
-    // Evaluate iris-pronunciation-check weblab.
-    const pcResult = await evaluateFeature(
-      this.env.DB,
-      'iris-pronunciation-check',
-      { userId, email: this.userEmail || undefined },
-    )
-    this.pronunciationCheckEnabled = pcResult.treatment === 'T1'
+    // Evaluate every feature referenced by FEATURE_GATED_TOOLS so no gated
+    // tool can be silently excluded because its feature was never evaluated.
+    const uniqueFeatures = [...new Set(Object.values(FEATURE_GATED_TOOLS))]
+    this.featureFlags.clear()
+    for (const feat of uniqueFeatures) {
+      const r = await evaluateFeature(
+        this.env.DB,
+        feat,
+        { userId, email: this.userEmail || undefined },
+      )
+      this.featureFlags.set(feat, r.treatment === 'T1')
+    }
 
     const storedLang = savedLang && savedLang.code && savedLang.name && savedLang.english
       ? { code: savedLang.code, name: savedLang.name, english: savedLang.english }
@@ -1357,8 +1373,12 @@ export class IrisConversationDO extends CoreChatDO {
       this.history = this.history.slice(-20)
     }
 
-    const enabledFeatures = new Set<string>()
-    if (this.pronunciationCheckEnabled) enabledFeatures.add('iris-pronunciation-check')
+    // Build enabledFeatures from featureFlags for every FEATURE_GATED_TOOLS entry.
+    // This is correct by construction: featureFlags was populated from the same
+    // FEATURE_GATED_TOOLS map, so every gated tool's feature is present.
+    const enabledFeatures = new Set<string>(
+      Object.values(FEATURE_GATED_TOOLS).filter((f) => this.featureFlags.get(f)),
+    )
     const tools = getTools(targetLang, enabledFeatures)
     let fullAssistantText = ''
     const turnWidgetBlocks: WidgetContentBlock[] = []
@@ -1546,6 +1566,7 @@ export class IrisConversationDO extends CoreChatDO {
         targetLang, vocab, this.activeCharacter, env.DB, userId,
         this.activeCharacterId, this.activeQuest || undefined, this.currentRegion,
         factsBlock, tutorialBlock,
+        this.featureFlags.get('iris-character-scenes') ?? false,
       )
       // §4.3: Annotate system block with cache_control so the prefix is cached.
       // This is only effective when the system block text is stable across turns,
