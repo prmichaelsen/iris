@@ -282,12 +282,10 @@ export default function HomePage() {
 
       {/* Hero */}
       <section className="homepage-hero">
-        <h1 className="homepage-h1">Learn a language by talking with Iris.</h1>
+        <h1 className="homepage-h1">Learn German by talking with Iris.</h1>
         <p className="homepage-tagline">
           Speak to Iris in German or in English. She understands both, answers
-          out loud, corrects you gently, and helps with your pronunciation. Iris
-          is built for German, but you can also talk with her in 50+ other
-          languages, with full features for them coming soon.
+          out loud, corrects you gently, and helps with your pronunciation.
         </p>
         <a href="/sign-up" className="homepage-cta">Start talking</a>
       </section>
@@ -340,8 +338,7 @@ export default function HomePage() {
 
       <section className="homepage-feature">
         <h2 className="homepage-feature-title">
-          {BOOK_ICON}Lessons{' '}
-          <span className="homepage-feature-badge">German only</span>
+          {BOOK_ICON}Lessons
         </h2>
         <p className="homepage-feature-body">
           Structured lessons from A1 to B1, built on the official
@@ -352,8 +349,7 @@ export default function HomePage() {
 
       <section className="homepage-feature">
         <h2 className="homepage-feature-title">
-          {MAP_ICON}Quests{' '}
-          <span className="homepage-feature-badge">German only</span>
+          {MAP_ICON}Quests
         </h2>
         <p className="homepage-feature-body">
           Quests are short role-play missions with characters in real
@@ -377,8 +373,7 @@ export default function HomePage() {
 
       <section className="homepage-feature">
         <h2 className="homepage-feature-title">
-          {LETTER_ICON}Pen pals{' '}
-          <span className="homepage-feature-badge">German only</span>
+          {LETTER_ICON}Pen pals
         </h2>
         <p className="homepage-feature-body">
           Characters you meet on quests become pen pals, like Mila, a Berlin

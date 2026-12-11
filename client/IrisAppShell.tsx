@@ -25,6 +25,7 @@ import LettersPage from './LettersPage'
 import SettingsPage from './SettingsPage'
 import { FeedbackFormSheet } from './FeedbackFormSheet'
 import { isSettingsEnabled } from './barge-in'
+import { isMultiLanguageEnabled } from './multi-lang'
 import { CreditNotice } from './CreditNotice'
 import { LOW_BALANCE_THRESHOLD } from '../shared/billing-constants'
 import type { AuthUser } from './AuthGate'
@@ -150,12 +151,14 @@ export default function IrisAppShell({
     ? sheetUserChats.some((m) => m.code === langSheetSelection)
     : false
 
+  const multiLang = isMultiLanguageEnabled(user.features)
+
   return (
     <main className="app">
       {/* Compact 56px header */}
       <header className="app-header" ref={menuRef}>
         <span className="app-title">Iris</span>
-        {currentLangMeta && (
+        {multiLang && currentLangMeta && (
           <span className="lang-pill" data-testid="lang-pill">{currentLangMeta.name}</span>
         )}
         <button
@@ -259,13 +262,17 @@ export default function IrisAppShell({
               </svg>
               Report a problem
             </button>
-            <div className="more-menu-divider" />
-            <button className="more-menu-item" onClick={openLangSheet} data-testid="change-language-btn">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-              </svg>
-              Change language
-            </button>
+            {multiLang && (
+              <>
+                <div className="more-menu-divider" />
+                <button className="more-menu-item" onClick={openLangSheet} data-testid="change-language-btn">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                  </svg>
+                  Change language
+                </button>
+              </>
+            )}
             <button className="more-menu-item more-menu-signout" onClick={signOut} data-testid="sign-out-btn">
               Sign out
             </button>
@@ -294,8 +301,8 @@ export default function IrisAppShell({
         {footer}
       </footer>
 
-      {/* Language change sheet */}
-      {langSheetOpen && (
+      {/* Language change sheet — only shown when multi-language is enabled */}
+      {multiLang && langSheetOpen && (
         <div className="lang-sheet-overlay lang-sheet-overlay--t1" onClick={() => setLangSheetOpen(false)} data-testid="lang-sheet-overlay">
           <div className="lang-sheet" onClick={(e) => e.stopPropagation()} data-testid="lang-sheet">
             <div className="lang-sheet-title-row">

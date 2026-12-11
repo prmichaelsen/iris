@@ -63,6 +63,10 @@ import {
   loadUserFacts, buildFactsBlock, updateFactUsage, runFactExtraction,
   trimToolResultsForContext, getMemoriesEnabled, type UserFact,
 } from '../user-facts'
+import { evaluateFeature } from '../weblab'
+
+/** German constant used when iris-multi-language is off. */
+const GERMAN = { code: 'deu', name: 'Deutsch', english: 'German' }
 
 const DEFAULT_VOICE_ID = 'XB0fDUnXU5powFXDhCwa'
 const MODEL = 'claude-opus-4-7'
@@ -111,8 +115,11 @@ export class IrisConversationDO extends CoreChatDO {
   // ---- Per-user session state (loaded from D1 on connect) ----
 
   private userId = ''
+  private userEmail = ''
   private targetLang: { code: string; name: string; english: string } | null = null
   private nextLanguage: string | undefined = undefined
+  /** True when iris-multi-language is in treatment T1; false = German only. */
+  private multiLangEnabled = false
   private activeCharacterId = 'iris'
   private activeCharacter: Character = getCharacter('iris')!
   private activeVoiceId = DEFAULT_VOICE_ID
@@ -477,21 +484,34 @@ export class IrisConversationDO extends CoreChatDO {
   private async loadStateFromD1(): Promise<void> {
     const userId = this.userId
 
-    // Target language + tutorial state + tts_speed.
+    // Target language + tutorial state + tts_speed + email (for weblab evaluation).
     const savedLang = await this.env.DB
       .prepare(`SELECT target_lang_code AS code, target_lang_name AS name,
                        target_lang_english AS english,
-                       tutorial_memory, tutorial_complete, tts_speed
+                       tutorial_memory, tutorial_complete, tts_speed,
+                       email
                 FROM users WHERE id = ?`)
       .bind(userId)
       .first<{
         code: string | null; name: string | null; english: string | null
         tutorial_memory: string | null; tutorial_complete: number | null
-        tts_speed: number | null
+        tts_speed: number | null; email: string | null
       }>()
-    this.targetLang = savedLang && savedLang.code && savedLang.name && savedLang.english
+    this.userEmail = savedLang?.email ?? ''
+
+    // Evaluate iris-multi-language weblab. When off (control): always German.
+    const mlResult = await evaluateFeature(
+      this.env.DB,
+      'iris-multi-language',
+      { userId, email: this.userEmail || undefined },
+    )
+    this.multiLangEnabled = mlResult.treatment === 'T1'
+
+    const storedLang = savedLang && savedLang.code && savedLang.name && savedLang.english
       ? { code: savedLang.code, name: savedLang.name, english: savedLang.english }
       : null
+    // When multi-language is off: ignore stored language and use German.
+    this.targetLang = this.multiLangEnabled ? storedLang : GERMAN
     this.nextLanguage = this.targetLang?.code
     this.tutorialMemory   = savedLang?.tutorial_memory   ?? null
     this.tutorialComplete = savedLang?.tutorial_complete ?? 1  // safe default: skip
@@ -624,7 +644,10 @@ export class IrisConversationDO extends CoreChatDO {
         .bind(userId, this.targetLang?.code ?? '', msg.mode)
         .run()
     } else if (msg.type === 'language_change' && typeof msg.language_code === 'string') {
-      await this.handleLanguageChange(userId, msg.language_code as string)
+      // Gate: ignore language changes when multi-language is off.
+      if (this.multiLangEnabled) {
+        await this.handleLanguageChange(userId, msg.language_code as string)
+      }
     } else if (msg.type === 'widget_answer') {
       await this.handleWidgetAnswer(msg)
     } else if (msg.type === 'widget_finish') {

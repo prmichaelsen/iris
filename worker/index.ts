@@ -66,6 +66,7 @@ import {
 import { findLanguage } from '../client/languages'
 import {
   buildClientBundle,
+  evaluateFeature,
   runWeblabRolloutAdvances,
   FEATURE_KEYS_FOR_CLIENT,
 } from './weblab'
@@ -284,6 +285,21 @@ export default {
     }
     if (url.pathname === '/api/auth/confirm-email' && request.method === 'GET') {
       return handleConfirmEmail(request, env)
+    }
+
+    // Public (unauthenticated) feature-flag bundle — used by SignUpPage before login.
+    if (url.pathname === '/api/features/public' && request.method === 'GET') {
+      const keys = FEATURE_KEYS_FOR_CLIENT
+      const entries = await Promise.all(
+        keys.map(async (key) => {
+          const result = await evaluateFeature(env.DB, key, {})
+          return [key, { treatment: result.treatment }] as const
+        }),
+      )
+      return new Response(
+        JSON.stringify({ features: Object.fromEntries(entries) }),
+        { headers: { 'Content-Type': 'application/json' } },
+      )
     }
 
     if (url.pathname === '/api/word' && request.method === 'GET') {

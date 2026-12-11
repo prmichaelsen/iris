@@ -1,5 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { LANGUAGES } from './languages'
+import { isMultiLanguageEnabled, GERMAN } from './multi-lang'
+import type { FeatureBundle } from './barge-in'
 
 // Quick-pick chips shown without search
 const QUICK_LANGS = ['deu', 'spa', 'fra', 'ita']
@@ -16,6 +18,17 @@ export default function SignUpPage() {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [features, setFeatures] = useState<FeatureBundle | null>(null)
+
+  // Fetch public feature flags (unauthenticated) to gate multi-language UI.
+  useEffect(() => {
+    fetch('/api/features/public')
+      .then((r) => r.json())
+      .then((d: { features?: FeatureBundle }) => setFeatures(d.features ?? {}))
+      .catch(() => setFeatures({}))
+  }, [])
+
+  const multiLang = isMultiLanguageEnabled(features ?? undefined)
 
   const selectedLang = findLang(selectedCode)
 
@@ -33,14 +46,17 @@ export default function SignUpPage() {
     setBusy(true)
     setError(null)
     try {
-      const lang = selectedLang
-        ? { code: selectedLang.code, name: selectedLang.name, english: selectedLang.english }
-        : undefined
+      // When multi-language is off, always sign up in German.
+      const langToSend = multiLang
+        ? (selectedLang
+            ? { code: selectedLang.code, name: selectedLang.name, english: selectedLang.english }
+            : GERMAN)
+        : GERMAN
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ email, password, lang }),
+        body: JSON.stringify({ email, password, lang: langToSend }),
       })
       const data = (await res.json().catch(() => ({}))) as { user?: unknown; error?: string }
       if (!res.ok) {
@@ -83,66 +99,68 @@ export default function SignUpPage() {
           1,000 welcome credits to start — about 3 hours of conversation.
         </p>
 
-        {/* Language chips */}
-        <div className="authpage-lang-group">
-          <span className="authpage-lang-label">I WANT TO LEARN</span>
-          <div className="authpage-lang-chips" role="radiogroup" aria-label="Language to learn">
-            {QUICK_LANGS.map((code) => {
-              const l = findLang(code)
-              if (!l) return null
-              const on = selectedCode === code && !showMore
-              return (
-                <button
-                  key={code}
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => selectLang(code)}
-                  className={`authpage-lang-chip${on ? ' authpage-lang-chip-active' : ''}`}
-                >
-                  {l.name}
-                </button>
-              )
-            })}
-            <button
-              role="radio"
-              aria-checked={showMore || (!isQuickSelected && selectedCode !== '')}
-              onClick={() => setShowMore(!showMore)}
-              className={`authpage-lang-chip${showMore || (!QUICK_LANGS.includes(selectedCode)) ? ' authpage-lang-chip-active' : ''}`}
-            >
-              {showMore || !QUICK_LANGS.includes(selectedCode)
-                ? (selectedLang && !QUICK_LANGS.includes(selectedCode) ? selectedLang.name : 'More')
-                : 'More'}
-            </button>
-          </div>
-
-          {/* Search dropdown */}
-          {showMore && (
-            <div className="authpage-lang-search-wrap">
-              <label htmlFor="lang-search" className="sr-only">Search languages</label>
-              <input
-                id="lang-search"
-                type="text"
-                placeholder="Search 50+ languages"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="authpage-lang-search"
-                autoFocus
-              />
-              <div className="authpage-lang-results">
-                {searchResults.map((l) => (
+        {/* Language chips — only shown when multi-language is enabled */}
+        {multiLang && (
+          <div className="authpage-lang-group">
+            <span className="authpage-lang-label">I WANT TO LEARN</span>
+            <div className="authpage-lang-chips" role="radiogroup" aria-label="Language to learn">
+              {QUICK_LANGS.map((code) => {
+                const l = findLang(code)
+                if (!l) return null
+                const on = selectedCode === code && !showMore
+                return (
                   <button
-                    key={l.code}
-                    onClick={() => selectLang(l.code)}
-                    className="authpage-lang-result"
+                    key={code}
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => selectLang(code)}
+                    className={`authpage-lang-chip${on ? ' authpage-lang-chip-active' : ''}`}
                   >
-                    <span>{l.name}</span>
-                    <span className="authpage-lang-result-en">{l.english}</span>
+                    {l.name}
                   </button>
-                ))}
-              </div>
+                )
+              })}
+              <button
+                role="radio"
+                aria-checked={showMore || (!isQuickSelected && selectedCode !== '')}
+                onClick={() => setShowMore(!showMore)}
+                className={`authpage-lang-chip${showMore || (!QUICK_LANGS.includes(selectedCode)) ? ' authpage-lang-chip-active' : ''}`}
+              >
+                {showMore || !QUICK_LANGS.includes(selectedCode)
+                  ? (selectedLang && !QUICK_LANGS.includes(selectedCode) ? selectedLang.name : 'More')
+                  : 'More'}
+              </button>
             </div>
-          )}
-        </div>
+
+            {/* Search dropdown */}
+            {showMore && (
+              <div className="authpage-lang-search-wrap">
+                <label htmlFor="lang-search" className="sr-only">Search languages</label>
+                <input
+                  id="lang-search"
+                  type="text"
+                  placeholder="Search 50+ languages"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="authpage-lang-search"
+                  autoFocus
+                />
+                <div className="authpage-lang-results">
+                  {searchResults.map((l) => (
+                    <button
+                      key={l.code}
+                      onClick={() => selectLang(l.code)}
+                      className="authpage-lang-result"
+                    >
+                      <span>{l.name}</span>
+                      <span className="authpage-lang-result-en">{l.english}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         <form className="authpage-form" onSubmit={onSubmit}>
           <label htmlFor="su-email" className="authpage-label">
@@ -179,7 +197,7 @@ export default function SignUpPage() {
           {error && <div className="authpage-error">{error}</div>}
 
           <button type="submit" disabled={busy} className="btn btn-md btn-primary btn--full">
-            {busy ? '…' : `Start talking in ${selectedLang?.name ?? 'German'}`}
+            {busy ? '…' : (multiLang ? `Start talking in ${selectedLang?.name ?? 'German'}` : 'Start talking in German')}
           </button>
         </form>
 

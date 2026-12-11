@@ -38,6 +38,7 @@ import type { ScriptPreferencePrompt, WidgetItemGradedMsg } from './hooks/useWeb
 import { Recorder, LiveRecorder, unlockAudioPlayback, playBlob, stopActivePlayback, type PlaybackHandle } from './audio'
 import { initClientLog, logEvent, flushClientLog } from './client-log'
 import { isBargeinEnabled } from './barge-in'
+import { isMultiLanguageEnabled } from './multi-lang'
 import { InlineSpinner } from './InlineSpinner'
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
 import {
@@ -1753,6 +1754,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
         }
 
         const emptyHint = (() => {
+          if (!isMultiLanguageEnabled(user.features)) return 'Hold the button (or Space) and say something.'
           if (!lang || lang === 'auto') return 'Hold the button (or Space) and say something.'
           const meta = findLanguage(lang)
           if (!meta) return 'Hold the button (or Space) and say something.'
