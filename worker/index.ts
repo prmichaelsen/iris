@@ -378,6 +378,10 @@ export default {
       return Response.json({ ok: true })
     }
 
+    if (url.pathname === '/grammar-review' && request.method === 'GET') {
+      return handleGrammarReview()
+    }
+
     return env.ASSETS.fetch(request)
   },
 }
@@ -4667,4 +4671,237 @@ export async function handleClientLog(request: Request, env: Pick<Env, 'DB'>): P
 
   await env.DB.batch(inserts)
   return Response.json({ ok: true })
+}
+
+// ---- Grammar review (architect draft review — no auth needed) ----
+
+function handleGrammarReview(): Response {
+  const topics: Array<{
+    num: number
+    slug: string
+    title: string
+    explanation: string
+    examples: Array<{ de: string; en: string }>
+    transition: string
+  }> = [
+    {
+      num: 1,
+      slug: 'praesens-regular',
+      title: 'Präsens: Regular Verbs',
+      explanation:
+        'German verbs change their ending depending on who is doing the action. For regular verbs, remove the "-en" from the infinitive (the dictionary form) and add the right ending. The endings are: ich -e, du -st, er/sie/es -t, wir -en, ihr -t, sie/Sie -en.',
+      examples: [
+        { de: 'Ich gehe nach Hause.', en: 'I go home.' },
+        { de: 'Er spielt Fußball.', en: 'He plays soccer.' },
+        { de: 'Wir lernen Deutsch.', en: 'We learn German.' },
+      ],
+      transition: 'Jetzt üben wir. I\'ll give you some verb conjugation practice.',
+    },
+    {
+      num: 2,
+      slug: 'praesens-sein-haben',
+      title: 'Präsens: sein and haben',
+      explanation:
+        '"Sein" (to be) and "haben" (to have) are the two most important irregular verbs in German — they appear in almost every sentence. Sein: ich bin, du bist, er/sie/es ist, wir sind, ihr seid, sie/Sie sind. Haben: ich habe, du hast, er/sie/es hat, wir haben, ihr habt, sie/Sie haben.',
+      examples: [
+        { de: 'Ich bin müde.', en: 'I am tired.' },
+        { de: 'Sie hat eine Katze.', en: 'She has a cat.' },
+        { de: 'Wir sind in Berlin.', en: 'We are in Berlin.' },
+      ],
+      transition: 'Jetzt üben wir. I\'ll give you some fill-in-the-blank sentences.',
+    },
+    {
+      num: 3,
+      slug: 'gender-articles-nom',
+      title: 'Gender and Articles (Nominative)',
+      explanation:
+        'Every German noun has a grammatical gender: masculine (der), feminine (die), or neuter (das). The gender must be memorized with the noun — it is not always predictable from the meaning. The indefinite articles are ein (m), eine (f), ein (n). When a noun is the subject of the sentence, use the nominative article.',
+      examples: [
+        { de: 'Der Mann ist groß.', en: 'The man is tall.' },
+        { de: 'Eine Frau kauft Brot.', en: 'A woman buys bread.' },
+        { de: 'Das Kind spielt.', en: 'The child plays.' },
+      ],
+      transition: "Jetzt üben wir. I'll test you on articles.",
+    },
+    {
+      num: 4,
+      slug: 'v2-word-order',
+      title: 'V2 Word Order and Questions',
+      explanation:
+        'In German, the conjugated verb is always in the second position in a statement — no matter what comes first. This is called V2 word order. For yes/no questions, the verb comes first. For W-questions (wer, was, wo, wann, warum), the question word is first and the verb is second.',
+      examples: [
+        { de: 'Ich gehe heute ins Kino.', en: 'I go to the cinema today.' },
+        { de: 'Heute gehe ich ins Kino.', en: 'Today I go to the cinema.' },
+        { de: 'Gehst du mit?', en: 'Are you coming along?' },
+      ],
+      transition: "Jetzt üben wir. I'll give you some word-order practice.",
+    },
+    {
+      num: 5,
+      slug: 'accusative',
+      title: 'Accusative Case',
+      explanation:
+        'When a noun is the direct object of a verb — the thing being acted on — it is in the accusative case. For feminine and neuter nouns the article does not change. For masculine nouns only: "der" becomes "den" and "ein" becomes "einen". This is the most common case change you will encounter.',
+      examples: [
+        { de: 'Ich sehe den Mann.', en: 'I see the man.' },
+        { de: 'Sie kauft einen Apfel.', en: 'She buys an apple.' },
+        { de: 'Er hat die Katze.', en: 'He has the cat.' },
+      ],
+      transition: "Jetzt üben wir. I'll give you some article practice.",
+    },
+    {
+      num: 6,
+      slug: 'negation',
+      title: 'Negation: nicht and kein',
+      explanation:
+        'German has two ways to say "no" or "not". Use "nicht" to negate a verb, an adjective, or a noun that already has a definite article. Use "kein" (masculine/neuter) or "keine" (feminine and plural) where you would have used "ein/eine" in the positive. Use "keinen" for masculine nouns in accusative. Rule of thumb: if you would say "ein/eine", replace it with kein/keine; otherwise use nicht.',
+      examples: [
+        { de: 'Ich schlafe nicht.', en: 'I am not sleeping.' },
+        { de: 'Ich habe keinen Hund.', en: "I don't have a dog." },
+        { de: 'Das ist keine Schule.', en: 'That is not a school.' },
+      ],
+      transition: "Jetzt üben wir. I'll give you some negation practice.",
+    },
+    {
+      num: 7,
+      slug: 'modal-verbs',
+      title: 'Modal Verbs',
+      explanation:
+        'Modal verbs express ability, necessity, or desire. The main A1 modals are können (can), müssen (must), and möchten (would like). With a modal verb, the conjugated modal goes in position 2 and the main verb in its infinitive form moves to the end of the sentence. This two-verb pattern is called the verb bracket.',
+      examples: [
+        { de: 'Ich kann gut schwimmen.', en: 'I can swim well.' },
+        { de: 'Du musst jetzt schlafen.', en: 'You must sleep now.' },
+        { de: 'Er möchte einen Kaffee trinken.', en: 'He would like to drink a coffee.' },
+      ],
+      transition: "Jetzt üben wir. I'll give you some modal verb practice.",
+    },
+    {
+      num: 8,
+      slug: 'separable-verbs',
+      title: 'Separable Verbs',
+      explanation:
+        'Some German verbs have a detachable prefix. In a present-tense sentence, the prefix breaks off and moves to the end of the sentence; the conjugated part stays in position 2. Common examples: anrufen (to call), aufstehen (to get up), einkaufen (to shop), mitkommen (to come along).',
+      examples: [
+        { de: 'Ich rufe dich an.', en: 'I will call you.' },
+        { de: 'Er steht um sieben auf.', en: 'He gets up at seven.' },
+        { de: 'Wir kaufen heute ein.', en: 'We are shopping today.' },
+      ],
+      transition: "Jetzt üben wir. I'll give you some word-order practice with separable verbs.",
+    },
+    {
+      num: 9,
+      slug: 'dative-prepositions',
+      title: 'Dative Prepositions',
+      explanation:
+        'Six common prepositions always require the dative case: mit (with), bei (at/with), nach (after/to), aus (from/out of), von (from/of), zu (to). After these prepositions, the articles change: der → dem, die → der, das → dem, ein → einem, eine → einer. You do not need the full dative table yet — just the forms that follow these six fixed prepositions.',
+      examples: [
+        { de: 'Ich fahre mit dem Bus.', en: 'I travel by bus.' },
+        { de: 'Sie kommt aus der Schule.', en: 'She is coming from school.' },
+        { de: 'Wir gehen zu dem Supermarkt.', en: 'We are going to the supermarket.' },
+      ],
+      transition: "Jetzt üben wir. I'll give you some article practice after dative prepositions.",
+    },
+    {
+      num: 10,
+      slug: 'perfekt',
+      title: 'Perfekt (Past Tense)',
+      explanation:
+        'German uses the Perfekt tense to talk about past events in conversation. It is built from two parts: a conjugated auxiliary verb in position 2, and a past participle at the end of the sentence. Most verbs use "haben" as the auxiliary; verbs of motion or change of state (gehen, fahren, kommen) use "sein". Regular past participles are ge- + stem + -(e)t (e.g. gemacht, gelernt). Many common verbs are irregular (e.g. gegessen, getrunken, gesehen).',
+      examples: [
+        { de: 'Ich habe gegessen.', en: 'I ate / I have eaten.' },
+        { de: 'Sie ist nach Hause gegangen.', en: 'She went home.' },
+        { de: 'Wir haben Deutsch gelernt.', en: 'We learned German.' },
+      ],
+      transition: "Jetzt üben wir. I'll give you some Perfekt conjugation practice.",
+    },
+  ]
+
+  const rows = topics
+    .map(
+      (t) => `
+      <section class="topic">
+        <h2>${t.num}. ${t.title}</h2>
+        <div class="explanation">${t.explanation}</div>
+        <table>
+          <thead><tr><th>German</th><th>English</th></tr></thead>
+          <tbody>
+            ${t.examples.map((e) => `<tr><td lang="de">${e.de}</td><td>${e.en}</td></tr>`).join('')}
+          </tbody>
+        </table>
+        <div class="transition"><strong>Voice transition:</strong> ${t.transition}</div>
+        <div class="correction-box">
+          <label>Correction / notes for topic ${t.num}:</label>
+          <textarea rows="3" placeholder="ok — or describe what needs to change"></textarea>
+        </div>
+      </section>`,
+    )
+    .join('\n')
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iris A1 Grammar — Lesson Draft Review</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 16px;
+      color: #111;
+    }
+    h1 { font-size: 1.3rem; margin-bottom: 4px; }
+    .meta { color: #555; font-size: 0.9rem; margin-bottom: 24px; }
+    .topic {
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 24px;
+    }
+    h2 { font-size: 1.1rem; margin-top: 0; margin-bottom: 8px; }
+    .explanation { margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+    th { text-align: left; font-size: 0.8rem; color: #555;
+         border-bottom: 1px solid #ddd; padding: 4px 0; }
+    td { padding: 6px 0; border-bottom: 1px solid #f0f0f0;
+         font-size: 0.95rem; vertical-align: top; }
+    td:first-child { font-weight: 500; padding-right: 12px; }
+    td[lang="de"] { color: #1a1a2e; }
+    .transition {
+      font-size: 0.85rem; color: #555; margin-bottom: 12px;
+      background: #f8f8f8; padding: 8px 10px; border-radius: 4px;
+    }
+    .correction-box label {
+      display: block; font-size: 0.85rem; color: #666; margin-bottom: 4px;
+    }
+    textarea {
+      width: 100%; font-size: 16px; padding: 8px;
+      border: 1px solid #ccc; border-radius: 4px; resize: vertical;
+    }
+    .note {
+      background: #fffbea; border: 1px solid #f5c518;
+      border-radius: 6px; padding: 12px 14px; margin-bottom: 20px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>Iris A1 Grammar — Lesson Draft</h1>
+  <p class="meta">Draft 2026-12-11 &middot; 10 topics &middot; Architect review</p>
+  <div class="note">
+    This is a draft for your review. Notes are not saved — reply to the
+    originator inbox message with any corrections, referencing the topic
+    number. The build directive goes to iris-worker after your approval.
+  </div>
+  ${rows}
+</body>
+</html>`
+
+  return new Response(html, {
+    headers: { 'content-type': 'text/html; charset=utf-8' },
+  })
 }

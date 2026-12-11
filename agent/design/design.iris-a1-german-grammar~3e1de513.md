@@ -37,6 +37,11 @@ summary: >
   Goethe A1 grammar inventory, V2 word order, accusative, dative
   prepositions, Perfekt, modal verbs, separable verbs, negation,
   grammar lesson card, grammar launch, fill blank vocab cloze split.
+  OQ-1 through OQ-6 decided 2026-12-11: dative in A1 fixed prepositions
+  only, architect drafts explanations, one drill per lesson offer redo,
+  negation drill article-in-context nicht/kein/keine/keinen, D4
+  grammar-identification deferred A2, fill_blank description to
+  iris-worker.
 rationale: >
   Iris teaches only vocabulary today. Without grammar lessons, users
   cannot understand why "Ich gehe" becomes "Er geht", why "der Mann"
@@ -245,19 +250,67 @@ The sentence set is grammar-scoped, not random vocabulary.
 
 ---
 
-### D4 — Grammatical Role Identification (new drill type)
+### D2-N — Negation Pick (Topic 6 variant of D2)
 
-**Used for topics:** 4 (identify subject/object), 5 (identify
-accusative object), 9 (identify case after preposition).
+**Used for topics:** 6 (negation: nicht and kein).
 
-**Format:** A complete German sentence is displayed. User is asked
-to identify which part plays a specific grammatical role.
+**Format:** A sentence with a blank. Multiple choice: the choices
+are always nicht / kein / keine / keinen. User picks the correct
+negator.
+
+> Ich habe ___ Hund.   (a. nicht   b. kein   c. keine   d. keinen)
+> Ich schlafe ___.     (a. nicht   b. kein   c. keine   d. keinen)
+
+**Answer-key rule:**
+
+- Use **nicht** to negate a verb or adjective, or when the noun
+  already has a definite article ("Das ist nicht der Hund.").
+- Use **kein** for masculine/neuter nouns in nominative with no
+  article or an indefinite article: "Das ist kein Hund."
+- Use **keine** for feminine nouns (all cases) and all plurals:
+  "Das ist keine Schule."
+- Use **keinen** for masculine nouns in accusative: "Ich habe
+  keinen Hund."
+
+The sentence is authored; the correct negator is stored
+server-side. Only sentences where exactly one form is correct are
+used.
+
+**Widget:** Reuses `article-in-context`
+(`local.widget-article-in-context`) with
+`choices: ['nicht', 'kein', 'keine', 'keinen']` instead of the
+standard article options. `cases` param is not applicable; the
+widget is in `mode: 'multiple_choice'` with the custom choice set.
+
+> Decided 2026-12-11. Originator: "I accept all recommendations."
+
+---
+
+### D4 — Grammatical Role Identification (deferred to A2)
+
+**A1 uses only D1–D3 and D2-N.** D4 (grammatical role
+identification — tap the subject, name the case) requires a new
+widget spec and extends implementation scope beyond A1 launch. It
+is deferred to the A2 grammar track.
+
+The original design for D4 (tap-the-part and name-the-case
+variants, grammar-identification widget) is preserved below for
+the A2 work:
+
+> Decided 2026-12-11. Originator: "I accept all recommendations."
+
+**Used for topics (A2):** 4 (identify subject/object), 5
+(accusative object), 9 (case after preposition).
+
+**Format (preserved for A2 reference):** A complete German sentence
+is displayed. User is asked to identify which part plays a specific
+grammatical role.
 
 Two variants:
 
 **(a) Tap-the-part:** The sentence is split into word tokens shown
 as chips. User taps the word (or article+noun phrase) that answers
-the question. No typing required.
+the question.
 
 > Sentence: "Der Mann kauft einen Apfel."
 > Question: "Tap the direct object (Akkusativobjekt)."
@@ -271,22 +324,9 @@ Akkusativ, Dativ, Genitiv).
 > Question: What case is "mit dem Bus"?
 > → a. Nominativ   b. Akkusativ   c. Dativ   d. Genitiv
 
-**Answer-key rule (tap-the-part):** The correct answer is the
-noun phrase that is the grammatical subject or object. For subject:
-the NP in nominative that controls verb agreement. For direct
-object: the NP in accusative. The sentence is authored; the correct
-span is stored server-side by token index range.
-
-**Answer-key rule (name-the-case):** The correct case is determined
-by the preposition or the sentence role. Preposition "mit" always
-takes dative; "ohne" always takes accusative. Subject is always
-nominative. These are deterministic from the authored sentence.
-
-**New widget required:** This drill type is not covered by any
-existing widget spec. A `grammar-identification` widget spec must
-be authored before this drill type can be implemented. The design
-here covers the drill semantics; the widget spec is a future
-deliverable.
+**New widget required (A2 scope):** A `grammar-identification`
+widget spec must be authored before this drill type can be
+implemented.
 
 ---
 
@@ -315,8 +355,9 @@ branch for marginal gain. The cleaner boundary is separate tools
 The description in `fill_blank`'s tool definition says "grammar
 exercise" — that is misleading and should be corrected to "vocab
 recall exercise" to avoid Iris using it when the user asks to
-practice grammar. That is a one-line tool description update (out
-of scope for this design; noted as an open question).
+practice grammar. That is a one-line tool description update sent
+to iris-worker separately; recorded here as decided (OQ-6,
+2026-12-11).
 
 ---
 
@@ -459,7 +500,7 @@ A new tool `start_grammar_lesson` is added to Iris's tool roster
 | gender-articles-nom  | article-in-context | cases=['nom'], mode=multiple_choice |
 | v2-word-order        | sentence-order     | focus="V2 rule"                     |
 | accusative           | article-in-context | cases=['acc'], mode=multiple_choice |
-| negation             | conjugate/fill     | see open question OQ-4              |
+| negation             | article-in-context | choices=['nicht','kein','keine','keinen'], mode=multiple_choice |
 | modal-verbs          | conjugate          | tenses=['Präsens'], modal verbs     |
 | separable-verbs      | sentence-order     | focus="separable verb prefix"       |
 | dative-prepositions  | article-in-context | cases=['dat'], mode=multiple_choice |
@@ -503,63 +544,57 @@ widgets inside each lesson update the existing SM-2 progress tables
 
 ---
 
-## §9  Open Questions for the Originator
+## §9  Decisions (all decided 2026-12-11)
 
-**OQ-1 (recommendation: approve topic 9).**
-Topic 9 (dative prepositions) is on the boundary of strict Goethe
-A1 scope. The word list uses dative forms implicitly ("mit dem Bus")
-but the full dative declension table is A2. Should we include
-it in A1 as "fixed prepositions only" (the approach above), or
-defer to A2?
+All six open questions were answered by the originator on
+2026-12-11. Verbatim originator quote: "I accept all
+recommendations." OQ-4 had no recommendation; the control session
+offered one and the originator accepted it.
 
-> a. Include in A1 as fixed prepositions (recommended)
-> b. Defer to A2 grammar track
+**OQ-1 — Decided 2026-12-11.**
+Include topic 9 (dative prepositions) in A1 as fixed prepositions
+only, no full dative declension table.
 
-**OQ-2 (recommendation: authored text, then yes).**
-Should the 10 grammar lesson explanations be authored by me (the
-architect track) in the migration file, or should the originator
-write them from scratch?
+> Decision: include in A1 as fixed prepositions (option a).
+> Originator: "I accept all recommendations."
 
-> a. Architect drafts all 10; originator reviews and corrects
->    (recommended — faster, same review gate applies)
-> b. Originator writes them from scratch
+**OQ-2 — Decided 2026-12-11.**
+Architect drafts all 10 lesson explanations; originator reviews and
+corrects them.
 
-**OQ-3 (recommendation: one drill, offer re-do).**
-How many drill rounds should a lesson include? One drill session
-(e.g. 5 cards) with Iris offering to repeat, or multiple drill
-rounds baked into the lesson flow?
+> Decision: architect drafts all 10; originator reviews (option a).
+> Originator: "I accept all recommendations."
 
-> a. One drill session; Iris offers to re-do if score is low
->    (recommended — simpler, matches existing widget pattern)
-> b. Multiple drill rounds per lesson (2-3 rounds)
+**OQ-3 — Decided 2026-12-11.**
+One drill session per lesson (about 5 cards); Iris offers a redo
+when the score is low.
 
-**OQ-4 (open — no recommendation yet).**
-Topic 6 (negation) has no clean existing drill widget. "Nicht" and
-"kein" change sentence structure, not an article or verb form.
-Options: (a) use `sentence-order` with "negation" as focus,
-(b) design a minimal new fill-in drill specifically for negation,
-(c) use `article-in-context` with the negation article
-(kein/keine/-). Which direction?
+> Decision: one drill session; Iris offers redo if score is low
+> (option a). Originator: "I accept all recommendations."
 
-> a. Use sentence-order with focus="negation"
-> b. Design a new minimal negation drill widget
-> c. Use article-in-context adapted for kein/keine/-
-> d. Leave negation out of the drilled topics (explanation only)
+**OQ-4 — Decided 2026-12-11.**
+Drill negation with the existing article-in-context widget
+(`local.widget-article-in-context`). Each card has one gap and the
+choices are nicht / kein / keine / keinen. Examples:
+"Ich habe ___ Hund." → keinen; "Ich schlafe ___." → nicht. The
+point of the drill is choosing nicht versus the kein-forms.
+Answer-key rules are in §3 (D2-N section).
 
-**OQ-5 (recommendation: D4 for A2).**
-The `grammar-identification` drill (D4 — tap the subject, name the
-case) requires a new widget spec. This is valuable for topics 4 and
-5 but adds implementation scope. Should we spec and build D4 for A1
-launch, or defer it to the A2 grammar track?
+> Decision: article-in-context adapted for negation with choices
+> nicht/kein/keine/keinen (option c, adapted).
+> Control session recommendation accepted by originator.
 
-> a. Spec D4 now, build for A1 launch
-> b. Defer D4 to A2; A1 uses only D1–D3 (recommended)
+**OQ-5 — Decided 2026-12-11.**
+Defer D4 (grammar-identification) to A2. A1 uses only D1–D3 and
+D2-N. D4 is preserved in §3 as reference for future A2 work.
 
-**OQ-6 (recommendation: update description).**
-The `fill_blank` tool description says "grammar exercise" but it is
-a vocab cloze. Should we update the description now to prevent Iris
-from triggering it on "let's practice grammar"?
+> Decision: defer D4 to A2; A1 uses only D1–D3 (option b).
+> Originator: "I accept all recommendations."
 
-> a. Update fill_blank tool description in next iris-worker deploy
->    (recommended)
-> b. Leave as-is for now
+**OQ-6 — Decided 2026-12-11.**
+The `fill_blank` tool description correction ("grammar exercise" →
+"vocab recall exercise") goes to iris-worker separately. Recorded
+here; reflected in §4.
+
+> Decision: update fill_blank description in next iris-worker
+> deploy (option a). Originator: "I accept all recommendations."
