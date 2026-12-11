@@ -22,6 +22,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { ClientEventLog } from './client-event-log'
 
 export type FeedbackKind = 'feedback' | 'bug' | 'crash'
 
@@ -86,6 +87,8 @@ export function FeedbackFormSheet({
   const [text, setText] = useState('')
   const [state, setFormState] = useState<FormState>('idle')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  // bug kind only: attach the client-side event log to the report
+  const [includeLog, setIncludeLog] = useState(true)
 
   // Store the element that opened the sheet so we can return focus
   useEffect(() => {
@@ -100,6 +103,7 @@ export function FeedbackFormSheet({
       setText('')
       setFormState('idle')
       setErrorMsg(null)
+      setIncludeLog(true)
     }
   }, [open, kind])
 
@@ -162,24 +166,41 @@ export function FeedbackFormSheet({
     setErrorMsg(null)
 
     try {
-      const body: Record<string, unknown> = {
-        kind: cfg.apiKind,
-        text: text.trim(),
-        site_version: document.documentElement.dataset.siteVersion ?? null,
-        user_agent: navigator.userAgent,
-        client_ts: Date.now(),
-      }
-      if (kind === 'crash' && crashDetails) {
-        body.crash_error = crashDetails.error
-        body.crash_stack = crashDetails.componentStack ?? null
-        body.crash_route = crashDetails.route ?? window.location.pathname
-        body.crash_data = JSON.stringify({
-          buildVersion: crashDetails.buildVersion ?? null,
-          url: window.location.href,
-        })
+      let endpoint = '/api/menu-feedback'
+      let body: Record<string, unknown>
+
+      if (kind === 'bug') {
+        // Route "Report a problem" to the dedicated endpoint with event log
+        const evtLog = ClientEventLog.instance()
+        const events = includeLog ? evtLog.export() : []
+        body = {
+          user_text: text.trim(),
+          conversation_id: evtLog.conversation_id || undefined,
+          build_id: evtLog.build_id || undefined,
+          page_load_id: evtLog.page_load_id,
+          event_log: includeLog ? events : [],
+        }
+        endpoint = '/api/problem-report'
+      } else {
+        body = {
+          kind: cfg.apiKind,
+          text: text.trim(),
+          site_version: document.documentElement.dataset.siteVersion ?? null,
+          user_agent: navigator.userAgent,
+          client_ts: Date.now(),
+        }
+        if (kind === 'crash' && crashDetails) {
+          body.crash_error = crashDetails.error
+          body.crash_stack = crashDetails.componentStack ?? null
+          body.crash_route = crashDetails.route ?? window.location.pathname
+          body.crash_data = JSON.stringify({
+            buildVersion: crashDetails.buildVersion ?? null,
+            url: window.location.href,
+          })
+        }
       }
 
-      const resp = await fetch('/api/menu-feedback', {
+      const resp = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -246,7 +267,25 @@ export function FeedbackFormSheet({
               data-testid="fbs-textarea"
               style={{ fontSize: '16px' }}
             />
-            {cfg.note && (
+            {kind === 'bug' && (
+              <label className="report-problem-log-row" data-testid="fbs-log-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={includeLog}
+                  onChange={(e) => setIncludeLog(e.target.checked)}
+                  disabled={state === 'submitting'}
+                  data-testid="fbs-log-checkbox"
+                />
+                <span className="report-problem-log-label">
+                  Include event log
+                  <span className="fbs-note">
+                    Connection, mic, and voice-turn events from your last 10 minutes
+                    — no audio, no message text.
+                  </span>
+                </span>
+              </label>
+            )}
+            {cfg.note && kind !== 'bug' && (
               <p className="fbs-note" data-testid="fbs-note">{cfg.note}</p>
             )}
             {state === 'error' && errorMsg && (

@@ -280,10 +280,16 @@ export class IrisConversationDO extends CoreChatDO {
     this.userId = userId
 
     // Send server_connected as the first message on every new connection.
-    // server_version lets the client (and the post-deploy check script) confirm
-    // it is talking to the correct build.  Logged via logEvent('server_version')
-    // in IrisAppV2 → useWebSocket for the instrumented test accounts.
-    this.broadcastRaw({ type: 'server_connected', server_version: this.buildId })
+    // server_version / build_id lets the client confirm it is talking to the
+    // correct build.  conversation_id is the D1 conversation row for this user
+    // (may be '' on the very first connect before loadStateFromD1 runs — the
+    // client event log treats '' as "not yet known").
+    this.broadcastRaw({
+      type: 'server_connected',
+      server_version: this.buildId,
+      build_id: this.buildId,
+      conversation_id: this.conversationId,
+    })
 
     // Drop live mode on reconnect.
     // We close the ElevenLabs session and advance liveSessionGeneration so any

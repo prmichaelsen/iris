@@ -474,8 +474,14 @@ export default {
       return handleAdminWeblabsRoute(request, env)
     }
 
-    if (url.pathname === '/api/client-log' && request.method === 'POST') {
-      return handleClientLog(request, env)
+    if (url.pathname === '/api/problem-report' && request.method === 'POST') {
+      return handleProblemReport(request, env)
+    }
+
+    // /api/client-log is retired (replaced by in-page ring buffer + /api/problem-report).
+    // Return 410 Gone so stale clients get a clear signal rather than 404.
+    if (url.pathname === '/api/client-log') {
+      return new Response('Gone', { status: 410 })
     }
 
     // ---- Admin: content validator ----
@@ -3281,4 +3287,57 @@ async function handleSceneSeed(request: Request, env: Env): Promise<Response> {
 
   const { inserted } = await seedPreAuthoredScripts(env.DB)
   return Response.json({ ok: true, inserted })
+}
+
+// ---- Problem reports ----
+// POST /api/problem-report
+// User-submitted bug reports with an optional client-side event log attachment.
+// Rate limited to 3 reports per user per hour (counted via D1 query).
+
+interface ProblemReportBody {
+  user_text?: unknown
+  event_log?: unknown
+  page_load_id?: unknown
+  conversation_id?: unknown
+  build_id?: unknown
+}
+
+export async function handleProblemReport(request: Request, env: Pick<Env, 'DB'>): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('Unauthorized', 401)
+  const userId = session.user.id
+
+  let body: ProblemReportBody
+  try {
+    body = await request.json() as ProblemReportBody
+  } catch {
+    return jsonError('Invalid JSON', 400)
+  }
+
+  const userText = typeof body.user_text === 'string' ? body.user_text.trim() : ''
+  if (!userText) return jsonError('user_text is required', 400)
+
+  // Rate limit: 3 reports per user per hour.
+  const oneHourAgo = Math.floor(Date.now() / 1000) - 3600
+  const { results: recentRows } = await env.DB
+    .prepare(`SELECT COUNT(*) AS cnt FROM problem_reports WHERE user_id = ? AND created_at > ?`)
+    .bind(userId, oneHourAgo)
+    .all<{ cnt: number }>()
+  const recentCount = recentRows[0]?.cnt ?? 0
+  if (recentCount >= 3) return jsonError('Rate limit exceeded. Try again later.', 429)
+
+  const id = 'pr_' + crypto.randomUUID().replace(/-/g, '').slice(0, 24)
+  const userAgent = request.headers.get('User-Agent')?.slice(0, 512) ?? null
+  const conversationId = typeof body.conversation_id === 'string' ? body.conversation_id.slice(0, 128) : null
+  const buildId = typeof body.build_id === 'string' ? body.build_id.slice(0, 64) : null
+  const pageLoadId = typeof body.page_load_id === 'string' ? body.page_load_id.slice(0, 64) : null
+  const eventLog = body.event_log != null ? JSON.stringify(body.event_log).slice(0, 65536) : null
+
+  await env.DB.prepare(
+    `INSERT INTO problem_reports
+       (id, user_id, conversation_id, user_text, user_agent, build_id, page_load_id, event_log, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)`,
+  ).bind(id, userId, conversationId, userText.slice(0, 4096), userAgent, buildId, pageLoadId, eventLog, Math.floor(Date.now() / 1000)).run()
+
+  return Response.json({ ok: true, id })
 }

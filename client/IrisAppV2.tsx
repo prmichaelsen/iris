@@ -36,7 +36,7 @@ import { useAudioQueue } from './hooks/useAudioQueue'
 import { useWebSocket } from './hooks/useWebSocket'
 import type { ScriptPreferencePrompt, WidgetItemGradedMsg } from './hooks/useWebSocket'
 import { Recorder, LiveRecorder, unlockAudioPlayback, playBlob, stopActivePlayback, type PlaybackHandle } from './audio'
-import { initClientLog, logEvent, flushClientLog } from './client-log'
+import { appendEvent } from './client-event-log'
 import { isBargeinEnabled } from './barge-in'
 import { isMultiLanguageEnabled } from './multi-lang'
 import { InlineSpinner } from './InlineSpinner'
@@ -830,8 +830,7 @@ interface Props {
 }
 
 export default function IrisAppV2({ user, signOut }: Props) {
-  // Arm diagnostic logger for instrumented accounts (no-op for everyone else).
-  initClientLog(user.id)
+  // Client event log is always active (ring buffer in sessionStorage).
 
   const store = useConversationStore()
   const activeSpeakerRef = useRef<string>('Iris')
@@ -1127,7 +1126,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
     queue,
     activeSpeakerRef,
     onLiveStarted: () => {
-      logEvent('live_active_set')
+      appendEvent('live_active')
       // Drain chunks that piled up during the handshake gap, then mark ready.
       // Mirrors C (IrisAppV1.tsx:1131-1139).
       const ws = wsRef.current
@@ -1140,7 +1139,10 @@ export default function IrisAppV2({ user, signOut }: Props) {
       setLiveStarting(false)
     },
     onLiveClosed: (reason?: string, detail?: Record<string, unknown>) => {
-      logEvent('live_closed_server', { reason, detail })
+      appendEvent('live_closed', {
+        reason: (reason as string | undefined) ?? '',
+        detail: (detail?.detail as string | undefined) ?? '',
+      })
       liveReadyRef.current = false
       pendingChunksRef.current = []
       setLiveActive(false)
@@ -1376,6 +1378,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
     unlockAudioPlayback()
     // V14: Barge-in — stop any active TTS playback when user starts talking.
     if (isBargeinEnabled(user.features)) stopActivePlayback()
+    appendEvent('ptt_start')
     store.send({ type: 'startTalk' })
     setRecording(true)
     setLiveCaption('')
@@ -1405,7 +1408,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
       send({ type: 'ptt_caption_start' })
     }).catch((err) => {
       // Caption recorder failed — not critical; batch PTT still works.
-      logEvent('ptt_caption_recorder_error', { name: (err as Error)?.name })
+      // ptt_caption_recorder_error not in event enum; drop silently.
       pttLiveRecorderRef.current = null
       pttCaptionReadyRef.current = false
       pttCaptionChunksRef.current = []
@@ -1440,6 +1443,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
     const blob = await rec.stop()
     if (blob) {
       const buf = await blob.arrayBuffer()
+      appendEvent('ptt_blob_sent', { bytes: buf.byteLength })
       sendBinary(buf)
     }
   }, [store, sendBinary, send])
@@ -1452,6 +1456,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
     pttCaptionChunksRef.current = []
     send({ type: 'ptt_caption_stop' })
     setLiveCaption('')
+    appendEvent('ptt_cancel')
     store.send({ type: 'cancelTalk' })
     setRecording(false)
     recorderRef.current?.stop().catch(() => {/* ignore */})
@@ -1461,12 +1466,11 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
   const enterLive = useCallback(async () => {
     if (liveActive || liveStarting) return
-    logEvent('live_tap')
+    appendEvent('live_start')
     // Must be SYNC before any await — iOS loses gesture context otherwise.
     // Matches C's enterLive (IrisAppV1.tsx ~L1320).
     unlockAudioPlayback()
     setLiveStarting(true)
-    logEvent('live_starting_set')
     setLiveCaption('')
     goLiveCancelledRef.current = false  // reset any stale cancellation from prior tap
     liveReadyRef.current = false
@@ -1498,7 +1502,6 @@ export default function IrisAppV2({ user, signOut }: Props) {
         }
         ws.send(chunk)
       })
-      logEvent('live_recorder_started')
       // If a WS drop happened during start(), the cancel-on-reconnect effect
       // already fired (setting goLiveCancelledRef.current = true,
       // liveStarting = false, etc.).  Don't send live_start in that case.
@@ -1515,18 +1518,13 @@ export default function IrisAppV2({ user, signOut }: Props) {
       // the status effect auto-sends on the reconnected connection.
       if (wsRef.current?.readyState === WebSocket.OPEN) {
         send({ type: 'live_start' })
-        logEvent('live_send_live_start')
       } else {
         pendingLiveStartRef.current = true
-        logEvent('live_start_pending_reconnect')
       }
     } catch (err) {
       // Mic access denied or AudioWorklet failure. Undo the pending start.
       // Mirrors C's enterLive catch (IrisAppV1.tsx ~L1342-1347).
-      logEvent('live_recorder_error', {
-        name: (err as Error)?.name,
-        message: (err as Error)?.message,
-      })
+      appendEvent('live_closed', { reason: 'gum_error', detail: (err as Error)?.name ?? '' })
       liveRecorderRef.current?.stop()
       liveRecorderRef.current = null
       setLiveStarting(false)
@@ -1536,7 +1534,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
   }, [liveActive, liveStarting, send])
 
   const exitLive = useCallback(() => {
-    logEvent('live_exit_tap')
+    appendEvent('live_exit')
     send({ type: 'live_stop' })
     liveRecorderRef.current?.stop()
     liveRecorderRef.current = null
@@ -1575,15 +1573,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
   liveActiveRef.current = liveActive
   liveStartingRef.current = liveStarting
   useEffect(() => {
-    logEvent('store_status', { status })
     if (status === 'Reconnecting' || status === 'Connecting') {
       if (liveActiveRef.current) {
         // Was in live mode — the STT session is gone; cancel completely.
-        logEvent('live_cancel_on_reconnect', {
-          status,
-          wasActive: true,
-          wasStarting: liveStartingRef.current,
-        })
         goLiveCancelledRef.current = true
         pendingLiveStartRef.current = false
         liveRecorderRef.current?.stop()
@@ -1596,7 +1588,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
       } else if (liveStartingRef.current) {
         // Mic is being (or was just) acquired but no server session yet.
         // Keep the recorder running; live_start will be sent on reconnect.
-        logEvent('live_defer_start_on_reconnect', { status })
+        // live_defer_start_on_reconnect not in event enum — no-op
         // goLiveCancelledRef stays false — enterLive() will reach the
         // pendingLiveStartRef branch instead of the cancel branch.
       }
@@ -1605,7 +1597,6 @@ export default function IrisAppV2({ user, signOut }: Props) {
       // path on reconnect. The batch Recorder keeps running (local, no WS needed);
       // the blob will be sent normally after the user releases.
       if (pttLiveRecorderRef.current) {
-        logEvent('ptt_caption_cancel_on_reconnect', { status })
         pttLiveRecorderRef.current.stop()
         pttLiveRecorderRef.current = null
         pttCaptionReadyRef.current = false
@@ -1625,7 +1616,6 @@ export default function IrisAppV2({ user, signOut }: Props) {
       // so the DO opens a new STT session on the new connection.
       if (liveStartingRef.current) {
         pendingLiveStartRef.current = false
-        logEvent('live_start_on_reconnect')
         send({ type: 'live_start' })
       }
     }
@@ -1633,17 +1623,12 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
   // Page visibility log — fires on tab hide/show, iOS backgrounding, etc.
   useEffect(() => {
-    const onVis = () => logEvent('visibility_change', { hidden: document.hidden })
+    const onVis = () => appendEvent('visibility', { hidden: document.hidden })
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
 
-  // Flush logs before page unload (best-effort on iOS).
-  useEffect(() => {
-    const onUnload = () => flushClientLog()
-    window.addEventListener('pagehide', onUnload)
-    return () => window.removeEventListener('pagehide', onUnload)
-  }, [])
+  // sessionStorage-backed event log survives page hide; no flush needed.
 
   // Release mic on component unmount — mirrors C cleanup (IrisAppV1.tsx:1264-1265).
   // Without this, navigating away while in live mode leaves the mic open.

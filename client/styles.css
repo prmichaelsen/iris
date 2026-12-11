@@ -442,6 +442,123 @@ header.app-header {
   }
 }
 
+/* ---- Report a Problem sheet ---- */
+
+.report-problem-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 200;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.report-problem-sheet {
+  width: 100%;
+  max-width: var(--col-max, 720px);
+  background: var(--bg);
+  border-radius: 1rem 1rem 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 85dvh;
+}
+
+.report-problem-title-row {
+  padding: 1.25rem 1.25rem 0;
+  flex-shrink: 0;
+}
+
+.report-problem-title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-style: italic;
+}
+
+.report-problem-body {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0.75rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.report-problem-textarea {
+  display: block;
+  width: 100%;
+  min-height: 90px;
+  padding: 0.6rem 0.75rem;
+  font-size: 16px; /* prevents iOS auto-zoom */
+  font-family: inherit;
+  line-height: 1.4;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--bg);
+  color: var(--fg);
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.report-problem-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.report-problem-log-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.report-problem-log-row input[type="checkbox"] {
+  margin-top: 2px;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.report-problem-log-label {
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.report-problem-status {
+  font-size: 0.85rem;
+  color: var(--muted);
+  min-height: 1.2em;
+}
+
+.report-problem-status.is-error {
+  color: var(--err, #c8784b);
+}
+
+.report-problem-footer {
+  flex-shrink: 0;
+  padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .report-problem-overlay {
+    align-items: center;
+  }
+  .report-problem-sheet {
+    border-radius: 1rem;
+    max-height: 75dvh;
+  }
+}
+
+/* ---- end report-problem sheet ---- */
+
 .transcript {
   flex: 1;
   min-height: 0;

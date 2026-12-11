@@ -1,6 +1,6 @@
 import { ChunkReorderBuffer } from './chunk-reorder-buffer'
 export { ChunkReorderBuffer } from './chunk-reorder-buffer'
-import { logEvent } from './client-log'
+import { appendEvent } from './client-event-log'
 
 // iOS 16.4+: set audio session category to play-and-record at module init.
 // This keeps the page in the play-and-record category from the start so
@@ -37,10 +37,7 @@ let audioUnlocked = false
 function ctx(): AudioContext {
   if (!audioCtx) {
     audioCtx = new AudioContext()
-    logEvent('actx_created', { state: audioCtx.state })
-    audioCtx.addEventListener('statechange', () => {
-      logEvent('actx_state', { state: audioCtx?.state })
-    })
+    // actx_created/actx_state not in event enum — no-op
   }
   return audioCtx
 }
@@ -176,14 +173,14 @@ export class LiveRecorder {
       // Reuse caller's stream — no getUserMedia, no iOS audio-session change.
       this.stream = existingStream
       this.ownStream = false
-      logEvent('ptt_caption_gum_shared', { actx_state: ac.state })
+      // shared stream — no gum events
     } else {
       // AEC/NS/AGC matter here: the mic stays open while Iris is speaking
       // through the same speakers. The browser's echo cancellation is what
       // keeps Iris's voice from feeding back into Scribe and false-triggering
       // VAD commits.
       this.ownStream = true
-      logEvent('gum_request', { actx_state: ac.state })
+      appendEvent('gum_request')
       try {
         this.stream = await navigator.mediaDevices.getUserMedia({
           audio: {
@@ -193,19 +190,15 @@ export class LiveRecorder {
           },
         })
       } catch (gumErr) {
-        logEvent('gum_denied', {
-          name: (gumErr as Error)?.name,
-          message: (gumErr as Error)?.message,
-          actx_state: ac.state,
-        })
+        appendEvent('gum_denied', { error: (gumErr as Error)?.name ?? 'unknown' })
         throw gumErr
       }
-      logEvent('gum_granted', { actx_state: ac.state })
+      appendEvent('gum_granted')
     }
     // Wire track-ended event to detect mic being taken away (e.g. iOS phone call).
     for (const track of this.stream.getAudioTracks()) {
       track.addEventListener('ended', () => {
-        logEvent('gum_track_ended', { kind: track.kind, label: track.label })
+        appendEvent('gum_track_ended')
       })
     }
     this.source = ac.createMediaStreamSource(this.stream)

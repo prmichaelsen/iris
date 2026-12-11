@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { useConversationStore } from '../store/conversation'
-import { logEvent } from '../client-log'
+import { appendEvent, ClientEventLog } from '../client-event-log'
 import type { AudioQueueHandle } from './useAudioQueue'
 import type {
   ContentBlock, WidgetContentBlock, ToolBadgeContentBlock,
@@ -285,7 +285,11 @@ export function useWebSocket({
       if (existing.readyState < WebSocket.CLOSING) existing.close()
     }
 
-    const ws = new WebSocket(url)
+    // Append page_load_id as a query param so the DO can correlate CF Observability
+    // log lines to the client-side event log.
+    const evtLog = ClientEventLog.instance()
+    const wsUrl = url + (url.includes('?') ? '&' : '?') + 'plid=' + encodeURIComponent(evtLog.page_load_id)
+    const ws = new WebSocket(wsUrl)
     ws.binaryType = 'arraybuffer'
     wsRef.current = ws
 
@@ -293,7 +297,7 @@ export function useWebSocket({
       // Guard: if wsRef was replaced (a newer connect() ran before onopen
       // fired), close this stale socket and do nothing.
       if (wsRef.current !== ws) { ws.close(); return }
-      logEvent('ws_open')
+      appendEvent('ws_open')
       storeRef.current.send({ type: 'connected' })
       // Fire reconnect callback so callers can re-send in-flight requests.
       onConnectedRef.current?.()
@@ -304,21 +308,17 @@ export function useWebSocket({
       // newer connect() call. Without this guard, the stale socket's close
       // schedules another reconnect on top of the one already in flight.
       if (wsRef.current !== ws) return
-      logEvent('ws_close', {
-        code: ev.code,
-        reason: ev.reason || null,
-        wasClean: ev.wasClean,
-      })
+      appendEvent('ws_close', { code: ev.code, wasClean: ev.wasClean })
       storeRef.current.send({ type: 'disconnect' })
       // Reconnect after a short back-off. Store the timer so connect() can
       // cancel it if it is called again before the delay expires.
-      logEvent('ws_reconnect_schedule', { delay_ms: 2000 })
+      appendEvent('ws_reconnect', { delay_ms: 2000 })
       reconnectTimerRef.current = setTimeout(connect, 2000)
     }
 
     ws.onerror = (e) => {
       if (wsRef.current !== ws) return  // stale WS
-      logEvent('ws_error', { type: (e as Event).type })
+      appendEvent('ws_error')
       console.error('[iris v2 ws] error', e)
       storeRef.current.send({ type: 'error', message: 'Connection error' })
     }
@@ -344,13 +344,13 @@ export function useWebSocket({
       const s = storeRef.current
       switch (msg.type) {
         case 'server_connected': {
-          // Log the server version for the instrumented test accounts.
-          // server_version is the BUILD_ID injected at deploy time — the control
-          // session and post-deploy check use this to confirm the client is
-          // talking to the latest deployed build.
-          logEvent('server_version', {
-            version: (msg.server_version as string | undefined) ?? '',
-          })
+          // Record build_id and conversation_id in the event log singleton so
+          // Report a Problem submissions can correlate to server logs.
+          const buildId = ((msg.build_id as string | undefined) ?? (msg.server_version as string | undefined)) ?? ''
+          const convId = (msg.conversation_id as string | undefined) ?? ''
+          ClientEventLog.instance().setBuildId(buildId)
+          if (convId) ClientEventLog.instance().setConversationId(convId)
+          appendEvent('server_version', { build_id: buildId })
           break
         }
 
