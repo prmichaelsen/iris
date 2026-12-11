@@ -101,18 +101,17 @@ export class IrisConversationDO extends CoreChatDO {
   // incoming BUILD_ID differs, this instance is stale — it is running code
   // from a previous deploy.
   //
-  // Fix: close all existing sockets (including the new one) with code 1012
-  // (Service Restart).  The client reconnects after ~2 s (existing reconnect
-  // logic in useWebSocket.ts).  By then this DO instance has no live
-  // connections and is evicted by the CF runtime; the reconnect lands on a
-  // fresh instance running new code.
+  // On mismatch: close existing sessions with 1012 (Service Restart) so
+  // clients get a clean CloseEvent, then update buildId and accept the new
+  // connection normally.  Closing sockets does NOT evict the DO — the
+  // instance stays alive until genuinely idle.  Updating buildId is
+  // therefore required to prevent an infinite reconnect loop: without it,
+  // every reconnect from the client sees the same stored≠incoming mismatch
+  // and gets closed again (observed 2026-12-11: 71 loops in 4 min).
   //
-  // CF docs reference:
-  //   https://developers.cloudflare.com/durable-objects/best-practices/
-  //     create-durable-object-stubs-and-send-requests/#evict-durable-objects
-  // "A Durable Object's in-memory state is not updated when new code is
-  //  deployed. The object continues running until it becomes idle
-  //  (all WebSocket connections closed, no pending requests)."
+  // Trade-off: the DO continues running old code until CF evicts it on next
+  // idle; subsequent fresh starts load new code.  This is acceptable —
+  // users on the DO after a deploy stay on old code for one session at most.
   private buildId: string = ''
 
   // ---- Per-user session state (loaded from D1 on connect) ----
@@ -233,30 +232,33 @@ export class IrisConversationDO extends CoreChatDO {
     // ---- Build-ID version check ----
     // The Worker (stateless, always latest code) injects X-Iris-Build-Id on
     // every voice-v2 request.  If this DO instance's recorded buildId differs
-    // from the incoming one, we are running stale code from a prior deploy.
-    // Close all existing sockets + the new one with code 1012 (Service Restart)
-    // so CF evicts this instance; the client reconnects in ~2 s to a fresh
-    // instance with the new code (useWebSocket.ts: setTimeout(connect, 2000)).
+    // from the incoming one, it is running code from a prior deploy.
+    //
+    // On mismatch: close existing sessions with 1012 so clients get a clean
+    // Service-Restart CloseEvent, then update this.buildId and fall through to
+    // accept the new connection normally.  Updating buildId is essential —
+    // without it every reconnect hits the same mismatch branch, creating an
+    // infinite reconnect loop (observed 2026-12-11: 71 stale detections and
+    // 151 reconnects in 4 minutes).  The DO continues on old code until CF
+    // evicts it naturally on next idle; subsequent fresh starts load new code.
     const incomingBuildId = request.headers.get('X-Iris-Build-Id') ?? ''
     if (incomingBuildId) {
       if (!this.buildId) {
         // First connection after (re-)start — record our version.
         this.buildId = incomingBuildId
       } else if (this.buildId !== incomingBuildId) {
-        // Stale instance detected.  Close all existing sessions first.
+        // Stale instance: evict existing sessions, accept new connection.
         console.log(
-          `[iris DO] stale instance detected: stored=${this.buildId} ` +
-          `incoming=${incomingBuildId} — closing all sockets (1012)`,
+          `[iris DO] stale instance: stored=${this.buildId} ` +
+          `incoming=${incomingBuildId} — evicting ${this.sessions.size} ` +
+          `session(s), accepting reconnect with updated build ID`,
         )
         for (const ws of this.sessions.keys()) {
           try { ws.close(1012, 'server-restart') } catch { /* ignore */ }
         }
-        // Accept and immediately close the new socket so the client gets a
-        // clean CloseEvent (code 1012) rather than a connection error.
-        const { 0: client, 1: server } = new WebSocketPair()
-        server.accept()
-        try { server.close(1012, 'server-restart') } catch { /* ignore */ }
-        return new Response(null, { status: 101, webSocket: client })
+        // Update buildId so the next (and this) reconnect succeeds.
+        this.buildId = incomingBuildId
+        // Fall through — this connection is accepted normally below.
       }
     }
 
