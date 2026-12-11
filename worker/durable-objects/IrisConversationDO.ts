@@ -649,17 +649,35 @@ export class IrisConversationDO extends CoreChatDO {
       }
 
       // PTT mode: transcribe the full audio blob and run a turn.
-      console.log(`[iris DO] ptt_audio_recv: user_id=${this.userId} bytes=${buf.byteLength}`)
-      const transcript = await transcribe(audio, this.nextLanguage, this.env,
-        getQuestKeyterms(this.activeQuest))
-      console.log(`[iris DO] ptt_transcript: user_id=${this.userId} len=${transcript.length} empty=${!transcript.trim()}`)
-      if (!transcript.trim()) {
-        this.broadcastRaw({ type: 'error', message: 'No speech detected' })
-        this.broadcastRaw({ type: 'done' })
+      //
+      // Guard: reject duplicate blobs while a turn is already in progress.
+      // On iOS, touchstart synthesizes a mousedown event — both fire the PTT
+      // button's handlers, so stopTalk() runs twice and two blobs arrive in
+      // quick succession. Without this guard the second blob starts a concurrent
+      // runTurn that interleaves with the first's response stream, shattering
+      // Iris's reply mid-word and creating a duplicate user bubble.
+      // The duplicate is silently dropped (no error/done sent) so the in-flight
+      // response is unaffected.
+      if (this.runTurnInProgress) {
+        console.log(`[iris DO] ptt_blob_dropped_turn_in_progress: user_id=${this.userId} bytes=${buf.byteLength}`)
         return
       }
-      if (/^\[.+\]$/.test(transcript.trim())) return
-      await this.runTurn(transcript, 'scribe_v3')
+      this.runTurnInProgress = true
+      try {
+        console.log(`[iris DO] ptt_audio_recv: user_id=${this.userId} bytes=${buf.byteLength}`)
+        const transcript = await transcribe(audio, this.nextLanguage, this.env,
+          getQuestKeyterms(this.activeQuest))
+        console.log(`[iris DO] ptt_transcript: user_id=${this.userId} len=${transcript.length} empty=${!transcript.trim()}`)
+        if (!transcript.trim()) {
+          this.broadcastRaw({ type: 'error', message: 'No speech detected' })
+          this.broadcastRaw({ type: 'done' })
+          return
+        }
+        if (/^\[.+\]$/.test(transcript.trim())) return
+        await this.runTurn(transcript, 'scribe_v3')
+      } finally {
+        this.runTurnInProgress = false
+      }
     } catch (err) {
       console.error('[iris DO] binary handler error:', err)
       const msg = err instanceof IrisProviderError

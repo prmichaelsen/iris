@@ -424,3 +424,200 @@ test.describe('PTT late ptt_caption_started ack — turn still completes', () =>
     await browser.close()
   })
 })
+
+// ---------------------------------------------------------------------------
+// Suite C — iOS touch+mouse double-fire guard
+// ---------------------------------------------------------------------------
+//
+// Root cause (2026-12-11): On iOS Safari, touchstart synthesizes a mousedown
+// event after touchend fires, and touchend synthesizes a mouseup. The PTT
+// button registered both touch and mouse handlers, so startTalk() and
+// stopTalk() each fired TWICE per gesture — sending two audio blobs.
+//
+// Two-blob consequence:
+//   1. First blob → DO: transcript → `commitTurn` → user bubble 1.
+//   2. Second blob arrives while Iris is streaming; DO (before fix) starts a
+//      concurrent runTurn. Premature `done` calls `commitLiveTurn` on a partial
+//      liveTurn → reply shatter. Or: second transcript → `commitTurn` → clears
+//      liveTurn mid-stream → shatter + user bubble 2.
+//
+// Fixes applied (2026-12-11):
+//   - client/IrisAppV2.tsx: e.preventDefault() on onTouchStart / onTouchEnd
+//     prevents iOS from synthesizing mouse events for the PTT button.
+//   - client/IrisAppV2.tsx: startTalk() returns early if recorderRef.current
+//     is already set (belt-and-suspenders guard).
+//   - worker/durable-objects/IrisConversationDO.ts: runTurnInProgress guard on
+//     the PTT binary handler rejects duplicate blobs while a turn is in
+//     progress (server-side last line of defence).
+//
+// This suite verifies the client-side guard: after a touchstart+touchend
+// gesture, a synthesized mousedown+mouseup fires WITHOUT triggering a second
+// recording. We measure binary WS frames (ArrayBuffer sends) to confirm
+// exactly one blob is sent regardless of the extra mouse events.
+//
+// Does not require a mic clip (uses fake audio device; blob may be empty).
+// Does not assert transcript or done — only the blob count matters here.
+
+test.describe('Suite C — iOS touch+mouse double-fire guard: one blob per gesture', () => {
+  test.setTimeout(60_000)
+
+  test('T1: touchstart+touchend then mousedown+mouseup sends exactly one blob', async () => {
+    const runDir = makeRunDir('ptt-regression-suite-c')
+
+    const browser = await chromium.launch({
+      headless: true,
+      args: [
+        '--use-fake-ui-for-media-stream',
+        '--use-fake-device-for-media-stream',
+        '--autoplay-policy=no-user-gesture-required',
+      ],
+    })
+
+    const ctx = await browser.newContext({
+      ...IPHONE_PROFILE,
+      recordVideo: { dir: runDir, size: { width: 390, height: 844 } },
+    })
+    await ctx.addCookies([
+      {
+        name: 'iris_session',
+        value: SESSION_COOKIE,
+        domain: 'askiris.site',
+        path: '/',
+        httpOnly: true,
+        secure: true,
+        sameSite: 'Lax',
+      },
+    ])
+
+    const page = await ctx.newPage()
+
+    // Inject WS tap before page load to capture all binary sends.
+    await page.addInitScript(() => {
+      ;(window as any).__wsBinarySendCount = 0
+      ;(window as any).__irisWS = null
+      const OrigWS = window.WebSocket as typeof WebSocket
+      class TappedWS extends OrigWS {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols)
+          if (String(url).includes('askiris.site')) {
+            ;(window as any).__irisWS = this
+          }
+        }
+        send(data: string | ArrayBuffer | Blob | ArrayBufferView): void {
+          if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+            ;(window as any).__wsBinarySendCount =
+              ((window as any).__wsBinarySendCount as number) + 1
+          }
+          super.send(data as string)
+        }
+      }
+      window.WebSocket = TappedWS as unknown as typeof WebSocket
+    })
+    await page.addInitScript(wsAndAudioTapScript)
+
+    await page.goto(T1_URL, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+
+    // Wait for WS connection.
+    const deadline = Date.now() + 20_000
+    while (Date.now() < deadline) {
+      const ready: number = await page.evaluate(
+        () => ((window as any).__irisWS as WebSocket | null)?.readyState ?? -1,
+      )
+      if (ready === 1) break
+      await page.waitForTimeout(300)
+    }
+
+    // Dismiss mic gate if shown.
+    await dismissMicGateIfPresent(page)
+
+    const micBtn = page.locator('[data-testid="v2-talk-button"]:not([disabled])')
+    await micBtn.waitFor({ timeout: 15_000 })
+    const box = await micBtn.boundingBox()
+    if (!box) throw new Error('mic button has no bounding box')
+    const cx = box.x + box.width / 2
+    const cy = box.y + box.height / 2
+
+    // Reset binary send counter before the gesture.
+    await page.evaluate(() => { ;(window as any).__wsBinarySendCount = 0 })
+
+    // ---- Simulate iOS double-fire ----
+    // Step 1: touchstart → startTalk() (via onTouchStart handler)
+    await page.evaluate(
+      ([x, y]) => {
+        const btn = document.querySelector('[data-testid="v2-talk-button"]') as HTMLElement | null
+        if (!btn) return
+        const touch = new Touch({ identifier: 1, target: btn, clientX: x, clientY: y })
+        const opts: TouchEventInit = {
+          bubbles: true, cancelable: true,
+          touches: [touch], targetTouches: [touch], changedTouches: [touch],
+        }
+        btn.dispatchEvent(new TouchEvent('touchstart', opts))
+      },
+      [cx, cy],
+    )
+
+    // Hold 500ms (simulate user holding PTT).
+    await page.waitForTimeout(500)
+
+    // Step 2: touchend → stopTalk() sends blob
+    await page.evaluate(
+      ([x, y]) => {
+        const btn = document.querySelector('[data-testid="v2-talk-button"]') as HTMLElement | null
+        if (!btn) return
+        const touch = new Touch({ identifier: 1, target: btn, clientX: x, clientY: y })
+        const opts: TouchEventInit = {
+          bubbles: true, cancelable: true,
+          touches: [], targetTouches: [], changedTouches: [touch],
+        }
+        btn.dispatchEvent(new TouchEvent('touchend', opts))
+      },
+      [cx, cy],
+    )
+
+    // Step 3: iOS-synthesized mouse events fire immediately after touchend.
+    // With the fix, e.preventDefault() on touchstart suppresses mousedown.
+    // The startTalk() guard (recorderRef.current check) also prevents a second
+    // recording if mousedown somehow fires anyway.
+    await page.evaluate(
+      ([x, y]) => {
+        const btn = document.querySelector('[data-testid="v2-talk-button"]') as HTMLElement | null
+        if (!btn) return
+        btn.dispatchEvent(new MouseEvent('mousedown', {
+          bubbles: true, cancelable: true, clientX: x, clientY: y,
+        }))
+        btn.dispatchEvent(new MouseEvent('mouseup', {
+          bubbles: true, cancelable: true, clientX: x, clientY: y,
+        }))
+      },
+      [cx, cy],
+    )
+
+    // Wait for recorder stop + blob send (async).
+    await page.waitForTimeout(3_000)
+
+    const blobCount: number = await page.evaluate(
+      () => (window as any).__wsBinarySendCount as number,
+    )
+    console.log(`[ptt-regression Suite C] binary blobs sent: ${blobCount}`)
+
+    await page.screenshot({
+      path: path.join(SCREENSHOTS_DIR, 'suite-c-after-double-fire.png'),
+    })
+    saveRunSummary(runDir, {
+      suite: 'C',
+      blobCount,
+      url: T1_URL,
+    })
+
+    // KEY ASSERTION: exactly 1 blob from the touch gesture.
+    // mousedown+mouseup must NOT start a second recording.
+    // Without the fix this would be 2 (duplicate bubble + reply shatter).
+    expect(
+      blobCount,
+      'iOS touch+mouse double-fire must send exactly 1 binary blob, not 2',
+    ).toBe(1)
+
+    await ctx.close()
+    await browser.close()
+  })
+})

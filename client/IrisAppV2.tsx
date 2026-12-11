@@ -1373,6 +1373,12 @@ export default function IrisAppV2({ user, signOut }: Props) {
   }, [send])
 
   const startTalk = useCallback(async () => {
+    // Guard: prevent re-entrant start. On iOS, touchstart synthesizes a
+    // mousedown event after touchend fires — without this guard, startTalk
+    // would run twice, overwrite recorderRef, and send a second duplicate
+    // blob that creates an extra user bubble and shatters Iris's reply.
+    // Belt-and-suspenders alongside e.preventDefault() on onTouchStart.
+    if (recorderRef.current) return
     // Must be SYNC before any await — iOS forgets the gesture across
     // microtask boundaries. Matches C's startTalk (IrisAppV1.tsx ~L1286).
     unlockAudioPlayback()
@@ -1774,9 +1780,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
           data-testid="v2-talk-button"
           className={`mic mic-${micClass(status)}`}
           onMouseDown={() => { startTalk().catch(console.error) }}
-          onTouchStart={() => { startTalk().catch(console.error) }}
+          onTouchStart={(e) => { e.preventDefault(); startTalk().catch(console.error) }}
           onMouseUp={() => { if (recording) stopTalk().catch(console.error) }}
-          onTouchEnd={() => { if (recording) stopTalk().catch(console.error) }}
+          onTouchEnd={(e) => { e.preventDefault(); if (recording) stopTalk().catch(console.error) }}
           onMouseLeave={() => { if (recording) cancelTalk() }}
           disabled={disabled || !!quizOpenId || !!conjugationOpenId || creditBlocked}
           aria-label={recording ? 'Release to send' : creditBlocked ? 'Hold to talk (out of credits)' : 'Hold to talk'}
