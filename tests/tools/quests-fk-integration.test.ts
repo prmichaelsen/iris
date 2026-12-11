@@ -26,6 +26,11 @@ const SKIP_MIGRATIONS = new Set([
   '0018_welcome_credits.sql',
   '0019_welcome_credits_1000.sql',
   '0023_backfill_user_progress.sql', // inserts from existing users — empty DB, no-op
+  // 0050 seeds lesson_vocab rows via INSERT OR IGNORE, but SQLite does not suppress
+  // FK failures with INSERT OR IGNORE (only UNIQUE/NOT NULL/CHECK conflicts are
+  // suppressed). lesson_vocab.vocab_item_id FKs reference vocab_items which are
+  // only seeded by 0004 (skipped above). Skip 0050 for the same reason as 0004.
+  '0050_goethe_a1_chapters.sql',
 ])
 
 /** Build a better-sqlite3 DB with ALL migrations applied and FK enforcement ON. */
@@ -45,6 +50,24 @@ function createFullSchemaDb(): Database.Database {
       db.exec(sql)
     } catch (err) {
       throw new Error(`Migration ${file} failed: ${(err as Error).message}`)
+    }
+    // Seed core reference data after the gamification schema is created.
+    // The regions table is populated at runtime (not via migrations), but
+    // migration 0041_jule_character.sql inserts a character with
+    // region_id = 'region_berlin'. This seed satisfies that FK so the test
+    // DB mirrors a real database that has had users interact with it.
+    // Uses INSERT OR IGNORE so seedProductionGameData (called in beforeEach)
+    // can re-insert all regions without hitting a UNIQUE conflict.
+    if (file === '0008_initial_gamification.sql') {
+      db.exec(
+        `INSERT OR IGNORE INTO regions
+           (id, name_de, name_en, order_index, description_de, description_en,
+            voice_unlock, point_cost, is_bonus, unlock_requirements)
+         VALUES
+           ('region_berlin', 'Berlin', 'Berlin', 0,
+            'Berliner Alltag und Kultur', 'Berlin everyday life and culture',
+            'voice_region_berlin', 0, 0, NULL)`,
+      )
     }
   }
 
@@ -107,7 +130,7 @@ function seedProductionGameData(db: Database.Database) {
     { id: 'region_switzerland',  name_de: 'Schweiz',          name_en: 'Switzerland',      order: 7, cost: 100, bonus: 1 },
   ]
   const rStmt = db.prepare(`
-    INSERT INTO regions (id, name_de, name_en, order_index, description_de, description_en, voice_unlock, point_cost, is_bonus)
+    INSERT OR IGNORE INTO regions (id, name_de, name_en, order_index, description_de, description_en, voice_unlock, point_cost, is_bonus)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   for (const r of regions) {

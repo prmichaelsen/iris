@@ -138,8 +138,8 @@ describe('gradeItemsAsync — freeform: Haiku grades', () => {
     const answers = [freeformAnswer('q1', 'Ich möchte ein Brezen, bitte')]
     const results = await gradeItemsAsync([spec], answers, anthropic, 'de')
     expect(anthropic.messages.create).toHaveBeenCalledOnce()
-    // ALMOST_COUNTS_AS_CORRECT = true → counted as correct
-    expect(results[0].correct).toBe(true)
+    // ALMOST_COUNTS_AS_CORRECT = false → almost does NOT count as correct
+    expect(results[0].correct).toBe(false)
     expect(results[0].almost).toBe(true)
     expect(results[0].feedback).toBeTruthy()
     expect(results[0].feedback).toContain('Brezen')
@@ -208,14 +208,14 @@ describe('gradeItemsAsync — fill-blank: near-miss via Haiku', () => {
     expect(results[0].correct).toBe(true)
   })
 
-  it('counts a typo near-miss as correct (Haiku: almost, ALMOST_COUNTS_AS_CORRECT)', async () => {
+  it('marks a typo near-miss as almost (Haiku: almost, ALMOST_COUNTS_AS_CORRECT = false)', async () => {
     const anthropic = mockAnthropic('almost', 'Minor spelling error: Bröchen should be Brötchen.')
     const spec = fillBlankSpec('q1', 'Brötchen')
     const answers = [fillAnswer('q1', 'Bröchen')]
     const results = await gradeItemsAsync([spec], answers, anthropic, 'de')
     expect(anthropic.messages.create).toHaveBeenCalledOnce()
-    // ALMOST_COUNTS_AS_CORRECT = true
-    expect(results[0].correct).toBe(true)
+    // ALMOST_COUNTS_AS_CORRECT = false → almost does NOT count as correct
+    expect(results[0].correct).toBe(false)
     expect(results[0].almost).toBe(true)
   })
 

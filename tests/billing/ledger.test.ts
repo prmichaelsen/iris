@@ -258,19 +258,23 @@ function seedLot(
   opts: { id: string; credits: number; remaining: number; purchasedAt?: number },
 ) {
   const raw = (db as any)._raw as import('better-sqlite3').Database
+  const pi = `pi_${opts.id}`
+  const ts = opts.purchasedAt ?? 1000
+  // Insert the lot row (tracks remaining balance per lot for refund accounting)
   raw.prepare(
     `INSERT INTO credit_lots
        (id, user_id, source, stripe_payment_intent_id,
         amount_credits, remaining_credits, purchased_at, refunded_at, created_at)
      VALUES (?, 'user-1', 'pack_1000', ?, ?, ?, ?, NULL, ?)`,
-  ).run(
-    opts.id,
-    `pi_${opts.id}`,
-    opts.credits,
-    opts.remaining,
-    opts.purchasedAt ?? 1000,
-    opts.purchasedAt ?? 1000,
-  )
+  ).run(opts.id, pi, opts.credits, opts.remaining, ts, ts)
+  // Insert the matching credit_ledger entry (what grantPurchase does in production).
+  // Without this, getBalance() omits the purchased credits — the lot exists but the
+  // ledger total doesn't reflect the top-up.
+  raw.prepare(
+    `INSERT INTO credit_ledger
+       (id, user_id, type, credits, source, lot_id, stripe_payment_intent_id, created_at)
+     VALUES (randomblob(16), 'user-1', 'topup', ?, 'pack_1000', ?, ?, ?)`,
+  ).run(opts.credits, opts.id, pi, ts)
 }
 
 describe('reduceLotBalance — credit spend order', () => {

@@ -4554,7 +4554,7 @@ footer {
 
 /* Translate quiz item */
 .tr-dir {
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   font-size: 0.85rem;
   color: var(--muted);
   letter-spacing: 0.02em;
@@ -4596,7 +4596,7 @@ footer {
 }
 
 .tr-also-label {
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   font-size: 0.85rem;
   color: var(--muted);
 }
@@ -4880,7 +4880,7 @@ footer {
 }
 .quiz-all-results-row-score {
   font-size: 1.1rem;
-  font-family: Georgia, serif;
+  font-family: var(--font-serif);
   color: var(--fg);
   font-weight: 500;
 }
@@ -6010,7 +6010,7 @@ footer {
   font-size: 20px;
   font-weight: 400;
   color: var(--fg, #f0ebe1);
-  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-family: var(--font-serif);
   font-style: italic;
 }
 
@@ -6019,7 +6019,7 @@ footer {
   font-size: 16px;
   line-height: 1.5;
   color: var(--dim, #a39b8e);
-  font-family: var(--font-sans, system-ui, sans-serif);
+  font-family: var(--font-sans);
 }
 
 .bs-actions {
@@ -6077,7 +6077,7 @@ footer {
   border-radius: 0.5rem;
   padding: 10px 12px;
   color: var(--fg, #f0ebe1);
-  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-family: var(--font-serif);
   font-size: 16px;
   line-height: 1.5;
   resize: vertical;
@@ -6102,14 +6102,14 @@ footer {
   font-size: 14px;
   line-height: 1.45;
   color: var(--dim, #a39b8e);
-  font-family: var(--font-sans, system-ui, sans-serif);
+  font-family: var(--font-sans);
 }
 
 .fbs-error {
   margin: 0;
   font-size: 14px;
   color: var(--error, #c0392b);
-  font-family: var(--font-sans, system-ui, sans-serif);
+  font-family: var(--font-sans);
 }
 
 /* Success confirmation */
@@ -6286,7 +6286,7 @@ footer {
 
 .fbs-confirm-text {
   margin: 0;
-  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-family: var(--font-serif);
   font-style: italic;
   font-size: 18px;
   color: var(--fg, #f0ebe1);
