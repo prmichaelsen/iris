@@ -18,7 +18,8 @@ summary: >
   with a sound-level hint, Try again and Weiter. Scores are simulated
   (attempts improve) because the real scoring is Azure Pronunciation
   Assessment. Results screen lists speaking rows with the flagged
-  words. Also: speaking quiz mock, pronunciation quiz, say it out loud,
+  words. On Try again the last grading (marks, tip, hint) stays up
+  while recording the next try (originator, 2026-12-11). Also: speaking quiz mock, pronunciation quiz, say it out loud,
   read aloud question, speak item, hold to speak, pronunciation assessment UI, mic in
   quiz, Azure speech pronunciation, word-level pronunciation feedback.
 rationale: >
@@ -624,6 +625,7 @@ body {
 .sq-legend .l-ok { color: #7fa86a; }
 .sq-legend .l-alm { color: #d1a24a; }
 .sq-legend .l-miss { color: var(--accent); }
+.sq-still, .sq-still * { animation: none !important; }
 .quiz-result-skipped { background: rgba(128,120,110,0.08); }
 </style></head>
 <body>
@@ -699,31 +701,22 @@ function topbar() {
 }
 
 function speakBody(item) {
+  // The last attempt's grading (marks, tip, hint) stays up while the learner
+  // tries again, so the hints are still there to work from.
   const a = S.attempt >= 0 ? item.attempts[Math.min(S.attempt, item.attempts.length - 1)] : null;
-  const showResult = S.phase === 'result' && a;
   let h = `<div class="quiz-mc">
     <p class="sq-label">Say this out loud</p>
     <div class="sq-target">
       <div class="sq-target-text">
-        <p class="sq-sentence">${showResult ? wordsHtml(item, a.flags, true) : esc(item.de)}</p>
+        <p class="sq-sentence">${a ? wordsHtml(item, a.flags, true) : esc(item.de)}</p>
         <p class="sq-en">${esc(item.en)}</p>
       </div>
       <button class="sq-play" data-act="play" aria-label="Hear Iris say it">${IC.play}</button>
     </div>`;
-  if (S.phase === 'idle') {
-    h += `<div class="sq-mic-row">
-      <button class="mic" data-hold="1" aria-label="Hold to speak">${IC.mic}<span>Hold to speak</span></button>
-      <button class="sq-skip" data-act="skip">Can't speak right now</button>
-    </div>`;
-  } else if (S.phase === 'rec') {
-    h += `<div class="sq-mic-row">
-      <button class="mic mic-listening" data-hold="1" aria-label="Release when done">${IC.mic}<span>Release when done</span><span class="sq-time">0:0${S.sec}</span></button>
-    </div>`;
-  } else if (S.phase === 'checking') {
-    h += `<div class="sq-checking">${IC.spin}<span>Listening back</span></div>`;
-  } else if (showResult) {
-    const flagged = Object.keys(a.flags).length;
-    h += `<div class="quiz-feedback-row" style="align-items:stretch">
+  const flagged = a ? Object.keys(a.flags).length : 0;
+  if (a) {
+    // Fade in only when a new result lands, not on every re-render.
+    h += `<div class="quiz-feedback-row ${S.fresh ? '' : 'sq-still'}" style="align-items:stretch">
       <p class="sq-tip">${esc(a.tip)}</p>`;
     if (flagged) {
       h += `<div class="sq-legend"><span class="l-ok">Good</span><span class="l-alm">Almost</span>${Object.values(a.flags).some(f => f.s === 'miss') ? '<span class="l-miss">Missed</span>' : ''}</div>`;
@@ -734,10 +727,25 @@ function speakBody(item) {
         h += `<p class="sq-hint" style="color:var(--muted)">Tap an underlined word to see what to change.</p>`;
       }
     }
-    h += `<div class="sq-actions">
+    if (S.phase === 'result') {
+      h += `<div class="sq-actions">
         ${flagged ? `<button class="btn btn-md btn-ghost" data-act="again">${IC.again}Try again</button>` : ''}
         <button class="btn btn-md btn-primary" data-act="next">Weiter</button>
-      </div></div>`;
+      </div>`;
+    }
+    h += '</div>';
+  }
+  if (S.phase === 'idle') {
+    h += `<div class="sq-mic-row">
+      <button class="mic" data-hold="1" aria-label="Hold to speak">${IC.mic}<span>Hold to speak</span></button>
+      ${a ? '' : '<button class="sq-skip" data-act="skip">Can\'t speak right now</button>'}
+    </div>`;
+  } else if (S.phase === 'rec') {
+    h += `<div class="sq-mic-row">
+      <button class="mic mic-listening" data-hold="1" aria-label="Release when done">${IC.mic}<span>Release when done</span><span class="sq-time">0:0${S.sec}</span></button>
+    </div>`;
+  } else if (S.phase === 'checking') {
+    h += `<div class="sq-checking">${IC.spin}<span>Listening back</span></div>`;
   }
   return h + '</div>';
 }
@@ -793,6 +801,7 @@ function render() {
     body = `<div class="quiz-body">${item.kind === 'mc' ? mcBody(item) : speakBody(item)}</div>`;
   }
   app.innerHTML = topbar() + body;
+  S.fresh = false;
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
 }
 
@@ -818,7 +827,7 @@ function startRec() {
 }
 function stopRec() {
   clearInterval(S.timer); S.phase = 'checking'; render();
-  setTimeout(() => { S.attempt++; S.phase = 'result'; S.open = null;
+  setTimeout(() => { S.attempt++; S.phase = 'result'; S.open = null; S.fresh = true;
     const a = ITEMS[S.i].attempts[Math.min(S.attempt, ITEMS[S.i].attempts.length - 1)];
     const first = Object.keys(a.flags)[0]; if (first != null) S.open = +first;
     render(); }, 1100);
@@ -834,7 +843,7 @@ app.addEventListener('click', e => {
   else if (act === 'play') {
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(ITEMS[S.i].de); u.lang = 'de-DE'; u.rate = 0.9; speechSynthesis.speak(u); } catch (_) {}
   }
-  else if (act === 'again') { S.phase = 'idle'; S.open = null; render(); }
+  else if (act === 'again') { S.phase = 'idle'; render(); }
   else if (act === 'skip') { S.results.push({ i: S.i, grade: 'skipped' }); S.phase = 'idle'; S.i++; if (S.i >= ITEMS.length) S.phase = 'done'; render(); }
   else if (act === 'next') next();
 });

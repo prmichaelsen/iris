@@ -14,7 +14,8 @@ summary: >
   bubble (target, play, English, hold-to-speak via the chat's own
   footer mic, which relabels to "hold to say it" while a check is
   waiting). After release the card shows per-syllable marks for a
-  single word (per-word for sentences), a tappable hint, and Try again;
+  single word (per-word for sentences), a tappable hint, and Try again
+  (the last grading stays up while trying again);
   Iris follows up in a normal turn. Scores are scripted; real scoring
   is Azure Pronunciation Assessment against the reference text Iris
   chose. Built on live CSS from client/styles.css (.app, header,
@@ -448,6 +449,7 @@ footer {
 .pc-syl { color: var(--muted); }
 .turn-in { animation: quiz-fadein 0.15s ease; }
 .mic { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; }
+.sq-still, .sq-still * { animation: none !important; }
 .mic-armed { background: var(--accent); }
 </style></head>
 <body>
@@ -488,35 +490,36 @@ function reset() {
 }
 
 function cardHtml(c) {
+  // The last attempt's grading stays up while the learner tries again.
   const a = c.attempt >= 0 ? CHECK.attempts[Math.min(c.attempt, CHECK.attempts.length - 1)] : null;
   let word;
-  if (c.phase === 'result' && a) {
+  if (a) {
     word = CHECK.units.map((u, k) => {
       const f = a.flags[k];
       if (!f) return `<span class="sq-w sq-w-ok">${esc(u)}</span>`;
       return `<button class="sq-w sq-w-${f.s} ${c.open === k ? 'sq-w-open' : ''}" data-u="${k}">${esc(u)}</button>`;
     }).join('<span class="pc-syl">·</span>');
   } else word = esc(CHECK.de);
-  let h = `<div class="fc-widget pc-card">
+  let h = `<div class="fc-widget pc-card ${c.fresh ? '' : 'sq-still'}">
     <p class="sq-label">Say this out loud</p>
     <div class="sq-target"><div class="sq-target-text">
       <p class="sq-sentence">${word}</p><p class="sq-en">${esc(CHECK.en)}</p>
     </div><button class="sq-play" data-act="play" aria-label="Hear Iris say it">${IC.play}</button></div>`;
+  c.fresh = false;
+  if (a && Object.keys(a.flags).length) {
+    h += `<div class="sq-legend"><span class="l-ok">Good</span><span class="l-alm">Almost</span>${Object.values(a.flags).some(f => f.s === 'miss') ? '<span class="l-miss">Missed</span>' : ''}</div>`;
+    const f = c.open != null ? a.flags[c.open] : null;
+    h += f ? `<p class="sq-hint"><span class="sq-hint-word">${esc(CHECK.units[c.open])}</span>: ${esc(f.hint)}<span class="sq-hint-sub">${esc(f.sub)}</span></p>`
+           : `<p class="sq-hint" style="color:var(--muted)">Tap an underlined part to see what to change.</p>`;
+  }
   if (c.phase === 'waiting') {
     h += `<p class="pc-wait">${S.rec ? 'Listening' : 'Hold the mic below and say it.'}${S.rec ? '' : '<button class="sq-skip" data-act="skip">Skip</button>'}</p>`;
   } else if (c.phase === 'checking') {
     h += `<p class="pc-wait">${IC.spin}<span style="font-family:var(--font-serif);font-style:italic;font-size:1rem">Listening back</span></p>`;
   } else if (c.phase === 'skipped') {
     h += `<p class="pc-wait">Skipped</p>`;
-  } else if (c.phase === 'result' && a) {
-    const flagged = Object.keys(a.flags).length;
-    if (flagged) {
-      h += `<div class="sq-legend"><span class="l-ok">Good</span><span class="l-alm">Almost</span>${Object.values(a.flags).some(f => f.s === 'miss') ? '<span class="l-miss">Missed</span>' : ''}</div>`;
-      const f = c.open != null ? a.flags[c.open] : null;
-      h += f ? `<p class="sq-hint"><span class="sq-hint-word">${esc(CHECK.units[c.open])}</span>: ${esc(f.hint)}<span class="sq-hint-sub">${esc(f.sub)}</span></p>`
-             : `<p class="sq-hint" style="color:var(--muted)">Tap an underlined part to see what to change.</p>`;
-      if (c.live) h += `<div class="sq-actions"><button class="btn btn-md btn-ghost" data-act="again">${IC.again}Try again</button></div>`;
-    }
+  } else if (c.phase === 'result' && a && Object.keys(a.flags).length && c.live) {
+    h += `<div class="sq-actions"><button class="btn btn-md btn-ghost" data-act="again">${IC.again}Try again</button></div>`;
   }
   return h + '</div>';
 }
@@ -548,13 +551,13 @@ function onRelease() {
     S.turns.push({ role: 'user', text: 'Am I saying Eichhörnchen right?', fresh: true });
     say("Let's check. Hold the mic and say Eichhörnchen once.", () => {
       S.turns.forEach(t => { if (t.role === 'card') t.live = false; });
-      S.turns.push({ role: 'card', phase: 'waiting', attempt: -1, open: null, live: true, tries: 0 });
+      S.turns.push({ role: 'card', phase: 'waiting', attempt: -1, open: null, live: true, tries: 0, fresh: true });
       S.cardIdx = S.turns.length - 1; S.mode = 'check';
     });
   } else if (S.mode === 'check') {
     const c = card(); c.phase = 'checking'; S.mode = 'busy'; render();
     setTimeout(() => {
-      c.attempt = Math.min(c.tries, CHECK.attempts.length - 1); c.tries++; c.phase = 'result';
+      c.attempt = Math.min(c.tries, CHECK.attempts.length - 1); c.tries++; c.phase = 'result'; c.fresh = true;
       const a = CHECK.attempts[c.attempt];
       const first = Object.keys(a.flags)[0]; c.open = first != null ? +first : null;
       if (!Object.keys(a.flags).length) c.live = false;
@@ -580,7 +583,7 @@ conv.addEventListener('click', e => {
   if (t.dataset.u != null) { c.open = +t.dataset.u; render(); return; }
   const act = t.dataset.act;
   if (act === 'play') { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(CHECK.de); u.lang = 'de-DE'; u.rate = 0.85; speechSynthesis.speak(u); } catch (_) {} }
-  else if (act === 'again') { c.phase = 'waiting'; c.open = null; S.mode = 'check'; render(); }
+  else if (act === 'again') { c.phase = 'waiting'; S.mode = 'check'; render(); }
   else if (act === 'skip') { c.phase = 'skipped'; c.live = false; S.mode = 'chat'; render(); }
 });
 reset();
