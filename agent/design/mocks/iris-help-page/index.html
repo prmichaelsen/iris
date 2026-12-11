@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: design.iris-help-page-mock~5f169c13
+kind: design
+status: active
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "help", "topic:help", "search", "deep-link", "main-menu"]
+summary: >
+  Interactive mock of the iris Help page (originator request
+  2026-12-11): a Help item in the main menu opens a page with search at
+  the top that filters help entries as you type. Entries are rich
+  content stored in D1 (title, short description, body, keywords) and
+  carry a deep link where one applies: either "Open <page>" (Progress,
+  Letters, Memories, Billing, language sheet, report sheet) or "Ask
+  Iris" which closes Help and sends a starter phrase in chat (quiz,
+  race, flashcards, quest, pronunciation check). Three layouts: 1
+  expand in place, 2 open an article, 3 cards with filter chips. Built
+  on live CSS tokens and buttons from client/styles.css. Also: iris
+  help page, help center, feature overview, hidden features,
+  discoverability, help search, help articles, help entries table,
+  deep link, try it button, ask iris starter, more menu help item.
+rationale: >
+  Lets the originator pick a Help page layout before a build directive
+  goes to iris-worker; several iris features are only reachable by
+  asking Iris and are easy to miss.
+applies: >
+  designing the iris help page, building help search, writing help
+  entries, adding deep links from help to iris features
+seeded_questions:
+  - "What does the iris help page look like?"
+  - "How do iris help deep links work?"
+  - "iris help search mock"
+  - "iris feature overview page"
+@scry.entry.end -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iris help page mocks</title>
+<style>
+/* ---- Copied verbatim from iris client/styles.css ---- */
+:root {
+  color-scheme: light dark;
+  --bg: #fafaf7;
+  --fg: #1a1a1a;
+  --muted: #666;
+  --accent: #c75d3a;
+  --accent-alt: #b94a3a;
+  --user-bg: #efebe3;
+  --assistant-bg: #f7f3ea;
+  --border: #e5e0d4;
+  --hairline: rgba(0,0,0,0.10);
+  --btn-ghost-border: #c4c4c4;
+  --btn-ghost-border-disabled: #e4e4e4;
+  --col-max: 720px;
+  --font-serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-serif);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1816;
+    --fg: #f0ebe1;
+    --muted: #999;
+    --user-bg: #2a2622;
+    --assistant-bg: #221f1c;
+    --border: #3a352f;
+    --hairline: rgba(240,235,225,0.14);
+  --btn-ghost-border: #6b6b6b;
+  --btn-ghost-border-disabled: #3e3e3e;
+  }
+}
+* { box-sizing: border-box; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; border-radius: 999px; font-family: inherit; font-style: italic; cursor: pointer; border: 1px solid transparent; transition: border-color 0.15s, background 0.15s, opacity 0.15s; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-sm { padding: 0.5rem 1.25rem; font-size: 0.85rem; }
+.btn-md { padding: 0 1.5rem; min-height: 46px; font-size: 1rem; }
+.btn--full { width: 100%; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fbf6ee; }
+.btn-primary:hover:not(:disabled) { opacity: 0.9; }
+.btn-ghost { background: transparent; border-color: var(--btn-ghost-border); color: var(--fg); }
+.btn-ghost:hover:not(:disabled) { border-color: var(--accent); background: var(--user-bg); }
+body { margin: 0; overflow-x: clip; background: var(--bg); color: var(--fg); }
+.quiz-topbar { height: 56px; border-bottom: 1px solid var(--hairline); flex-shrink: 0; }
+.quiz-topbar-inner { max-width: var(--col-max); margin: 0 auto; width: 100%; height: 100%; display: flex; align-items: center; gap: 0.5rem; padding: 0 0 0 1rem; box-sizing: border-box; }
+.quiz-topbar-title { flex: 1; min-width: 0; font-size: 1rem; font-weight: 500; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quiz-close-btn { flex-shrink: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: none; border: none; cursor: pointer; color: var(--fg); border-radius: 8px; }
+/* ---- Mock-only layout ---- */
+.frames { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; padding: 20px 12px 40px; }
+.frame-wrap { width: 390px; max-width: 100%; }
+.frame-label { font-family: var(--font-sans); font-size: 0.85rem; color: var(--muted); margin: 0 0 8px 4px; }
+.frame { position: relative; height: 780px; border: 1px solid var(--border); border-radius: 18px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.scroll { flex: 1; overflow-y: auto; padding: 0 1rem 1.5rem; }
+.search { position: relative; margin: 0.9rem 0 0.4rem; }
+.search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.search input { width: 100%; font-size: 16px; font-family: var(--font-sans); padding: 0.7rem 2.5rem 0.7rem 2.4rem; border: 1px solid var(--border); border-radius: 999px; background: var(--assistant-bg); color: var(--fg); }
+.search input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.search input:focus { outline: none; border-color: var(--accent); }
+.search .clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: none; background: none; color: var(--muted); cursor: pointer; display: none; align-items: center; justify-content: center; }
+.search.has-q .clear { display: flex; }
+.search .clear svg { position: static; transform: none; }
+.sec { font-family: var(--font-sans); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 1.2rem 0 0.4rem; }
+.rows { border-top: 1px solid var(--hairline); }
+.row { border-bottom: 1px solid var(--hairline); }
+.row-btn { width: 100%; display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 0.1rem; background: none; border: none; color: inherit; text-align: left; cursor: pointer; font-family: inherit; }
+.row-text { flex: 1; min-width: 0; }
+.row-title { font-size: 1.02rem; }
+.row-sum { font-family: var(--font-sans); font-size: 0.85rem; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+.chev { color: var(--muted); flex-shrink: 0; transition: transform 0.15s; }
+.row.open .chev { transform: rotate(90deg); }
+.row-body { display: none; padding: 0 0.1rem 1rem; }
+.row.open .row-body { display: block; }
+.body { font-size: 0.98rem; line-height: 1.55; }
+.body p { margin: 0 0 0.7rem; }
+.body ul { margin: 0 0 0.7rem; padding-left: 1.2rem; }
+.body li { margin-bottom: 0.25rem; }
+.body .say { font-style: italic; }
+mark { background: rgba(199,93,58,0.22); color: inherit; border-radius: 2px; padding: 0 1px; }
+.empty { font-family: var(--font-sans); color: var(--muted); font-size: 0.9rem; padding: 2rem 0.2rem; text-align: center; }
+.action-row { margin-top: 0.3rem; }
+/* article view (mock 2) */
+.article { position: absolute; inset: 0; background: var(--bg); display: none; flex-direction: column; z-index: 2; }
+.article.show { display: flex; }
+.back-btn { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: none; border: none; color: var(--fg); cursor: pointer; border-radius: 8px; margin-left: -0.6rem; }
+.art-title { font-size: 1.5rem; font-style: italic; margin: 1.2rem 0 0.3rem; }
+.art-sec { font-family: var(--font-sans); font-size: 0.8rem; color: var(--muted); margin-bottom: 1rem; }
+.art-foot { padding: 0.75rem 1rem 1rem; border-top: 1px solid var(--hairline); }
+/* chips + cards (mock 3) */
+.chips { display: flex; gap: 0.4rem; overflow-x: auto; padding: 0.3rem 0 0.2rem; scrollbar-width: none; }
+.chip { flex-shrink: 0; font-family: var(--font-sans); font-size: 0.85rem; padding: 0.4rem 0.85rem; border-radius: 999px; border: 1px solid var(--btn-ghost-border); background: transparent; color: var(--fg); cursor: pointer; }
+.chip.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.cards { display: flex; flex-direction: column; margin-top: 0.8rem; border: 1px solid var(--hairline); border-radius: 12px; overflow: hidden; }
+.card { padding: 0.95rem 1rem 1rem; border-bottom: 1px solid var(--hairline); background: var(--assistant-bg); }
+.card:last-child { border-bottom: none; }
+.card .row-title { font-size: 1.08rem; margin-bottom: 0.35rem; }
+.card .body { font-size: 0.95rem; }
+.card-sec { font-family: var(--font-sans); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.25rem; }
+/* simulated navigation */
+.toast { position: absolute; left: 1rem; right: 1rem; bottom: 1rem; background: var(--fg); color: var(--bg); font-family: var(--font-sans); font-size: 0.85rem; padding: 0.75rem 0.9rem; border-radius: 10px; opacity: 0; transform: translateY(8px); transition: opacity 0.2s, transform 0.2s; pointer-events: none; z-index: 5; }
+.toast.show { opacity: 1; transform: none; }
+</style>
+</head>
+<body>
+<div class="frames">
+  <div class="frame-wrap"><p class="frame-label">1 · Expand in place</p><div class="frame" id="f1"></div></div>
+  <div class="frame-wrap"><p class="frame-label">2 · Open an article</p><div class="frame" id="f2"></div></div>
+  <div class="frame-wrap"><p class="frame-label">3 · Cards with filters</p><div class="frame" id="f3"></div></div>
+</div>
+<script>
+const SECTIONS = ['Talking with Iris', 'Practice', 'Your progress', 'Your account'];
+const CHIP = {'Talking with Iris': 'Talking', 'Practice': 'Practice', 'Your progress': 'Progress', 'Your account': 'Account'};
+const H = [
+ {s:0, t:'Talk with Iris', d:'Hold the talk button, speak, then let go.', k:'mic microphone speak voice hold button type keyboard',
+  b:'<p>Hold the button at the bottom of the screen while you speak. Let go and Iris answers out loud.</p><p>You can also type. Speaking is better practice, but typing works anywhere.</p>'},
+ {s:0, t:'Hear a message again', d:'Tap play on any message to replay it.', k:'replay audio again listen repeat sound',
+  b:'<p>Every message from Iris has a play button. Tap it to hear the message again, as many times as you like.</p>'},
+ {s:0, t:'See the English', d:'Swap a message between German and English.', k:'translate translation english meaning swap',
+  b:'<p>Tap the swap button on a message to see it in English. Tap again to go back to German.</p><p>Try reading the German first and only swap when you are stuck.</p>'},
+ {s:0, t:'Look up a word', d:'Tap any German word to see what it means.', k:'dictionary definition meaning word tap hover',
+  b:'<p>Tap a German word in any message. You see its meaning and can hear it on its own.</p>'},
+ {s:1, t:'Quizzes', d:'Short quizzes on words you have been learning.', k:'quiz test questions multiple choice',
+  b:'<p>Ask Iris for a quiz whenever you like. She picks words from what you have been practising.</p><p>Some ideas:</p><ul><li class="say">Quiz me on today\'s words</li><li class="say">A quiz on food words</li></ul>', a:{ask:'Quiz me on today\'s words'}},
+ {s:1, t:'Flashcards', d:'Flip through cards and say which ones you knew.', k:'flashcards cards flip memorise review',
+  b:'<p>Iris shows a German word; you flip the card to check the meaning, then mark whether you knew it.</p>', a:{ask:'Let\'s do flashcards'}},
+ {s:1, t:'Races', d:'Answer as many as you can before time runs out.', k:'race timer speed game fast',
+  b:'<p>A race is a quiz against the clock. Iris shows a card in the chat; tap Start when you are ready.</p>', a:{ask:'Let\'s do a race'}},
+ {s:1, t:'Pronunciation check', d:'Say a word and see which sounds to work on.', k:'pronunciation accent speaking sounds check score',
+  b:'<p>Iris gives you a word or sentence to say. Afterwards you see which sounds came out well and which to practise.</p><p>Some sounds, like <em>ü</em> and <em>ö</em>, are hard to check automatically. For those Iris plays a native speaker so you can listen and compare.</p>', a:{ask:'Check my pronunciation'}},
+ {s:1, t:'Quests', d:'Small missions in German, like ordering at a bakery.', k:'quest mission story role play karl bakery',
+  b:'<p>On a quest you talk to a character to get something done, such as buying bread at Karl\'s bakery. Iris tells you when you have finished.</p>', a:{ask:'Start a quest'}},
+ {s:2, t:'Your progress', d:'Chapters, words you know, and your level.', k:'progress chapters words stats level',
+  b:'<p>Progress shows the vocabulary chapters for your level, how many words you know in each, and your level and XP.</p>', a:{open:'Progress'}},
+ {s:2, t:'XP and levels', d:'Earn XP for practice and level up.', k:'xp experience points level up reward',
+  b:'<p>You earn XP for answering, finishing quizzes and talking with Iris. Enough XP and you reach the next level.</p>', a:{open:'Progress'}},
+ {s:2, t:'Letters', d:'Iris writes you letters about how you are doing.', k:'letters mail inbox message unread',
+  b:'<p>From time to time Iris writes you a letter. The number next to Letters in the menu shows how many are unread.</p>', a:{open:'Letters'}},
+ {s:2, t:'Memories', d:'What Iris remembers about you, and how to change it.', k:'memories remember privacy facts forget delete',
+  b:'<p>Iris remembers things you tell her, like your job or an upcoming trip, so she can use them in practice.</p><p>Open Memories to see everything she remembers, and edit or delete any of it.</p>', a:{open:'Memories'}},
+ {s:3, t:'Credits and billing', d:'How credits work and how to top up.', k:'credits billing pay payment top up balance price minutes',
+  b:'<p>Talking with Iris uses credits. Billing shows your balance, about how many minutes it covers, and lets you top up.</p>', a:{open:'Billing'}},
+ {s:3, t:'Change language', d:'Learn a different language with Iris.', k:'language switch spanish french german change',
+  b:'<p>Each language has its own chat and its own progress. Switching does not lose anything.</p>', a:{open:'Change language'}},
+ {s:3, t:'Report a problem', d:'Something broke? Tell us what happened.', k:'bug problem broken error crash report',
+  b:'<p>Describe what you were doing and what went wrong. The report goes straight to the team.</p>', a:{open:'Report a problem'}},
+ {s:3, t:'Send feedback', d:'Ideas, wishes, or anything you want to tell us.', k:'feedback idea suggestion feature request',
+  b:'<p>Tell us what you would like Iris to do better, or what you enjoy.</p>', a:{open:'Send feedback'}},
+];
+const I = {
+ search:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
+ x:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+ close:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+ chev:'<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
+ back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
+ msg:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+ arrow:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',
+};
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function hl(text, q) {
+  if (!q) return esc(text);
+  const i = text.toLowerCase().indexOf(q);
+  if (i < 0) return esc(text);
+  return esc(text.slice(0,i)) + '<mark>' + esc(text.slice(i,i+q.length)) + '</mark>' + esc(text.slice(i+q.length));
+}
+function matches(h, q) {
+  if (!q) return true;
+  const hay = (h.t+' '+h.d+' '+h.k+' '+h.b.replace(/<[^>]+>/g,' ')).toLowerCase();
+  return q.split(/\s+/).every(w => hay.includes(w));
+}
+function actionBtn(h, full) {
+  if (!h.a) return '';
+  const cls = 'btn btn-md btn-primary' + (full ? ' btn--full' : '');
+  if (h.a.ask) return `<button class="${cls}" data-ask="${esc(h.a.ask)}">${I.msg} Ask Iris: “${esc(h.a.ask)}”</button>`;
+  return `<button class="${cls}" data-open="${esc(h.a.open)}">Open ${esc(h.a.open)} ${I.arrow}</button>`;
+}
+function shell(f, extra) {
+  f.innerHTML = `<div class="quiz-topbar"><div class="quiz-topbar-inner"><span class="quiz-topbar-title">Help</span><button class="quiz-close-btn" aria-label="Close">${I.close}</button></div></div>
+  <div class="scroll"><div class="search"><span>${I.search}</span><input type="search" placeholder="Search help" aria-label="Search help"><button class="clear" aria-label="Clear search">${I.x}</button></div>${extra||''}<div class="list"></div></div><div class="toast"></div>`;
+  const inp = f.querySelector('input'), wrap = f.querySelector('.search');
+  f.querySelector('.clear').onclick = () => { inp.value=''; wrap.classList.remove('has-q'); f._render(); inp.focus(); };
+  inp.oninput = () => { wrap.classList.toggle('has-q', !!inp.value); f._render(); };
+  f.addEventListener('click', e => {
+    const b = e.target.closest('[data-ask],[data-open]'); if (!b) return;
+    const t = f.querySelector('.toast');
+    t.textContent = b.dataset.ask ? `Help closes and “${b.dataset.ask}” is sent to Iris.` : `Help closes and ${b.dataset.open} opens.`;
+    t.classList.add('show'); clearTimeout(f._tt); f._tt = setTimeout(() => t.classList.remove('show'), 2200);
+  });
+  return () => inp.value.trim().toLowerCase();
+}
+function grouped(q, rowFn) {
+  let html = '', n = 0;
+  SECTIONS.forEach((sec, si) => {
+    const items = H.map((h,i)=>({h,i})).filter(x => x.h.s===si && matches(x.h,q));
+    if (!items.length) return;
+    n += items.length;
+    html += `<div class="sec">${sec}</div><div class="rows">` + items.map(x => rowFn(x.h, x.i)).join('') + '</div>';
+  });
+  return n ? html : `<div class="empty">No help matches “${esc(q)}”.</div>`;
+}
+// Mock 1: expand in place
+(() => {
+  const f = document.getElementById('f1'); const q = shell(f); const open = new Set();
+  f._render = () => {
+    const qq = q();
+    f.querySelector('.list').innerHTML = grouped(qq, (h,i) => `<div class="row${open.has(i)?' open':''}" data-i="${i}"><button class="row-btn"><span class="row-text"><div class="row-title">${hl(h.t,qq)}</div><div class="row-sum">${hl(h.d,qq)}</div></span>${I.chev}</button><div class="row-body"><div class="body">${h.b}</div>${h.a?'<div class="action-row">'+actionBtn(h,false)+'</div>':''}</div></div>`);
+  };
+  f.addEventListener('click', e => { const rb = e.target.closest('.row-btn'); if (!rb) return; const i = +rb.parentElement.dataset.i; open.has(i)?open.delete(i):open.add(i); f._render(); });
+  f._render();
+})();
+// Mock 2: open an article
+(() => {
+  const f = document.getElementById('f2'); const q = shell(f);
+  const art = document.createElement('div'); art.className = 'article'; f.appendChild(art);
+  f._render = () => { const qq = q(); f.querySelector('.list').innerHTML = grouped(qq, (h,i) => `<div class="row" data-i="${i}"><button class="row-btn"><span class="row-text"><div class="row-title">${hl(h.t,qq)}</div><div class="row-sum">${hl(h.d,qq)}</div></span>${I.chev}</button></div>`); };
+  f.addEventListener('click', e => {
+    const rb = e.target.closest('.list .row-btn');
+    if (rb) { const h = H[+rb.parentElement.dataset.i];
+      art.innerHTML = `<div class="quiz-topbar"><div class="quiz-topbar-inner"><button class="back-btn" aria-label="Back to help">${I.back}</button><span class="quiz-topbar-title">Help</span><button class="quiz-close-btn" aria-label="Close">${I.close}</button></div></div><div class="scroll"><div class="art-title">${esc(h.t)}</div><div class="art-sec">${SECTIONS[h.s]}</div><div class="body">${h.b}</div></div>${h.a?'<div class="art-foot">'+actionBtn(h,true)+'</div>':''}`;
+      art.classList.add('show'); }
+    if (e.target.closest('.back-btn')) art.classList.remove('show');
+  });
+  f._render();
+})();
+// Mock 3: cards with filter chips
+(() => {
+  const f = document.getElementById('f3'); let chip = -1;
+  const q = shell(f, `<div class="chips"><button class="chip on" data-c="-1">All</button>${SECTIONS.map((s,i)=>`<button class="chip" data-c="${i}">${CHIP[s]}</button>`).join('')}</div>`);
+  f._render = () => {
+    const qq = q();
+    const items = H.filter(h => (chip<0 || h.s===chip) && matches(h,qq));
+    f.querySelector('.list').innerHTML = items.length ? '<div class="cards">' + items.map(h => `<div class="card"><div class="card-sec">${SECTIONS[h.s]}</div><div class="row-title">${hl(h.t,qq)}</div><div class="body">${h.b}</div>${h.a?'<div class="action-row">'+actionBtn(h,false).replace('btn-md','btn-sm')+'</div>':''}</div>`).join('') + '</div>' : `<div class="empty">No help matches “${esc(qq)}”.</div>`;
+  };
+  f.addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; chip = +c.dataset.c; f.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x===c)); f._render(); });
+  f._render();
+})();
+</script>
+</body>
+</html>
