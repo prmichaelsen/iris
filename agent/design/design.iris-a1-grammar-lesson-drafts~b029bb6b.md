@@ -1,7 +1,7 @@
 <!-- @scry.entry
 id: design.iris-a1-grammar-lesson-drafts~b029bb6b
 kind: design
-status: draft
+status: active
 weight: 0.85
 tags:
   - "scope:iris"
@@ -21,8 +21,8 @@ summary: >
   10 topics with explanation (plain English, <=4 sentences),
   2-3 bilingual examples (German + English side-by-side), and a
   voice transition line. Format matches §2 of the grammar design.
-  Status draft — not committed to any migration until originator
-  approves. Also: iris grammar lesson draft, A1 grammar
+  Approved by the originator 2026-12-11 (all 10 topics as written);
+  ready to load into D1 and publish. Also: iris grammar lesson draft, A1 grammar
   explanations, ten topics, Präsens, sein haben, gender articles,
   V2 word order, accusative, negation nicht kein, modal verbs,
   separable verbs, dative prepositions, Perfekt, originator review.
@@ -44,7 +44,11 @@ seeded_questions:
 
 # Iris A1 Grammar — Lesson Draft for Originator Review
 
-**Status: DRAFT — not in D1, not published.**
+**Status: APPROVED 2026-12-11 — not yet in D1.**
+
+Originator, 2026-12-11, after reading all 10 topics on the
+dashboard: "lessons draft looks good to me". No corrections. The
+text below is the approved content to load verbatim.
 
 This file holds the pre-authored content for all 10 A1 grammar
 topics. Each entry follows the §2 format from the grammar design:
