@@ -68,7 +68,7 @@ function createProblemReportDb(): { d1: D1Database; raw: Database.Database } {
   const raw = new Database(':memory:')
   raw.pragma('journal_mode = WAL')
   raw.pragma('foreign_keys = ON')
-  for (const file of ['0001_initial.sql', '0056_problem_reports.sql']) {
+  for (const file of ['0001_initial.sql', '0079_problem_reports.sql']) {
     const sql = readFileSync(join(MIGRATIONS_DIR, file), 'utf-8')
     raw.exec(sql)
   }

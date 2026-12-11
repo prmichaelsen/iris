@@ -1,4 +1,4 @@
--- Migration 0056: problem_reports table for "Report a problem" submissions.
+-- Migration 0079: problem_reports table for "Report a problem" submissions.
 -- Separate from the feedback table (which is AI-invoked mid-conversation).
 -- This table is user-invoked from the app menu and optionally carries a
 -- client-side event log attachment for debugging.
