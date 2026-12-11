@@ -16,7 +16,8 @@ summary: >
   waiting). After release the card shows per-syllable marks for a
   single word (per-word for sentences), a tappable hint, and Try again
   (the last grading stays up while trying again);
-  Iris follows up in a normal turn. Scores are scripted; real scoring
+  While the exercise runs, Iris's replies show inside the card (like
+  the quiz); one Iris chat turn follows when it ends (debrief). Scores are scripted; real scoring
   is Azure Pronunciation Assessment against the reference text Iris
   chose. Built on live CSS from client/styles.css (.app, header,
   .turn, footer, .mic, .fc-widget). Also: pronunciation check chat,
@@ -475,8 +476,10 @@ const CHECK = {
       reply: 'Close! Two spots: round your lips for the ö in hörn, and the ch at the end is the soft one from ich, not sh. Want to try once more?' },
     { flags: { 1: { s: 'alm', hint: 'Better. The ö still leans toward o.', sub: 'Keep your lips rounded the whole time.' } },
       reply: 'Much better, the ch was right this time. Just round your lips a little more for the ö.' },
-    { flags: {}, reply: 'Genau! That was clear all the way through. Eichhörnchen is a hard one, nicely done.' },
+    { flags: {}, reply: 'Genau! That was clear all the way through.' },
   ],
+  // Iris's chat message once the exercise is over, like the quiz debrief turn.
+  debrief: tries => `Nice work on Eichhörnchen. It took ${tries} tries; the ö was the sticking point, so watch for it in schön and hören too.`,
 };
 
 let S;
@@ -506,6 +509,8 @@ function cardHtml(c) {
       <p class="sq-sentence">${word}</p><p class="sq-en">${esc(CHECK.en)}</p>
     </div><button class="sq-play" data-act="play" aria-label="Hear Iris say it">${IC.play}</button></div>`;
   c.fresh = false;
+  // While the exercise is running, Iris's replies live in the card, like the quiz.
+  if (a) h += `<p class="sq-tip">${esc(a.reply)}</p>`;
   if (a && Object.keys(a.flags).length) {
     h += `<div class="sq-legend"><span class="l-ok">Good</span><span class="l-alm">Almost</span>${Object.values(a.flags).some(f => f.s === 'miss') ? '<span class="l-miss">Missed</span>' : ''}</div>`;
     const f = c.open != null ? a.flags[c.open] : null;
@@ -562,7 +567,8 @@ function onRelease() {
       const first = Object.keys(a.flags)[0]; c.open = first != null ? +first : null;
       if (!Object.keys(a.flags).length) c.live = false;
       render();
-      say(a.reply, () => { S.mode = 'chat'; });
+      if (!Object.keys(a.flags).length) say(CHECK.debrief(c.tries), () => { S.mode = 'chat'; });
+      else { S.mode = 'chat'; render(); }
     }, 1100);
   }
 }
