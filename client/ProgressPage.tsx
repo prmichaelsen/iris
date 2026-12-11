@@ -839,7 +839,7 @@ export function WordsTabV2({ lang }: { lang: string }) {
           ) : sortedLearning.map((w) => (
             <button
               key={w.lemma}
-              className={`progress-word-row progress-word-row-btn${w.is_due ? ' wtab-word-due' : ''}`}
+              className="progress-word-row progress-word-row-btn"
               aria-label={`View details: ${w.lemma}`}
               onClick={() => openWord(w.lemma, w.gloss)}
             >
@@ -849,7 +849,6 @@ export function WordsTabV2({ lang }: { lang: string }) {
                 <div className="wtab-word-counts">seen {w.seen_count}× · used {w.used_count}×</div>
               </div>
               <div className="progress-word-bar-wrap">
-                {w.is_due && <span className="wtab-revisit-badge">revisit</span>}
                 <span className="progress-word-pct">{w.pct}%</span>
                 <div className="progress-word-bar-track">
                   <div className="progress-word-bar-fill" style={{ width: `${w.pct}%`, background: wordColor(w.pct) }} />
