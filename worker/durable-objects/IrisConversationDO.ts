@@ -1449,8 +1449,13 @@ export class IrisConversationDO extends CoreChatDO {
         return { type: 'tool_badge', label: 'Definition card', status: isErr ? 'error' : 'success', icon: 'book-open', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
       if (toolName === 'fill_blank')
         return { type: 'tool_badge', label: 'Fill-in-the-blank', status: isErr ? 'error' : 'success', icon: 'pen-line', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
-      if (toolName === 'start_race')
+      if (toolName === 'start_race') {
+        // not_enrolled: weblab gate refused this user. Iris's reply text
+        // already explains; no badge needed (and the error chip would be
+        // confusing since it implies a system failure).
+        if (isErr && resultObj.error === 'not_enrolled') return null
         return { type: 'tool_badge', label: isErr ? 'Could not start race' : 'Race started', status: isErr ? 'error' : 'success', icon: 'timer', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
+      }
       return null
     }
 

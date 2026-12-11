@@ -1,23 +1,56 @@
+// @vitest-environment jsdom
 /**
  * RaceMode unit tests.
  *
  * Tests:
- *  T1  clock math: start=45s, bonus=+3s on correct, no penalty on wrong
- *  T2  ranking: more correct answers ranks higher
- *  T3  ranking tie: finisher beats non-finisher; faster finisher wins
- *  T4  option shuffle keeps correct_index gradable after shuffle
- *  T5  ghost lane progress over time
- *  T6  ghost final: out=true when clock expires, includes finish time
- *  T7  weblab off: start_race returns non-T1 message
- *  T8  personal best: reported correctly on results screen (new best / no change)
- *  T9  formatTime renders correctly
- *  T10 rankLabel renders ordinals
+ *  T1   clock math: start=45s, bonus=+3s on correct, no penalty on wrong
+ *  T2   ranking: more correct answers ranks higher
+ *  T3   ranking tie: finisher beats non-finisher; faster finisher wins
+ *  T4   option shuffle keeps correct_index gradable after shuffle
+ *  T5   ghost lane progress over time
+ *  T6   ghost final: out=true when clock expires, includes finish time
+ *  T7   weblab off: start_race returns non-T1 message
+ *  T8   personal best: reported correctly on results screen (new best / no change)
+ *  T9   formatTime renders correctly
+ *  T10  rankLabel renders ordinals
+ *  T11  RaceChatEntry: not-started card renders without opening modal
+ *  T12  RaceChatEntry: tapping card calls onOpen
+ *  T13  RaceChatEntry: done card shows result and is non-interactive
+ *  T14  RaceChatEntry: done card persists with result (re-render with result prop)
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, act } from '@testing-library/react'
-import { buildShuffledOrders, sortStandings, formatTime, rankLabel, ghostAt, ghostFinal, START_SECS, BONUS_SECS } from './widgets/RaceMode'
-import type { GhostRun } from '../shared/types/widgets'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
+import { buildShuffledOrders, sortStandings, formatTime, rankLabel, ghostAt, ghostFinal, START_SECS, BONUS_SECS, RaceChatEntry } from './widgets/RaceMode'
+import type { GhostRun, RaceWidget } from '../shared/types/widgets'
+
+afterEach(cleanup)
+
+// ---- shared fixture ----
+
+const GHOST_RUNS: GhostRun[] = [
+  { name: 'Lena',  timeline: Array(25).fill([2.0, true])  },
+  { name: 'Jonas', timeline: Array(25).fill([2.6, true])  },
+  { name: 'Mia',   timeline: Array(25).fill([2.3, false]) },
+]
+
+function makeRaceWidget(overrides?: Partial<RaceWidget>): RaceWidget {
+  return {
+    widget_id: 'w1',
+    type: 'race',
+    race_id: 'race-de-001',
+    questions: Array(25).fill(null).map((_, i) => ({
+      question_id: `q${i}`,
+      prompt: `Q${i}`,
+      options: ['A', 'B', 'C', 'D'],
+      correct_index: 0,
+      cefr_level: 'A1',
+    })),
+    ghost_runs: GHOST_RUNS,
+    personal_best: null,
+    ...overrides,
+  }
+}
 
 // ---- T1: Clock math ----
 
@@ -246,5 +279,82 @@ describe('rankLabel', () => {
     expect(rankLabel(3)).toBe('3rd')
     expect(rankLabel(4)).toBe('4th')
     expect(rankLabel(10)).toBe('10th')
+  })
+})
+
+// ---- T11: RaceChatEntry — not started ----
+
+describe('RaceChatEntry not-started', () => {
+  it('renders a card without calling onOpen on mount', () => {
+    const onOpen = vi.fn()
+    render(<RaceChatEntry widget={makeRaceWidget()} result={null} onOpen={onOpen} />)
+    // Card title visible
+    expect(screen.getByText('German Sprint')).toBeTruthy()
+    // Meta shows ghost names
+    expect(screen.getByText(/vs Lena, Jonas, Mia/)).toBeTruthy()
+    // onOpen NOT called on render
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('shows "Start race" action label when not started', () => {
+    render(<RaceChatEntry widget={makeRaceWidget()} result={null} onOpen={vi.fn()} />)
+    expect(screen.getByText('Start race')).toBeTruthy()
+  })
+})
+
+// ---- T12: RaceChatEntry — tap opens modal ----
+
+describe('RaceChatEntry tap to open', () => {
+  it('calls onOpen when the card button is clicked', () => {
+    const onOpen = vi.fn()
+    render(<RaceChatEntry widget={makeRaceWidget()} result={null} onOpen={onOpen} />)
+    const btn = screen.getByRole('button', { name: /Start German Sprint race/i })
+    fireEvent.click(btn)
+    expect(onOpen).toHaveBeenCalledOnce()
+  })
+})
+
+// ---- T13: RaceChatEntry — done state ----
+
+describe('RaceChatEntry done state', () => {
+  const doneResult = { score: 18, finished: true, time_ms: 32000, race_id: 'race-de-001' }
+
+  it('shows score and place in meta line when done', () => {
+    render(<RaceChatEntry widget={makeRaceWidget()} result={doneResult} onOpen={vi.fn()} />)
+    // Score should appear
+    expect(screen.getByText(/18\/25/)).toBeTruthy()
+    // Place should appear (1st–4th)
+    expect(screen.getByText(/of 4/)).toBeTruthy()
+  })
+
+  it('renders a non-interactive element (no button role) when done', () => {
+    render(<RaceChatEntry widget={makeRaceWidget()} result={doneResult} onOpen={vi.fn()} />)
+    // The done card is a div, not a button — should find no button with race aria label
+    const btns = screen.queryAllByRole('button', { name: /race/i })
+    expect(btns.length).toBe(0)
+  })
+})
+
+// ---- T14: RaceChatEntry — persistence (result re-render) ----
+
+describe('RaceChatEntry persistence', () => {
+  it('shows result after re-render with result prop (simulates reload)', () => {
+    const { rerender } = render(
+      <RaceChatEntry widget={makeRaceWidget()} result={null} onOpen={vi.fn()} />
+    )
+    // Not started
+    expect(screen.getByText('Start race')).toBeTruthy()
+
+    // Simulate result arriving (like after reload with persisted widget_session)
+    rerender(
+      <RaceChatEntry
+        widget={makeRaceWidget()}
+        result={{ score: 20, finished: true, time_ms: 29000, race_id: 'race-de-001' }}
+        onOpen={vi.fn()}
+      />
+    )
+    expect(screen.getByText(/20\/25/)).toBeTruthy()
+    // "Start race" label gone — card now shows result
+    expect(screen.queryByText('Start race')).toBeNull()
   })
 })

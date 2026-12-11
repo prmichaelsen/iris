@@ -14,7 +14,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import type { RaceWidget, RaceQuestion, GhostRun } from '../../shared/types/widgets'
+import type { RaceWidget, RaceQuestion, GhostRun, RaceRunResult } from '../../shared/types/widgets'
 import { FullScreenTopBar } from '../FullScreenTopBar'
 
 // ---- Constants ----
@@ -510,4 +510,105 @@ export function RaceModeActive({
   )
 
   return createPortal(overlay, document.body)
+}
+
+// ---- Race chat card (shown inline in conversation, tap to open modal) ----
+
+/** Timer icon — matches the 'timer' tool badge icon key. */
+function IconTimer() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
+      strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="13" r="8"/>
+      <path d="M12 9v4l2.5 2.5"/>
+      <path d="M9.5 2.5h5"/>
+      <path d="M12 2.5v2"/>
+    </svg>
+  )
+}
+
+/**
+ * Inline card rendered in the chat turn when a race widget is started.
+ * Reuses quiz-entry CSS classes for consistent width, placement, and
+ * styling. Tapping opens the full-screen race modal.
+ *
+ * Not-started state: "25 questions · A1–B2 · vs Lena, Jonas, Mia"
+ * Done state: "{score}/25 · 2nd of 4" + "View results" action
+ */
+export function RaceChatEntry({
+  widget,
+  result,
+  onOpen,
+}: {
+  widget: RaceWidget
+  result: RaceRunResult | null
+  onOpen: () => void
+}) {
+  const total = widget.questions.length
+  const ghosts = widget.ghost_runs
+
+  let metaLine: string
+  let actionLabel: string
+  let ariaLabel: string
+
+  if (result) {
+    const myTimeSec =
+      result.finished && result.time_ms != null ? result.time_ms / 1000 : null
+    const ghostFinals = ghosts.map((g) => ghostFinal(g))
+    const standings = sortStandings([
+      ...ghosts.map((g, i) => ({
+        name: g.name,
+        score: ghostFinals[i].score,
+        time: ghostFinals[i].time ?? null,
+      })),
+      { name: 'You', score: result.score, time: myTimeSec, you: true },
+    ])
+    const place =
+      standings.findIndex((r) => (r as { you?: boolean }).you) + 1
+    metaLine = `${result.score}/${total} · ${rankLabel(place)} of ${standings.length}`
+    actionLabel = 'View results'
+    ariaLabel = 'View race results: German Sprint'
+  } else {
+    const ghostNames = ghosts.map((g) => g.name).join(', ')
+    metaLine = `${total} questions · A1–B2 · vs ${ghostNames}`
+    actionLabel = 'Start race'
+    ariaLabel = 'Start German Sprint race'
+  }
+
+  // After the race is done, show a non-interactive result summary.
+  // The user can see score and place directly on the card; no need to
+  // re-enter the modal.
+  if (result) {
+    return (
+      <div className="quiz-entry quiz-entry-done" aria-label={ariaLabel}>
+        <span className="quiz-entry-top">
+          <span className="quiz-entry-icon" aria-hidden="true">
+            <IconTimer />
+          </span>
+          <span className="quiz-entry-body">
+            <span className="quiz-entry-title">German Sprint</span>
+            <span className="quiz-entry-meta">{metaLine}</span>
+          </span>
+        </span>
+      </div>
+    )
+  }
+
+  return (
+    <button className="quiz-entry" onClick={onOpen} aria-label={ariaLabel}>
+      <span className="quiz-entry-top">
+        <span className="quiz-entry-icon" aria-hidden="true">
+          <IconTimer />
+        </span>
+        <span className="quiz-entry-body">
+          <span className="quiz-entry-title">German Sprint</span>
+          <span className="quiz-entry-meta">{metaLine}</span>
+        </span>
+      </span>
+      <span className="quiz-entry-action">
+        <span className="quiz-entry-start-btn">{actionLabel}</span>
+      </span>
+    </button>
+  )
 }

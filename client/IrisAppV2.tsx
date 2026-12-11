@@ -58,7 +58,7 @@ import {
   ConjugationDrillActive,
   ConjugationDrillResult,
 } from './widgets/ConjugationDrill'
-import { RaceModeActive, type RaceFinishResult } from './widgets/RaceMode'
+import { RaceModeActive, RaceChatEntry, type RaceFinishResult } from './widgets/RaceMode'
 import TimerCountdown from './TimerCountdown'
 import IrisAppShell from './IrisAppShell'
 import { PlayButton } from './PlayButton'
@@ -71,6 +71,7 @@ import type {
   FlashcardMatchingCardResult, GenderPickCardResult, FillBlankCardResult,
   DefinitionCardResult, FlashcardFreeformResult as FlashcardFreeformResultType,
   GeneratedQuizItemResult, GeneratedQuizResult,
+  RaceRunResult,
 } from '../shared/types/widgets'
 
 function newClientAnswerId() {
@@ -241,6 +242,7 @@ function WidgetHistoryItems({
   send,
   quizProgress,
   onOpenQuiz,
+  onOpenRace,
   widgetInProgress,
   retakeWidgetIds,
   onRetakeStart,
@@ -250,6 +252,7 @@ function WidgetHistoryItems({
   send: (payload: Record<string, unknown>) => void
   quizProgress: Map<string, number>
   onOpenQuiz: (widgetId: string) => void
+  onOpenRace?: (widgetId: string) => void
   widgetInProgress?: Map<string, WidgetInProgressData>
   retakeWidgetIds?: Set<string>
   onRetakeStart?: (widgetId: string) => void
@@ -501,6 +504,20 @@ function WidgetHistoryItems({
           }
           // In-progress: will be handled by conjugationOpenId overlay
           return null
+        }
+
+        if (w.type === 'race') {
+          const raceResult = result
+            ? (result as { run?: RaceRunResult }).run ?? null
+            : null
+          return (
+            <RaceChatEntry
+              key={w.widget_id}
+              widget={w as RaceWidget}
+              result={raceResult}
+              onOpen={() => onOpenRace?.(w.widget_id)}
+            />
+          )
         }
 
         return null
@@ -1557,18 +1574,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
     setConjugationOpenId(widgetId)
   }, [activeExercise?.session_id, activeExercise?.widget])
 
-  // Auto-open race mode when it arrives as the active exercise.
-  const prevActiveRaceIdRef = useRef<string | null>(null)
-  useEffect(() => {
-    if (!activeExercise?.widget || activeExercise.widget.type !== 'race') {
-      prevActiveRaceIdRef.current = null
-      return
-    }
-    const widgetId = activeExercise.session_id
-    if (prevActiveRaceIdRef.current === widgetId) return
-    prevActiveRaceIdRef.current = widgetId
-    setRaceOpenId(widgetId)
-  }, [activeExercise?.session_id, activeExercise?.widget])
+  // Race mode opens only when the user taps RaceChatEntry; no auto-open.
 
   // Spacebar PTT shortcut (desktop) — mirrors v1 keyboard handling.
   useEffect(() => {
@@ -1914,6 +1920,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
                           setQuizProgress((m) => { const n = new Map(m); n.set(widgetId, idx); return n })
                           setQuizOpenId(widgetId)
                         }}
+                        onOpenRace={(widgetId) => setRaceOpenId(widgetId)}
                         widgetInProgress={widgetInProgress}
                         retakeWidgetIds={retakeWidgetIds}
                         onRetakeStart={(widgetId) => setRetakeWidgetIds((s) => new Set([...s, widgetId]))}
