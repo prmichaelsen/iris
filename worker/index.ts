@@ -2389,7 +2389,7 @@ async function handleProgress(request: Request, env: Env): Promise<Response> {
 
   if (isGerman) {
     // Lessons queries in parallel
-    const [cefrRows, recentQuizzes] = await Promise.all([
+    const [cefrRows, recentQuizzes, grammarTopicsRows] = await Promise.all([
       env.DB.prepare(
         `SELECT l.cefr_level,
                 COUNT(*) as total,
@@ -2409,6 +2409,15 @@ async function handleProgress(request: Request, env: Env): Promise<Response> {
          WHERE user_id = ? AND language = ? AND completed_at IS NOT NULL
          ORDER BY completed_at DESC LIMIT 5`,
       ).bind(userId, language).all<{ id: string; topic: string | null; title: string | null; score_correct: number; score_total: number; completed_at: number }>(),
+      env.DB.prepare(
+        `SELECT gt.id, gt.slug, gt.title_en, gt.sort_order,
+                COALESCE(gp.status, 'not_started') as status,
+                gp.last_drill_score
+         FROM grammar_topics gt
+         LEFT JOIN grammar_progress gp ON gp.topic_id = gt.id AND gp.user_id = ?
+         WHERE gt.is_published = 1
+         ORDER BY gt.sort_order`,
+      ).bind(userId).all<{ id: string; slug: string; title_en: string; sort_order: number; status: string; last_drill_score: number | null }>(),
     ])
 
     // World queries in parallel
@@ -2452,6 +2461,7 @@ async function handleProgress(request: Request, env: Env): Promise<Response> {
     result.lessons = {
       cefr_progress: cefrRows.results ?? [],
       recent_quizzes: recentQuizzes.results ?? [],
+      grammar_topics: grammarTopicsRows.results ?? [],
     }
     result.world = {
       regions: regionsRows.results ?? [],

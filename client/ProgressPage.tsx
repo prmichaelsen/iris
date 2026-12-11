@@ -133,6 +133,15 @@ interface CefrRow {
   avg_accuracy: number | null
 }
 
+interface GrammarTopicRow {
+  id: string
+  slug: string
+  title_en: string
+  sort_order: number
+  status: 'not_started' | 'in_progress' | 'completed'
+  last_drill_score: number | null
+}
+
 export interface QuizRow {
   id: string
   topic: string | null
@@ -169,6 +178,7 @@ interface ProgressData {
   lessons?: {
     cefr_progress: CefrRow[]
     recent_quizzes: QuizRow[]
+    grammar_topics?: GrammarTopicRow[]
   }
   world?: {
     regions: RegionRow[]
@@ -1265,12 +1275,68 @@ export function PastQuizResultsView({
   return createPortal(overlay, document.body)
 }
 
+// ---- Grammar Section (within Lessons Tab) ----
+
+function GrammarStatusIcon({ status }: { status: GrammarTopicRow['status'] }) {
+  if (status === 'completed') {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+        stroke="var(--accent, #7fb08a)" strokeWidth="2"
+        strokeLinecap="round" strokeLinejoin="round" aria-label="Completed">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M8 12l3 3 5-5" />
+      </svg>
+    )
+  }
+  if (status === 'in_progress') {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+        stroke="var(--iris-orange, #c9734f)" strokeWidth="2"
+        strokeLinecap="round" strokeLinejoin="round" aria-label="In progress">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 8v4l2 2" />
+      </svg>
+    )
+  }
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+      stroke="var(--muted)" strokeWidth="1.5"
+      strokeLinecap="round" aria-label="Not started">
+      <circle cx="12" cy="12" r="10" />
+    </svg>
+  )
+}
+
+function GrammarSection({ topics }: { topics: GrammarTopicRow[] }) {
+  if (topics.length === 0) return null
+  return (
+    <>
+      <span className="progress-section-label" style={{ paddingTop: '4px' }}>
+        GRAMMAR
+      </span>
+      {topics.map((topic) => (
+        <div key={topic.id} className="progress-grammar-row">
+          <span className="progress-grammar-num">{topic.sort_order}.</span>
+          <span className="progress-grammar-title">{topic.title_en}</span>
+          <span className="progress-grammar-spacer" />
+          {topic.status === 'completed' && topic.last_drill_score != null && (
+            <span className="progress-grammar-score">
+              {Math.round(topic.last_drill_score * 100)}%
+            </span>
+          )}
+          <GrammarStatusIcon status={topic.status} />
+        </div>
+      ))}
+    </>
+  )
+}
+
 // ---- Lessons Tab ----
 
 export function LessonsTab({
   lessons,
 }: {
-  lessons: { cefr_progress: CefrRow[]; recent_quizzes: QuizRow[] }
+  lessons: { cefr_progress: CefrRow[]; recent_quizzes: QuizRow[]; grammar_topics?: GrammarTopicRow[] }
 }) {
   const [openQuizId, setOpenQuizId] = useState<string | null>(null)
   const openQuiz = openQuizId ? lessons.recent_quizzes.find((q) => q.id === openQuizId) : null
@@ -1344,7 +1410,12 @@ export function LessonsTab({
         </>
       )}
 
-      {lessons.cefr_progress.length === 0 && lessons.recent_quizzes.length === 0 && (
+      {lessons.grammar_topics && lessons.grammar_topics.length > 0 && (
+        <GrammarSection topics={lessons.grammar_topics} />
+      )}
+
+      {lessons.cefr_progress.length === 0 && lessons.recent_quizzes.length === 0
+        && (!lessons.grammar_topics || lessons.grammar_topics.length === 0) && (
         <p className="progress-empty-hint">Ask Iris to run a quiz to start tracking lessons.</p>
       )}
     </div>

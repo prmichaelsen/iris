@@ -3703,6 +3703,43 @@ footer {
   flex-shrink: 0;
 }
 
+/* Grammar sub-section (within Lessons tab) */
+.progress-grammar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.progress-grammar-num {
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  min-width: 1.25rem;
+  flex-shrink: 0;
+}
+
+.progress-grammar-title {
+  font-size: 0.9rem;
+  color: var(--fg);
+  font-weight: 500;
+  flex: 1;
+  min-width: 0;
+}
+
+.progress-grammar-spacer {
+  flex: 1;
+}
+
+.progress-grammar-score {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  flex-shrink: 0;
+}
+
 /* World tab */
 .progress-regions {
   display: grid;

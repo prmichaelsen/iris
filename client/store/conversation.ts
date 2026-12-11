@@ -14,7 +14,7 @@ import { create } from 'zustand'
 import { transitionMachine } from './machine'
 import type { MachineState, MachineEvent } from './machine'
 import type { TurnRecord, TurnSegment, ExerciseState, WidgetRecord } from '../../shared/iris-types'
-import type { Widget } from '../../shared/types/widgets'
+import type { Widget, LessonCardContentBlock } from '../../shared/types/widgets'
 
 // ---- Store type ----
 
@@ -66,6 +66,12 @@ export interface ConversationStore {
    *  Mirrors C's tool_start handler on partialSegmentsRef.
    */
   addBadgeLoading: (label: string, icon: string) => void
+
+  /** Push a lesson-card segment onto the live turn.
+   *  Called when the server broadcasts a lesson-card message during a turn.
+   *  Auto-creates liveTurn if not yet started.
+   */
+  appendLessonCard: (card: LessonCardContentBlock) => void
 
   /** Replace the last badge-loading segment with the final tool result badge.
    *  Called when tool_badge fires after tool execution completes.
@@ -236,6 +242,31 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
         newSegs = [...segs, { type: 'badge-loading' as const, label, icon }]
       }
       return { liveTurn: { ...s.liveTurn, segments: newSegs } }
+    }),
+
+  appendLessonCard: (card: LessonCardContentBlock) =>
+    set((s) => {
+      const live = s.liveTurn ?? {
+        id: Math.random().toString(36).slice(2),
+        role: 'assistant' as const,
+        speakerName: s.speakerName,
+        characterId: s.speakerId || 'iris',
+        segments: [],
+        widgets: [],
+        status: 'streaming' as const,
+        createdAt: new Date().toISOString(),
+      }
+      const newSegs: TurnSegment[] = [
+        ...live.segments,
+        {
+          type: 'lesson-card' as const,
+          topic_slug: card.topic_slug,
+          title_en: card.title_en,
+          explanation_en: card.explanation_en,
+          examples: card.examples,
+        },
+      ]
+      return { liveTurn: { ...live, segments: newSegs } }
     }),
 
   resolveBadge: (

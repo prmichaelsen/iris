@@ -17,6 +17,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import type {
   WidgetContentBlock,
   ToolBadgeContentBlock,
+  LessonCardContentBlock,
   ContentBlock,
   PronunciationUnit,
   PronunciationAttempt,
@@ -1683,6 +1684,17 @@ export class IrisConversationDO extends CoreChatDO {
             questId:     (payload.quest_id as string | null) ?? null,
             region:      (payload.region as string)       || this.currentRegion,
           }
+        }
+        // lesson-card: capture as a content block so it persists in D1,
+        // then fall through to broadcast it to live clients.
+        if (payload.type === 'lesson-card') {
+          contentBlocks.push({
+            type: 'lesson-card',
+            topic_slug:     payload.topic_slug     as string,
+            title_en:       payload.title_en       as string,
+            explanation_en: payload.explanation_en as string,
+            examples:       payload.examples       as Array<{ de: string; en: string }>,
+          } satisfies LessonCardContentBlock)
         }
         // pronunciation_check_start: set DO routing state; do NOT forward to clients.
         if (payload.type === 'pronunciation_check_start') {

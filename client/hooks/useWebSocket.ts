@@ -458,6 +458,21 @@ export function useWebSocket({
           break
         }
 
+        case 'lesson-card': {
+          // Server broadcasts a grammar lesson card during a turn.
+          // Append to the live turn so it renders immediately; it is also
+          // captured in D1 content_blocks by the DO (interceptSend path)
+          // so it survives history reload.
+          s.appendLessonCard({
+            type: 'lesson-card',
+            topic_slug:     (msg.topic_slug     as string) ?? '',
+            title_en:       (msg.title_en       as string) ?? '',
+            explanation_en: (msg.explanation_en as string) ?? '',
+            examples:       (msg.examples       as Array<{ de: string; en: string }>) ?? [],
+          })
+          break
+        }
+
         case 'tool_badge': {
           // Server signals tool execution completed (success / error / cancelled).
           // Replace the loading badge in liveTurn with the final badge,
