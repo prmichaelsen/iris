@@ -14,6 +14,12 @@
   --brand-mark: #b8613f;
   --user-bg: #efebe3;
   --assistant-bg: #f7f3ea;
+  /* Per-character scene bubble tints — slight monochrome variants of
+   * --assistant-bg. Lena: slightly grayer. Max: slightly warmer/orange.
+   * Sophie: slightly lighter/neutral. All WCAG AA at standard font sizes. */
+  --cs-bg-lena:   #f2f0ee;
+  --cs-bg-max:    #f5ede2;
+  --cs-bg-sophie: #f8f5ef;
   --border: #e5e0d4;
   --hairline: rgba(0,0,0,0.10);
   /* Ghost button neutral border tokens (not the warm --border) */
@@ -43,6 +49,10 @@
     --muted: #999;
     --user-bg: #2a2622;
     --assistant-bg: #221f1c;
+    /* Per-character scene bubble tints — dark-mode variants */
+    --cs-bg-lena:   #201f1d;
+    --cs-bg-max:    #261f1a;
+    --cs-bg-sophie: #221f1c;
     --border: #3a352f;
     --hairline: rgba(240,235,225,0.14);
   --btn-ghost-border: #6b6b6b;
@@ -7211,20 +7221,28 @@ footer {
   padding: 0;
 }
 
-/* Individual scene line — transition border to accent when speaking */
+/* Individual scene line — transition border to accent when speaking.
+ * Per-speaker background tints: subtle monochrome variations of
+ * --assistant-bg; defined as CSS tokens in :root / dark-mode. */
 .cs-line {
   transition: border-color 0.2s;
 }
+
+.cs-line[data-speaker="lena"]   { background: var(--cs-bg-lena); }
+.cs-line[data-speaker="max"]    { background: var(--cs-bg-max); }
+.cs-line[data-speaker="sophie"] { background: var(--cs-bg-sophie); }
 
 .cs-line.speaking {
   border-color: var(--accent);
 }
 
-/* Character name label — override .turn-speaker uppercase/tracking */
-.cs-role {
-  text-transform: none;
-  letter-spacing: 0;
-  font-family: var(--font-sans);
+/* Colour dot inside the speaker label */
+.cs-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 /* Scene bar: location + 0.75× toggle + Replay all */

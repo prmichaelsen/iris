@@ -2,24 +2,30 @@
  * CharacterScene — observation widget for the iris-character-scenes feature.
  *
  * Renders a short scene acted out by Lena, Max, and Sophie. Each line
- * appears in its own bubble with the character's name, colour dot, and a
- * replay button. Lines reveal and play in order; the speaking bubble gets
- * an accent border. A scene bar above the lines shows the location, a 0.75x
- * slow-toggle, and "Replay all".
+ * appears in its own bubble using the standard .turn layout: the IRIS
+ * speaker-label style (uppercase, letter-spaced, muted), GermanText for
+ * word-hover popovers, and the existing translate toggle.
+ *
+ * Lines reveal and play in order; the speaking bubble gets an accent border.
+ * A scene bar above the lines shows the location, a 0.75x slow-toggle, and
+ * "Replay all".
  *
  * During playback the app-level footer button switches to a "cancel" pill
  * that fills orange left-to-right with scene progress; the parent component
  * passes `onScenePlayStart` and `onScenePlayEnd` to coordinate this.
  *
- * Per-bubble translation: existing TranslateSwap pattern adapted inline —
- * the English text is already in the payload so we don't need a network call.
+ * Graceful start: auto-play defers until the conversation store is no longer
+ * in Speaking/Thinking state so Iris's lead-in line finishes before the
+ * first character line begins.
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import type { CharacterSceneWidget, SceneSpeakerId } from '../../shared/types/widgets'
+import { GermanText } from '../GermanText'
+import { useConversationStore } from '../store/conversation'
 
 // ---------------------------------------------------------------------------
-// Cast colour palette (matches the mock)
+// Cast colour palette (dot indicator only — bubble bg comes from CSS tokens)
 // ---------------------------------------------------------------------------
 
 const CAST_CONFIG: Record<SceneSpeakerId, { name: string; color: string }> = {
@@ -82,7 +88,6 @@ export interface CharacterSceneProps {
    * Called when scene playback starts. The parent (IrisAppV2) uses this to
    * switch the footer button to a cancel pill.
    *
-   * `onProgress(0–100)` — parent calls rAF-based to animate fill.
    * Returns a cancel token: calling it stops playback immediately.
    */
   onScenePlayStart?: (
@@ -106,7 +111,7 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd 
   const [engLines, setEngLines] = useState<Record<number, boolean>>({})
   // Whether 0.75x slow mode is on.
   const [slow, setSlow] = useState(false)
-  // Whether the scene has played through once (reveals Iris comment slot).
+  // Whether the scene has played through once.
   const [done, setDone] = useState(false)
   // Monotonically increasing run counter — incremented on cancel/replay to
   // stop any in-flight playback loop.
@@ -135,17 +140,15 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd 
         if (!cast) { resolve(); return }
 
         if (line.audio_url) {
-          // Use cached pre-generated MP3 from the worker.
           const audio = new Audio(line.audio_url)
           audio.playbackRate = rate
           let resolved = false
           const done = () => { if (!resolved) { resolved = true; resolve() } }
           audio.onended = done
           audio.onerror = done
-          setTimeout(done, lineDur(line.text_de) * 1.5) // safety timeout
+          setTimeout(done, lineDur(line.text_de) * 1.5)
           audio.play().catch(done)
         } else {
-          // Fallback: browser speech synthesis.
           const fallbackTime = lineDur(line.text_de)
           if ('speechSynthesis' in window) {
             const u = new SpeechSynthesisUtterance(line.text_de)
@@ -168,8 +171,6 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd 
 
   const cancelCurrentAudio = useCallback(() => {
     if ('speechSynthesis' in window) speechSynthesis.cancel()
-    // Note: Audio objects created for each line are GC'd after the line plays.
-    // The runRef increment causes the playback loop to exit on the next check.
   }, [])
 
   // ---------------------------------------------------------------------------
@@ -188,7 +189,7 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd 
       let elapsed = 0
 
       onScenePlayStart?.(getProgress, () => {
-        runRef.current++ // cancel
+        runRef.current++
       })
 
       for (let i = startIdx; i < totalLines; i++) {
@@ -242,12 +243,35 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd 
     [slow, playLine, cancelCurrentAudio, getProgress, onScenePlayStart, onScenePlayEnd],
   )
 
-  // Auto-play on mount after a short delay.
+  // Auto-play on mount — defers until Iris's lead-in line finishes speaking.
+  // If the store is already quiet (Idle/Connecting), starts after 400ms.
+  // If Iris is still Speaking/Thinking, subscribes and waits for quiet.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      playFrom(0, true)
-    }, 600)
-    return () => clearTimeout(timer)
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let unsub: (() => void) | null = null
+
+    const start = () => {
+      timer = setTimeout(() => playFrom(0, true), 400)
+    }
+
+    const status = useConversationStore.getState().machineState.status
+    if (status === 'Speaking' || status === 'Thinking') {
+      unsub = useConversationStore.subscribe((state) => {
+        const s = state.machineState.status
+        if (s !== 'Speaking' && s !== 'Thinking') {
+          unsub?.()
+          unsub = null
+          start()
+        }
+      })
+    } else {
+      start()
+    }
+
+    return () => {
+      if (timer !== null) clearTimeout(timer)
+      unsub?.()
+    }
     // Only run once on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -280,7 +304,7 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd 
         </button>
       </div>
 
-      {/* Scene lines */}
+      {/* Scene lines: standard .turn layout with IRIS speaker-label and GermanText */}
       {widget.lines.slice(0, shownCount).map((line, i) => {
         const cast = CAST_CONFIG[line.speaker_id] ?? { name: line.speaker_id, color: '#888' }
         const speaking = speakingIdx === i
@@ -289,10 +313,18 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd 
           <div
             key={line.line_id}
             className={`turn turn-assistant cs-line${speaking ? ' speaking' : ''}`}
+            data-speaker={line.speaker_id}
             data-testid={`scene-line-${i}`}
           >
+            {/* Speaker label inherits .turn-speaker (uppercase, letter-spaced, muted)
+                to match the IRIS label style. The colour dot stays as is. */}
             <div className="turn-speaker">
-              <span className="cs-role">{cast.name}</span>
+              <span
+                className="cs-dot"
+                style={{ backgroundColor: cast.color }}
+                aria-hidden="true"
+              />
+              {cast.name}
               <button
                 className="replay"
                 onClick={() => playSingleLine(i)}
@@ -302,8 +334,12 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd 
                 <IconPlay />
               </button>
             </div>
+            {/* Text: GermanText for word hover/popover; English is plain text. */}
             <div className="text">
-              {showEn ? line.text_en : line.text_de}
+              {showEn
+                ? <span lang="en">{line.text_en}</span>
+                : <GermanText text={line.text_de} />
+              }
               <span className="translate-swap-btn-anchor">
                 <button
                   className={`translate-swap-btn${showEn ? ' active' : ''}`}
