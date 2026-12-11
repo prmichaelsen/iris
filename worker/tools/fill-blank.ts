@@ -27,7 +27,7 @@ export function normalizeGerman(s: string): string {
 export const fillBlankTool: ToolRegistration = {
   tool: {
     name: 'fill_blank',
-    description: 'Start a fill-in-the-blank grammar exercise. The server generates sentences with one word removed, and the user types the missing word. Use when the user wants to practice grammar, articles, prepositions, or verb conjugations in context.',
+    description: 'Start a vocabulary cloze exercise. The server selects vocabulary words the user is studying and presents each word\'s example sentence with that word blanked out; the user types the missing word. Use when the user wants to practice vocabulary — reinforcing words they have learned by recalling them in context. Do not use this for grammar drills; use generate_quiz for grammar practice.',
     input_schema: {
       type: 'object' as const,
       properties: {
