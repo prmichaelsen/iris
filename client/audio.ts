@@ -465,6 +465,10 @@ export function stopActivePlayback(): void {
   }
 }
 
+export function setActivePlayback(h: PlaybackHandle | null): void {
+  activePlayback = h
+}
+
 export async function playBlob(blob: Blob): Promise<PlaybackHandle> {
   const c = ctx()
   if (c.state === 'suspended') {

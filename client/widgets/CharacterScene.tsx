@@ -23,6 +23,8 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import type { CharacterSceneWidget, SceneSpeakerId } from '../../shared/types/widgets'
 import { GermanText } from '../GermanText'
 import { useConversationStore } from '../store/conversation'
+import { stopActivePlayback, setActivePlayback, type PlaybackHandle } from '../audio'
+import { PlayButton } from '../PlayButton'
 
 // ---------------------------------------------------------------------------
 // Cast config — name lookup for speaker labels
@@ -37,14 +39,6 @@ const CAST_CONFIG: Record<SceneSpeakerId, { name: string }> = {
 // ---------------------------------------------------------------------------
 // SVG icons (inline — no Lucide dependency required at this call site)
 // ---------------------------------------------------------------------------
-
-function IconPlay() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <polygon points="6 3 20 12 6 21 6 3"/>
-    </svg>
-  )
-}
 
 function IconReplay() {
   return (
@@ -124,6 +118,9 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd,
   const runRef = useRef(0)
   // Progress 0–100 for the cancel button fill (readable by parent via getProgress).
   const progressRef = useRef(0)
+  // Currently-playing HTMLAudioElement (null when speechSynthesis or idle).
+  // Cleared by playLine's done() callback so it always reflects the active clip.
+  const currentAudioRef = useRef<HTMLAudioElement | null>(null)
   // Per-line estimated duration in ms (recalculated when slow changes).
   const lineDur = useCallback(
     (lineText: string) => ((900 + lineText.length * 75) / (slow ? 0.75 : 1)),
@@ -157,11 +154,35 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd,
         if (line.audio_url) {
           const audio = new Audio(line.audio_url)
           audio.playbackRate = rate
-          let resolved = false
-          const done = () => { if (!resolved) { resolved = true; resolve() } }
+          currentAudioRef.current = audio
+
+          let resolveHandle!: () => void
+          const handleDone = new Promise<void>((r) => { resolveHandle = r })
+          let finished = false
+          const done = () => {
+            if (finished) return
+            finished = true
+            if (currentAudioRef.current === audio) currentAudioRef.current = null
+            setActivePlayback(null)
+            resolve()
+            resolveHandle()
+          }
           audio.onended = done
           audio.onerror = done
           setTimeout(done, lineDur(line.text_de) * 1.5)
+
+          // Register with the app-wide single-audio system so a new message
+          // replay stops any in-flight scene clip, and starting a scene line
+          // stops any playing message replay.
+          stopActivePlayback()
+          const handle: PlaybackHandle = {
+            stop: () => { audio.pause(); audio.currentTime = 0; done() },
+            pause: () => { audio.pause() },
+            resume: () => { audio.play().catch(() => {}) },
+            get playing() { return !audio.paused && !audio.ended },
+            done: handleDone,
+          }
+          setActivePlayback(handle)
           audio.play().catch(done)
         } else {
           const fallbackTime = lineDur(line.text_de)
@@ -181,10 +202,13 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd,
         }
       })
     },
-    [widget.lines, lineDur, slow],
+    [widget.lines, lineDur],
   )
 
   const cancelCurrentAudio = useCallback(() => {
+    // stopActivePlayback() calls handle.stop() on any scene clip registered via
+    // playLine(), which pauses the HTMLAudioElement and resolves its Promise.
+    stopActivePlayback()
     if ('speechSynthesis' in window) speechSynthesis.cancel()
   }, [])
 
@@ -335,14 +359,21 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd,
                 to match the IRIS label style. */}
             <div className="turn-speaker">
               {cast.name}
-              <button
-                className="replay"
-                onClick={() => playSingleLine(i)}
-                aria-label={`Replay ${cast.name}'s line`}
-                data-testid={`scene-line-replay-${i}`}
-              >
-                <IconPlay />
-              </button>
+              <PlayButton
+                playing={speakingIdx === i}
+                label={speakingIdx === i ? `Pause ${cast.name}'s line` : `Play ${cast.name}'s line`}
+                onClick={() => {
+                  if (speakingIdx === i) {
+                    // Currently playing — stop it
+                    runRef.current++
+                    cancelCurrentAudio()
+                    setSpeakingIdx(-1)
+                    onScenePlayEnd?.()
+                  } else {
+                    playSingleLine(i)
+                  }
+                }}
+              />
             </div>
             {/* Text: GermanText for word hover/popover; English is plain text. */}
             <div className="text">
