@@ -271,7 +271,9 @@ footer {
 .cs-scene-bar .cs-where { flex:1; }
 .cs-chip { height:2rem; padding:0 .75rem; border-radius:999px; border:1px solid var(--btn-ghost-border); background:transparent; color:var(--fg); font:inherit; font-size:.8rem; cursor:pointer; display:inline-flex; align-items:center; gap:.35rem; }
 .cs-chip.on { color:var(--accent); border-color:var(--accent); }
-.cs-hold { flex:1; max-width:28rem; height:3.25rem; border:0; border-radius:999px; background:var(--accent); color:#fbf6ee; font-family:inherit; font-size:1.15rem; font-style:italic; }
+.cs-hold { flex:1; max-width:28rem; height:3.25rem; border:0; border-radius:999px; background:var(--accent); color:#fbf6ee; font-family:inherit; font-size:1.15rem; font-style:italic; cursor:pointer; }
+/* While a scene plays: gray pill that fills with orange as the scene progresses. */
+.cs-hold.cs-cancel { background:linear-gradient(to right, var(--accent) var(--p, 0%), #4a453e var(--p, 0%)); }
 .cs-fade { animation:csIn .35s ease both; }
 @keyframes csIn { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
 </style>
@@ -279,7 +281,7 @@ footer {
 <div class="app">
   <header class="app-header"><span class="app-title">Iris</span></header>
   <div class="conv" id="conv"></div>
-  <footer><button class="cs-hold" aria-label="Hold to talk">hold to talk</button></footer>
+  <footer><button class="cs-hold" id="hold">hold to talk</button></footer>
 </div>
 <script>
 const IC = {
@@ -308,6 +310,21 @@ const SCENE = {
 const conv = document.getElementById('conv');
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const S = { shown: 0, speaking: -1, en: {}, slow: false, done: false, run: 0 };
+const hold = document.getElementById('hold');
+const est = i => (900 + SCENE.lines[i][1].length * 75) / (S.slow ? 0.75 : 1);
+// Footer: during playback it is a cancel button whose orange fill shows how far through the scene we are.
+const P = { from: 0, to: 0, idx: 0, t0: 0, raf: 0 };
+function progStart(from, to) { Object.assign(P, { from, to, idx: from, t0: performance.now() }); hold.classList.add('cs-cancel'); hold.textContent = 'cancel'; hold.setAttribute('aria-label', 'Cancel the scene'); tick(); }
+function progLine(i) { P.idx = i; P.t0 = performance.now(); }
+function tick() {
+  let total = 0, done = 0;
+  for (let i = P.from; i <= P.to; i++) total += est(i) + 300;
+  for (let i = P.from; i < P.idx; i++) done += est(i) + 300;
+  done += Math.min(est(P.idx), performance.now() - P.t0);
+  hold.style.setProperty('--p', Math.min(100, done / total * 100).toFixed(1) + '%');
+  P.raf = requestAnimationFrame(tick);
+}
+function progStop() { cancelAnimationFrame(P.raf); hold.classList.remove('cs-cancel'); hold.style.removeProperty('--p'); hold.textContent = 'hold to talk'; hold.removeAttribute('aria-label'); }
 
 function bubble(i) {
   const [who, de, en] = SCENE.lines[i]; const c = CAST[who]; const on = !!S.en[i];
@@ -346,22 +363,33 @@ function say(i) {
 async function playFrom(start, reveal) {
   const run = ++S.run;
   if ('speechSynthesis' in window) speechSynthesis.cancel();
+  progStart(start, SCENE.lines.length - 1);
   for (let i = start; i < SCENE.lines.length; i++) {
     if (run !== S.run) return;
     if (reveal && S.shown <= i) { S.shown = i + 1; S.fresh = true; }
-    S.speaking = i; render();
+    S.speaking = i; progLine(i); render();
     await say(i);
     if (run !== S.run) return;
     await new Promise(r => setTimeout(r, 300));
   }
+  progStop();
   S.speaking = -1; if (!S.done) { S.done = true; S.fresh = true; } render();
 }
 async function playOne(i) {
   const run = ++S.run;
   if ('speechSynthesis' in window) speechSynthesis.cancel();
-  S.speaking = i; render(); await say(i);
-  if (run === S.run) { S.speaking = -1; render(); }
+  progStart(i, i); S.speaking = i; render(); await say(i);
+  if (run === S.run) { progStop(); S.speaking = -1; render(); }
 }
+// Cancel: stop the audio. The rest of the scene still appears as text, so it can be read.
+hold.addEventListener('click', () => {
+  if (!hold.classList.contains('cs-cancel')) return;
+  S.run++; if ('speechSynthesis' in window) speechSynthesis.cancel();
+  progStop(); S.speaking = -1;
+  if (S.shown < SCENE.lines.length) { S.shown = SCENE.lines.length; }
+  if (!S.done) { S.done = true; S.fresh = true; }
+  render();
+});
 conv.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tr) { S.en[b.dataset.tr] = !S.en[b.dataset.tr]; render(); return; }
