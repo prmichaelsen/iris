@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: design.iris-character-scenes-mock~1bc216bf
+kind: design
+status: active
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "character-scenes", "topic:character-scenes", "chat", "dialogue", "tts"]
+summary: >
+  Interactive mock of iris character scenes (originator concept
+  2026-12-11): when the learner asks for an example conversation, Iris
+  sets the scene and a recurring cast acts it out. Each line is its own
+  chat bubble with the character's name and colour dot, a play button,
+  and the existing per-bubble translate swap (so there is no separate
+  translation control). Lines reveal and play in order, each in that
+  character's voice; the speaking bubble gets an accent border. A thin
+  scene bar offers 0.75x slow playback and Replay all; Iris comments
+  after the scene. Decisions recorded 2026-12-11: Lena's cast (design
+  B), launch with Lena, Max and Sophie; same Berlin world as the quest
+  characters (scenes may mention Karl's bakery) but scene characters
+  never get quests; A1-A2 scripts pre-authored, B1 generated. Built on
+  live CSS from client/styles.css. Also: iris example conversation,
+  character dialogue, recurring cast, Lena Max Sophie, multi-voice TTS,
+  scene bubbles, omniscient scene, iris-character-scenes weblab.
+rationale: >
+  Shows the originator what a character scene looks like in chat before
+  a build directive is sent to iris-worker.
+applies: >
+  designing iris character scenes, building the character-scene widget,
+  reviewing example dialogues in chat, writing the character scenes
+  build directive
+seeded_questions:
+  - "What do iris character scenes look like?"
+  - "iris character scenes mock"
+  - "How are scene characters shown in chat?"
+  - "Lena Max Sophie scene bubbles"
+@scry.entry.end -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris — Character scenes</title><style>
+/* ---- Copied verbatim from iris client/styles.css ---- */
+:root {
+  color-scheme: light dark;
+  --bg: #fafaf7;
+  --fg: #1a1a1a;
+  --muted: #666;
+  /* Layout tokens */
+  --header-h: 56px; /* app header height — used by mic-gate-overlay top offset */
+  /* Brand semantic tokens — see client/theme-tokens.ts for the role table.
+     --accent     #c75d3a  primary actions, selection, focus, progress
+     --accent-alt #b94a3a  errors, wrong answers, pressed mic, quest failed
+     --brand-mark #b8613f  logo/app icon only; billing usage bar data color */
+  --accent: #c75d3a;
+  --accent-alt: #b94a3a;
+  --brand-mark: #b8613f;
+  --user-bg: #efebe3;
+  --assistant-bg: #f7f3ea;
+  --border: #e5e0d4;
+  --hairline: rgba(0,0,0,0.10);
+  /* Ghost button neutral border tokens (not the warm --border) */
+  --btn-ghost-border: #c4c4c4;
+  --btn-ghost-border-disabled: #e4e4e4;
+  --col-max: 720px;
+  /* ----------------------------------------------------------------
+   * Typography tokens — see client/theme-tokens.ts for the rule.
+   *
+   * --font-serif  Iris voice: anything Iris or a character says,
+   *               German words and sentences, headings, logo,
+   *               primary buttons.
+   * --font-sans   Interface chrome: labels, counts and numbers,
+   *               tabs, badges, timestamps, form helper text.
+   * --font-mono   Reserved; define only when something needs it.
+   * No other font-family values without an explicit decision.
+   * ---------------------------------------------------------------- */
+  --font-serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-serif);
+}
+@media (prefers-color-scheme: dark) {
+:root {
+    --bg: #1a1816;
+    --fg: #f0ebe1;
+    --muted: #999;
+    --user-bg: #2a2622;
+    --assistant-bg: #221f1c;
+    --border: #3a352f;
+    --hairline: rgba(240,235,225,0.14);
+  --btn-ghost-border: #6b6b6b;
+  --btn-ghost-border-disabled: #3e3e3e;
+  }
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  font-family: inherit;
+  font-style: italic;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.btn-sm {
+  padding: 0.5rem 1.25rem;
+  font-size: 0.85rem;
+}
+.btn-md {
+  padding: 0 1.5rem;
+  min-height: 46px;
+  font-size: 1rem;
+}
+.btn--full {
+  width: 100%;
+}
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fbf6ee;
+}
+@media (hover: hover) {
+.btn-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+}
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.btn-ghost {
+  background: transparent;
+  border-color: var(--btn-ghost-border);
+  color: var(--fg);
+}
+@media (hover: hover) {
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--user-bg);
+}
+}
+.btn-ghost:disabled {
+  color: var(--muted);
+  border-color: var(--btn-ghost-border-disabled);
+  cursor: not-allowed;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+* {
+  box-sizing: border-box;
+}
+/* ---- Copied verbatim from iris client/styles.css: shell, header, turns, footer, widget bubble ---- */
+.app {
+  max-width: 720px;
+  margin: 0 auto;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 0 0.75rem 1rem;
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  overflow: hidden;
+}
+header.app-header {
+  height: var(--header-h);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  position: relative;
+  border-bottom: 1px solid var(--hairline);
+  /* Full-bleed hairline: pull to viewport edges, re-pad content */
+  margin-left: calc(-1 * max(0.75rem, env(safe-area-inset-left, 0px)));
+  margin-right: calc(-1 * max(0.75rem, env(safe-area-inset-right, 0px)));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+.app-title {
+  font-size: 24px;
+  font-style: italic;
+  font-weight: bold;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+.lang-pill {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-style: italic;
+  line-height: 1.4;
+}
+.turn {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  max-width: 85%;
+  /* Virtuoso wraps items individually. Spacing comes from the
+   * per-item paddingBottom wrapper in itemContent so Virtuoso
+   * includes it in height measurement. No margin here. */
+}
+.turn-user {
+  margin-left: auto;
+  background: var(--user-bg);
+}
+.turn-assistant {
+  margin-right: auto;
+  background: var(--assistant-bg);
+}
+.turn-speaker {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+.text {
+  font-size: 1.05rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+footer {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid var(--hairline);
+  padding-top: 1rem;
+  /* Full-bleed hairline: pull to viewport edges */
+  margin-left: calc(-1 * max(0.75rem, env(safe-area-inset-left, 0px)));
+  margin-right: calc(-1 * max(0.75rem, env(safe-area-inset-right, 0px)));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+.fc-widget {
+  background: var(--assistant-bg);
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  padding: 1.25rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+</style>
+<style>
+/* ---- Copied from iris client/styles.css: popover tokens, replay, translate-swap ---- */
+:root { --popover-fg:#111; --popover-muted:#6b7280; }
+@media (prefers-color-scheme: dark) { :root { --popover-fg:#f0ebe1; --popover-muted:#a8a099; } }
+.replay { width:1.4rem; height:1.4rem; padding:0; border:1px solid var(--accent); border-radius:50%; background:transparent; color:var(--accent); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; transition:color .15s, border-color .15s, background .15s; }
+@media (hover:hover) { .replay:hover { color:var(--fg); border-color:var(--fg); background:var(--user-bg); } }
+.translate-swap-btn-anchor { display:inline-block; vertical-align:middle; width:30px; height:0; overflow:visible; margin-left:4px; }
+.translate-swap-btn { display:flex; align-items:center; justify-content:center; width:30px; height:30px; position:relative; top:-15px; border:0; border-radius:50%; background:transparent; color:var(--popover-muted); cursor:pointer; padding:0; transition:background-color .1s, color .1s; }
+@media (hover:hover) { .translate-swap-btn:hover { background:rgba(255,255,255,.07); } }
+.translate-swap-btn.active { color:var(--accent); background:rgba(199,93,58,.14); }
+
+/* ---- Added by this mock ---- */
+.conv { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:.75rem; padding:1rem 0; }
+.cs-line { transition:border-color .2s; }
+.cs-line.speaking { border-color:var(--accent); }
+.cs-dot { width:.55rem; height:.55rem; border-radius:50%; display:inline-block; }
+.cs-role { text-transform:none; letter-spacing:0; font-family:var(--font-sans, system-ui, sans-serif); }
+.cs-scene-bar { display:flex; align-items:center; gap:.5rem; font-family:var(--font-sans, system-ui, sans-serif); font-size:.8rem; color:var(--muted); margin:.25rem 0 0; }
+.cs-scene-bar .cs-where { flex:1; }
+.cs-chip { height:2rem; padding:0 .75rem; border-radius:999px; border:1px solid var(--btn-ghost-border); background:transparent; color:var(--fg); font:inherit; font-size:.8rem; cursor:pointer; display:inline-flex; align-items:center; gap:.35rem; }
+.cs-chip.on { color:var(--accent); border-color:var(--accent); }
+.cs-hold { flex:1; max-width:28rem; height:3.25rem; border:0; border-radius:999px; background:var(--accent); color:#fbf6ee; font-family:inherit; font-size:1.15rem; font-style:italic; }
+.cs-fade { animation:csIn .35s ease both; }
+@keyframes csIn { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+</style>
+</head><body>
+<div class="app">
+  <header class="app-header"><span class="app-title">Iris</span></header>
+  <div class="conv" id="conv"></div>
+  <footer><button class="cs-hold" aria-label="Hold to talk">hold to talk</button></footer>
+</div>
+<script>
+const IC = {
+  play: '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>',
+  swap: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>',
+  replay: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>',
+  slow: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
+};
+// Launch cast (decided 2026-12-11): Lena (central), Max (friend), Sophie (flatmate).
+const CAST = {
+  lena:   { name: 'Lena',   role: 'central',  color: '#c75d3a', pitch: 1.1 },
+  max:    { name: 'Max',    role: 'friend',   color: '#6a8fa8', pitch: 0.8 },
+  sophie: { name: 'Sophie', role: 'flatmate', color: '#7fa86a', pitch: 1.3 },
+};
+const SCENE = {
+  where: 'Scene · a café in Prenzlauer Berg',
+  lines: [
+    ['lena',   'Hallo Max! Das ist Sophie, meine Mitbewohnerin.', 'Hi Max! This is Sophie, my flatmate.'],
+    ['max',    'Hallo Sophie! Ich bin Max. Freut mich!', "Hi Sophie! I'm Max. Nice to meet you!"],
+    ['sophie', 'Freut mich auch! Woher kommst du?', 'Nice to meet you too! Where are you from?'],
+    ['max',    'Ich komme aus Hamburg. Und du?', "I'm from Hamburg. And you?"],
+    ['sophie', 'Ich komme aus Köln. Aber ich wohne jetzt in Berlin.', "I'm from Cologne. But I live in Berlin now."],
+    ['lena',   'Kommt, wir holen Brötchen bei Karl!', "Come on, let's get bread rolls at Karl's!"],
+  ],
+};
+const conv = document.getElementById('conv');
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const S = { shown: 0, speaking: -1, en: {}, slow: false, done: false, run: 0 };
+
+function bubble(i) {
+  const [who, de, en] = SCENE.lines[i]; const c = CAST[who]; const on = !!S.en[i];
+  return `<div class="turn turn-assistant cs-line ${S.speaking === i ? 'speaking' : ''} ${i === S.shown - 1 && S.fresh ? 'cs-fade' : ''}">
+    <div class="turn-speaker"><span class="cs-dot" style="background:${c.color}"></span>${c.name}
+      <button class="replay" data-play="${i}" aria-label="Play ${c.name}'s line">${IC.play}</button></div>
+    <div class="text">${esc(on ? en : de)}<span class="translate-swap-btn-anchor"><button class="translate-swap-btn ${on ? 'active' : ''}" data-tr="${i}" aria-label="Show in ${on ? 'German' : 'English'}">${IC.swap}</button></span></div>
+  </div>`;
+}
+function render() {
+  let h = `<div class="turn turn-user"><div class="turn-speaker">You</div><div class="text">Can you give me an example of a back and forth between two people just meeting?</div></div>
+  <div class="turn turn-assistant"><div class="turn-speaker">Iris <button class="replay" aria-label="Play">${IC.play}</button></div><div class="text">Sure! Here's Lena introducing her flatmate Sophie to her friend Max.</div></div>
+  <div class="cs-scene-bar"><span class="cs-where">${SCENE.where}</span>
+    <button class="cs-chip ${S.slow ? 'on' : ''}" data-act="slow">${IC.slow}0.75×</button>
+    <button class="cs-chip" data-act="all">${IC.replay}Replay all</button></div>`;
+  for (let i = 0; i < S.shown; i++) h += bubble(i);
+  if (S.done) h += `<div class="turn turn-assistant cs-fade"><div class="turn-speaker">Iris <button class="replay" aria-label="Play">${IC.play}</button></div><div class="text">Notice how Lena introduces Sophie with „Das ist…", and Max answers with „Freut mich!" Want to try introducing yourself?</div></div>`;
+  conv.innerHTML = h; S.fresh = false;
+  conv.scrollTop = conv.scrollHeight;
+}
+// Voices: the real build uses one TTS voice per character. The mock uses the
+// browser's German voice with a different pitch per character, or a timer.
+function say(i) {
+  return new Promise(res => {
+    const [who, de] = SCENE.lines[i];
+    const rate = S.slow ? 0.75 : 1;
+    if ('speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance(de); u.lang = 'de-DE'; u.pitch = CAST[who].pitch; u.rate = 0.95 * rate;
+      const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith('de')); if (v) u.voice = v;
+      let ok = false; u.onend = () => { ok = true; res(); };
+      speechSynthesis.speak(u);
+      setTimeout(() => { if (!ok) res(); }, (900 + de.length * 75) / rate);
+    } else setTimeout(res, (900 + de.length * 60) / rate);
+  });
+}
+async function playFrom(start, reveal) {
+  const run = ++S.run;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  for (let i = start; i < SCENE.lines.length; i++) {
+    if (run !== S.run) return;
+    if (reveal && S.shown <= i) { S.shown = i + 1; S.fresh = true; }
+    S.speaking = i; render();
+    await say(i);
+    if (run !== S.run) return;
+    await new Promise(r => setTimeout(r, 300));
+  }
+  S.speaking = -1; if (!S.done) { S.done = true; S.fresh = true; } render();
+}
+async function playOne(i) {
+  const run = ++S.run;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  S.speaking = i; render(); await say(i);
+  if (run === S.run) { S.speaking = -1; render(); }
+}
+conv.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tr) { S.en[b.dataset.tr] = !S.en[b.dataset.tr]; render(); return; }
+  if (b.dataset.play) { playOne(+b.dataset.play); return; }
+  if (b.dataset.act === 'slow') { S.slow = !S.slow; render(); return; }
+  if (b.dataset.act === 'all') { playFrom(0, false); return; }
+});
+render();
+setTimeout(() => playFrom(0, true), 600);
+</script></body></html>
