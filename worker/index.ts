@@ -414,6 +414,14 @@ export default {
       return handlePracticeWords(request, env)
     }
 
+    if (url.pathname === '/api/word-progress' && request.method === 'GET') {
+      return handleWordProgress(request, env)
+    }
+
+    if (url.pathname === '/api/progress/words/chapter' && request.method === 'GET') {
+      return handleProgressWordsChapter(request, env)
+    }
+
     if (url.pathname === '/api/letters' && request.method === 'GET') {
       return handleLettersList(request, env)
     }
@@ -2653,6 +2661,121 @@ async function handleProgressWords(request: Request, env: Env): Promise<Response
       used_count: r.used_count,
     })),
     levels,
+  })
+}
+
+// ---- Word progress (single lemma) ----
+async function handleWordProgress(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+  const userId = session.user.id
+  const url = new URL(request.url)
+  const lemma = url.searchParams.get('lemma')
+  const language = url.searchParams.get('language') || 'deu'
+  if (!lemma) return jsonError('missing lemma', 400)
+  const now = nowSec()
+
+  const [masteryRow, progressRow, chapterRow] = await Promise.all([
+    env.DB.prepare(
+      `SELECT mastery_level FROM vocab_mastery
+       WHERE user_id = ? AND language = ? AND lemma = ?`,
+    ).bind(userId, language, lemma).first<{ mastery_level: number | null }>(),
+
+    env.DB.prepare(
+      `SELECT uvp.correct_count, uvp.incorrect_count,
+              uvp.last_seen_at, uvp.due_at, uvp.first_seen_at
+       FROM user_vocab_progress uvp
+       JOIN vocab_items vi ON vi.id = uvp.vocab_item_id
+       WHERE uvp.user_id = ? AND vi.lemma = ? AND vi.language = ?
+       LIMIT 1`,
+    ).bind(userId, lemma, language).first<{
+      correct_count: number; incorrect_count: number;
+      last_seen_at: number | null; due_at: number | null; first_seen_at: number | null
+    }>(),
+
+    env.DB.prepare(
+      `SELECT l.theme
+       FROM vocab_items vi
+       JOIN lesson_vocab lv ON lv.vocab_item_id = vi.id
+       JOIN lessons l ON l.id = lv.lesson_id
+       WHERE vi.lemma = ? AND vi.language = ? AND l.is_published = 1 AND l.source = 'goethe-v3'
+       LIMIT 1`,
+    ).bind(lemma, language).first<{ theme: string }>(),
+  ])
+
+  const seenCount = (progressRow?.correct_count ?? 0) + (progressRow?.incorrect_count ?? 0)
+  const usedCount = progressRow?.correct_count ?? 0
+  const masteryPct = masteryRow?.mastery_level != null
+    ? Math.round(masteryRow.mastery_level * 100)
+    : (seenCount > 0 ? null : null)
+  // "seen is never due" rule: due only when first_seen_at IS NOT NULL
+  const isDue = !!(
+    progressRow?.due_at != null &&
+    progressRow.due_at <= now &&
+    progressRow.first_seen_at != null
+  )
+  const chapterName = chapterRow?.theme ?? null
+  const chapterGloss = chapterName ? (CHAPTER_GLOSS[chapterName] ?? null) : null
+
+  return Response.json({
+    seen_count: seenCount,
+    used_count: usedCount,
+    mastery_pct: masteryPct,
+    chapter_name: chapterName,
+    chapter_gloss: chapterGloss,
+    last_seen_at: progressRow?.last_seen_at ?? null,
+    is_due: isDue,
+  })
+}
+
+// ---- Chapter word list ----
+async function handleProgressWordsChapter(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+  const userId = session.user.id
+  const url = new URL(request.url)
+  const lessonIdStr = url.searchParams.get('lesson_id')
+  if (!lessonIdStr) return jsonError('missing lesson_id', 400)
+  const lessonId = parseInt(lessonIdStr, 10)
+  if (isNaN(lessonId)) return jsonError('invalid lesson_id', 400)
+
+  // Fetch the lesson's language from the lessons table
+  const lesson = await env.DB
+    .prepare('SELECT language FROM lessons WHERE id = ? AND is_published = 1 LIMIT 1')
+    .bind(lessonId).first<{ language: string }>()
+  if (!lesson) return jsonError('lesson not found', 404)
+  const language = lesson.language
+
+  const now = nowSec()
+  const rows = await env.DB.prepare(
+    `SELECT vi.lemma,
+            COALESCE(vi.gloss_en, wd.gloss, '') as gloss,
+            CAST(ROUND(COALESCE(vm.mastery_level, 0) * 100) AS INTEGER) as pct,
+            CASE
+              WHEN uvp.due_at IS NOT NULL AND uvp.due_at <= ? AND uvp.first_seen_at IS NOT NULL
+              THEN 1 ELSE 0
+            END as is_due,
+            COALESCE(uvp.correct_count, 0) + COALESCE(uvp.incorrect_count, 0) as seen_count,
+            COALESCE(uvp.correct_count, 0) as used_count
+     FROM lesson_vocab lv
+     JOIN vocab_items vi ON vi.id = lv.vocab_item_id
+     LEFT JOIN word_definitions wd ON wd.lemma = vi.lemma AND wd.target_lang_code = ?
+     LEFT JOIN vocab_mastery vm ON vm.user_id = ? AND vm.language = ? AND vm.lemma = vi.lemma
+     LEFT JOIN user_vocab_progress uvp ON uvp.vocab_item_id = lv.vocab_item_id AND uvp.user_id = ?
+     WHERE lv.lesson_id = ?
+     ORDER BY vi.lemma ASC`,
+  ).bind(now, language, userId, language, userId, lessonId)
+    .all<{ lemma: string; gloss: string; pct: number; is_due: number; seen_count: number; used_count: number }>()
+
+  return Response.json({
+    words: (rows.results ?? []).map((r) => ({
+      lemma: r.lemma,
+      gloss: r.gloss,
+      pct: r.pct,
+      is_due: r.is_due === 1,
+      seen_count: r.seen_count,
+      used_count: r.used_count,
+    })),
   })
 }
 

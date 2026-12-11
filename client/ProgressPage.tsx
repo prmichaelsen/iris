@@ -20,6 +20,8 @@ import {
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
 import { GenderPickActive, GenderPickResult } from './widgets/GenderPick'
 import { FullScreenTopBar } from './FullScreenTopBar'
+import { WordStudyView } from './WordStudyView'
+import type { WordDefinition } from './WordHoverText'
 
 // ---- Types ----
 
@@ -69,6 +71,15 @@ interface ChapterData {
   seen: number
   practicing: number
   known: number
+}
+
+interface ChapterWord {
+  lemma: string
+  gloss: string
+  pct: number
+  is_due: boolean
+  seen_count: number
+  used_count: number
 }
 
 interface LevelData {
@@ -397,6 +408,51 @@ export function WordsTabV2({ lang }: { lang: string }) {
 
   // By-level nav
   const [levelView, setLevelView] = useState<null | { cefr: string } | { cefr: string; chapter: ChapterData }>(null)
+  const [chapterWords, setChapterWords] = useState<ChapterWord[] | 'loading' | null>(null)
+  const prevChapterIdRef = useRef<number | null>(null)
+
+  // Load chapter words when chapter detail is opened
+  useEffect(() => {
+    if (levelView && 'chapter' in levelView) {
+      const chapterId = levelView.chapter.id
+      if (prevChapterIdRef.current === chapterId) return
+      prevChapterIdRef.current = chapterId
+      setChapterWords('loading')
+      fetch(`/api/progress/words/chapter?lesson_id=${chapterId}`, { credentials: 'same-origin' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: unknown) => {
+          const data = d as { words: ChapterWord[] } | null
+          setChapterWords(data?.words ?? null)
+        })
+        .catch(() => setChapterWords(null))
+    } else {
+      prevChapterIdRef.current = null
+    }
+  }, [levelView])
+
+  // Word detail overlay — opened by tapping any word row
+  const [wordDetailDef, setWordDetailDef] = useState<WordDefinition | null>(null)
+  const [wordLookupBusy, setWordLookupBusy] = useState(false)
+
+  const openWord = useCallback(async (lemma: string, gloss: string) => {
+    if (wordLookupBusy) return
+    setWordLookupBusy(true)
+    try {
+      const r = await fetch(`/api/word?q=${encodeURIComponent(lemma)}&lang=de`, {
+        credentials: 'same-origin',
+      })
+      if (r.ok) {
+        const def = await r.json() as WordDefinition
+        if (!def.error) { setWordDetailDef(def); return }
+      }
+    } catch { /* fall through */ }
+    // Fallback: use minimal definition from row data
+    setWordDetailDef({ lemma, article: null, gloss, cefr_level: null, example_de: null, example_en: null })
+    setWordLookupBusy(false)
+  }, [wordLookupBusy])
+
+  // Clear lookupBusy when detail view opens
+  useEffect(() => { if (wordDetailDef) setWordLookupBusy(false) }, [wordDetailDef])
 
   const updateCarets = useCallback(() => {
     const el = pillRowRef.current
@@ -639,6 +695,15 @@ export function WordsTabV2({ lang }: { lang: string }) {
 
   return (
     <div className="progress-section-list">
+      {/* ---- Word detail overlay ---- */}
+      {wordDetailDef && (
+        <WordStudyView
+          def={wordDetailDef}
+          language={lang}
+          onClose={() => setWordDetailDef(null)}
+        />
+      )}
+
       {/* ---- Pill row ---- */}
       <div className="wtab-pill-wrap">
         {showLeft && (
@@ -771,7 +836,12 @@ export function WordsTabV2({ lang }: { lang: string }) {
           {sortedLearning.length === 0 ? (
             <p className="progress-empty-hint">No words in learning yet — start a conversation with Iris.</p>
           ) : sortedLearning.map((w) => (
-            <div key={w.lemma} className={`progress-word-row${w.is_due ? ' wtab-word-due' : ''}`}>
+            <button
+              key={w.lemma}
+              className={`progress-word-row progress-word-row-btn${w.is_due ? ' wtab-word-due' : ''}`}
+              aria-label={`View details: ${w.lemma}`}
+              onClick={() => openWord(w.lemma, w.gloss)}
+            >
               <div className="progress-word-info">
                 <div className="progress-word-lemma">{w.lemma}</div>
                 {w.gloss && <div className="progress-word-gloss">{w.gloss}</div>}
@@ -784,7 +854,7 @@ export function WordsTabV2({ lang }: { lang: string }) {
                   <div className="progress-word-bar-fill" style={{ width: `${w.pct}%`, background: wordColor(w.pct) }} />
                 </div>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       )}
@@ -795,7 +865,12 @@ export function WordsTabV2({ lang }: { lang: string }) {
           {(data?.study_list ?? []).length === 0 ? (
             <p className="progress-empty-hint">Ask Iris to add words to your study list.</p>
           ) : (data?.study_list ?? []).map((w) => (
-            <div key={w.lemma} className="progress-word-row">
+            <button
+              key={w.lemma}
+              className="progress-word-row progress-word-row-btn"
+              aria-label={`View details: ${w.lemma}`}
+              onClick={() => openWord(w.lemma, w.gloss)}
+            >
               <div className="progress-word-info">
                 <div className="progress-word-lemma">{w.lemma}</div>
                 {w.gloss && <div className="progress-word-gloss">{w.gloss}</div>}
@@ -806,7 +881,7 @@ export function WordsTabV2({ lang }: { lang: string }) {
                   <div className="progress-word-bar-fill" style={{ width: `${w.pct}%`, background: wordColor(w.pct) }} />
                 </div>
               </div>
-            </div>
+            </button>
           ))}
           {(data?.study_list ?? []).length > 0 && (
             <div style={{ padding: '12px 0 4px' }}>
@@ -853,13 +928,18 @@ export function WordsTabV2({ lang }: { lang: string }) {
           {sortedSeen.length === 0 ? (
             <p className="progress-empty-hint">No words seen yet — start a conversation with Iris.</p>
           ) : sortedSeen.map((w) => (
-            <div key={w.lemma} className="progress-word-row">
+            <button
+              key={w.lemma}
+              className="progress-word-row progress-word-row-btn"
+              aria-label={`View details: ${w.lemma}`}
+              onClick={() => openWord(w.lemma, w.gloss)}
+            >
               <div className="progress-word-info">
                 <div className="progress-word-lemma">{w.lemma}</div>
                 {w.gloss && <div className="progress-word-gloss">{w.gloss}</div>}
                 <div className="wtab-word-counts">seen {w.seen_count}× · used {w.used_count}×</div>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       )}
@@ -873,7 +953,8 @@ export function WordsTabV2({ lang }: { lang: string }) {
         // Chapter detail view
         if (levelView && 'chapter' in levelView) {
           const { chapter } = levelView
-          const chapterLemmas = [chapter.name]
+          const cwList = Array.isArray(chapterWords) ? chapterWords : []
+          const chapterLemmas = cwList.map((w) => w.lemma)
           return (
             <div className="wtab-level-section">
               <button className="wtab-back-btn" onClick={() => setLevelView({ cefr: levelView.cefr })}>
@@ -890,16 +971,43 @@ export function WordsTabV2({ lang }: { lang: string }) {
                 <span className="wtab-cstat"><span className="wtab-cstat-num">{chapter.practicing}</span><span className="wtab-cstat-label">practicing</span></span>
                 <span className="wtab-cstat"><span className="wtab-cstat-num">{chapter.known}</span><span className="wtab-cstat-label">known</span></span>
               </div>
-              <div style={{ padding: '8px 0 4px' }}>
-                <button
-                  className="btn btn-md btn-primary"
-                  disabled={practiceLoading}
-                  onClick={() => startPractice(chapterLemmas, 'quiz')}
-                >Practice this chapter</button>
-              </div>
-              {practiceError && (
-                <p className="progress-empty-hint" style={{ marginTop: 8 }}>{practiceError}</p>
+              {chapterLemmas.length > 0 && (
+                <div style={{ padding: '8px 0 4px' }}>
+                  <button
+                    className="btn btn-md btn-primary"
+                    disabled={practiceLoading}
+                    onClick={() => startPractice(chapterLemmas.slice(0, 12), 'quiz')}
+                  >Practice this chapter</button>
+                </div>
               )}
+              {chapterWords === 'loading' && (
+                <div className="progress-loading" style={{ padding: '8px 0' }}>Loading words…</div>
+              )}
+              {Array.isArray(chapterWords) && cwList.map((w) => (
+                <button
+                  key={w.lemma}
+                  className={`progress-word-row progress-word-row-btn${w.is_due ? ' wtab-word-due' : ''}`}
+                  aria-label={`View details: ${w.lemma}`}
+                  onClick={() => openWord(w.lemma, w.gloss)}
+                >
+                  <div className="progress-word-info">
+                    <div className="progress-word-lemma">{w.lemma}</div>
+                    {w.gloss && <div className="progress-word-gloss">{w.gloss}</div>}
+                    {(w.seen_count > 0 || w.used_count > 0) && (
+                      <div className="wtab-word-counts">seen {w.seen_count}× · used {w.used_count}×</div>
+                    )}
+                  </div>
+                  <div className="progress-word-bar-wrap">
+                    {w.is_due && <span className="wtab-revisit-badge">revisit</span>}
+                    {w.pct > 0 && <span className="progress-word-pct">{w.pct}%</span>}
+                    {w.pct > 0 && (
+                      <div className="progress-word-bar-track">
+                        <div className="progress-word-bar-fill" style={{ width: `${w.pct}%`, background: wordColor(w.pct) }} />
+                      </div>
+                    )}
+                  </div>
+                </button>
+              ))}
             </div>
           )
         }

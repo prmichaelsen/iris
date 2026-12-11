@@ -58,6 +58,17 @@ function IconCircleCheck() {
   )
 }
 
+// ---- Relative time helper ----
+
+function relativeTime(unixSec: number): string {
+  const diff = Math.floor((Date.now() / 1000 - unixSec) / 86400)
+  if (diff === 0) return 'today'
+  if (diff === 1) return 'yesterday'
+  if (diff < 7) return `${diff} days ago`
+  if (diff < 14) return 'last week'
+  return `${Math.floor(diff / 7)} weeks ago`
+}
+
 // ---- Form-string rendering ----
 
 /**
@@ -101,12 +112,26 @@ function tabHasHighlights(tab: WordFormTab): boolean {
 
 // ---- Main component ----
 
+// ---- Word progress data ----
+
+export interface WordProgress {
+  seen_count: number
+  used_count: number
+  mastery_pct: number | null
+  chapter_name: string | null
+  chapter_gloss: string | null
+  last_seen_at: number | null
+  is_due: boolean
+}
+
 export interface WordStudyViewProps {
   def: WordDefinition
   onClose: () => void
+  /** Language code (default: 'deu') — used to fetch word progress */
+  language?: string
 }
 
-export function WordStudyView({ def, onClose }: WordStudyViewProps) {
+export function WordStudyView({ def, onClose, language = 'deu' }: WordStudyViewProps) {
   const overlayRef = useRef<HTMLDivElement>(null)
 
   // Inflection data
@@ -124,6 +149,9 @@ export function WordStudyView({ def, onClose }: WordStudyViewProps) {
   // Word pronunciation playback
   const [wordPlaying, setWordPlaying] = useState(false)
   const wordPlaybackRef = useRef<PlaybackHandle | null>(null)
+
+  // Word progress data
+  const [wordProgress, setWordProgress] = useState<WordProgress | null | 'loading'>('loading')
 
   // ---- Fetch forms ----
   useEffect(() => {
@@ -147,6 +175,18 @@ export function WordStudyView({ def, onClose }: WordStudyViewProps) {
       })
       .catch(() => {/* ignore */})
   }, [def.lemma])
+
+  // ---- Fetch word progress ----
+  useEffect(() => {
+    setWordProgress('loading')
+    fetch(
+      `/api/word-progress?lemma=${encodeURIComponent(def.lemma)}&language=${encodeURIComponent(language)}`,
+      { credentials: 'same-origin' },
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: WordProgress | null) => setWordProgress(data))
+      .catch(() => setWordProgress(null))
+  }, [def.lemma, language])
 
   // ---- Focus trap ----
   useEffect(() => {
@@ -390,6 +430,54 @@ export function WordStudyView({ def, onClose }: WordStudyViewProps) {
             )}
           </div>
         )}
+
+        {/* Progress block */}
+        <div className="word-progress-block" aria-label="Your progress with this word">
+          {wordProgress === 'loading' ? null : wordProgress === null ? null : (
+            <div className="word-progress-inner">
+              {(wordProgress.seen_count === 0 && wordProgress.used_count === 0) ? (
+                <span className="word-progress-label">Not started yet</span>
+              ) : (
+                <>
+                  <div className="word-progress-row">
+                    <span className="word-progress-stat">
+                      <span className="word-progress-num">{wordProgress.seen_count}</span>
+                      <span className="word-progress-unit">times seen</span>
+                    </span>
+                    <span className="word-progress-stat">
+                      <span className="word-progress-num">{wordProgress.used_count}</span>
+                      <span className="word-progress-unit">times used</span>
+                    </span>
+                    {wordProgress.mastery_pct !== null && (
+                      <span className="word-progress-stat">
+                        <span className="word-progress-num">{wordProgress.mastery_pct}%</span>
+                        <span className="word-progress-unit">mastery</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="word-progress-meta">
+                    {wordProgress.last_seen_at != null && (
+                      <span className="word-progress-last">
+                        Last seen {relativeTime(wordProgress.last_seen_at)}
+                      </span>
+                    )}
+                    {wordProgress.chapter_name && (
+                      <span className="word-progress-chapter">
+                        {wordProgress.chapter_name}
+                        {wordProgress.chapter_gloss && (
+                          <span className="word-progress-chapter-gloss"> · {wordProgress.chapter_gloss}</span>
+                        )}
+                      </span>
+                    )}
+                    {wordProgress.is_due && (
+                      <span className="word-progress-due">revisit today</span>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Add alert */}
         {alertShown && (

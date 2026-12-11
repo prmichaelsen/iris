@@ -3218,6 +3218,20 @@ footer {
   padding: 0.55rem 0;
   border-bottom: 1px solid var(--border);
 }
+.progress-word-row-btn {
+  width: 100%;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+  .progress-word-row-btn:hover { background: var(--surface, rgba(255,255,255,0.04)); }
+}
+.progress-word-row-btn:active { background: var(--surface, rgba(255,255,255,0.07)); }
 
 .progress-word-info {
   flex: 1;
@@ -6226,6 +6240,63 @@ footer {
 .word-study-add-btn-done {
   border-color: var(--word-ok);
   color: var(--word-ok);
+}
+
+/* ---- Word progress block ---- */
+
+.word-progress-block {
+  margin: 12px 0 4px;
+  min-height: 0;
+}
+.word-progress-inner {
+  background: var(--surface, rgba(255,255,255,0.04));
+  border: 1px solid var(--border, rgba(255,255,255,0.1));
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.word-progress-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.word-progress-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.word-progress-num {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text, #e8e0d4);
+  line-height: 1.1;
+}
+.word-progress-unit {
+  font-size: 0.72rem;
+  color: var(--text-muted, #a39b8e);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.word-progress-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 0.8rem;
+  color: var(--text-muted, #a39b8e);
+}
+.word-progress-last { }
+.word-progress-chapter { }
+.word-progress-chapter-gloss {
+  color: var(--text-muted, #a39b8e);
+  opacity: 0.8;
+}
+.word-progress-due {
+  color: #e08a66;
+  font-weight: 500;
+}
+.word-progress-label {
+  font-size: 0.82rem;
+  color: var(--text-muted, #a39b8e);
 }
 
 /* ---- Quiz gentle grading: inline highlight ---- */

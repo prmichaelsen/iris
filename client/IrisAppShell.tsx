@@ -400,7 +400,11 @@ export default function IrisAppShell({
         </Suspense>
       )}
       {wordStudyDef && (
-        <WordStudyView def={wordStudyDef} onClose={() => setWordStudyDef(null)} />
+        <WordStudyView
+          def={wordStudyDef}
+          language={lang !== 'auto' ? lang : 'deu'}
+          onClose={() => setWordStudyDef(null)}
+        />
       )}
       {isSettingsEnabled(user.features) && settingsOpen && (
         <SettingsPage
