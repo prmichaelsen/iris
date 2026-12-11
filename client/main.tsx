@@ -6,6 +6,7 @@ import TermsPage from './TermsPage'
 import PrivacyPage from './PrivacyPage'
 import SignUpPage from './SignUpPage'
 import SignInPage from './SignInPage'
+import { AppErrorBoundary } from './ErrorBoundary'
 import './styles.css'
 
 // Lazy-load admin shell so it adds nothing to the main bundle.
@@ -32,6 +33,8 @@ function Root() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Root />
+    <AppErrorBoundary>
+      <Root />
+    </AppErrorBoundary>
   </StrictMode>,
 )

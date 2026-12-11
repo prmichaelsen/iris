@@ -371,7 +371,9 @@ export function RaceModeActive({
       </div>
     )
   } else if (screen === 'racing' && q) {
-    const grid = curOrder.length > 0 && q.options.every(o => o.length <= 22)
+    // Guard: options array may be absent or malformed on a bad question row.
+    const opts: string[] = Array.isArray(q.options) ? q.options : []
+    const grid = curOrder.length > 0 && opts.length > 0 && opts.every(o => typeof o === 'string' && o.length <= 22)
     content = (
       <div className="quiz-body">
         <div className="race-head">
@@ -401,7 +403,7 @@ export function RaceModeActive({
                   disabled={picked !== null && origIdx !== q.correct_index && origIdx !== picked}
                   style={{ touchAction: 'manipulation' }}
                 >
-                  {q.options[origIdx]}
+                  {opts[origIdx] ?? ''}
                 </button>
               )
             })}

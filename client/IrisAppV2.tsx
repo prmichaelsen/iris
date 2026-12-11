@@ -59,6 +59,7 @@ import {
   ConjugationDrillResult,
 } from './widgets/ConjugationDrill'
 import { RaceModeActive, RaceChatEntry, type RaceFinishResult } from './widgets/RaceMode'
+import { RaceErrorBoundary } from './ErrorBoundary'
 import TimerCountdown from './TimerCountdown'
 import IrisAppShell from './IrisAppShell'
 import { PlayButton } from './PlayButton'
@@ -1995,24 +1996,25 @@ export default function IrisAppV2({ user, signOut }: Props) {
               return null
             }
             return (
-              <RaceModeActive
-                key={raceWidget.widget_id}
-                widget={raceWidget}
-                onFinish={(result: RaceFinishResult) => {
-                  send({
-                    type: 'race_finish',
-                    widget_id: raceWidget.widget_id,
-                    score: result.score,
-                    finished: result.finished,
-                    time_ms: result.time_ms,
-                  })
-                  setRaceOpenId(null)
-                }}
-                onClose={() => {
-                  send({ type: 'widget_cancel', widget_id: raceWidget.widget_id, reason: 'user_closed' })
-                  setRaceOpenId(null)
-                }}
-              />
+              <RaceErrorBoundary key={raceWidget.widget_id} onClose={() => setRaceOpenId(null)}>
+                <RaceModeActive
+                  widget={raceWidget}
+                  onFinish={(result: RaceFinishResult) => {
+                    send({
+                      type: 'race_finish',
+                      widget_id: raceWidget.widget_id,
+                      score: result.score,
+                      finished: result.finished,
+                      time_ms: result.time_ms,
+                    })
+                    setRaceOpenId(null)
+                  }}
+                  onClose={() => {
+                    send({ type: 'widget_cancel', widget_id: raceWidget.widget_id, reason: 'user_closed' })
+                    setRaceOpenId(null)
+                  }}
+                />
+              </RaceErrorBoundary>
             )
           }
         }
