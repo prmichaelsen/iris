@@ -520,23 +520,23 @@ describe('getRollingStats', () => {
 // ---- creditsToLabel tests ----
 
 describe('creditsToLabel', () => {
-  it('formats exchanges and minutes', () => {
-    // 100 credits / 10 cred/exchange = 10 exchanges
-    // 10 exchanges × 60 sec/exchange = 600 sec = 10 min
-    expect(creditsToLabel(100, 10, 60)).toBe('~10 exchanges · about 10 min')
+  it('formats turns and minutes', () => {
+    // 100 credits / 10 cred/exchange = 10 turns
+    // 10 turns × 60 sec/turn = 600 sec = 10 min
+    expect(creditsToLabel(100, 10, 60)).toBe('~10 turns · ~10 min')
   })
 
   it('formats hours correctly', () => {
-    // 1800 credits / 10 = 180 exchanges × 60 sec = 10800 sec = 180 min = 3 hr
-    expect(creditsToLabel(1800, 10, 60)).toBe('~180 exchanges · about 3 hr')
+    // 1800 credits / 10 = 180 turns × 60 sec = 10800 sec = 180 min = 3 hr
+    expect(creditsToLabel(1800, 10, 60)).toBe('~180 turns · ~3 hr')
   })
 
   it('formats hours and minutes', () => {
-    // 100 credits / 10 = 10 exchanges × 95 sec = 950 sec = ~16 min
-    expect(creditsToLabel(100, 10, 95)).toBe('~10 exchanges · about 16 min')
+    // 100 credits / 10 = 10 turns × 95 sec = 950 sec = ~16 min
+    expect(creditsToLabel(100, 10, 95)).toBe('~10 turns · ~16 min')
   })
 
-  it('returns 0 exchanges for empty balance', () => {
-    expect(creditsToLabel(0, 10, 60)).toBe('0 exchanges')
+  it('returns 0 turns for empty balance', () => {
+    expect(creditsToLabel(0, 10, 60)).toBe('0 turns')
   })
 })

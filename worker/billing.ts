@@ -63,20 +63,20 @@ export const PACKS = {
 } as const
 export type PackId = keyof typeof PACKS
 
-/** Format credits as "~N exchanges · about X min of conversation". */
+/** Format credits as "~N turns · ~X min of conversation". */
 export function creditsToLabel(
   credits: number,
   creditsPerExchange: number,
   secondsPerExchange: number,
 ): string {
-  if (credits <= 0) return '0 exchanges'
+  if (credits <= 0) return '0 turns'
   const exchanges = Math.round(credits / creditsPerExchange)
   const totalSec  = Math.round(exchanges * secondsPerExchange)
   const mins      = Math.round(totalSec / 60)
   const timePart  = mins < 60
     ? `${mins} min`
     : `${Math.floor(mins / 60)} hr${mins % 60 > 0 ? ` ${mins % 60} min` : ''}`
-  return `~${exchanges} exchanges · about ${timePart}`
+  return `~${exchanges} turns · ~${timePart}`
 }
 
 // ---- Turn usage type ----
@@ -906,9 +906,9 @@ export async function getBillingPageData(
 
   const { credits_per_exchange, seconds_per_exchange } = stats
 
-  // Balance label: "~N exchanges · about X min of conversation"
+  // Balance label: "~N turns · ~X min of conversation"
   const approxLabel = balance > 0
-    ? `About ${creditsToLabel(balance, credits_per_exchange, seconds_per_exchange)} of conversation`
+    ? `~${creditsToLabel(balance, credits_per_exchange, seconds_per_exchange)} of conversation`
     : 'No conversation credits remaining'
 
   // Per-pack labels (dynamic)

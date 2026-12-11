@@ -35,7 +35,7 @@ interface RollingStats {
 // Returned by /api/billing (initial load)
 interface BillingData {
   balance: number
-  /** Dynamic label: "About ~N exchanges · about X min of conversation" */
+  /** Dynamic label: "~N turns · ~X min of conversation" */
   approx_label: string
   /** Pack time labels keyed by pack id — dynamic from server rolling stats */
   pack_labels: Record<string, string>
@@ -65,7 +65,7 @@ const PACKS = [
 type PackId = 'pack_1000' | 'pack_2500' | 'pack_5000'
 type Filter = 'all' | 'use' | 'top'
 
-/** Compute ~exchanges · time label from raw credits and rolling-stats rates. */
+/** Compute ~turns · ~time label from raw credits and rolling-stats rates. */
 function creditsToLabel(
   credits: number,
   creditsPerExchange: number,
@@ -78,7 +78,7 @@ function creditsToLabel(
   const timePart  = mins < 60
     ? `${mins} min`
     : `${Math.floor(mins / 60)} hr${mins % 60 > 0 ? ` ${mins % 60} min` : ''}`
-  return `~${exchanges} exchanges · about ${timePart}`
+  return `~${exchanges} turns · ~${timePart}`
 }
 
 // ---- Time helpers ----
