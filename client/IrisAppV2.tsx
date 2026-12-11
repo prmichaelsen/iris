@@ -64,6 +64,7 @@ import { DevCrashTrigger } from './DevCrashTrigger'
 import { PronunciationCard } from './widgets/PronunciationCard'
 import { CharacterSceneWidget } from './widgets/CharacterScene'
 import type { CharacterSceneWidget as CharacterSceneWidgetType } from '../shared/types/widgets'
+import { LessonCard } from './LessonCard'
 import TimerCountdown from './TimerCountdown'
 import IrisAppShell from './IrisAppShell'
 import { PlayButton } from './PlayButton'
@@ -770,6 +771,9 @@ function TurnSegments({
             </div>
           )
         }
+        // lesson-card segments are rendered outside TurnSegments (at the turn level).
+        // Skip here as a defensive guard — they should not appear in this call.
+        if (seg.type === 'lesson-card') return null
         // Text segment — wrap in word-hover or translate-swap if lang is set.
         // When a text segment follows a badge, render as a block element so
         // there is clear visual separation between pre-tool and post-tool text
@@ -1982,8 +1986,17 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
               // item.type === 'turn'
               const turn = item.turn
-              const hasText = turn.segments.some((s) => s.type !== 'text' || s.text.trim() !== '')
+              // Separate lesson-card segments from regular text/badge segments.
+              // Lesson cards render as full-width bubbles outside the .text div
+              // (same pattern as fc-widget), so the outer turn container is
+              // transparent when only a lesson card is present.
+              const lessonCards = turn.segments.filter(
+                (s): s is Extract<typeof s, { type: 'lesson-card' }> => s.type === 'lesson-card',
+              )
+              const textSegments = turn.segments.filter((s) => s.type !== 'lesson-card')
+              const hasText = textSegments.some((s) => s.type !== 'text' || s.text.trim() !== '')
               const hasWidgets = turn.widgets && turn.widgets.length > 0
+              const hasReplayable = (hasText || lessonCards.length > 0) && Boolean(turn.id)
               return (
                 <div style={{ paddingBottom: pb }}>
                   <div
@@ -1994,7 +2007,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
                       <span className="turn-speaker">
                         {turn.speakerName ?? 'Iris'}
                         {/* Replay button — mirrors v1 lazy TTS replay */}
-                        {hasText && turn.id && (
+                        {hasReplayable && (
                           <PlayButton
                             playing={playingTurnId === turn.id}
                             label={playingTurnId === turn.id ? 'Pause audio' : 'Play audio'}
@@ -2042,13 +2055,17 @@ export default function IrisAppV2({ user, signOut }: Props) {
                     {hasText && (
                       <div className="text">
                         <TurnSegments
-                          segments={turn.segments}
+                          segments={textSegments}
                           lang={lang}
                           messageId={turn.id}
                           role={turn.role}
                         />
                       </div>
                     )}
+                    {/* Grammar lesson cards — rendered as full-width bubbles like widgets */}
+                    {lessonCards.map((seg, i) => (
+                      <LessonCard key={i} card={seg} />
+                    ))}
                     {/* C11: Romanization display (second line) */}
                     {turn.romanization && (
                       <div className="text text-romanization">{turn.romanization}</div>

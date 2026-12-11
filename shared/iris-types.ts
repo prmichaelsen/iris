@@ -21,6 +21,15 @@ export type TurnSegment =
       tool_name?: string
       tool_input?: Record<string, unknown>
     }
+  | {
+      /** Grammar lesson card — pre-authored rule + examples. No interactive state.
+       *  `de` in each example may contain `**word**` to bold+underline an article. */
+      type: 'lesson-card'
+      topic_slug: string
+      title_en: string
+      explanation_en: string
+      examples: Array<{ de: string; en: string }>
+    }
 
 // ---- WidgetRecord ----
 

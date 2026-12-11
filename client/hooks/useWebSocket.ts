@@ -14,7 +14,7 @@ import { useConversationStore } from '../store/conversation'
 import { appendEvent, ClientEventLog } from '../client-event-log'
 import type { AudioQueueHandle } from './useAudioQueue'
 import type {
-  ContentBlock, WidgetContentBlock, ToolBadgeContentBlock,
+  ContentBlock, WidgetContentBlock, ToolBadgeContentBlock, LessonCardContentBlock,
   PronunciationAttempt,
 } from '../../shared/types/widgets'
 import type { TurnSegment, WidgetRecord } from '../../shared/iris-types'
@@ -25,8 +25,9 @@ import type { TurnSegment, WidgetRecord } from '../../shared/iris-types'
  */
 function segmentsFromContentBlocks(blocks: ContentBlock[]): TurnSegment[] {
   const hasBadge = blocks.some((b) => b.type === 'tool_badge')
-  if (!hasBadge) {
-    // No badges — flatten text blocks into a single text segment.
+  const hasLessonCard = blocks.some((b) => b.type === 'lesson-card')
+  if (!hasBadge && !hasLessonCard) {
+    // No badges or lesson cards — flatten text blocks into a single text segment.
     const text = blocks
       .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
       .map((b) => b.text)
@@ -37,6 +38,15 @@ function segmentsFromContentBlocks(blocks: ContentBlock[]): TurnSegment[] {
   for (const b of blocks) {
     if (b.type === 'text') {
       segs.push({ type: 'text', text: b.text })
+    } else if (b.type === 'lesson-card') {
+      const lc = b as LessonCardContentBlock
+      segs.push({
+        type: 'lesson-card',
+        topic_slug: lc.topic_slug,
+        title_en: lc.title_en,
+        explanation_en: lc.explanation_en,
+        examples: lc.examples,
+      })
     } else if (b.type === 'tool_badge') {
       const tb = b as ToolBadgeContentBlock
       if (tb.status === 'cancelled') {

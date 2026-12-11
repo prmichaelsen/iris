@@ -665,7 +665,19 @@ export interface ToolBadgeContentBlock {
   tool_input?: Record<string, unknown>
 }
 
-export type ContentBlock = TextContentBlock | WidgetContentBlock | ToolBadgeContentBlock
+/** Grammar lesson card — static content block, no interactive state, no server round-trip.
+ *  Carries the pre-authored explanation + examples for one grammar topic.
+ *  The `de` field in each example may contain `**word**` markup to highlight
+ *  an article or key word with bold + 2px --accent underline. */
+export interface LessonCardContentBlock {
+  type: 'lesson-card'
+  topic_slug: string
+  title_en: string
+  explanation_en: string
+  examples: Array<{ de: string; en: string }>
+}
+
+export type ContentBlock = TextContentBlock | WidgetContentBlock | ToolBadgeContentBlock | LessonCardContentBlock
 
 // ---- WS Protocol ----
 
