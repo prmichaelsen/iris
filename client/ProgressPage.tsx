@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type {
+  FlashcardMatchingAnswer,
+  FlashcardMatchingCard,
+  FlashcardMatchingWidget,
   GeneratedQuizItem,
   GeneratedQuizItemAnswer,
   GeneratedQuizItemResult,
   GeneratedQuizWidget,
+  GenderPickAnswer,
+  GenderPickWidget,
 } from '../shared/types/widgets'
 import {
   buildClientResults,
@@ -12,6 +17,8 @@ import {
   QuizFullScreen,
   QuizResultsScreen,
 } from './widgets/GeneratedQuiz'
+import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
+import { GenderPickActive, GenderPickResult } from './widgets/GenderPick'
 import { FullScreenTopBar } from './FullScreenTopBar'
 
 // ---- Types ----
@@ -28,6 +35,84 @@ interface VocabData {
   due: VocabWord[]
   study: VocabWord[]
 }
+
+// ---- Words tab V2 types ----
+
+interface LearningWord {
+  lemma: string
+  gloss: string
+  pct: number
+  is_due: boolean
+  seen_count: number
+  used_count: number
+}
+
+interface StudyWord {
+  lemma: string
+  gloss: string
+  pct: number
+}
+
+interface SeenWord {
+  lemma: string
+  gloss: string
+  pct: number
+  seen_count: number
+  used_count: number
+}
+
+interface ChapterData {
+  id: number
+  name: string
+  gloss: string
+  total: number
+  seen: number
+  practicing: number
+  known: number
+}
+
+interface LevelData {
+  total: number
+  chapters: ChapterData[]
+}
+
+interface WordsTabData {
+  due_count: number
+  learning: LearningWord[]
+  study_list: StudyWord[]
+  seen: SeenWord[]
+  levels: Record<string, LevelData>
+}
+
+type WordsPill = 'practice' | 'learning' | 'study' | 'seen' | 'level'
+type PracticeFormat = 'quiz' | 'flashcard' | 'gender'
+
+/** Backend returns cards with correct_index + correct_answer for grading. */
+interface PracticeFlashcardCard extends FlashcardMatchingCard {
+  correct_index: number
+  correct_answer: string
+}
+interface PracticeFlashcardWidget extends FlashcardMatchingWidget {
+  cards: PracticeFlashcardCard[]
+}
+
+/** Backend returns cards with correct_article for grading. */
+interface PracticeGenderCard {
+  card_id: string
+  noun: string
+  correct_article: 'der' | 'die' | 'das'
+}
+interface PracticeGenderWidget extends Omit<GenderPickWidget, 'cards'> {
+  cards: PracticeGenderCard[]
+}
+
+type PracticeState =
+  | { format: 'quiz'; phase: 'active'; widget: GeneratedQuizWidget }
+  | { format: 'quiz'; phase: 'results'; widget: GeneratedQuizWidget; items: GeneratedQuizItemResult[]; score: number }
+  | { format: 'flashcard'; phase: 'active'; widget: PracticeFlashcardWidget }
+  | { format: 'flashcard'; phase: 'results'; widget: PracticeFlashcardWidget; cards: { card_id: string; word: string; correct_answer: string; correct_index: number; selected_index: number; correct: boolean }[]; score: number; total: number }
+  | { format: 'gender'; phase: 'active'; widget: PracticeGenderWidget }
+  | { format: 'gender'; phase: 'results'; widget: PracticeGenderWidget; cards: { card_id: string; noun: string; correct_article: 'der' | 'die' | 'das'; selected_article: 'der' | 'die' | 'das'; correct: boolean }[]; score: number; total: number }
 
 interface CefrRow {
   cefr_level: string
@@ -113,7 +198,6 @@ export default function ProgressPage({ lang, langName, onClose }: ProgressPagePr
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<'overview' | 'words' | 'lessons' | 'world'>('overview')
-  const [wordTab, setWordTab] = useState<'weakest' | 'strongest' | 'due' | 'study'>('weakest')
 
   const isGerman = lang === 'deu'
 
@@ -183,11 +267,7 @@ export default function ProgressPage({ lang, langName, onClose }: ProgressPagePr
             <>
               {tab === 'overview' && <OverviewTab data={data} />}
               {tab === 'words' && (
-                <WordsTab
-                  vocab={data.vocab}
-                  wordTab={wordTab}
-                  onWordTab={setWordTab}
-                />
+                <WordsTabV2 lang={lang} />
               )}
               {tab === 'lessons' && data.lessons && (
                 <LessonsTab lessons={data.lessons} />
@@ -285,66 +365,519 @@ function OverviewTab({ data }: { data: ProgressData }) {
   )
 }
 
-// ---- Words Tab ----
+// ---- Words Tab V2 ----
 
-const WORD_TABS = [
-  { id: 'weakest', label: 'Weakest' },
-  { id: 'strongest', label: 'Strongest' },
-  { id: 'due', label: 'Due' },
-  { id: 'study', label: 'Study list' },
-] as const
+const WORDS_PILLS: { id: WordsPill; label: string }[] = [
+  { id: 'practice', label: 'Practice' },
+  { id: 'learning', label: 'Learning' },
+  { id: 'study',    label: 'Study list' },
+  { id: 'seen',     label: 'Seen' },
+  { id: 'level',    label: 'By level' },
+]
 
-function WordsTab({
-  vocab,
-  wordTab,
-  onWordTab,
-}: {
-  vocab: VocabData
-  wordTab: 'weakest' | 'strongest' | 'due' | 'study'
-  onWordTab: (t: 'weakest' | 'strongest' | 'due' | 'study') => void
-}) {
-  const words = vocab[wordTab]
+function WordsTabV2({ lang }: { lang: string }) {
+  const [data, setData] = useState<WordsTabData | null>(null)
+  const [loadingData, setLoadingData] = useState(true)
+  const [pill, setPill] = useState<WordsPill>('practice')
+  const pillRowRef = useRef<HTMLDivElement>(null)
+  const [showLeft, setShowLeft] = useState(false)
+  const [showRight, setShowRight] = useState(false)
+
+  // Practice state
+  const [practiceState, setPracticeState] = useState<PracticeState | null>(null)
+  const [practiceLoading, setPracticeLoading] = useState(false)
+
+  // Sort / search for learning + seen tabs
+  const [learnSort, setLearnSort] = useState<'revisit' | 'weakest' | 'strongest'>('revisit')
+  const [seenSort, setSeenSort] = useState<'recent' | 'az'>('recent')
+  const [seenQuery, setSeenQuery] = useState('')
+
+  // By-level nav
+  const [levelView, setLevelView] = useState<null | { cefr: string } | { cefr: string; chapter: ChapterData }>(null)
+
+  const updateCarets = useCallback(() => {
+    const el = pillRowRef.current
+    if (!el) return
+    const max = el.scrollWidth - el.clientWidth
+    setShowLeft(el.scrollLeft > 2)
+    setShowRight(max > 2 && el.scrollLeft < max - 2)
+  }, [])
+
+  useEffect(() => {
+    const el = pillRowRef.current
+    if (!el) return
+    updateCarets()
+    el.addEventListener('scroll', updateCarets, { passive: true })
+    return () => el.removeEventListener('scroll', updateCarets)
+  }, [updateCarets])
+
+  // Re-check carets when pill changes (row content width may shift)
+  useEffect(() => { updateCarets() }, [pill, updateCarets])
+
+  // Load words data when tab activates
+  useEffect(() => {
+    setLoadingData(true)
+    fetch(`/api/progress/words?language=${encodeURIComponent(lang)}`)
+      .then((r) => r.json())
+      .then((d: unknown) => { setData(d as WordsTabData); setLoadingData(false) })
+      .catch(() => setLoadingData(false))
+  }, [lang])
+
+  const scrollPills = (dir: -1 | 1) => {
+    pillRowRef.current?.scrollBy({ left: dir * 140, behavior: 'smooth' })
+  }
+
+  // ---- Practice launch ----
+  const startPractice = async (lemmas: string[], format: PracticeFormat) => {
+    if (lemmas.length === 0) return
+    setPracticeLoading(true)
+    try {
+      const r = await fetch('/api/practice/words', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lemmas, format, language: lang, count: 12 }),
+      })
+      const widget = await r.json()
+      if (format === 'quiz') {
+        setPracticeState({ format: 'quiz', phase: 'active', widget: widget as GeneratedQuizWidget })
+      } else if (format === 'flashcard') {
+        setPracticeState({ format: 'flashcard', phase: 'active', widget: widget as PracticeFlashcardWidget })
+      } else {
+        setPracticeState({ format: 'gender', phase: 'active', widget: widget as PracticeGenderWidget })
+      }
+    } finally {
+      setPracticeLoading(false)
+    }
+  }
+
+  // ---- Escape key / body lock for practice overlay ----
+  useEffect(() => {
+    if (!practiceState) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPracticeState(null) }
+    document.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+    }
+  }, [practiceState])
+
+  // ---- Render practice overlay ----
+  if (practiceState) {
+    if (practiceState.format === 'quiz') {
+      if (practiceState.phase === 'results') {
+        return createPortal(
+          <QuizResultsScreen
+            widget={practiceState.widget}
+            items={practiceState.items}
+            score={practiceState.score}
+            total={practiceState.widget.items.length}
+            onRetake={() => setPracticeState({ format: 'quiz', phase: 'active', widget: practiceState.widget })}
+            onClose={() => setPracticeState(null)}
+          />,
+          document.body,
+        )
+      }
+      return createPortal(
+        <QuizFullScreen
+          widget={practiceState.widget}
+          initialIndex={0}
+          onComplete={(answers: GeneratedQuizItemAnswer[]) => {
+            const items = buildClientResults(practiceState.widget, answers)
+            setPracticeState({ format: 'quiz', phase: 'results', widget: practiceState.widget, items, score: computeQuizScore(items) })
+          }}
+          onClose={() => setPracticeState(null)}
+        />,
+        document.body,
+      )
+    }
+
+    if (practiceState.format === 'flashcard') {
+      if (practiceState.phase === 'results') {
+        return createPortal(
+          <div className="quiz-overlay" role="dialog" aria-modal="true" aria-label="Flashcard results">
+            <FullScreenTopBar title="Flashcard results" onClose={() => setPracticeState(null)} closeLabel="Close" />
+            <div className="quiz-body quiz-body-results">
+              <div className="quiz-score-wrap">
+                <div className="quiz-score-big">{practiceState.score}&thinsp;/&thinsp;{practiceState.total}</div>
+              </div>
+              <div className="quiz-result-actions">
+                <button className="btn btn-md btn-primary" onClick={() => setPracticeState({ format: 'flashcard', phase: 'active', widget: practiceState.widget })}>Try again</button>
+                <button className="btn btn-md btn-ghost" onClick={() => setPracticeState(null)}>Done</button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )
+      }
+      return createPortal(
+        <div className="quiz-overlay" role="dialog" aria-modal="true" aria-label="Flashcard practice">
+          <FullScreenTopBar title="Flashcards" onClose={() => setPracticeState(null)} closeLabel="Close" />
+          <div className="quiz-body">
+            <FlashcardActive
+              widget={practiceState.widget}
+              onSubmit={(answers: FlashcardMatchingAnswer[]) => {
+                const answerMap = new Map(answers.map((a) => [a.card_id, a.selected_index]))
+                const cards = practiceState.widget.cards.map((c) => {
+                  const sel = answerMap.get(c.card_id) ?? -1
+                  return { card_id: c.card_id, word: c.word, correct_answer: c.correct_answer, correct_index: c.correct_index, selected_index: sel, correct: sel === c.correct_index }
+                })
+                const score = cards.filter((c) => c.correct).length
+                setPracticeState({ format: 'flashcard', phase: 'results', widget: practiceState.widget, cards, score, total: cards.length })
+              }}
+              initialIndex={0}
+            />
+          </div>
+        </div>,
+        document.body,
+      )
+    }
+
+    if (practiceState.format === 'gender') {
+      if (practiceState.phase === 'results') {
+        return createPortal(
+          <div className="quiz-overlay" role="dialog" aria-modal="true" aria-label="Gender practice results">
+            <FullScreenTopBar title="Der / Die / Das results" onClose={() => setPracticeState(null)} closeLabel="Close" />
+            <div className="quiz-body quiz-body-results">
+              <div className="quiz-score-wrap">
+                <div className="quiz-score-big">{practiceState.score}&thinsp;/&thinsp;{practiceState.total}</div>
+              </div>
+              <div className="quiz-result-actions">
+                <button className="btn btn-md btn-primary" onClick={() => setPracticeState({ format: 'gender', phase: 'active', widget: practiceState.widget })}>Try again</button>
+                <button className="btn btn-md btn-ghost" onClick={() => setPracticeState(null)}>Done</button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )
+      }
+      return createPortal(
+        <div className="quiz-overlay" role="dialog" aria-modal="true" aria-label="Der / Die / Das practice">
+          <FullScreenTopBar title="Der / Die / Das" onClose={() => setPracticeState(null)} closeLabel="Close" />
+          <div className="quiz-body">
+            <GenderPickActive
+              widget={practiceState.widget as unknown as GenderPickWidget}
+              onSubmit={(answers: GenderPickAnswer[]) => {
+                const answerMap = new Map(answers.map((a) => [a.card_id, a.selected_article]))
+                const cards = practiceState.widget.cards.map((n) => {
+                  const sel = answerMap.get(n.card_id) ?? 'der' as 'der' | 'die' | 'das'
+                  return { card_id: n.card_id, noun: n.noun, correct_article: n.correct_article, selected_article: sel, correct: sel === n.correct_article }
+                })
+                const score = cards.filter((c) => c.correct).length
+                setPracticeState({ format: 'gender', phase: 'results', widget: practiceState.widget, cards, score, total: cards.length })
+              }}
+            />
+          </div>
+        </div>,
+        document.body,
+      )
+    }
+  }
+
+  // ---- Learning list (sorted) ----
+  const learningWords: LearningWord[] = data?.learning ?? []
+  const sortedLearning = [...learningWords].sort((a, b) => {
+    if (learnSort === 'revisit') return (b.is_due ? 1 : 0) - (a.is_due ? 1 : 0) || a.pct - b.pct
+    if (learnSort === 'weakest') return a.pct - b.pct
+    return b.pct - a.pct
+  })
+
+  // ---- Seen list (filtered + sorted) ----
+  const seenWords: SeenWord[] = data?.seen ?? []
+  const filteredSeen = seenWords.filter((w) =>
+    seenQuery === '' || w.lemma.toLowerCase().includes(seenQuery.toLowerCase()) || w.gloss.toLowerCase().includes(seenQuery.toLowerCase()),
+  )
+  const sortedSeen = [...filteredSeen].sort((a, b) =>
+    seenSort === 'az' ? a.lemma.localeCompare(b.lemma) : b.seen_count - a.seen_count,
+  )
+
+  const dueCount = data?.due_count ?? 0
+  const dueLemmas = learningWords.filter((w) => w.is_due).map((w) => w.lemma)
 
   return (
     <div className="progress-section-list">
-      <div className="progress-word-tabs" role="group" aria-label="Word list">
-        {WORD_TABS.map((t) => (
-          <button
-            key={t.id}
-            aria-pressed={wordTab === t.id}
-            className={`progress-word-tab${wordTab === t.id ? ' progress-word-tab-active' : ''}`}
-            onClick={() => onWordTab(t.id)}
-          >
-            {t.label}
+      {/* ---- Pill row ---- */}
+      <div className="wtab-pill-wrap">
+        {showLeft && (
+          <button className="wtab-caret wtab-caret-l" aria-label="Scroll pills left" onClick={() => scrollPills(-1)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
           </button>
-        ))}
+        )}
+        <div className="wtab-pills" ref={pillRowRef} role="group" aria-label="Words sub-tabs">
+          {WORDS_PILLS.map((p) => (
+            <button
+              key={p.id}
+              aria-pressed={pill === p.id}
+              className={`wtab-pill${pill === p.id ? ' wtab-pill-active' : ''}`}
+              onClick={() => { setPill(p.id); setLevelView(null) }}
+            >
+              {p.id === 'practice' && dueCount > 0 ? `Practice · ${dueCount}` : p.label}
+            </button>
+          ))}
+        </div>
+        {showRight && (
+          <button className="wtab-caret wtab-caret-r" aria-label="Scroll pills right" onClick={() => scrollPills(1)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+          </button>
+        )}
       </div>
 
-      {words.length === 0 ? (
-        <p className="progress-empty-hint">
-          {wordTab === 'study'
-            ? 'Ask Iris to add words to your study list.'
-            : 'No words yet — start a conversation to build your vocabulary.'}
-        </p>
-      ) : (
-        words.map((w) => (
-          <div key={w.lemma} className="progress-word-row">
-            <div className="progress-word-info">
-              <div className="progress-word-lemma">{w.lemma}</div>
-              {w.gloss && <div className="progress-word-gloss">{w.gloss}</div>}
+      {/* ---- Loading ---- */}
+      {loadingData && <div className="progress-loading">Loading…</div>}
+
+      {/* ---- Practice pill ---- */}
+      {!loadingData && pill === 'practice' && (
+        <div className="wtab-practice">
+          {dueCount > 0 ? (
+            <div className="wtab-due-card">
+              <div className="wtab-due-count">{dueCount}</div>
+              <div className="wtab-due-label">words to revisit</div>
+              <button
+                className="btn btn-md btn-primary"
+                disabled={practiceLoading}
+                onClick={() => startPractice(dueLemmas.slice(0, 12), 'quiz')}
+              >
+                {practiceLoading ? 'Loading…' : 'Start quiz'}
+              </button>
             </div>
-            <div className="progress-word-bar-wrap">
-              <span className="progress-word-pct">{w.pct}%</span>
-              <div className="progress-word-bar-track">
-                <div
-                  className="progress-word-bar-fill"
-                  style={{ width: `${w.pct}%`, background: wordColor(w.pct) }}
-                />
+          ) : (
+            <p className="progress-empty-hint">
+              You're all caught up — no words to revisit right now.
+            </p>
+          )}
+          {dueLemmas.length > 0 && (
+            <div className="wtab-alt-formats">
+              <span className="wtab-alt-label">Also practice as:</span>
+              <div className="wtab-alt-row">
+                <button
+                  className="btn btn-md btn-ghost"
+                  disabled={practiceLoading}
+                  onClick={() => startPractice(dueLemmas.slice(0, 12), 'flashcard')}
+                >Flashcards</button>
+                <button
+                  className="btn btn-md btn-ghost"
+                  disabled={practiceLoading}
+                  onClick={() => startPractice(dueLemmas.slice(0, 12), 'gender')}
+                >Der / Die / Das</button>
+              </div>
+            </div>
+          )}
+          {learningWords.length > 0 && dueLemmas.length < learningWords.length && (
+            <div className="wtab-more-practice">
+              <span className="wtab-alt-label">Practice more:</span>
+              <button
+                className="btn btn-md btn-ghost"
+                disabled={practiceLoading}
+                onClick={() => startPractice(learningWords.map((w) => w.lemma).slice(0, 12), 'quiz')}
+              >All learning words ({learningWords.length})</button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ---- Learning pill ---- */}
+      {!loadingData && pill === 'learning' && (
+        <div className="wtab-list-section">
+          <div className="wtab-sort-row" role="group" aria-label="Sort learning words">
+            {(['revisit', 'weakest', 'strongest'] as const).map((s) => (
+              <button key={s} className={`wtab-sort-btn${learnSort === s ? ' wtab-sort-btn-active' : ''}`} onClick={() => setLearnSort(s)}>
+                {s === 'revisit' ? 'Revisit first' : s === 'weakest' ? 'Weakest' : 'Strongest'}
+              </button>
+            ))}
+          </div>
+          {sortedLearning.length === 0 ? (
+            <p className="progress-empty-hint">No words in learning yet — start a conversation with Iris.</p>
+          ) : sortedLearning.map((w) => (
+            <div key={w.lemma} className={`progress-word-row${w.is_due ? ' wtab-word-due' : ''}`}>
+              <div className="progress-word-info">
+                <div className="progress-word-lemma">{w.lemma}</div>
+                {w.gloss && <div className="progress-word-gloss">{w.gloss}</div>}
+                <div className="wtab-word-counts">seen {w.seen_count}× · used {w.used_count}×</div>
+              </div>
+              <div className="progress-word-bar-wrap">
+                {w.is_due && <span className="wtab-revisit-badge">revisit</span>}
+                <span className="progress-word-pct">{w.pct}%</span>
+                <div className="progress-word-bar-track">
+                  <div className="progress-word-bar-fill" style={{ width: `${w.pct}%`, background: wordColor(w.pct) }} />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ---- Study list pill ---- */}
+      {!loadingData && pill === 'study' && (
+        <div className="wtab-list-section">
+          {(data?.study_list ?? []).length === 0 ? (
+            <p className="progress-empty-hint">Ask Iris to add words to your study list.</p>
+          ) : (data?.study_list ?? []).map((w) => (
+            <div key={w.lemma} className="progress-word-row">
+              <div className="progress-word-info">
+                <div className="progress-word-lemma">{w.lemma}</div>
+                {w.gloss && <div className="progress-word-gloss">{w.gloss}</div>}
+              </div>
+              <div className="progress-word-bar-wrap">
+                <span className="progress-word-pct">{w.pct}%</span>
+                <div className="progress-word-bar-track">
+                  <div className="progress-word-bar-fill" style={{ width: `${w.pct}%`, background: wordColor(w.pct) }} />
+                </div>
+              </div>
+            </div>
+          ))}
+          {(data?.study_list ?? []).length > 0 && (
+            <div style={{ padding: '12px 0 4px' }}>
+              <button
+                className="btn btn-md btn-ghost"
+                disabled={practiceLoading}
+                onClick={() => startPractice((data?.study_list ?? []).map((w) => w.lemma).slice(0, 12), 'quiz')}
+              >Practice study list</button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ---- Seen pill ---- */}
+      {!loadingData && pill === 'seen' && (
+        <div className="wtab-list-section">
+          <div className="wtab-seen-header">
+            <div className="wtab-seen-count-card">
+              <span className="wtab-seen-num">{seenWords.length}</span>
+              <span className="wtab-seen-label">Words seen</span>
+            </div>
+            <div className="wtab-seen-controls">
+              <input
+                className="wtab-search"
+                type="search"
+                placeholder="Search…"
+                value={seenQuery}
+                onChange={(e) => setSeenQuery(e.target.value)}
+                aria-label="Search words"
+                style={{ fontSize: '16px' }}
+              />
+              <div className="wtab-sort-row" role="group" aria-label="Sort seen words">
+                {(['recent', 'az'] as const).map((s) => (
+                  <button key={s} className={`wtab-sort-btn${seenSort === s ? ' wtab-sort-btn-active' : ''}`} onClick={() => setSeenSort(s)}>
+                    {s === 'recent' ? 'Most heard' : 'A–Z'}
+                  </button>
+                ))}
               </div>
             </div>
           </div>
-        ))
+          {sortedSeen.length === 0 ? (
+            <p className="progress-empty-hint">No words seen yet — start a conversation with Iris.</p>
+          ) : sortedSeen.map((w) => (
+            <div key={w.lemma} className="progress-word-row">
+              <div className="progress-word-info">
+                <div className="progress-word-lemma">{w.lemma}</div>
+                {w.gloss && <div className="progress-word-gloss">{w.gloss}</div>}
+                <div className="wtab-word-counts">seen {w.seen_count}× · used {w.used_count}×</div>
+              </div>
+            </div>
+          ))}
+        </div>
       )}
+
+      {/* ---- By level pill ---- */}
+      {!loadingData && pill === 'level' && (() => {
+        const levels = data?.levels ?? {}
+        const cefrOrder = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
+        const orderedKeys = cefrOrder.filter((k) => k in levels)
+
+        // Chapter detail view
+        if (levelView && 'chapter' in levelView) {
+          const { chapter } = levelView
+          const chapterLemmas = [chapter.name]
+          return (
+            <div className="wtab-level-section">
+              <button className="wtab-back-btn" onClick={() => setLevelView({ cefr: levelView.cefr })}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+                {levelView.cefr} chapters
+              </button>
+              <div className="wtab-chapter-header">
+                <div className="wtab-chapter-name">{chapter.name}</div>
+                {chapter.gloss && <div className="progress-word-gloss">{chapter.gloss}</div>}
+              </div>
+              <div className="wtab-chapter-stats">
+                <span className="wtab-cstat"><span className="wtab-cstat-num">{chapter.total}</span><span className="wtab-cstat-label">total</span></span>
+                <span className="wtab-cstat"><span className="wtab-cstat-num">{chapter.seen}</span><span className="wtab-cstat-label">seen</span></span>
+                <span className="wtab-cstat"><span className="wtab-cstat-num">{chapter.practicing}</span><span className="wtab-cstat-label">practicing</span></span>
+                <span className="wtab-cstat"><span className="wtab-cstat-num">{chapter.known}</span><span className="wtab-cstat-label">known</span></span>
+              </div>
+              <div style={{ padding: '8px 0 4px' }}>
+                <button
+                  className="btn btn-md btn-primary"
+                  disabled={practiceLoading}
+                  onClick={() => startPractice(chapterLemmas, 'quiz')}
+                >Practice this chapter</button>
+              </div>
+            </div>
+          )
+        }
+
+        // Level chapter list
+        if (levelView && 'cefr' in levelView) {
+          const levelData = levels[levelView.cefr]
+          const chapters = levelData?.chapters ?? []
+          return (
+            <div className="wtab-level-section">
+              <button className="wtab-back-btn" onClick={() => setLevelView(null)}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+                All levels
+              </button>
+              <div className="wtab-level-badge">{levelView.cefr}</div>
+              {chapters.length === 0 ? (
+                <p className="progress-empty-hint">No chapters yet at this level.</p>
+              ) : chapters.map((ch) => {
+                const pct = ch.total > 0 ? Math.round((ch.known / ch.total) * 100) : 0
+                return (
+                  <button key={ch.id} className="wtab-chapter-row" onClick={() => setLevelView({ cefr: levelView.cefr, chapter: ch })}>
+                    <div className="wtab-chapter-info">
+                      <div className="progress-word-lemma">{ch.name}</div>
+                      {ch.gloss && <div className="progress-word-gloss">{ch.gloss}</div>}
+                      <div className="wtab-chapter-progress-row">
+                        <div className="progress-word-bar-track">
+                          <div className="progress-word-bar-fill" style={{ width: `${pct}%`, background: wordColor(pct) }} />
+                        </div>
+                        <span className="progress-word-pct">{ch.seen}/{ch.total}</span>
+                      </div>
+                    </div>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a39b8e" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                  </button>
+                )
+              })}
+            </div>
+          )
+        }
+
+        // Top-level CEFR list
+        return (
+          <div className="wtab-level-section">
+            {orderedKeys.length === 0 ? (
+              <p className="progress-empty-hint">No vocabulary levels loaded yet.</p>
+            ) : orderedKeys.map((cefr) => {
+              const lv = levels[cefr]
+              const pct = lv.total > 0 ? Math.round(((lv.chapters.reduce((s, c) => s + c.known, 0)) / lv.total) * 100) : 0
+              return (
+                <button key={cefr} className="wtab-level-row" onClick={() => setLevelView({ cefr })}>
+                  <div className="wtab-level-cefr">{cefr}</div>
+                  <div className="wtab-level-info">
+                    <div className="wtab-chapter-progress-row">
+                      <div className="progress-word-bar-track">
+                        <div className="progress-word-bar-fill" style={{ width: `${pct}%`, background: wordColor(pct) }} />
+                      </div>
+                      <span className="progress-word-pct">{lv.chapters.reduce((s, c) => s + c.seen, 0)}/{lv.total}</span>
+                    </div>
+                    <span className="wtab-level-chapters">{lv.chapters.length} chapters</span>
+                  </div>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a39b8e" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                </button>
+              )
+            })}
+          </div>
+        )
+      })()}
     </div>
   )
 }

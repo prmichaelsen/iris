@@ -371,6 +371,14 @@ export default {
       return handleProgress(request, env)
     }
 
+    if (url.pathname === '/api/progress/words' && request.method === 'GET') {
+      return handleProgressWords(request, env)
+    }
+
+    if (url.pathname === '/api/practice/words' && request.method === 'POST') {
+      return handlePracticeWords(request, env)
+    }
+
     if (url.pathname === '/api/letters' && request.method === 'GET') {
       return handleLettersList(request, env)
     }
@@ -2368,6 +2376,276 @@ async function handleProgress(request: Request, env: Env): Promise<Response> {
   }
 
   return Response.json(result)
+}
+
+// ---- Words progress route ----
+
+// English glosses for published Goethe v3 chapter names (German → English).
+// Used in /api/progress/words By-level tab.
+const CHAPTER_GLOSS: Record<string, string> = {
+  'Zahlen und Rechnen': 'Numbers and Arithmetic',
+  'Uhrzeit': 'Telling Time',
+  'Wochentage und Wochenende': 'Days and Weekend',
+  'Tageszeiten und Datum': 'Times of Day and Dates',
+  'Währungen und Maße': 'Currency and Measurements',
+  'Farben': 'Colors',
+  'Himmelsrichtungen': 'Compass Directions',
+  'Länder und Nationalitäten': 'Countries and Nationalities',
+  'Personalien und Identität': 'Personal Details and Identity',
+  'Familie und Beziehungen': 'Family and Relationships',
+  'Wohnen und Einrichten': 'Home and Furnishings',
+  'Natur, Tiere und Wetter': 'Nature, Animals and Weather',
+  'Reisen und Verkehr': 'Travel and Transport',
+  'Essen und Trinken': 'Food and Drink',
+  'Einkaufen und Kleidung': 'Shopping and Clothing',
+  'Kommunikation und Dienstleistungen': 'Communication and Services',
+  'Bildung und Sprache': 'Education and Language',
+  'Arbeit und Beruf': 'Work and Career',
+  'Freizeit und Hobbys': 'Leisure and Hobbies',
+  'Alltag und Routinen': 'Everyday Life and Routines',
+  'Körper und Gesundheit': 'Body and Health',
+  'Gefühle und Eigenschaften': 'Feelings and Traits',
+  'Menschen und Gesellschaft': 'People and Society',
+  'Wetter und Jahreszeiten': 'Weather and Seasons',
+  'Sport und Bewegung': 'Sports and Exercise',
+  'Medien und Technologie': 'Media and Technology',
+  'Wörter und Grammatik': 'Words and Grammar',
+  'Zahlen, Zeit und Maße': 'Numbers, Time and Measures',
+  'Natur und Umwelt': 'Nature and Environment',
+  'Wirtschaft und Politik': 'Economy and Politics',
+  'Ausbildung und Studium': 'Training and Studies',
+  'Musik und Kunst': 'Music and Art',
+  'Verkehr und Tourismus': 'Transport and Tourism',
+  'Kleine Wörter': 'Short Words',
+  'Verben und Ausdrücke': 'Verbs and Phrases',
+}
+
+async function handleProgressWords(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+  const userId = session.user.id
+  const url = new URL(request.url)
+  const language = url.searchParams.get('language') || 'deu'
+  const now = nowSec()
+
+  // Run all queries in parallel
+  const [dueCount, learningRows, studyRows, seenRows, chaptersRows] = await Promise.all([
+    env.DB.prepare(
+      `SELECT COUNT(*) as cnt FROM user_vocab_progress
+       WHERE user_id = ? AND first_seen_at IS NOT NULL
+         AND due_at IS NOT NULL AND due_at <= ?`,
+    ).bind(userId, now).first<{ cnt: number }>(),
+
+    env.DB.prepare(
+      `SELECT vi.lemma,
+              COALESCE(vi.gloss_en, wd.gloss, '') as gloss,
+              CAST(ROUND(COALESCE(vm.mastery_level, 0) * 100) AS INTEGER) as pct,
+              CASE WHEN uvp.due_at IS NOT NULL AND uvp.due_at <= ? THEN 1 ELSE 0 END as is_due,
+              COALESCE(uvp.correct_count, 0) + COALESCE(uvp.incorrect_count, 0) as seen_count,
+              COALESCE(uvp.correct_count, 0) as used_count
+       FROM user_vocab_progress uvp
+       JOIN vocab_items vi ON vi.id = uvp.vocab_item_id
+       LEFT JOIN word_definitions wd ON wd.lemma = vi.lemma AND wd.target_lang_code = ?
+       LEFT JOIN vocab_mastery vm ON vm.user_id = ? AND vm.language = ? AND vm.lemma = vi.lemma
+       WHERE uvp.user_id = ? AND vi.language = ? AND uvp.first_seen_at IS NOT NULL
+       ORDER BY is_due DESC, uvp.due_at ASC NULLS LAST, vm.mastery_level ASC NULLS LAST
+       LIMIT 200`,
+    ).bind(now, language, userId, language, userId, language)
+      .all<{ lemma: string; gloss: string; pct: number; is_due: number; seen_count: number; used_count: number }>(),
+
+    env.DB.prepare(
+      `SELECT usl.lemma, COALESCE(usl.gloss, '') as gloss,
+              CAST(ROUND(COALESCE(vm.mastery_level, 0) * 100) AS INTEGER) as pct
+       FROM user_study_list usl
+       LEFT JOIN vocab_mastery vm ON vm.user_id = ? AND vm.language = ? AND vm.lemma = usl.lemma
+       WHERE usl.user_id = ?
+       ORDER BY usl.last_touched_at DESC LIMIT 200`,
+    ).bind(userId, language, userId).all<{ lemma: string; gloss: string; pct: number }>(),
+
+    env.DB.prepare(
+      `SELECT vi.lemma,
+              COALESCE(vi.gloss_en, wd.gloss, '') as gloss,
+              CAST(ROUND(COALESCE(vm.mastery_level, 0) * 100) AS INTEGER) as pct,
+              COALESCE(uvp.correct_count, 0) + COALESCE(uvp.incorrect_count, 0) as seen_count,
+              COALESCE(uvp.correct_count, 0) as used_count,
+              COALESCE(uvp.last_seen_at, 0) as last_seen_at
+       FROM user_vocab_progress uvp
+       JOIN vocab_items vi ON vi.id = uvp.vocab_item_id
+       LEFT JOIN word_definitions wd ON wd.lemma = vi.lemma AND wd.target_lang_code = ?
+       LEFT JOIN vocab_mastery vm ON vm.user_id = ? AND vm.language = ? AND vm.lemma = vi.lemma
+       WHERE uvp.user_id = ? AND vi.language = ? AND uvp.last_seen_at IS NOT NULL
+       ORDER BY uvp.last_seen_at DESC LIMIT 500`,
+    ).bind(language, userId, language, userId, language)
+      .all<{ lemma: string; gloss: string; pct: number; seen_count: number; used_count: number; last_seen_at: number }>(),
+
+    // Chapters: total + per-user seen/practicing/known counts
+    env.DB.prepare(
+      `SELECT l.id, l.cefr_level, l.theme,
+              COUNT(lv.vocab_item_id) as total_words,
+              SUM(CASE WHEN uvp.first_seen_at IS NOT NULL THEN 1 ELSE 0 END) as seen_count,
+              SUM(CASE WHEN uvp.due_at IS NOT NULL THEN 1 ELSE 0 END) as practicing_count,
+              SUM(CASE WHEN vm.mastery_level >= 0.9 THEN 1 ELSE 0 END) as known_count
+       FROM lessons l
+       JOIN lesson_vocab lv ON lv.lesson_id = l.id
+       LEFT JOIN user_vocab_progress uvp ON uvp.vocab_item_id = lv.vocab_item_id AND uvp.user_id = ?
+       LEFT JOIN vocab_mastery vm ON vm.user_id = ? AND vm.language = l.language
+         AND vm.lemma = (SELECT vi2.lemma FROM vocab_items vi2 WHERE vi2.id = lv.vocab_item_id LIMIT 1)
+       WHERE l.language = ? AND l.is_published = 1 AND l.source = 'goethe-v3'
+       GROUP BY l.id
+       ORDER BY CASE l.cefr_level WHEN 'A1' THEN 1 WHEN 'A2' THEN 2 WHEN 'B1' THEN 3 ELSE 4 END, l.ordinal`,
+    ).bind(userId, userId, language)
+      .all<{ id: number; cefr_level: string; theme: string; total_words: number; seen_count: number; practicing_count: number; known_count: number }>(),
+  ])
+
+  // Build levels map
+  const levels: Record<string, { total: number; chapters: unknown[] }> = {}
+  for (const row of chaptersRows.results ?? []) {
+    if (!levels[row.cefr_level]) levels[row.cefr_level] = { total: 0, chapters: [] }
+    levels[row.cefr_level].total += row.total_words
+    levels[row.cefr_level].chapters.push({
+      id: row.id,
+      name: row.theme,
+      gloss: CHAPTER_GLOSS[row.theme] ?? '',
+      total: row.total_words,
+      seen: row.seen_count ?? 0,
+      practicing: row.practicing_count ?? 0,
+      known: row.known_count ?? 0,
+    })
+  }
+
+  return Response.json({
+    due_count: dueCount?.cnt ?? 0,
+    learning: (learningRows.results ?? []).map((r) => ({
+      lemma: r.lemma,
+      gloss: r.gloss,
+      pct: r.pct,
+      is_due: r.is_due === 1,
+      seen_count: r.seen_count,
+      used_count: r.used_count,
+    })),
+    study_list: studyRows.results ?? [],
+    seen: (seenRows.results ?? []).map((r) => ({
+      lemma: r.lemma,
+      gloss: r.gloss,
+      pct: r.pct,
+      seen_count: r.seen_count,
+      used_count: r.used_count,
+    })),
+    levels,
+  })
+}
+
+// ---- Practice words route ----
+
+async function handlePracticeWords(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+  const userId = session.user.id
+
+  let body: Record<string, unknown>
+  try { body = await request.json() } catch { return jsonError('Invalid JSON', 400) }
+
+  const lemmas = Array.isArray(body.lemmas) ? (body.lemmas as string[]).slice(0, 50) : []
+  const format = typeof body.format === 'string' ? body.format : 'quiz'
+  const language = typeof body.language === 'string' ? body.language : 'deu'
+  const count = Math.max(1, Math.min(50, Number(body.count) || 12))
+
+  if (lemmas.length === 0) return jsonError('No lemmas provided', 400)
+
+  // Load vocab items with gloss and distractors for the given lemmas
+  type VocabRow = { id: number; lemma: string; display: string; article: string | null; gloss_en: string | null; cefr_level: string; pos: string | null }
+  const vocabRows: VocabRow[] = []
+  for (const lemma of lemmas) {
+    const row = await env.DB
+      .prepare(`SELECT id, lemma, display, article, gloss_en, cefr_level, pos
+                FROM vocab_items WHERE lemma = ? AND language = ? AND source = 'goethe' LIMIT 1`)
+      .bind(lemma, language)
+      .first<VocabRow>()
+    if (row?.gloss_en) vocabRows.push(row)
+    if (vocabRows.length >= count) break
+  }
+
+  if (vocabRows.length === 0) return jsonError('No vocab items found with glosses', 404)
+
+  const widgetId = newId()
+  const cefrLevel = vocabRows[0]?.cefr_level ?? 'A1'
+
+  if (format === 'gender') {
+    // Filter to nouns only
+    const nouns = vocabRows.filter((r) => r.pos === 'noun' && r.article)
+    if (nouns.length === 0) return jsonError('No nouns in word list for gender practice', 400)
+    return Response.json({
+      type: 'gender-pick',
+      widget_id: widgetId,
+      cefr_level: cefrLevel,
+      cards: nouns.map((r) => ({
+        card_id: newId(),
+        noun: r.lemma,
+        correct_article: r.article as string,
+      })),
+    })
+  }
+
+  if (format === 'flashcard') {
+    // Build FlashcardMatchingWidget
+    const cards = []
+    for (const r of vocabRows) {
+      const distractors = await env.DB
+        .prepare('SELECT distractor_en FROM vocab_distractors WHERE vocab_item_id = ? LIMIT 3')
+        .bind(r.id).all<{ distractor_en: string }>()
+      const ds = (distractors.results ?? []).map((d) => d.distractor_en)
+      if (ds.length < 2) continue // need at least 2 distractors for 3 options
+      const correctAnswer = r.gloss_en!
+      const word = r.article ? `${r.article} ${r.lemma}` : r.lemma
+      const options = shuffle([correctAnswer, ...ds.slice(0, 3)])
+      cards.push({ card_id: newId(), word, options, correct_index: options.indexOf(correctAnswer), correct_answer: correctAnswer })
+    }
+    return Response.json({
+      type: 'flashcard-matching',
+      widget_id: widgetId,
+      cefr_level: cefrLevel,
+      cards,
+    })
+  }
+
+  // Default: quiz (mixed multiple-choice)
+  const items = []
+  for (const r of vocabRows) {
+    const distractors = await env.DB
+      .prepare('SELECT distractor_en FROM vocab_distractors WHERE vocab_item_id = ? LIMIT 3')
+      .bind(r.id).all<{ distractor_en: string }>()
+    const ds = (distractors.results ?? []).map((d) => d.distractor_en)
+    if (ds.length < 2) continue
+    const correctAnswer = r.gloss_en!
+    const word = r.article ? `${r.article} ${r.lemma}` : r.lemma
+    const options = shuffle([correctAnswer, ...ds.slice(0, 3)])
+    items.push({
+      item_id: newId(),
+      kind: 'multiple-choice' as const,
+      prompt: `What does "${word}" mean?`,
+      options,
+      correct_index: options.indexOf(correctAnswer),
+      target_lemma: r.lemma,
+    })
+    if (items.length >= count) break
+  }
+  if (items.length === 0) return jsonError('Not enough vocab items with distractors', 404)
+  return Response.json({
+    type: 'generated-quiz',
+    widget_id: widgetId,
+    title: 'Vocabulary Practice',
+    cefr_level: cefrLevel,
+    items,
+  })
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
 }
 
 // ---- Letters routes ----
