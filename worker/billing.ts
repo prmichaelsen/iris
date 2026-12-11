@@ -46,10 +46,12 @@ export const CUSTOM_MAX_CENTS       = 50_000
 // value that is close to the projected cost.
 const CREDITS_PER_EXCHANGE_FALLBACK = 7
 
-// Fallback wall-clock seconds per exchange — baseline estimate before
-// real timing data accumulates. 60 s is a reasonable single-turn bound
-// for voice: ~10 s user speech + ~15 s Iris reply + processing latency.
-const SECONDS_PER_EXCHANGE_FALLBACK = 60
+// Fallback per-turn duration — used before MIN_ROLLING_SAMPLE T1 turns
+// accumulate. Grounded in production data (2026-12-11): avg turn_wall=4.4s,
+// iris_speech=8.3s, user_speech=1.9s → ~14.6s. 15s is the data-grounded
+// conservative lower bound. Prior value of 60s was an unchecked estimate
+// that overshot by 4×. Raised to match reality.
+const SECONDS_PER_EXCHANGE_FALLBACK = 15
 
 // ---- Pack definitions ----
 
@@ -763,35 +765,63 @@ const ACTIVITY_PAGE_SIZE = 100
 const MIN_ROLLING_SAMPLE = 100
 
 /**
- * Compute rolling median credits/exchange and seconds/exchange from real T1
- * turns in the last 30 days.  Uses a SQLite percentile approximation via
+ * Compute rolling median credits/turn and seconds/turn from real T1 turns
+ * in the last 30 days.  Uses a SQLite percentile approximation via
  * ORDER BY + LIMIT/OFFSET (D1 has no MEDIAN aggregate).
+ *
+ * Seconds measure: sum of all three timing fields — turn_wall_seconds
+ * (server processing), iris_speech_seconds (TTS audio duration), and
+ * user_speech_seconds (STT audio duration). This is the perceived turn
+ * length from the user's perspective, not just server latency.
+ * Production data 2026-12-11: avg wall=4.4s, iris=8.3s, user=1.9s → ~14.6s.
+ * Using wall alone understated by ~3-4×.
+ *
+ * Median offset fix: the seconds query applies a `> 0` filter (rows without
+ * timing data are excluded). The count used for OFFSET must use the same
+ * WHERE clause; using the unfiltered n is off-centre once some rows have 0.
  *
  * Falls back to compile-time constants when fewer than MIN_ROLLING_SAMPLE T1
  * turns exist in the window.
  */
-export async function getRollingStats(db: D1Database): Promise<RollingStats> {
-  const cutoff = nowSec() - 30 * 86400
-  const countRow = await db
-    .prepare(
-      `SELECT COUNT(*) AS n FROM turn_usage
-       WHERE treatment = 'T1' AND created_at >= ?`,
-    )
-    .bind(cutoff)
-    .first<{ n: number | null }>()
+export async function getRollingStats(db: D1Database, nowOverride?: number): Promise<RollingStats> {
+  const cutoff = (nowOverride ?? nowSec()) - 30 * 86400
 
-  const n = countRow?.n ?? 0
-  if (n < MIN_ROLLING_SAMPLE) {
+  // Two counts: credits uses all rows; seconds excludes rows with no timing.
+  const [credCountRow, secCountRow] = await Promise.all([
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM turn_usage
+         WHERE treatment = 'T1' AND created_at >= ?`,
+      )
+      .bind(cutoff)
+      .first<{ n: number | null }>(),
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM turn_usage
+         WHERE treatment = 'T1' AND created_at >= ?
+           AND (turn_wall_seconds + iris_speech_seconds + user_speech_seconds) > 0`,
+      )
+      .bind(cutoff)
+      .first<{ n: number | null }>(),
+  ])
+
+  const nCred = credCountRow?.n ?? 0
+  const nSec  = secCountRow?.n  ?? 0
+
+  if (nCred < MIN_ROLLING_SAMPLE) {
     return {
       credits_per_exchange: CREDITS_PER_EXCHANGE_FALLBACK,
       seconds_per_exchange: SECONDS_PER_EXCHANGE_FALLBACK,
-      sample_size:          n,
+      sample_size:          nCred,
       is_fallback:          true,
     }
   }
 
   // SQLite median: row at position floor(n/2) when sorted ascending.
-  const mid = Math.floor(n / 2)
+  // Each query uses its own n so the offset is correct for its own WHERE.
+  const midCred = Math.floor(nCred / 2)
+  const midSec  = Math.floor(nSec  / 2)
+
   const [credRow, secRow] = await Promise.all([
     db
       .prepare(
@@ -799,22 +829,27 @@ export async function getRollingStats(db: D1Database): Promise<RollingStats> {
          WHERE treatment = 'T1' AND created_at >= ?
          ORDER BY credits_charged ASC LIMIT 1 OFFSET ?`,
       )
-      .bind(cutoff, mid)
+      .bind(cutoff, midCred)
       .first<{ v: number | null }>(),
-    db
-      .prepare(
-        `SELECT turn_wall_seconds AS v FROM turn_usage
-         WHERE treatment = 'T1' AND created_at >= ? AND turn_wall_seconds > 0
-         ORDER BY turn_wall_seconds ASC LIMIT 1 OFFSET ?`,
-      )
-      .bind(cutoff, mid)
-      .first<{ v: number | null }>(),
+    nSec > 0
+      ? db
+          .prepare(
+            `SELECT (turn_wall_seconds + iris_speech_seconds + user_speech_seconds) AS v
+             FROM turn_usage
+             WHERE treatment = 'T1' AND created_at >= ?
+               AND (turn_wall_seconds + iris_speech_seconds + user_speech_seconds) > 0
+             ORDER BY (turn_wall_seconds + iris_speech_seconds + user_speech_seconds) ASC
+             LIMIT 1 OFFSET ?`,
+          )
+          .bind(cutoff, midSec)
+          .first<{ v: number | null }>()
+      : Promise.resolve(null),
   ])
 
   return {
     credits_per_exchange: credRow?.v ?? CREDITS_PER_EXCHANGE_FALLBACK,
     seconds_per_exchange: secRow?.v  ?? SECONDS_PER_EXCHANGE_FALLBACK,
-    sample_size:          n,
+    sample_size:          nCred,
     is_fallback:          false,
   }
 }

@@ -515,6 +515,83 @@ describe('getRollingStats', () => {
     // All T1 turns have credits_charged=10, so median is 10 (not 999 from C)
     expect(stats.credits_per_exchange).toBe(10)
   })
+
+  it('seconds uses sum of all 3 timing fields, not wall time alone', async () => {
+    // Insert 101 T1 turns each with wall=4, iris=8, user=2 — sum=14.
+    // Median seconds should be 14, not 4 (wall-only).
+    const raw = (db as any)._raw as import('better-sqlite3').Database
+    const now = Math.floor(Date.now() / 1000)
+    const insert = raw.prepare(`
+      INSERT INTO turn_usage
+        (id, user_id, claude_model, claude_input_tokens, claude_output_tokens,
+         tts_chars, stt_seconds, provider_cost_microdollars,
+         credits_charged, treatment, created_at,
+         turn_wall_seconds, iris_speech_seconds, user_speech_seconds)
+      VALUES (randomblob(16), 'user-1', 'claude-opus-4-7', 1000, 100, 100, 0, 1000,
+              10, 'T1', ?, 4, 8, 2)
+    `)
+    for (let i = 0; i < 101; i++) insert.run(now - i * 60)
+
+    const stats = await getRollingStats(db)
+    expect(stats.is_fallback).toBe(false)
+    // All rows have sum 4+8+2=14; median = 14
+    expect(stats.seconds_per_exchange).toBe(14)
+  })
+
+  it('median offset is correct when half the rows have zero timing', async () => {
+    // 101 rows with zero timing + 101 rows with timing values 1..101.
+    // The seconds query filters out the 0-timing rows (202 total, 101 with data).
+    // Count for OFFSET must be 101 (filtered), not 202 (unfiltered).
+    // Median of 1..101 (101 values) = value at floor(101/2) = index 50 = 51.
+    const raw = (db as any)._raw as import('better-sqlite3').Database
+    const now = Math.floor(Date.now() / 1000)
+    const withTiming = raw.prepare(`
+      INSERT INTO turn_usage
+        (id, user_id, claude_model, claude_input_tokens, claude_output_tokens,
+         tts_chars, stt_seconds, provider_cost_microdollars,
+         credits_charged, treatment, created_at,
+         turn_wall_seconds, iris_speech_seconds, user_speech_seconds)
+      VALUES (randomblob(16), 'user-1', 'claude-opus-4-7', 1000, 100, 100, 0, 1000,
+              10, 'T1', ?, ?, 0, 0)
+    `)
+    const noTiming = raw.prepare(`
+      INSERT INTO turn_usage
+        (id, user_id, claude_model, claude_input_tokens, claude_output_tokens,
+         tts_chars, stt_seconds, provider_cost_microdollars,
+         credits_charged, treatment, created_at)
+      VALUES (randomblob(16), 'user-1', 'claude-opus-4-7', 1000, 100, 100, 0, 1000,
+              10, 'T1', ?)
+    `)
+    // Insert no-timing rows with offset to avoid created_at collisions
+    for (let i = 0; i < 101; i++) noTiming.run(now - i * 60)
+    // Insert timing rows with seconds values 1..101
+    for (let i = 1; i <= 101; i++) withTiming.run(now - (i + 101) * 60, i)
+
+    const stats = await getRollingStats(db)
+    expect(stats.is_fallback).toBe(false)
+    // Median of 1..101 at correct offset (n=101 filtered rows, offset=50) = 51
+    expect(stats.seconds_per_exchange).toBe(51)
+  })
+
+  it('falls back to SECONDS_PER_EXCHANGE_FALLBACK when no rows have timing data', async () => {
+    // 101 T1 rows, all with zero timing — none pass the > 0 filter.
+    // seconds_per_exchange should come from the fallback constant (15).
+    const raw = (db as any)._raw as import('better-sqlite3').Database
+    const now = Math.floor(Date.now() / 1000)
+    const insert = raw.prepare(`
+      INSERT INTO turn_usage
+        (id, user_id, claude_model, claude_input_tokens, claude_output_tokens,
+         tts_chars, stt_seconds, provider_cost_microdollars,
+         credits_charged, treatment, created_at)
+      VALUES (randomblob(16), 'user-1', 'claude-opus-4-7', 1000, 100, 100, 0, 1000, 10, 'T1', ?)
+    `)
+    for (let i = 0; i < 101; i++) insert.run(now - i * 60)
+
+    const stats = await getRollingStats(db)
+    expect(stats.is_fallback).toBe(false)
+    // 101 cred rows — not a fallback overall — but seconds uses fallback constant
+    expect(stats.seconds_per_exchange).toBe(15)
+  })
 })
 
 // ---- creditsToLabel tests ----
