@@ -5273,7 +5273,7 @@ footer {
 /* Results screen */
 .quiz-score-wrap {
   text-align: center;
-  padding: 0.25rem 0 0.5rem;
+  padding: 0.75rem 0 1.25rem;
 }
 
 .quiz-score-big {
@@ -5285,7 +5285,7 @@ footer {
 .quiz-score-sub {
   font-size: 0.9rem;
   color: var(--muted);
-  margin-top: 0.1rem;
+  margin-top: 0.5rem;
 }
 
 .quiz-result-rows {
@@ -5392,7 +5392,7 @@ footer {
   display: flex;
   gap: 0.75rem;
   justify-content: center;
-  padding-top: 0.5rem;
+  padding-top: 1rem;
   flex-wrap: wrap;
 }
 
