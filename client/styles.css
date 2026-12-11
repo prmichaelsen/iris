@@ -3404,7 +3404,7 @@ footer {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.55rem 0;
+  padding: 0.55rem 0.5rem;
   border-bottom: 1px solid var(--border);
   background: none;
   border-left: none;
@@ -3428,11 +3428,13 @@ footer {
 .wtab-more-name {
   font-size: 0.9rem;
   font-weight: 600;
+  line-height: 1.4;
   color: var(--fg);
   font-family: var(--font-sans);
 }
 .wtab-more-desc {
   font-size: 0.75rem;
+  line-height: 1.4;
   color: var(--muted);
   font-family: var(--font-sans);
 }
@@ -3573,7 +3575,7 @@ footer {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.6rem 0;
+  padding: 0.6rem 0.5rem;
   border-bottom: 1px solid var(--border);
   background: none;
   border-left: none;
