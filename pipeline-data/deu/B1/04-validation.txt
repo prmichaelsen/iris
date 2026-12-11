@@ -1,0 +1,69 @@
+Stage 4b validation — deu B1
+==================================================
+
+Total lemmata assigned: 2841
+  Wortgruppen (pre-assigned): 49
+  Claude-assigned: 2792
+  Failed (fell back): 53
+
+Agreement rate vs reference set: 74.4%
+Gate: >=90% — FAIL
+
+Catch-all %: 21.2%
+Gate: <=10% — FAIL
+
+Chapter distribution:
+  Alltagsleben und Routinen: 603 (21.2%)
+  Persönlichkeit und Gefühle: 182 (6.4%)
+  Wohnen und Haushalt: 153 (5.4%)
+  Lebensmittel und Ernährung: 151 (5.3%)
+  Körper und Gesundheit: 134 (4.7%)
+  Kommunikation und digitale Medien: 131 (4.6%)
+  Soziale Beziehungen und Familie: 121 (4.3%)
+  Verkehr und Transport: 116 (4.1%)
+  Sport und Fitness: 112 (3.9%)
+  Natur und Umwelt: 111 (3.9%)
+  Kultur, Kunst und Freizeit: 108 (3.8%)
+  Werte und Normen: 91 (3.2%)
+  Wirtschaft und Finanzen: 87 (3.1%)
+  Reisen und Tourismus: 80 (2.8%)
+  Arbeit und Beruf: 79 (2.8%)
+  Bildung und Schule: 71 (2.5%)
+  Medien und Information: 65 (2.3%)
+  Kleidung, Mode und Stil: 63 (2.2%)
+  Politische Begriffe: 60 (2.1%)
+  Einkaufen und Konsum: 59 (2.1%)
+  Gesellschaft und Soziales: 55 (1.9%)
+  Ausbildung und Studium: 55 (1.9%)
+  Jahreszeiten, Monate und Wochentage: 35 (1.2%)
+  Restaurants und Esskultur: 33 (1.2%)
+  Länder, Kontinente und Nationalitäten: 26 (0.9%)
+  Himmelsrichtungen: 24 (0.8%)
+  Farben: 19 (0.7%)
+  Tiere: 13 (0.5%)
+  Alltagsleben und Routines: 3 (0.1%)
+  Freizeit und Kultur: 1 (0.0%)
+
+Mismatches (22):
+  gültig: ref=Politische Begriffe vs Alltagsleben und Routinen
+  jemand: ref=Soziale Beziehungen und Familie vs Kommunikation und digitale Medien
+  verbieten, verbietet, verbot, hat verboten (verbieten, verbietet, verbot, hat verboten(1)): ref=Werte und Normen vs Politische Begriffe
+  weiblich (weiblich(1)): ref=Körper und Gesundheit vs Persönlichkeit und Gefühle
+  dekorieren: ref=Wohnen und Haushalt vs Sport und Fitness
+  raus/raus-: ref=Alltagsleben und Routinen vs Alltagsleben und Routines
+  riechen, riecht, roch, hat gerochen: ref=Körper und Gesundheit vs Lebensmittel und Ernährung
+  Schrift, -en: ref=Kommunikation und digitale Medien vs Bildung und Schule
+  Führung: ref=Politische Begriffe vs Kultur, Kunst und Freizeit
+  nach: ref=Alltagsleben und Routinen vs Himmelsrichtungen
+  Ausgang: ref=Reisen und Tourismus vs Wohnen und Haushalt
+  bloß: ref=Persönlichkeit und Gefühle vs Alltagsleben und Routinen
+  direkt: ref=Alltagsleben und Routinen vs Sport und Fitness
+  beeinflussen: ref=Gesellschaft und Soziales vs Persönlichkeit und Gefühle
+  gießen: ref=Lebensmittel und Ernährung vs Wohnen und Haushalt
+  außen: ref=Alltagsleben und Routinen vs Wohnen und Haushalt
+  Gas: ref=Natur und Umwelt vs Verkehr und Transport
+  tauchen: ref=Reisen und Tourismus vs Sport und Fitness
+  einführen: ref=Politische Begriffe vs Gesellschaft und Soziales
+  Kontrolle, -n: ref=Politische Begriffe vs Alltagsleben und Routinen
+  Witz, -e: ref=Kultur, Kunst und Freizeit vs Persönlichkeit und Gefühle
+  Friede: ref=Werte und Normen vs Politische Begriffe

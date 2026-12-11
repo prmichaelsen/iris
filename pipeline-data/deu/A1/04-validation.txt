@@ -1,0 +1,55 @@
+Stage 4b validation — deu A1
+==================================================
+
+Total lemmata assigned: 786
+  Wortgruppen (pre-assigned): 109
+  Claude-assigned: 677
+  Failed (fell back): 3
+
+Agreement rate vs reference set: 86.0%
+Gate: >=90% — FAIL
+
+Catch-all %: 35.5%
+Gate: <=10% — FAIL
+
+Chapter distribution:
+  Alltag und Routinen: 279 (35.5%)
+  Personalien und Identität: 55 (7.0%)
+  Reisen und Verkehr: 55 (7.0%)
+  Essen und Trinken: 52 (6.6%)
+  Zahlen und Rechnen: 41 (5.2%)
+  Kommunikation und Dienstleistungen: 38 (4.8%)
+  Wohnen und Einrichten: 35 (4.5%)
+  Bildung und Sprache: 31 (3.9%)
+  Familie und Beziehungen: 30 (3.8%)
+  Freizeit und Hobbys: 28 (3.6%)
+  Einkaufen und Kleidung: 24 (3.1%)
+  Arbeit und Beruf: 22 (2.8%)
+  Monatsnamen: 12 (1.5%)
+  Tageszeiten und Datum: 11 (1.4%)
+  Natur, Tiere und Wetter: 11 (1.4%)
+  Wochentage und Wochenende: 10 (1.3%)
+  Maße und Gewichte: 10 (1.3%)
+  Farben: 10 (1.3%)
+  Länder und Nationalitäten: 10 (1.3%)
+  Himmelsrichtungen: 6 (0.8%)
+  Uhrzeit: 5 (0.6%)
+  Jahreszeiten: 5 (0.6%)
+  Währungen und Maße: 4 (0.5%)
+  Alltag und Routines: 2 (0.3%)
+
+Mismatches (14):
+  grillen: ref=Freizeit und Hobbys vs Essen und Trinken
+  nächst-: ref=Alltag und Routinen vs Tageszeiten und Datum
+  entschuldigen: ref=Kommunikation und Dienstleistungen vs Alltag und Routinen
+  Frage: ref=Kommunikation und Dienstleistungen vs Alltag und Routinen
+  bitte: ref=Kommunikation und Dienstleistungen vs Alltag und Routinen
+  gestorben: ref=Familie und Beziehungen vs Personalien und Identität
+  krank: ref=Alltag und Routinen vs Personalien und Identität
+  Foto: ref=Freizeit und Hobbys vs Alltag und Routinen
+  Sie: ref=Alltag und Routinen vs Personalien und Identität
+  lieben: ref=Alltag und Routinen vs Familie und Beziehungen
+  besichtigen: ref=Freizeit und Hobbys vs Reisen und Verkehr
+  Anschluss: ref=Reisen und Verkehr vs Kommunikation und Dienstleistungen
+  Thema: ref=Alltag und Routinen vs Bildung und Sprache
+  Gast: ref=Essen und Trinken vs Reisen und Verkehr

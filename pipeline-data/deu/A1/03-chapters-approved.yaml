@@ -154,19 +154,21 @@ chapters:
     source: thema
     thema: Einkaufen/Gebrauchsartikel
     description: >
-      Shopping vocabulary (Preis, bezahlen, Kasse, Angebot), store types,
-      and clothing items (Jacke, Schuhe, Hose, Hemd). Covers everyday
-      consumer goods and how to pay.
-    examples: [kaufen, Preis, Jacke, Schuhe, Kasse]
+      Shopping vocabulary (Preis, bezahlen, Kasse, Angebot, Geld), store
+      types, and clothing items (Jacke, Schuhe, Hose, Hemd). Covers money
+      (Geld, zahlen, Münze), everyday consumer goods, and how to pay.
+    examples: [kaufen, Preis, Geld, Jacke, Kasse]
     expected_words: 55
 
   - name: Kommunikation und Dienstleistungen
     source: thema
     thema: Dienstleistungen
     description: >
-      Communication tools and services: post and letters (Brief, Absender,
-      Briefkasten), telephone and internet (anrufen, E-Mail, Handy),
-      banking (Konto, Geld, zahlen), and police/emergency vocabulary.
+      Communication channels and public services: post and letters (Brief,
+      Absender, Briefkasten), telephone and internet (anrufen, E-Mail,
+      Handy), banking accounts and account services (Konto, überweisen),
+      and police/emergency vocabulary. Money amounts and payment actions
+      (Geld, zahlen) belong in Einkaufen, not here.
     examples: [Brief, Handy, anrufen, Konto, Polizei]
     expected_words: 50
 
@@ -203,12 +205,15 @@ chapters:
     source: thema
     thema: (general/cross-cutting)
     description: >
-      Everyday vocabulary that spans multiple situations: common verbs
-      of daily routine (aufstehen, schlafen, kochen, waschen), time
-      expressions (heute, morgen, gestern, jetzt, immer, manchmal), and
-      functional words (alles, nichts, mehr, schon, noch) that do not
-      fit neatly into another thematic chapter.
-    examples: [aufstehen, kochen, heute, morgen, immer]
+      Bodily and domestic daily actions (aufstehen, schlafen, kochen,
+      waschen, danken, lachen, weinen), time and frequency adverbs
+      (heute, morgen, gestern, jetzt, bald, immer, manchmal, oft, nie),
+      and cross-cutting modifiers (sehr, ganz, viel, wenig, alles,
+      nichts, mehr, schon, noch). Excludes vocabulary that belongs to a
+      named Thema: travel words go to Reisen, food words to Essen,
+      work words to Arbeit, communication/service words to Kommunikation,
+      and so on.
+    examples: [aufstehen, kochen, danken, heute, immer]
     expected_words: 80
 
 # ── Summary ────────────────────────────────────────────────────────────────

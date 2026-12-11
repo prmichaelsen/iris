@@ -1,0 +1,9 @@
+# Stage 4a skim — originator corrections (DEU A1)
+# Source: originator's spot-check result, 2026-12-11 (artifact
+# "Iris vocab chapters: spot-check"). Omitted words = accepted.
+- lemma: danken
+  architect_chapter: Kommunikation und Dienstleistungen
+  originator_chapter: Alltag und Routinen
+- lemma: Geld [noun] (das Geld)
+  architect_chapter: Kommunikation und Dienstleistungen
+  originator_chapter: Einkaufen und Kleidung

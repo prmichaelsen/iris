@@ -1,0 +1,64 @@
+Stage 4b validation — deu A2
+==================================================
+
+Total lemmata assigned: 1481
+  Wortgruppen (pre-assigned): 81
+  Claude-assigned: 1400
+  Failed (fell back): 12
+
+Agreement rate vs reference set: 77.4%
+Gate: >=90% — FAIL
+
+Catch-all %: 9.8%
+Gate: <=10% — PASS
+
+Chapter distribution:
+  Kommunikation und Medien: 170 (11.5%)
+  Alltagsroutinen und Gewohnheiten: 145 (9.8%)
+  Reisen und Verkehr: 117 (7.9%)
+  Freizeit, Sport und Hobbys: 114 (7.7%)
+  Wohnen und Haushalt: 101 (6.8%)
+  Bildung und Schule: 98 (6.6%)
+  Lebensmittel und Ernährung: 94 (6.3%)
+  Zahlen und Zeitmaße: 85 (5.7%)
+  Personalien und Familie: 77 (5.2%)
+  Natur und Umwelt: 64 (4.3%)
+  Einkaufen und Bezahlen: 55 (3.7%)
+  Gesundheit und Körper: 55 (3.7%)
+  Arbeit und Beruf: 54 (3.6%)
+  Kleidung und Aussehen: 53 (3.6%)
+  Gesellschaft und Organisationen: 53 (3.6%)
+  Himmelsrichtungen: 39 (2.6%)
+  Monate, Jahreszeiten und Datum: 25 (1.7%)
+  Restaurants und Mahlzeiten: 21 (1.4%)
+  Wochentage und Tageszeiten: 20 (1.4%)
+  Farben: 16 (1.1%)
+  Währungen und Maße: 15 (1.0%)
+  Länder, Nationalitäten und Sprachen: 9 (0.6%)
+  Berufe: 1 (0.1%)
+
+Mismatches (24):
+  voll: ref=Lebensmittel und Ernährung vs Wohnen und Haushalt
+  war erlaubt: ref=Arbeit und Beruf vs Gesellschaft und Organisationen
+  toll: ref=Alltagsroutinen und Gewohnheiten vs Freizeit, Sport und Hobbys
+  wünschen: ref=Personalien und Familie vs Restaurants und Mahlzeiten
+  sterben: ref=Gesundheit und Körper vs Personalien und Familie
+  egal: ref=Alltagsroutinen und Gewohnheiten vs Kommunikation und Medien
+  Dorf: ref=Wohnen und Haushalt vs Natur und Umwelt
+  Drucker: ref=Arbeit und Beruf vs Kommunikation und Medien
+  Termin: ref=Zahlen und Zeitmaße vs Arbeit und Beruf
+  helfen, hilft, hat geholfen: ref=Alltagsroutinen und Gewohnheiten vs Gesellschaft und Organisationen
+  laut: ref=Kommunikation und Medien vs Natur und Umwelt
+  Reinigung: ref=Wohnen und Haushalt vs Alltagsroutinen und Gewohnheiten
+  zeichnen: ref=Freizeit, Sport und Hobbys vs Bildung und Schule
+  was: ref=Bildung und Schule vs Kommunikation und Medien
+  dort: ref=Reisen und Verkehr vs Himmelsrichtungen
+  einfach: ref=Bildung und Schule vs Kommunikation und Medien
+  genug: ref=Zahlen und Zeitmaße vs Lebensmittel und Ernährung
+  dort, -her: ref=Reisen und Verkehr vs Himmelsrichtungen
+  glauben, glaubt, hat geglaubt: ref=Bildung und Schule vs Kommunikation und Medien
+  Mittel: ref=Währungen und Maße vs Einkaufen und Bezahlen
+  schade: ref=Kommunikation und Medien vs Gesellschaft und Organisationen
+  buchstabieren: ref=Bildung und Schule vs Kommunikation und Medien
+  jemand: ref=Personalien und Familie vs Bildung und Schule
+  daneben: ref=Reisen und Verkehr vs Himmelsrichtungen

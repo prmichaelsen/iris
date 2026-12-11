@@ -1,0 +1,1008 @@
+# 04-reference-set.yaml — DEU A1
+# Merged from 04-reference-labeled.yaml + 2 originator correction(s)
+# Total entries: 150
+
+- lemma: glauben (glauben(1))
+  chapter: Alltag und Routinen
+  reason: Mental state/belief verb expressing common daily cognitive activity that
+    spans multiple contexts.
+  confidence: 0.6
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: Lehrer, – [noun] (der Lehrer, –)
+  chapter: Bildung und Sprache
+  reason: Teacher is core school and education vocabulary explicitly listed in the
+    chapter description.
+  confidence: 1.0
+  second_choice: null
+  provenance: architect
+- lemma: einfach (einfach(1))
+  chapter: Alltag und Routinen
+  reason: Common functional adjective/adverb expressing degree of difficulty in everyday
+    situations.
+  confidence: 0.6
+  second_choice: null
+  provenance: architect
+- lemma: Kasse [noun] (die Kasse)
+  chapter: Einkaufen und Kleidung
+  reason: Checkout point in retail context is explicitly listed in shopping vocabulary.
+  confidence: 1.0
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: laufen (laufen)
+  chapter: Alltag und Routinen
+  reason: Common verb of daily movement and routine activity that spans multiple everyday
+    situations.
+  confidence: 0.7
+  second_choice: Freizeit und Hobbys
+  provenance: architect
+- lemma: Straße [noun] (die Straße, -n)
+  chapter: Reisen und Verkehr
+  reason: Street terminology is fundamental to travel navigation and transport vocabulary.
+  confidence: 0.6
+  second_choice: Wohnen und Einrichten
+  provenance: architect
+- lemma: oder (oder)
+  chapter: Alltag und Routinen
+  reason: Functional conjunction used across all contexts in everyday communication.
+  confidence: 0.5
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: ankommen (ankommen)
+  chapter: Reisen und Verkehr
+  reason: Arrival (Ankunft) is explicitly listed travel vocabulary for transportation
+    contexts.
+  confidence: 1.0
+  second_choice: null
+  provenance: architect
+- lemma: Junge [noun] (der Junge, -n)
+  chapter: Personalien und Identität
+  reason: Boy is a descriptor of personal identity and demographic category in self-description.
+  confidence: 0.7
+  second_choice: Familie und Beziehungen
+  provenance: architect
+- lemma: Familie [noun] (die Familie, -n)
+  chapter: Familie und Beziehungen
+  reason: Family is the core concept of this chapter covering family members and relationships.
+  confidence: 1.0
+  second_choice: null
+  provenance: architect
+- lemma: Straßenbahn [noun] (die Straßenbahn)
+  chapter: Reisen und Verkehr
+  reason: Streetcar/tram is public transport explicitly within travel and transportation
+    vocabulary.
+  confidence: 1.0
+  second_choice: null
+  provenance: architect
+- lemma: Balkon [noun] (der Balkon)
+  chapter: Wohnen und Einrichten
+  reason: Balcony is an architectural feature of housing and room-related terminology.
+  confidence: 1.0
+  second_choice: null
+  provenance: architect
+- lemma: telefonieren (telefonieren)
+  chapter: Kommunikation und Dienstleistungen
+  reason: Telephone/calling is explicitly listed in communication and services vocabulary.
+  confidence: 1.0
+  second_choice: null
+  provenance: architect
+- lemma: Wort, -ö, er/-e [noun] (das Wort, -ö, er/-e)
+  chapter: Bildung und Sprache
+  reason: Word is core vocabulary learning terminology in language education contexts.
+  confidence: 0.9
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: Partner, -/ die Partnerin [noun] (der Partner, -/ die Partnerin, -nen)
+  chapter: Familie und Beziehungen
+  reason: Partner/companion describes personal relationships and social connections.
+  confidence: 0.8
+  second_choice: Personalien und Identität
+  provenance: architect
+- lemma: nein (nein)
+  chapter: Alltag und Routinen
+  reason: Common functional word used across all everyday situations and interactions.
+  confidence: 0.5
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: Nummer, -n [noun] (die Nummer, -n(1))
+  chapter: Personalien und Identität
+  reason: Number/identification code is part of personal data and form-filling vocabulary.
+  confidence: 0.8
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: zusammen (zusammen(1))
+  chapter: Alltag und Routinen
+  reason: Common functional adverb expressing togetherness in everyday contexts.
+  confidence: 0.6
+  second_choice: Familie und Beziehungen
+  provenance: architect
+- lemma: heiraten (heiraten)
+  chapter: Familie und Beziehungen
+  reason: Marriage is a relationship event and family connection term.
+  confidence: 1.0
+  second_choice: Personalien und Identität
+  provenance: architect
+- lemma: aus sein (aus sein(1))
+  chapter: Alltag und Routinen
+  reason: Phrasal verb expressing everyday state (being out/finished) in routine contexts.
+  confidence: 0.6
+  second_choice: Freizeit und Hobbys
+  provenance: architect
+- lemma: links (links)
+  chapter: Himmelsrichtungen
+  reason: Left direction is a spatial orientation term related to compass and navigation
+    directions.
+  confidence: 0.7
+  second_choice: Reisen und Verkehr
+  provenance: architect
+- lemma: wissen (wissen)
+  chapter: Alltag und Routinen
+  reason: Common verb of knowledge/awareness used in everyday thinking and communication.
+  confidence: 0.7
+  second_choice: Bildung und Sprache
+  provenance: architect
+- lemma: verboten (verboten)
+  chapter: Alltag und Routinen
+  reason: Adjective expressing prohibition in common everyday rules and situations.
+  confidence: 0.6
+  second_choice: Reisen und Verkehr
+  provenance: architect
+- lemma: Antwort [noun] (die Antwort, -en)
+  chapter: Kommunikation und Dienstleistungen
+  reason: Answer/response is fundamental communication vocabulary.
+  confidence: 0.9
+  second_choice: Bildung und Sprache
+  provenance: architect
+- lemma: Kunde [noun] (der Kunde, -n)
+  chapter: Einkaufen und Kleidung
+  reason: Customer is core retail and shopping interaction vocabulary.
+  confidence: 1.0
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: Apartment
+  chapter: Wohnen und Einrichten
+  reason: Housing type that directly parallels Wohnung and Haus in the chapter description.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: grillen
+  chapter: Freizeit und Hobbys
+  reason: Leisure activity and form of food preparation associated with recreational
+    outdoor activities.
+  confidence: 0.75
+  second_choice: Essen und Trinken
+  provenance: architect
+- lemma: Jugendliche
+  chapter: Personalien und Identität
+  reason: Term for a demographic group relevant to personal identification and life
+    stage classification.
+  confidence: 0.65
+  second_choice: Familie und Beziehungen
+  provenance: architect
+- lemma: wohnen
+  chapter: Wohnen und Einrichten
+  reason: Core verb meaning "to live/reside" directly related to housing and accommodation.
+  confidence: 0.98
+  second_choice: null
+  provenance: architect
+- lemma: Flasche
+  chapter: Essen und Trinken
+  reason: Container for beverages, essential to drink vocabulary and food/beverage
+    service.
+  confidence: 0.85
+  second_choice: Einkaufen und Kleidung
+  provenance: architect
+- lemma: regnen
+  chapter: Natur, Tiere und Wetter
+  reason: Weather verb explicitly listed in chapter description as weather vocabulary.
+  confidence: 0.99
+  second_choice: null
+  provenance: architect
+- lemma: Tasche
+  chapter: Einkaufen und Kleidung
+  reason: Everyday consumer good and clothing accessory fitting shopping vocabulary.
+  confidence: 0.8
+  second_choice: Reisen und Verkehr
+  provenance: architect
+- lemma: danken
+  chapter: Alltag und Routinen
+  reason: Polite communicative verb essential to social interaction and service contexts.
+  confidence: 0.7
+  second_choice: Alltag und Routinen
+  provenance: originator
+  originator_chapter: Alltag und Routinen
+  architect_chapter: Kommunikation und Dienstleistungen
+- lemma: legen
+  chapter: Alltag und Routinen
+  reason: Common verb of daily routine action that spans multiple situations.
+  confidence: 0.8
+  second_choice: null
+  provenance: architect
+- lemma: leider
+  chapter: Alltag und Routinen
+  reason: Functional adverb expressing everyday emotional responses and commentary.
+  confidence: 0.75
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: Garten
+  chapter: Wohnen und Einrichten
+  reason: Outdoor space associated with housing and residential property features.
+  confidence: 0.85
+  second_choice: Natur, Tiere und Wetter
+  provenance: architect
+- lemma: da
+  chapter: Alltag und Routinen
+  reason: Functional word and spatial/temporal adverb that spans multiple daily contexts.
+  confidence: 0.8
+  second_choice: null
+  provenance: architect
+- lemma: aus
+  chapter: Alltag und Routinen
+  reason: Functional preposition and separable verb particle used across many everyday
+    situations.
+  confidence: 0.75
+  second_choice: null
+  provenance: architect
+- lemma: Schwester
+  chapter: Familie und Beziehungen
+  reason: Family member term directly listed in chapter description.
+  confidence: 0.99
+  second_choice: null
+  provenance: architect
+- lemma: Fahrrad
+  chapter: Reisen und Verkehr
+  reason: Private transport vehicle fitting travel and transportation vocabulary.
+  confidence: 0.9
+  second_choice: Freizeit und Hobbys
+  provenance: architect
+- lemma: anmachen
+  chapter: Alltag und Routinen
+  reason: Common verb of daily routine (turning on appliances/lights) spanning multiple
+    situations.
+  confidence: 0.8
+  second_choice: Wohnen und Einrichten
+  provenance: architect
+- lemma: Brot
+  chapter: Essen und Trinken
+  reason: Food item explicitly listed in chapter description.
+  confidence: 0.99
+  second_choice: null
+  provenance: architect
+- lemma: nächst-
+  chapter: Alltag und Routinen
+  reason: Temporal/ordinal adjective used in everyday contexts and time expressions.
+  confidence: 0.7
+  second_choice: Zahlen und Rechnen
+  provenance: architect
+- lemma: entschuldigen
+  chapter: Kommunikation und Dienstleistungen
+  reason: Polite communication verb essential to service interactions and social protocols.
+  confidence: 0.8
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: Frage
+  chapter: Kommunikation und Dienstleistungen
+  reason: Communication vocabulary item fundamental to dialogue and information exchange.
+  confidence: 0.8
+  second_choice: Bildung und Sprache
+  provenance: architect
+- lemma: Bus
+  chapter: Reisen und Verkehr
+  reason: Public transport vehicle explicitly listed in chapter description.
+  confidence: 0.99
+  second_choice: null
+  provenance: architect
+- lemma: gehen
+  chapter: Alltag und Routinen
+  reason: Common verb of daily movement and routine action spanning multiple everyday
+    situations.
+  confidence: 0.9
+  second_choice: null
+  provenance: architect
+- lemma: Mund
+  chapter: Personalien und Identität
+  reason: Body part relevant to physical appearance and personal identification.
+  confidence: 0.8
+  second_choice: Natur, Tiere und Wetter
+  provenance: architect
+- lemma: bitte
+  chapter: Kommunikation und Dienstleistungen
+  reason: Polite communication word essential to service interactions and social courtesy.
+  confidence: 0.85
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: rauchen
+  chapter: Alltag und Routinen
+  reason: Common everyday activity and habitual verb spanning daily contexts.
+  confidence: 0.75
+  second_choice: Freizeit und Hobbys
+  provenance: architect
+- lemma: fehlen
+  chapter: Alltag und Routinen
+  reason: This is a common functional verb used in everyday situations (e.g., "mir
+    fehlt etwas") that expresses a frequent state or need.
+  confidence: 0.6
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: Fehler
+  chapter: Bildung und Sprache
+  reason: Errors and mistakes are central to language learning and educational contexts.
+  confidence: 0.7
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: Chef
+  chapter: Arbeit und Beruf
+  reason: Chef is a job title and workplace role directly relevant to professional
+    life vocabulary.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: (sich) ausziehen
+  chapter: Alltag und Routinen
+  reason: This is a common verb of daily routine describing undressing, part of everyday
+    self-care activities.
+  confidence: 0.85
+  second_choice: Einkaufen und Kleidung
+  provenance: architect
+- lemma: Brötchen
+  chapter: Essen und Trinken
+  reason: Brötchen is a bread item and food product belonging to meal vocabulary.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: warum
+  chapter: Alltag und Routinen
+  reason: As a functional question word used across all contexts, it fits best in
+    the catch-all everyday vocabulary chapter.
+  confidence: 0.5
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: Geburtstag
+  chapter: Tageszeiten und Datum
+  reason: Geburtstag is a calendar date and temporal reference related to personal
+    dates.
+  confidence: 0.75
+  second_choice: Personalien und Identität
+  provenance: architect
+- lemma: Kuchen
+  chapter: Essen und Trinken
+  reason: Kuchen is a food item and baked good belonging to meal vocabulary.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: Obst
+  chapter: Essen und Trinken
+  reason: Obst (fruit) is a food category explicitly listed in the Essen und Trinken
+    chapter description.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: der/die Bekannte
+  chapter: Familie und Beziehungen
+  reason: Bekannte refers to acquaintances and personal connections in one's social
+    circle.
+  confidence: 0.8
+  second_choice: Personalien und Identität
+  provenance: architect
+- lemma: Formular
+  chapter: Personalien und Identität
+  reason: Forms are part of form-filling vocabulary and administrative personal data
+    recording.
+  confidence: 0.9
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: Papiere
+  chapter: Personalien und Identität
+  reason: Papiere (documents/papers) are identity and personal data documents needed
+    for form-filling and self-identification.
+  confidence: 0.85
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: stehen
+  chapter: Alltag und Routinen
+  reason: This is a common verb of daily routine and body position used frequently
+    in everyday contexts.
+  confidence: 0.7
+  second_choice: Wohnen und Einrichten
+  provenance: architect
+- lemma: sofort
+  chapter: Alltag und Routinen
+  reason: This is a functional time/manner adverb commonly used in everyday speech
+    expressing immediacy.
+  confidence: 0.65
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: Film
+  chapter: Freizeit und Hobbys
+  reason: Films are media consumption and cultural activities part of leisure vocabulary.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: tanzen
+  chapter: Freizeit und Hobbys
+  reason: Tanzen is a leisure activity and recreational hobby.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: leben
+  chapter: Alltag und Routinen
+  reason: Leben is a fundamental everyday verb describing one's existence and daily
+    life.
+  confidence: 0.65
+  second_choice: Familie und Beziehungen
+  provenance: architect
+- lemma: Ausflug
+  chapter: Freizeit und Hobbys
+  reason: Ausflug is a leisure activity and recreational outing.
+  confidence: 0.9
+  second_choice: Reisen und Verkehr
+  provenance: architect
+- lemma: gestorben
+  chapter: Familie und Beziehungen
+  reason: This past participle describes a state relevant to describing family members
+    and relationships.
+  confidence: 0.75
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: Anruf
+  chapter: Kommunikation und Dienstleistungen
+  reason: Anruf (call) is telephone vocabulary explicitly listed in the Kommunikation
+    und Dienstleistungen chapter.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: rechts
+  chapter: Himmelsrichtungen
+  reason: Rechts (right) is a directional term related to spatial orientation alongside
+    cardinal directions.
+  confidence: 0.65
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: besetzt
+  chapter: Kommunikation und Dienstleistungen
+  reason: Besetzt (occupied/busy) is telephone and communication vocabulary describing
+    line status.
+  confidence: 0.85
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: Bahnsteig
+  chapter: Reisen und Verkehr
+  reason: Bahnsteig (platform) is train station vocabulary explicitly part of travel
+    and public transport.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: unten
+  chapter: Alltag und Routinen
+  reason: Unten (below/downstairs) is a functional spatial adverb used in everyday
+    contexts.
+  confidence: 0.6
+  second_choice: Wohnen und Einrichten
+  provenance: architect
+- lemma: dann
+  chapter: Alltag und Routinen
+  reason: Dann (then) is a functional time adverb used frequently across all everyday
+    situations.
+  confidence: 0.65
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: zufrieden
+  chapter: Alltag und Routinen
+  reason: This adjective expressing contentment or satisfaction is a general emotional/state
+    descriptor that spans multiple everyday contexts without fitting a specialized
+    thematic chapter.
+  confidence: 0.6
+  second_choice: Personalien und Identität
+  provenance: architect
+- lemma: wollen
+  chapter: Alltag und Routinen
+  reason: This modal verb is a fundamental functional word used across all daily routines
+    and situations, making it appropriately placed in the catch-all everyday vocabulary
+    chapter.
+  confidence: 0.7
+  second_choice: null
+  provenance: architect
+- lemma: Wind
+  chapter: Natur, Tiere und Wetter
+  reason: Wind is explicitly listed as weather vocabulary in the chapter description.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: krank
+  chapter: Alltag und Routinen
+  reason: This adjective describing a state of illness is a common everyday descriptor
+    used in daily routines and self-description.
+  confidence: 0.6
+  second_choice: Personalien und Identität
+  provenance: architect
+- lemma: Foto
+  chapter: Freizeit und Hobbys
+  reason: Photography and sharing photos are leisure and hobby activities in everyday
+    German contexts.
+  confidence: 0.65
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: Internet
+  chapter: Kommunikation und Dienstleistungen
+  reason: Internet is explicitly mentioned in the chapter description as part of communication
+    tools and services.
+  confidence: 0.9
+  second_choice: Freizeit und Hobbys
+  provenance: architect
+- lemma: Konto
+  chapter: Kommunikation und Dienstleistungen
+  reason: Bank account (Konto) is explicitly listed in the chapter description under
+    banking vocabulary.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: Sie
+  chapter: Alltag und Routinen
+  reason: The formal pronoun Sie is a functional word essential to daily communication
+    across all contexts and does not fit a specialized chapter.
+  confidence: 0.5
+  second_choice: Personalien und Identität
+  provenance: architect
+- lemma: Mutter
+  chapter: Familie und Beziehungen
+  reason: Mutter (mother) is a family member explicitly fitting the family vocabulary
+    chapter.
+  confidence: 0.98
+  second_choice: null
+  provenance: architect
+- lemma: Ankunft
+  chapter: Reisen und Verkehr
+  reason: Ankunft (arrival) is explicitly listed in the chapter description as travel
+    vocabulary.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: später
+  chapter: Alltag und Routinen
+  reason: This time expression meaning "later" is a functional word for daily routines
+    not specialized enough for the dedicated time chapters.
+  confidence: 0.65
+  second_choice: Tageszeiten und Datum
+  provenance: architect
+- lemma: dauern
+  chapter: Alltag und Routinen
+  reason: This verb meaning "to last/take time" is a common functional verb used in
+    everyday contexts and routines.
+  confidence: 0.65
+  second_choice: Tageszeiten und Datum
+  provenance: architect
+- lemma: Platz
+  chapter: Reisen und Verkehr
+  reason: Platz (place/seat) commonly refers to seating in transportation contexts,
+    fitting travel vocabulary.
+  confidence: 0.6
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: dies-
+  chapter: Alltag und Routinen
+  reason: This demonstrative pronoun/determiner is a fundamental functional word used
+    across all daily contexts.
+  confidence: 0.65
+  second_choice: null
+  provenance: architect
+- lemma: lieben
+  chapter: Alltag und Routinen
+  reason: This common verb expressing affection or preference is a general functional
+    verb spanning multiple everyday situations.
+  confidence: 0.65
+  second_choice: Familie und Beziehungen
+  provenance: architect
+- lemma: besichtigen
+  chapter: Freizeit und Hobbys
+  reason: To sightsee or visit cultural attractions (besichtigen) is a leisure and
+    tourism activity.
+  confidence: 0.8
+  second_choice: Reisen und Verkehr
+  provenance: architect
+- lemma: Beruf
+  chapter: Arbeit und Beruf
+  reason: Beruf (profession/occupation) is explicitly listed in the chapter description
+    as job-related vocabulary.
+  confidence: 0.98
+  second_choice: null
+  provenance: architect
+- lemma: Arbeit
+  chapter: Arbeit und Beruf
+  reason: Arbeit (work) is the core vocabulary of the work and professional life chapter.
+  confidence: 0.98
+  second_choice: null
+  provenance: architect
+- lemma: schließen
+  chapter: Alltag und Routinen
+  reason: This common verb meaning "to close" is a functional action verb used in
+    everyday contexts.
+  confidence: 0.65
+  second_choice: Wohnen und Einrichten
+  provenance: architect
+- lemma: ausfüllen
+  chapter: Personalien und Identität
+  reason: Filling out forms (ausfüllen) is explicitly mentioned in the chapter description
+    as form-filling vocabulary.
+  confidence: 0.9
+  second_choice: null
+  provenance: architect
+- lemma: es
+  chapter: Alltag und Routinen
+  reason: The pronoun es is a fundamental functional word used across all daily communication
+    and routines.
+  confidence: 0.7
+  second_choice: null
+  provenance: architect
+- lemma: Anschluss
+  chapter: Reisen und Verkehr
+  reason: Anschluss (connection) refers to transportation connections between routes,
+    fitting travel vocabulary.
+  confidence: 0.85
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: Bild
+  chapter: Freizeit und Hobbys
+  reason: Images and pictures relate to visual media, art, and cultural activities
+    in leisure contexts.
+  confidence: 0.65
+  second_choice: Alltag und Routinen
+  provenance: architect
+- lemma: Problem
+  chapter: Alltag und Routinen
+  reason: This general noun referring to difficulties or issues is a common everyday
+    word spanning multiple contexts without specialized fit.
+  confidence: 0.6
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: Thema
+  chapter: Alltag und Routinen
+  reason: This general noun meaning "topic" or "subject" is a common everyday word
+    used across multiple contexts and functional situations.
+  confidence: 0.6
+  second_choice: Bildung und Sprache
+  provenance: architect
+- lemma: um (um(1))
+  chapter: Alltag und Routinen
+  reason: This is a functional preposition/adverb expressing approximation and time
+    that spans multiple daily contexts.
+  confidence: 0.6
+  second_choice: Uhrzeit
+  provenance: architect
+- lemma: daneben (daneben)
+  chapter: Alltag und Routinen
+  reason: This is a spatial/functional adverb expressing position or relationship
+    that commonly appears in everyday contexts.
+  confidence: 0.5
+  second_choice: Wohnen und Einrichten
+  provenance: architect
+- lemma: Geld [noun] (das Geld)
+  chapter: Einkaufen und Kleidung
+  reason: Money and financial transactions are covered under banking vocabulary in
+    this chapter.
+  confidence: 0.7
+  second_choice: Einkaufen und Kleidung
+  provenance: originator
+  originator_chapter: Einkaufen und Kleidung
+  architect_chapter: Kommunikation und Dienstleistungen
+- lemma: Abflug [noun] (der Abflug)
+  chapter: Reisen und Verkehr
+  reason: Departure is a core travel vocabulary term directly mentioned in the chapter
+    description.
+  confidence: 1.0
+  second_choice: null
+  provenance: architect
+- lemma: Gleis [noun] (das Gleis, -e)
+  chapter: Reisen und Verkehr
+  reason: Railway platform vocabulary belongs to public transport and train station
+    terminology.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: allein (allein)
+  chapter: Alltag und Routinen
+  reason: This is a functional adjective/adverb expressing a state or condition in
+    everyday contexts.
+  confidence: 0.6
+  second_choice: Personalien und Identität
+  provenance: architect
+- lemma: Flugzeug [noun] (das Flugzeug)
+  chapter: Reisen und Verkehr
+  reason: Aircraft is a primary mode of private transport in this chapter.
+  confidence: 1.0
+  second_choice: null
+  provenance: architect
+- lemma: Eingang [noun] (der Eingang)
+  chapter: Wohnen und Einrichten
+  reason: Entrance is a structural element of houses and buildings covered in housing
+    vocabulary.
+  confidence: 0.8
+  second_choice: Reisen und Verkehr
+  provenance: architect
+- lemma: ausländisch (ausländisch)
+  chapter: Länder und Nationalitäten
+  reason: This adjective describes foreign origin, directly related to nationality
+    and country terminology.
+  confidence: 0.9
+  second_choice: Personalien und Identität
+  provenance: architect
+- lemma: ausmachen (ausmachen)
+  chapter: Alltag und Routinen
+  reason: This verb covers everyday actions like turning things off that are part
+    of daily routines.
+  confidence: 0.7
+  second_choice: Wohnen und Einrichten
+  provenance: architect
+- lemma: empfehlen (empfehlen)
+  chapter: Essen und Trinken
+  reason: Recommending food/drinks is a standard restaurant and café interaction vocabulary.
+  confidence: 0.6
+  second_choice: Freizeit und Hobbys
+  provenance: architect
+- lemma: sie (sie(1))
+  chapter: Alltag und Routinen
+  reason: This pronoun is a functional word that spans multiple contexts and does
+    not fit neatly into another chapter.
+  confidence: 0.5
+  second_choice: Personalien und Identität
+  provenance: architect
+- lemma: best- (best-(1))
+  chapter: Alltag und Routinen
+  reason: This superlative adjective form is a functional word appearing across multiple
+    contexts in everyday speech.
+  confidence: 0.5
+  second_choice: Einkaufen und Kleidung
+  provenance: architect
+- lemma: Adresse [noun] (die Adresse,-en)
+  chapter: Personalien und Identität
+  reason: Address is personal data explicitly mentioned in the form-filling vocabulary.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: ander- (ander-)
+  chapter: Alltag und Routinen
+  reason: This functional adjective expresses a common concept spanning multiple everyday
+    contexts.
+  confidence: 0.6
+  second_choice: Personalien und Identität
+  provenance: architect
+- lemma: Großvater [noun] (der Großvater)
+  chapter: Familie und Beziehungen
+  reason: Grandfather is a primary family member term covered in this chapter.
+  confidence: 1.0
+  second_choice: null
+  provenance: architect
+- lemma: circa/ca. (circa/ca.)
+  chapter: Alltag und Routinen
+  reason: This approximation word is a functional element spanning multiple everyday
+    communication contexts.
+  confidence: 0.6
+  second_choice: Zahlen und Rechnen
+  provenance: architect
+- lemma: Beamte [noun] (der Beamte, -n)
+  chapter: Arbeit und Beruf
+  reason: This is a job title/professional role in public service.
+  confidence: 0.9
+  second_choice: null
+  provenance: architect
+- lemma: Brief [noun] (der Brief, -e)
+  chapter: Kommunikation und Dienstleistungen
+  reason: Letter is a core postal and communication vocabulary term explicitly mentioned
+    in the chapter.
+  confidence: 1.0
+  second_choice: null
+  provenance: architect
+- lemma: Flughafen [noun] (der Flughafen)
+  chapter: Reisen und Verkehr
+  reason: Airport is a central travel vocabulary term explicitly mentioned in the
+    chapter description.
+  confidence: 1.0
+  second_choice: null
+  provenance: architect
+- lemma: Hand, -ä [noun] (die Hand, -ä, e)
+  chapter: Personalien und Identität
+  reason: Body parts describing physical appearance are covered in the appearance
+    aspect of personal identity.
+  confidence: 0.7
+  second_choice: Natur, Tiere und Wetter
+  provenance: architect
+- lemma: lernen (lernen)
+  chapter: Bildung und Sprache
+  reason: Learning is a core school and education vocabulary verb explicitly mentioned
+    in the chapter.
+  confidence: 1.0
+  second_choice: null
+  provenance: architect
+- lemma: Student [noun] (der Student, -en)
+  chapter: Bildung und Sprache
+  reason: Student is an educational institution role covered in school and education
+    vocabulary.
+  confidence: 0.95
+  second_choice: Arbeit und Beruf
+  provenance: architect
+- lemma: man (man)
+  chapter: Alltag und Routinen
+  reason: This indefinite pronoun is a functional word spanning multiple everyday
+    contexts.
+  confidence: 0.6
+  second_choice: Personalien und Identität
+  provenance: architect
+- lemma: richtig (richtig(1))
+  chapter: Alltag und Routinen
+  reason: This functional adjective/adverb expresses correctness and truth across
+    everyday communication.
+  confidence: 0.6
+  second_choice: Bildung und Sprache
+  provenance: architect
+- lemma: laut
+  chapter: Alltag und Routinen
+  reason: This is a functional adverb/adjective describing manner or volume that spans
+    multiple contexts and doesn't fit a specific thematic chapter.
+  confidence: 0.6
+  second_choice: Natur, Tiere und Wetter
+  provenance: architect
+- lemma: was
+  chapter: Alltag und Routinen
+  reason: As an interrogative pronoun, it is a fundamental functional word used across
+    all situations rather than tied to a specific theme.
+  confidence: 0.8
+  second_choice: null
+  provenance: architect
+- lemma: denn
+  chapter: Alltag und Routinen
+  reason: This is a functional particle/conjunction used in everyday communication
+    across all contexts, not specific to any thematic domain.
+  confidence: 0.8
+  second_choice: null
+  provenance: architect
+- lemma: vermieten
+  chapter: Wohnen und Einrichten
+  reason: This verb directly relates to tenancy and rental vocabulary, which is explicitly
+    part of the housing and tenancy chapter.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: Bank
+  chapter: Kommunikation und Dienstleistungen
+  reason: The noun "Bank" in the financial sense belongs with banking vocabulary (Konto,
+    Geld, zahlen) rather than furniture.
+  confidence: 0.9
+  second_choice: null
+  provenance: architect
+- lemma: Fußball
+  chapter: Freizeit und Hobbys
+  reason: Football is explicitly listed as a sport example in the leisure and hobbies
+    chapter.
+  confidence: 0.99
+  second_choice: null
+  provenance: architect
+- lemma: Gast
+  chapter: Essen und Trinken
+  reason: Guest/visitor vocabulary most naturally fits the restaurant and café context
+    where guests are served and dining occurs.
+  confidence: 0.65
+  second_choice: Reisen und Verkehr
+  provenance: architect
+- lemma: Geschwister
+  chapter: Familie und Beziehungen
+  reason: Siblings are explicitly listed as family members in the family chapter.
+  confidence: 0.99
+  second_choice: null
+  provenance: architect
+- lemma: Küche
+  chapter: Wohnen und Einrichten
+  reason: Kitchen is explicitly listed as a room in the housing and furnishings chapter.
+  confidence: 0.99
+  second_choice: null
+  provenance: architect
+- lemma: mögen
+  chapter: Alltag und Routinen
+  reason: This common modal verb expressing preference spans all daily contexts and
+    is a fundamental functional word not tied to one theme.
+  confidence: 0.7
+  second_choice: Essen und Trinken
+  provenance: architect
+- lemma: sich
+  chapter: Alltag und Routinen
+  reason: The reflexive pronoun is a fundamental grammatical word used across all
+    contexts and all chapters.
+  confidence: 0.9
+  second_choice: null
+  provenance: architect
+- lemma: Achtung
+  chapter: Alltag und Routinen
+  reason: This is an interjection and attention-getting word used in everyday communication
+    across multiple situations.
+  confidence: 0.65
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: mehr
+  chapter: Alltag und Routinen
+  reason: This functional word expressing quantity appears in the chapter as an example
+    of functional words that span multiple situations.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: Wiedersehen
+  chapter: Alltag und Routinen
+  reason: This greeting/parting word ("auf Wiedersehen") is a common functional expression
+    in everyday communication.
+  confidence: 0.65
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: Rezeption
+  chapter: Reisen und Verkehr
+  reason: Hotel reception is accommodation-related vocabulary that fits the travel
+    chapter's coverage of hotel vocabulary.
+  confidence: 0.85
+  second_choice: null
+  provenance: architect
+- lemma: Ende
+  chapter: Alltag und Routinen
+  reason: This is a general time/sequence word used across multiple contexts without
+    belonging to a specific thematic domain.
+  confidence: 0.6
+  second_choice: Tageszeiten und Datum
+  provenance: architect
+- lemma: erklären
+  chapter: Bildung und Sprache
+  reason: Explaining is fundamentally a teaching and language-learning activity central
+    to education vocabulary.
+  confidence: 0.75
+  second_choice: Kommunikation und Dienstleistungen
+  provenance: architect
+- lemma: auch
+  chapter: Alltag und Routinen
+  reason: This functional particle ("also, too") spans all contexts and exemplifies
+    words that do not fit neatly into another chapter.
+  confidence: 0.9
+  second_choice: null
+  provenance: architect
+- lemma: bald
+  chapter: Alltag und Routinen
+  reason: This temporal adverb is a time expression used across all daily situations,
+    fitting the chapter's functional word category.
+  confidence: 0.85
+  second_choice: Tageszeiten und Datum
+  provenance: architect
+- lemma: gern(e)
+  chapter: Alltag und Routinen
+  reason: This common adverb of manner/preference spans everyday contexts and doesn't
+    belong to a specific thematic domain.
+  confidence: 0.7
+  second_choice: Freizeit und Hobbys
+  provenance: architect
+- lemma: Schwimmbad
+  chapter: Freizeit und Hobbys
+  reason: A swimming pool is a leisure facility where sports and recreational activities
+    take place.
+  confidence: 0.9
+  second_choice: null
+  provenance: architect
+- lemma: (sich) treffen
+  chapter: Alltag und Routinen
+  reason: Meeting people is a common everyday activity verb that spans multiple social
+    contexts without belonging to one specific theme.
+  confidence: 0.65
+  second_choice: Familie und Beziehungen
+  provenance: architect
+- lemma: vor
+  chapter: Alltag und Routinen
+  reason: This preposition is a fundamental functional word used across all situations
+    and contexts.
+  confidence: 0.85
+  second_choice: null
+  provenance: architect
+- lemma: S-Bahn
+  chapter: Reisen und Verkehr
+  reason: The S-Bahn (commuter rail) is a form of public transport explicitly fitting
+    the travel and transport vocabulary chapter.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
+- lemma: Baum
+  chapter: Natur, Tiere und Wetter
+  reason: Trees are plant/nature vocabulary belonging to the nature, animals, and
+    weather chapter.
+  confidence: 0.95
+  second_choice: null
+  provenance: architect
