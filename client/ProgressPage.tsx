@@ -375,7 +375,7 @@ const WORDS_PILLS: { id: WordsPill; label: string }[] = [
   { id: 'level',    label: 'By level' },
 ]
 
-function WordsTabV2({ lang }: { lang: string }) {
+export function WordsTabV2({ lang }: { lang: string }) {
   const [data, setData] = useState<WordsTabData | null>(null)
   const [loadingData, setLoadingData] = useState(true)
   const [pill, setPill] = useState<WordsPill>('practice')
@@ -386,6 +386,7 @@ function WordsTabV2({ lang }: { lang: string }) {
   // Practice state
   const [practiceState, setPracticeState] = useState<PracticeState | null>(null)
   const [practiceLoading, setPracticeLoading] = useState(false)
+  const [practiceError, setPracticeError] = useState<string | null>(null)
 
   // Sort / search for learning + seen tabs
   const [learnSort, setLearnSort] = useState<'revisit' | 'weakest' | 'strongest'>('revisit')
@@ -431,20 +432,46 @@ function WordsTabV2({ lang }: { lang: string }) {
   const startPractice = async (lemmas: string[], format: PracticeFormat) => {
     if (lemmas.length === 0) return
     setPracticeLoading(true)
+    setPracticeError(null)
     try {
       const r = await fetch('/api/practice/words', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ lemmas, format, language: lang, count: 12 }),
       })
+      if (!r.ok) {
+        if (r.status === 404) {
+          setPracticeError("These words aren't in the vocabulary database yet. Try practicing from a chapter instead.")
+        } else {
+          setPracticeError('Could not load practice. Try again.')
+        }
+        return
+      }
       const widget = await r.json()
       if (format === 'quiz') {
-        setPracticeState({ format: 'quiz', phase: 'active', widget: widget as GeneratedQuizWidget })
+        const q = widget as GeneratedQuizWidget
+        if (!Array.isArray(q.items) || q.items.length === 0) {
+          setPracticeError("No practice items found for these words. Try a chapter instead.")
+          return
+        }
+        setPracticeState({ format: 'quiz', phase: 'active', widget: q })
       } else if (format === 'flashcard') {
-        setPracticeState({ format: 'flashcard', phase: 'active', widget: widget as PracticeFlashcardWidget })
+        const f = widget as PracticeFlashcardWidget
+        if (!Array.isArray(f.cards) || f.cards.length === 0) {
+          setPracticeError("No flashcard items found for these words. Try a chapter instead.")
+          return
+        }
+        setPracticeState({ format: 'flashcard', phase: 'active', widget: f })
       } else {
-        setPracticeState({ format: 'gender', phase: 'active', widget: widget as PracticeGenderWidget })
+        const g = widget as PracticeGenderWidget
+        if (!Array.isArray(g.cards) || g.cards.length === 0) {
+          setPracticeError("No gender items found for these words. Try a chapter instead.")
+          return
+        }
+        setPracticeState({ format: 'gender', phase: 'active', widget: g })
       }
+    } catch {
+      setPracticeError('Could not load practice. Try again.')
     } finally {
       setPracticeLoading(false)
     }
@@ -472,7 +499,7 @@ function WordsTabV2({ lang }: { lang: string }) {
             widget={practiceState.widget}
             items={practiceState.items}
             score={practiceState.score}
-            total={practiceState.widget.items.length}
+            total={practiceState.widget.items?.length ?? 0}
             onRetake={() => setPracticeState({ format: 'quiz', phase: 'active', widget: practiceState.widget })}
             onClose={() => setPracticeState(null)}
           />,
@@ -673,6 +700,9 @@ function WordsTabV2({ lang }: { lang: string }) {
               >All learning words ({learningWords.length})</button>
             </div>
           )}
+          {practiceError && (
+            <p className="progress-empty-hint" style={{ marginTop: 8 }}>{practiceError}</p>
+          )}
         </div>
       )}
 
@@ -733,6 +763,9 @@ function WordsTabV2({ lang }: { lang: string }) {
                 disabled={practiceLoading}
                 onClick={() => startPractice((data?.study_list ?? []).map((w) => w.lemma).slice(0, 12), 'quiz')}
               >Practice study list</button>
+              {practiceError && (
+                <p className="progress-empty-hint" style={{ marginTop: 8 }}>{practiceError}</p>
+              )}
             </div>
           )}
         </div>
@@ -812,6 +845,9 @@ function WordsTabV2({ lang }: { lang: string }) {
                   onClick={() => startPractice(chapterLemmas, 'quiz')}
                 >Practice this chapter</button>
               </div>
+              {practiceError && (
+                <p className="progress-empty-hint" style={{ marginTop: 8 }}>{practiceError}</p>
+              )}
             </div>
           )
         }

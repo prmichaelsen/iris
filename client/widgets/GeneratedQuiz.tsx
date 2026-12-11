@@ -379,9 +379,24 @@ export function QuizFullScreen({
   // advance() so iOS keeps the keyboard open between typed-answer items.
   const quizInputRef = useRef<HTMLInputElement>(null)
 
-  const item = widget.items[index]
-  const total = widget.items.length
+  const items = widget.items ?? []
+  const item = items[index]
+  const total = items.length
   const isLast = index === total - 1
+
+  // Guard: empty widget — close immediately rather than crash.
+  if (total === 0) {
+    return (
+      <div className="quiz-overlay" role="dialog" aria-modal="true" aria-label="Practice">
+        <FullScreenTopBar title="Practice" onClose={onClose} closeLabel="Close" />
+        <div className="quiz-body" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px 24px' }}>
+          <p style={{ textAlign: 'center', color: 'var(--color-text-secondary, #888)' }}>
+            No practice items found for these words.
+          </p>
+        </div>
+      </div>
+    )
+  }
 
   // Persist progress when index changes
   useEffect(() => {
