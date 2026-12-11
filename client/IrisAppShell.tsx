@@ -247,18 +247,6 @@ export default function IrisAppShell({
                 Settings
               </button>
             )}
-            <button className="more-menu-item"
-              onClick={() => { setMenuOpen(false); setHelpOpen(true) }}
-              data-testid="help-btn"
-            >
-              {/* circle-help */}
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                <path d="M12 17h.01" />
-              </svg>
-              Help
-            </button>
             <div className="more-menu-divider" />
             <button className="more-menu-item"
               onClick={() => { setMenuOpen(false); setFeedbackOpen(true) }}
@@ -281,6 +269,18 @@ export default function IrisAppShell({
                 <line x1="12" y1="16" x2="12.01" y2="16" />
               </svg>
               Report a problem
+            </button>
+            <button className="more-menu-item"
+              onClick={() => { setMenuOpen(false); setHelpOpen(true) }}
+              data-testid="help-btn"
+            >
+              {/* circle-help */}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                <path d="M12 17h.01" />
+              </svg>
+              Help
             </button>
             {multiLang && (
               <>
