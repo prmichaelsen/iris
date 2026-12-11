@@ -11,14 +11,16 @@ summary: >
   the top that filters help entries as you type. Entries are rich
   content stored in D1 (title, short description, body, keywords) and
   carry a deep link where one applies: either "Open <page>" (Progress,
-  Letters, Memories, Billing, language sheet, report sheet) or "Ask
-  Iris" which closes Help and sends a starter phrase in chat (quiz,
-  race, flashcards, quest, pronunciation check). Three layouts: 1
+  Letters, Memories, Billing, language sheet, report sheet) or a
+  "Start" button that closes Help and has Iris start the activity
+  (quiz, race, flashcards, quest, pronunciation check); iris is
+  voice-only, so nothing is sent as a typed message. Buttons carry no
+  icons. Three layouts: 1
   expand in place, 2 open an article, 3 cards with filter chips. Built
   on live CSS tokens and buttons from client/styles.css. Also: iris
   help page, help center, feature overview, hidden features,
   discoverability, help search, help articles, help entries table,
-  deep link, try it button, ask iris starter, more menu help item.
+  deep link, try it button, start activity from help, more menu help item.
 rationale: >
   Lets the originator pick a Help page layout before a build directive
   goes to iris-worker; several iris features are only reachable by
@@ -150,8 +152,8 @@ mark { background: rgba(199,93,58,0.22); color: inherit; border-radius: 2px; pad
 const SECTIONS = ['Talking with Iris', 'Practice', 'Your progress', 'Your account'];
 const CHIP = {'Talking with Iris': 'Talking', 'Practice': 'Practice', 'Your progress': 'Progress', 'Your account': 'Account'};
 const H = [
- {s:0, t:'Talk with Iris', d:'Hold the talk button, speak, then let go.', k:'mic microphone speak voice hold button type keyboard',
-  b:'<p>Hold the button at the bottom of the screen while you speak. Let go and Iris answers out loud.</p><p>You can also type. Speaking is better practice, but typing works anywhere.</p>'},
+ {s:0, t:'Talk with Iris', d:'Hold the talk button, speak, then let go.', k:'mic microphone speak voice hold button talk',
+  b:'<p>Hold the button at the bottom of the screen while you speak. Let go and Iris answers out loud.</p><p>Iris works by voice; there is no typing. If she mishears you, just say it again.</p>'},
  {s:0, t:'Hear a message again', d:'Tap play on any message to replay it.', k:'replay audio again listen repeat sound',
   b:'<p>Every message from Iris has a play button. Tap it to hear the message again, as many times as you like.</p>'},
  {s:0, t:'See the English', d:'Swap a message between German and English.', k:'translate translation english meaning swap',
@@ -159,15 +161,15 @@ const H = [
  {s:0, t:'Look up a word', d:'Tap any German word to see what it means.', k:'dictionary definition meaning word tap hover',
   b:'<p>Tap a German word in any message. You see its meaning and can hear it on its own.</p>'},
  {s:1, t:'Quizzes', d:'Short quizzes on words you have been learning.', k:'quiz test questions multiple choice',
-  b:'<p>Ask Iris for a quiz whenever you like. She picks words from what you have been practising.</p><p>Some ideas:</p><ul><li class="say">Quiz me on today\'s words</li><li class="say">A quiz on food words</li></ul>', a:{ask:'Quiz me on today\'s words'}},
+  b:'<p>Ask Iris for a quiz whenever you like. She picks words from what you have been practising.</p><p>You can also ask out loud, for example <span class="say">“Quiz me on food words.”</span></p>', a:{start:'Start a quiz', what:'a quiz'}},
  {s:1, t:'Flashcards', d:'Flip through cards and say which ones you knew.', k:'flashcards cards flip memorise review',
-  b:'<p>Iris shows a German word; you flip the card to check the meaning, then mark whether you knew it.</p>', a:{ask:'Let\'s do flashcards'}},
+  b:'<p>Iris shows a German word; you flip the card to check the meaning, then mark whether you knew it.</p>', a:{start:'Start flashcards', what:'flashcards'}},
  {s:1, t:'Races', d:'Answer as many as you can before time runs out.', k:'race timer speed game fast',
-  b:'<p>A race is a quiz against the clock. Iris shows a card in the chat; tap Start when you are ready.</p>', a:{ask:'Let\'s do a race'}},
+  b:'<p>A race is a quiz against the clock. Iris shows a card in the chat; tap Start when you are ready.</p>', a:{start:'Start a race', what:'a race'}},
  {s:1, t:'Pronunciation check', d:'Say a word and see which sounds to work on.', k:'pronunciation accent speaking sounds check score',
-  b:'<p>Iris gives you a word or sentence to say. Afterwards you see which sounds came out well and which to practise.</p><p>Some sounds, like <em>ü</em> and <em>ö</em>, are hard to check automatically. For those Iris plays a native speaker so you can listen and compare.</p>', a:{ask:'Check my pronunciation'}},
+  b:'<p>Iris gives you a word or sentence to say. Afterwards you see which sounds came out well and which to practise.</p><p>Some sounds, like <em>ü</em> and <em>ö</em>, are hard to check automatically. For those Iris plays a native speaker so you can listen and compare.</p>', a:{start:'Check my pronunciation', what:'a pronunciation check'}},
  {s:1, t:'Quests', d:'Small missions in German, like ordering at a bakery.', k:'quest mission story role play karl bakery',
-  b:'<p>On a quest you talk to a character to get something done, such as buying bread at Karl\'s bakery. Iris tells you when you have finished.</p>', a:{ask:'Start a quest'}},
+  b:'<p>On a quest you talk to a character to get something done, such as buying bread at Karl\'s bakery. Iris tells you when you have finished.</p>', a:{start:'Start a quest', what:'a quest'}},
  {s:2, t:'Your progress', d:'Chapters, words you know, and your level.', k:'progress chapters words stats level',
   b:'<p>Progress shows the vocabulary chapters for your level, how many words you know in each, and your level and XP.</p>', a:{open:'Progress'}},
  {s:2, t:'XP and levels', d:'Earn XP for practice and level up.', k:'xp experience points level up reward',
@@ -209,8 +211,8 @@ function matches(h, q) {
 function actionBtn(h, full) {
   if (!h.a) return '';
   const cls = 'btn btn-md btn-primary' + (full ? ' btn--full' : '');
-  if (h.a.ask) return `<button class="${cls}" data-ask="${esc(h.a.ask)}">${I.msg} Ask Iris: “${esc(h.a.ask)}”</button>`;
-  return `<button class="${cls}" data-open="${esc(h.a.open)}">Open ${esc(h.a.open)} ${I.arrow}</button>`;
+  if (h.a.start) return `<button class="${cls}" data-start="${esc(h.a.what)}">${esc(h.a.start)}</button>`;
+  return `<button class="${cls}" data-open="${esc(h.a.open)}">Open ${esc(h.a.open)}</button>`;
 }
 function shell(f, extra) {
   f.innerHTML = `<div class="quiz-topbar"><div class="quiz-topbar-inner"><span class="quiz-topbar-title">Help</span><button class="quiz-close-btn" aria-label="Close">${I.close}</button></div></div>
@@ -219,9 +221,9 @@ function shell(f, extra) {
   f.querySelector('.clear').onclick = () => { inp.value=''; wrap.classList.remove('has-q'); f._render(); inp.focus(); };
   inp.oninput = () => { wrap.classList.toggle('has-q', !!inp.value); f._render(); };
   f.addEventListener('click', e => {
-    const b = e.target.closest('[data-ask],[data-open]'); if (!b) return;
+    const b = e.target.closest('[data-start],[data-open]'); if (!b) return;
     const t = f.querySelector('.toast');
-    t.textContent = b.dataset.ask ? `Help closes and “${b.dataset.ask}” is sent to Iris.` : `Help closes and ${b.dataset.open} opens.`;
+    t.textContent = b.dataset.start ? `Help closes and Iris starts ${b.dataset.start}.` : `Help closes and ${b.dataset.open} opens.`;
     t.classList.add('show'); clearTimeout(f._tt); f._tt = setTimeout(() => t.classList.remove('show'), 2200);
   });
   return () => inp.value.trim().toLowerCase();
