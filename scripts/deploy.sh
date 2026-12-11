@@ -66,9 +66,10 @@ npx wrangler deploy --dry-run --outdir "${GUARD_DIR}" \
   rm -rf "${GUARD_DIR}"
   exit 1
 }
-# If IRIS_BUILD_ID still appears as a word boundary in any JS file in the
-# bundle, the substitution did not happen.
-if grep -rqE '\bIRIS_BUILD_ID\b' "${GUARD_DIR}" 2>/dev/null; then
+# If IRIS_BUILD_ID still appears as a word boundary in the bundle JS (not
+# .map files, which embed raw sourcesContent and always mention the name),
+# the substitution did not happen.
+if grep -rqE '\bIRIS_BUILD_ID\b' --include="*.js" --exclude="*.map" "${GUARD_DIR}" 2>/dev/null; then
   echo "[deploy] GUARD FAIL: IRIS_BUILD_ID present as identifier in Worker bundle." >&2
   echo "[deploy] The --define substitution did not apply. Aborting deploy." >&2
   rm -rf "${GUARD_DIR}"
