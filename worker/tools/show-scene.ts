@@ -26,7 +26,6 @@ import {
   selectSceneForLevel,
   getSceneScript,
   buildSceneLines,
-  seedPreAuthoredScripts,
 } from '../character-scenes'
 
 export const showSceneTool: ToolRegistration = {
@@ -56,23 +55,29 @@ async function executeShowScene(
   input: Record<string, unknown>,
   ctx: ToolContext,
 ): Promise<string> {
-  const { env, conversationId, send, currentAssistantMsgId } = ctx
+  try {
+    return await _runShowScene(input, ctx)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    console.error('[show_scene] tool error:', msg)
+    return `Scene unavailable right now (${msg}). Please describe the vocabulary or grammar point you want to illustrate instead.`
+  }
+}
+
+async function _runShowScene(
+  input: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<string> {
+  const { env, conversationId, send } = ctx
   const cefrLevel = (input.cefr_level as string) || 'A1'
   const requestedScriptId = input.script_id as string | undefined
 
-  // Ensure pre-authored scripts are seeded (idempotent).
-  await seedPreAuthoredScripts(env.DB)
+  // Scripts are seeded by migration 0082. No seeding at tool-call time.
 
   // Pick the scene script.
-  let script = requestedScriptId
+  const script = requestedScriptId
     ? await getSceneScript(env.DB, requestedScriptId)
     : await selectSceneForLevel(env.DB, cefrLevel)
-
-  if (!script) {
-    // Fallback: re-seed and try A1 baseline
-    await seedPreAuthoredScripts(env.DB)
-    script = await selectSceneForLevel(env.DB, 'A1')
-  }
 
   if (!script) {
     return 'No scene available right now. Please describe the vocabulary or grammar point you want to illustrate instead.'

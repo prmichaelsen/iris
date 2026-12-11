@@ -389,29 +389,24 @@ describe('buildShuffledOrders defensive', () => {
 
 // ---- T17: RaceChatEntry — defensive guard for missing questions/ghost_runs ----
 //
-// Pre-fix behaviour (bug): old sessions without questions/ghost_runs in D1
-// caused the card to show "Race data unavailable — start a new race to try
-// again", which was confusing for completed races.
-// Fix (2026-12-11): show "Race completed" instead.
+// Old sessions without questions/ghost_runs in D1 show the unavailable card.
+// The originator confirmed "Race data unavailable" is the correct text.
 
 describe('RaceChatEntry missing widget data', () => {
-  it('shows "Race completed" (not an error) when questions is missing', () => {
-    // Simulate pre-fix widget_sessions reload: only race_id/type/widget_id present
+  it('shows "Race data unavailable" when questions is missing', () => {
+    // Simulate old widget_sessions reload: only race_id/type/widget_id present
     const incompleteWidget = { widget_id: 'w1', type: 'race', race_id: 'race-de-001' } as unknown as import('../shared/types/widgets').RaceWidget
     render(<RaceChatEntry widget={incompleteWidget} result={null} onOpen={vi.fn()} />)
     expect(screen.getByText('German Sprint')).toBeTruthy()
-    expect(screen.getByText('Race completed')).toBeTruthy()
-    // Must NOT show the old error text
-    expect(screen.queryByText(/unavailable/i)).toBeNull()
+    expect(screen.getByText(/Race data unavailable/i)).toBeTruthy()
     // Must NOT throw or render a "Start race" button (would imply crash-prone path ran)
     expect(screen.queryByRole('button', { name: /Start race/i })).toBeNull()
   })
 
-  it('shows "Race completed" when ghost_runs is missing but questions exists', () => {
+  it('shows "Race data unavailable" when ghost_runs is missing but questions exists', () => {
     const noGhosts = { ...makeRaceWidget(), ghost_runs: undefined } as unknown as import('../shared/types/widgets').RaceWidget
     render(<RaceChatEntry widget={noGhosts} result={null} onOpen={vi.fn()} />)
-    expect(screen.getByText('Race completed')).toBeTruthy()
-    expect(screen.queryByText(/unavailable/i)).toBeNull()
+    expect(screen.getByText(/Race data unavailable/i)).toBeTruthy()
   })
 })
 
