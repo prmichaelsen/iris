@@ -129,6 +129,10 @@
 
 body {
   margin: 0;
+  /* Prevent any element wider than the viewport from causing horizontal
+     scroll. `clip` (unlike `hidden`) does not create a scroll container,
+     so it won't interfere with position:fixed children. */
+  overflow-x: clip;
   background: var(--bg);
   color: var(--fg);
 }
@@ -2669,6 +2673,10 @@ footer {
 
 .legal-footer {
   margin-top: 3rem;
+  /* Same fix as .homepage-footer: cancel the global `footer` full-bleed
+     negative margins — legal pages have no side padding. */
+  margin-left: 0;
+  margin-right: 0;
   padding-top: 1.25rem;
   border-top: 1px solid var(--border);
   color: var(--muted);
@@ -3982,6 +3990,11 @@ footer {
 /* Footer */
 .homepage-footer {
   margin-top: auto;
+  /* Cancel the global `footer` full-bleed negative margins — homepage has
+     no side padding, so those margins would pull the footer past the
+     viewport edges (12 px horizontal overflow on mobile). */
+  margin-left: 0;
+  margin-right: 0;
   padding: 20px;
   border-top: 1px solid var(--hairline);
   display: flex;
