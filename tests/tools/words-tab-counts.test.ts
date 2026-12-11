@@ -24,7 +24,7 @@ const USER = 'test-user'
 
 /** Apply migration 0080 against the raw DB. */
 function applyMigration0080(db: Database.Database) {
-  const sql = readFileSync(join(MIGRATIONS_DIR, '0080_fix_seen_backfill.sql'), 'utf-8')
+  const sql = readFileSync(join(MIGRATIONS_DIR, '0081_fix_seen_backfill.sql'), 'utf-8')
   db.exec(sql)
 }
 
