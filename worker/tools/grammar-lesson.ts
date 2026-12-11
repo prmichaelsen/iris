@@ -195,7 +195,6 @@ async function handleComplete(
 ): Promise<string> {
   const now = nowSec()
   const completed = score >= 0.6
-  void now  // used below
 
   // Look up the topic id.
   const topic = await db
@@ -233,4 +232,11 @@ async function handleComplete(
     `Score was ${Math.round(score * 100)}% — below 60%. ` +
     `Offer a redo: ask if the user would like to try the drill again, then call start_grammar_lesson with topic_slug="${topicSlug}", action="start" to restart.`
   )
+}
+
+/** Exported for unit tests only. Not part of the public tool API. */
+export const __test__ = {
+  TOPIC_SLUGS,
+  DRILL_GUIDANCE,
+  COMPLETION_THRESHOLD: 0.6,
 }
