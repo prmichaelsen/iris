@@ -8,9 +8,9 @@ import SignUpPage from './SignUpPage'
 import SignInPage from './SignInPage'
 import './styles.css'
 
-// Lazy-load the admin gallery so it adds nothing to the main bundle.
-// No link from any menu; access is session-gated server-side.
-const ComponentGallery = lazy(() => import('./admin/ComponentGallery'))
+// Lazy-load admin shell so it adds nothing to the main bundle.
+// No link from any user-facing menu; session-gated server-side.
+const AdminShell = lazy(() => import('./admin/AdminShell'))
 
 function Root() {
   const path = window.location.pathname
@@ -18,10 +18,10 @@ function Root() {
   if (path === '/privacy') return <PrivacyPage />
   if (path === '/sign-up') return <SignUpPage />
   if (path === '/sign-in') return <SignInPage />
-  if (path === '/admin/components') {
+  if (path.startsWith('/admin/')) {
     return (
       <Suspense fallback={null}>
-        <ComponentGallery />
+        <AdminShell />
       </Suspense>
     )
   }

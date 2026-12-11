@@ -73,6 +73,13 @@ import {
   getMemoriesEnabled,
   setMemoriesEnabled,
 } from './user-facts'
+import {
+  handleAdminWeblabsList,
+  handleAdminWeblabDetail,
+  handleAdminWeblabOverride,
+  handleAdminWeblabRevokeOverride,
+  handleAdminWeblabRollout,
+} from './admin-weblabs'
 
 const ELEVEN_API = 'https://api.elevenlabs.io/v1'
 const ELEVENLABS_TTS_MODEL = 'eleven_v4_turbo'
@@ -384,6 +391,28 @@ export default {
 
     if (url.pathname === '/api/admin/components-access' && request.method === 'GET') {
       return handleAdminComponentsAccess(request, env)
+    }
+
+    // ---- Admin: weblab dashboard endpoints ----
+    // All gated by isAdmin(); 404 to non-admins.
+    if (url.pathname === '/api/admin/weblabs' && request.method === 'GET') {
+      return handleAdminWeblabsRoute(request, env)
+    }
+    const weblabDetailMatch = url.pathname.match(/^\/api\/admin\/weblabs\/([^/]+)$/)
+    if (weblabDetailMatch && request.method === 'GET') {
+      return handleAdminWeblabsRoute(request, env)
+    }
+    const weblabOverrideMatch = url.pathname.match(/^\/api\/admin\/weblabs\/([^/]+)\/override$/)
+    if (weblabOverrideMatch && request.method === 'POST') {
+      return handleAdminWeblabsRoute(request, env)
+    }
+    const weblabRevokeMatch = url.pathname.match(/^\/api\/admin\/weblabs\/([^/]+)\/override\/(.+)$/)
+    if (weblabRevokeMatch && request.method === 'DELETE') {
+      return handleAdminWeblabsRoute(request, env)
+    }
+    const weblabRolloutMatch = url.pathname.match(/^\/api\/admin\/weblabs\/([^/]+)\/rollout$/)
+    if (weblabRolloutMatch && request.method === 'POST') {
+      return handleAdminWeblabsRoute(request, env)
     }
 
     if (url.pathname === '/api/client-log' && request.method === 'POST') {
@@ -843,6 +872,51 @@ async function handleAdminComponentsAccess(request: Request, env: Env): Promise<
     return new Response('Not Found', { status: 404 })
   }
   return Response.json({ ok: true })
+}
+
+// ---- Admin: weblab dashboard (dispatch handler) ----
+// Routes all /api/admin/weblabs/... requests after the isAdmin gate.
+async function handleAdminWeblabsRoute(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session || !isAdmin(session.user.id, env)) {
+    return new Response('Not Found', { status: 404 })
+  }
+
+  // Admin email from D1 (for audit rows).
+  const adminUser = await env.DB
+    .prepare('SELECT email FROM users WHERE id = ?')
+    .bind(session.user.id)
+    .first<{ email: string }>()
+  const adminEmail = adminUser?.email ?? session.user.id
+
+  const url = new URL(request.url)
+  const path = url.pathname
+
+  if (path === '/api/admin/weblabs' && request.method === 'GET') {
+    return handleAdminWeblabsList(request, env)
+  }
+
+  const detailMatch = path.match(/^\/api\/admin\/weblabs\/([^/]+)$/)
+  if (detailMatch && request.method === 'GET') {
+    return handleAdminWeblabDetail(request, env, detailMatch[1])
+  }
+
+  const overrideMatch = path.match(/^\/api\/admin\/weblabs\/([^/]+)\/override$/)
+  if (overrideMatch && request.method === 'POST') {
+    return handleAdminWeblabOverride(request, env, overrideMatch[1], adminEmail)
+  }
+
+  const revokeMatch = path.match(/^\/api\/admin\/weblabs\/([^/]+)\/override\/(.+)$/)
+  if (revokeMatch && request.method === 'DELETE') {
+    return handleAdminWeblabRevokeOverride(request, env, revokeMatch[1], revokeMatch[2], adminEmail)
+  }
+
+  const rolloutMatch = path.match(/^\/api\/admin\/weblabs\/([^/]+)\/rollout$/)
+  if (rolloutMatch && request.method === 'POST') {
+    return handleAdminWeblabRollout(request, env, rolloutMatch[1], adminEmail)
+  }
+
+  return new Response('Not Found', { status: 404 })
 }
 
 // ---- TTS replay endpoint ----
