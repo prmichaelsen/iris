@@ -259,6 +259,7 @@ function WidgetHistoryItems({
   finishedPronunciationIds,
   onScenePlayStart,
   onScenePlayEnd,
+  onSceneLineRevealed,
 }: {
   widgets: WidgetRecord[]
   send: (payload: Record<string, unknown>) => void
@@ -274,6 +275,7 @@ function WidgetHistoryItems({
   finishedPronunciationIds?: Set<string>
   onScenePlayStart?: (getProgress: () => number, cancel: () => void) => void
   onScenePlayEnd?: () => void
+  onSceneLineRevealed?: () => void
 }) {
   if (!widgets.length) return null
   return (
@@ -573,6 +575,7 @@ function WidgetHistoryItems({
               widget={w as CharacterSceneWidgetType}
               onScenePlayStart={onScenePlayStart}
               onScenePlayEnd={onScenePlayEnd}
+              onLineRevealed={onSceneLineRevealed}
             />
           )
         }
@@ -1070,6 +1073,15 @@ export default function IrisAppV2({ user, signOut }: Props) {
     sceneCancelRef.current = null
     setIsScenePlaying(false)
     cancelAnimationFrame(sceneRafRef.current)
+  }, [])
+
+  // Scroll to bottom when a CharacterScene line is revealed (each line grows the
+  // item in-place; Virtuoso followOutput only fires on new list items).
+  const onSceneLineRevealed = useCallback(() => {
+    if (!atBottomRef.current) return
+    requestAnimationFrame(() => {
+      virtuosoRef.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'auto' })
+    })
   }, [])
 
   // rAF loop: update --p on the cancel button while a scene plays.
@@ -2091,6 +2103,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
                         finishedPronunciationIds={finishedPronunciationIds}
                         onScenePlayStart={onScenePlayStart}
                         onScenePlayEnd={onScenePlayEnd}
+                        onSceneLineRevealed={onSceneLineRevealed}
                       />
                     )}
                   </div>

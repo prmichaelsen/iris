@@ -96,13 +96,19 @@ export interface CharacterSceneProps {
   ) => void
   /** Called when scene playback ends (normally or via cancel). */
   onScenePlayEnd?: () => void
+  /**
+   * Called after each scene line is revealed (after the DOM update).
+   * The parent uses this to scroll to the bottom of the transcript when
+   * the user has not scrolled up.
+   */
+  onLineRevealed?: () => void
 }
 
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
 
-export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd }: CharacterSceneProps) {
+export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd, onLineRevealed }: CharacterSceneProps) {
   // Which lines have been revealed (index < shownCount are visible).
   const [shownCount, setShownCount] = useState(0)
   // Index of the currently-speaking line (-1 = none).
@@ -126,6 +132,15 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd 
 
   // Expose progress getter for the parent's cancel button animation.
   const getProgress = useCallback(() => progressRef.current, [])
+
+  // Notify parent after each line reveal so the transcript can follow the
+  // growing item to the bottom (Virtuoso followOutput only fires on new items;
+  // in-place height growth needs an explicit callback).
+  const onLineRevealedRef = useRef(onLineRevealed)
+  useEffect(() => { onLineRevealedRef.current = onLineRevealed })
+  useEffect(() => {
+    if (shownCount > 0) onLineRevealedRef.current?.()
+  }, [shownCount])
 
   // ---------------------------------------------------------------------------
   // Audio playback helpers
