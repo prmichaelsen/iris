@@ -547,6 +547,25 @@ export function RaceChatEntry({
   result: RaceRunResult | null
   onOpen: () => void
 }) {
+  // Guard: pre-fix widget_sessions reconstruct omits questions/ghost_runs for
+  // in-progress race sessions. Show a static fallback rather than crashing.
+  // Fixed going forward by storing the full widget in start_race content column.
+  if (!widget.questions || !widget.ghost_runs) {
+    return (
+      <div className="quiz-entry quiz-entry-done" aria-label="German Sprint">
+        <span className="quiz-entry-top">
+          <span className="quiz-entry-icon" aria-hidden="true">
+            <IconTimer />
+          </span>
+          <span className="quiz-entry-body">
+            <span className="quiz-entry-title">German Sprint</span>
+            <span className="quiz-entry-meta">Race data unavailable — start a new race to try again</span>
+          </span>
+        </span>
+      </div>
+    )
+  }
+
   const total = widget.questions.length
   const ghosts = widget.ghost_runs
 

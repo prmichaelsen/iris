@@ -387,6 +387,26 @@ describe('buildShuffledOrders defensive', () => {
   })
 })
 
+// ---- T17: RaceChatEntry — defensive guard for missing questions/ghost_runs ----
+
+describe('RaceChatEntry missing widget data', () => {
+  it('shows unavailable card rather than crashing when questions is missing', () => {
+    // Simulate pre-fix widget_sessions reload: only race_id/type/widget_id present
+    const incompleteWidget = { widget_id: 'w1', type: 'race', race_id: 'race-de-001' } as unknown as import('../shared/types/widgets').RaceWidget
+    render(<RaceChatEntry widget={incompleteWidget} result={null} onOpen={vi.fn()} />)
+    expect(screen.getByText('German Sprint')).toBeTruthy()
+    expect(screen.getByText(/unavailable/i)).toBeTruthy()
+    // Must NOT throw or render a "Start race" button (would imply crash-prone path ran)
+    expect(screen.queryByRole('button', { name: /Start race/i })).toBeNull()
+  })
+
+  it('shows unavailable card when ghost_runs is missing but questions exists', () => {
+    const noGhosts = { ...makeRaceWidget(), ghost_runs: undefined } as unknown as import('../shared/types/widgets').RaceWidget
+    render(<RaceChatEntry widget={noGhosts} result={null} onOpen={vi.fn()} />)
+    expect(screen.getByText(/unavailable/i)).toBeTruthy()
+  })
+})
+
 // ---- T16: RaceErrorBoundary — catches render errors, shows fallback ----
 
 /** A component that throws on first render (simulates a malformed question crash). */

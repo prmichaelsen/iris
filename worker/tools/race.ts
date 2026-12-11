@@ -113,19 +113,6 @@ async function executeStartRace(
   const widgetId = newId()
   await abandonOtherSessions(db, conversationId, widgetId, send)
 
-  // Persist a widget session so the server can track completion.
-  // content stores race_id so handleRaceFinish can resolve it.
-  const t = nowSec()
-  const raceContent = JSON.stringify({ race_id: RACE_ID })
-  await db
-    .prepare(
-      `INSERT INTO widget_sessions
-       (id, conversation_id, message_id, type, content, status, position, current_item, created_at)
-       VALUES (?, ?, ?, 'race', ?, 'in_progress', ?, 0, ?)`,
-    )
-    .bind(widgetId, conversationId, currentAssistantMsgId, raceContent, t, t)
-    .run()
-
   const widget: RaceWidget = {
     widget_id: widgetId,
     type: 'race',
@@ -134,6 +121,20 @@ async function executeStartRace(
     ghost_runs: ghostRuns,
     personal_best: personalBest,
   }
+
+  // Persist a widget session so the server can track completion.
+  // Store the full widget JSON so the DO can reconstruct it on widget_sessions
+  // reload (page reload while race is in-progress). handleRaceFinish still
+  // reads race_id from content — it is present in the widget object.
+  const t = nowSec()
+  await db
+    .prepare(
+      `INSERT INTO widget_sessions
+       (id, conversation_id, message_id, type, content, status, position, current_item, created_at)
+       VALUES (?, ?, ?, 'race', ?, 'in_progress', ?, 0, ?)`,
+    )
+    .bind(widgetId, conversationId, currentAssistantMsgId, JSON.stringify(widget), t, t)
+    .run()
 
   send({ type: 'widget', widget })
 

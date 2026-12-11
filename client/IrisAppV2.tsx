@@ -508,6 +508,10 @@ function WidgetHistoryItems({
         }
 
         if (w.type === 'race') {
+          if (isAbandoned && !result) {
+            const qCount = (w as RaceWidget).questions?.length ?? 25
+            return <AbandonedExercise key={w.widget_id} widgetClass="race-widget" title="German Sprint" count={qCount} />
+          }
           const raceResult = result
             ? (result as { run?: RaceRunResult }).run ?? null
             : null
