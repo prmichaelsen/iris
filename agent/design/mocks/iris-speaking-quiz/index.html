@@ -12,14 +12,14 @@ summary: >
   verbatim from client/styles.css (quiz-overlay, quiz-topbar, quiz-mc,
   quiz-result rows, btn-md, .mic pill with pulse, iris-spinner). A
   speak item shows the German sentence with a play button and the
-  English below; tap the mic pill to record, tap again to stop; a
+  English below; hold the mic pill to record and release to check, same as the chat mic (Space on desktop); a
   checking spinner; then the sentence comes back with each word marked
   good / almost / missed, a one-line Iris tip, tappable flagged words
   with a sound-level hint, Try again and Weiter. Scores are simulated
   (attempts improve) because the real scoring is Azure Pronunciation
   Assessment. Results screen lists speaking rows with the flagged
   words. Also: speaking quiz mock, pronunciation quiz, say it out loud,
-  read aloud question, speak item, pronunciation assessment UI, mic in
+  read aloud question, speak item, hold to speak, pronunciation assessment UI, mic in
   quiz, Azure speech pronunciation, word-level pronunciation feedback.
 rationale: >
   Speaking questions are new UX; the originator reviews a mock that
@@ -712,12 +712,12 @@ function speakBody(item) {
     </div>`;
   if (S.phase === 'idle') {
     h += `<div class="sq-mic-row">
-      <button class="mic" data-act="rec">${IC.mic}<span>Tap to speak</span></button>
+      <button class="mic" data-hold="1" aria-label="Hold to speak">${IC.mic}<span>Hold to speak</span></button>
       <button class="sq-skip" data-act="skip">Can't speak right now</button>
     </div>`;
   } else if (S.phase === 'rec') {
     h += `<div class="sq-mic-row">
-      <button class="mic mic-listening" data-act="stop">${IC.stop}<span>Tap when done</span><span class="sq-time">0:0${S.sec}</span></button>
+      <button class="mic mic-listening" data-hold="1" aria-label="Release when done">${IC.mic}<span>Release when done</span><span class="sq-time">0:0${S.sec}</span></button>
     </div>`;
   } else if (S.phase === 'checking') {
     h += `<div class="sq-checking">${IC.spin}<span>Listening back</span></div>`;
@@ -834,12 +834,24 @@ app.addEventListener('click', e => {
   else if (act === 'play') {
     try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(ITEMS[S.i].de); u.lang = 'de-DE'; u.rate = 0.9; speechSynthesis.speak(u); } catch (_) {}
   }
-  else if (act === 'rec') startRec();
-  else if (act === 'stop') stopRec();
   else if (act === 'again') { S.phase = 'idle'; S.open = null; render(); }
   else if (act === 'skip') { S.results.push({ i: S.i, grade: 'skipped' }); S.phase = 'idle'; S.i++; if (S.i >= ITEMS.length) S.phase = 'done'; render(); }
   else if (act === 'next') next();
 });
+// Hold to speak, same as the chat mic: press starts, release stops and checks,
+// sliding off the button cancels. Space works on desktop.
+app.addEventListener('pointerdown', e => {
+  const t = e.target.closest('[data-hold]'); if (!t || S.phase !== 'idle') return;
+  e.preventDefault(); startRec();
+});
+const release = () => { if (S.phase === 'rec') stopRec(); };
+window.addEventListener('pointerup', release);
+window.addEventListener('pointercancel', () => { if (S.phase === 'rec') { clearInterval(S.timer); S.phase = 'idle'; render(); } });
+window.addEventListener('keydown', e => {
+  if (e.code !== 'Space' || e.repeat) return;
+  if (S.phase === 'idle' && ITEMS[S.i] && ITEMS[S.i].kind === 'speak') { e.preventDefault(); startRec(); }
+});
+window.addEventListener('keyup', e => { if (e.code === 'Space') { e.preventDefault(); release(); } });
 reset();
 </script>
 </body></html>
