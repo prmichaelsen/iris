@@ -57,6 +57,14 @@ export async function openStreamingTTS(
   model = 'eleven_v4_turbo',
   /** ElevenLabs voice_settings.speed (0.7–1.2). Default 1.0 = normal. */
   speed = 1.0,
+  /**
+   * ISO 639-1 language code passed to ElevenLabs to enforce correct phonology
+   * for mixed-language text. Without this, eleven_v4_turbo tends to default to
+   * English pronunciation for German words when the input is mixed. 'de' makes
+   * German words sound German even when the reply mixes German and English.
+   * Set to '' or undefined to omit (falls back to model auto-detection).
+   */
+  languageCode: string | undefined = 'de',
 ): Promise<StreamingTTSHandle> {
   let _done = false
   let _aborted = false
@@ -85,6 +93,7 @@ export async function openStreamingTTS(
           text,
           model_id: model,
           voice_settings: { stability: 0.5, similarity_boost: 0.75, speed },
+          ...(languageCode ? { language_code: languageCode } : {}),
         }),
       })
     } catch (err) {
