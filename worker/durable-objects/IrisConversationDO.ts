@@ -766,6 +766,15 @@ export class IrisConversationDO extends CoreChatDO {
           this.broadcastRaw({ type: 'quest_failed', reason: 'timeout', strikes: state.strikes })
         }
       }
+    } else if (msg.type === 'help_start' && typeof msg.slug === 'string' && typeof msg.title === 'string') {
+      // The learner tapped Start on a help entry. Fire a silent system turn
+      // so Iris begins the activity without showing a user message bubble.
+      if (!this.runTurnInProgress) {
+        const instruction = `The learner tapped Start on "${msg.title as string}" in Help; begin it now.`
+        this.runTurn(instruction, 'widget', { silent: true }).catch((err: unknown) => {
+          console.error('[iris DO] help_start runTurn error:', err)
+        })
+      }
     } else if (msg.type === 'tts_speed' && typeof msg.speed === 'number') {
       // Live speed update from SettingsPage — clamp to valid range and cache.
       const speed = Math.max(0.7, Math.min(1.2, msg.speed))

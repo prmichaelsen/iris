@@ -23,6 +23,7 @@ import BillingPage from './BillingPage'
 import ProgressPage from './ProgressPage'
 import LettersPage from './LettersPage'
 import SettingsPage from './SettingsPage'
+import HelpPage, { type HelpOpenTarget } from './HelpPage'
 import { FeedbackFormSheet } from './FeedbackFormSheet'
 import { SurfaceErrorBoundary } from './ErrorBoundary'
 import { isSettingsEnabled } from './barge-in'
@@ -55,11 +56,16 @@ interface AppShellProps {
    * Null while the first /api/billing fetch is in flight.
    */
   balance?: number | null
+  /**
+   * Called when the user taps Start on a help entry. Caller should send
+   * a help_start WS message to the DO so Iris begins the activity.
+   */
+  onHelpStart?: (slug: string, title: string) => void
 }
 
 export default function IrisAppShell({
   user, signOut, lang: langProp, onLangChange, footer, children, onSpeedChange,
-  balance = null,
+  balance = null, onHelpStart,
 }: AppShellProps) {
   const [lang, setLang] = useState<string>(langProp ?? user.targetLang?.code ?? 'auto')
 
@@ -76,6 +82,7 @@ export default function IrisAppShell({
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [reportOpen, setReportOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const [langSheetOpen, setLangSheetOpen] = useState(false)
   const [langSheetQuery, setLangSheetQuery] = useState('')
   const [langSheetSelection, setLangSheetSelection] = useState<string | null>(null)
@@ -240,6 +247,18 @@ export default function IrisAppShell({
                 Settings
               </button>
             )}
+            <button className="more-menu-item"
+              onClick={() => { setMenuOpen(false); setHelpOpen(true) }}
+              data-testid="help-btn"
+            >
+              {/* circle-help */}
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                <path d="M12 17h.01" />
+              </svg>
+              Help
+            </button>
             <div className="more-menu-divider" />
             <button className="more-menu-item"
               onClick={() => { setMenuOpen(false); setFeedbackOpen(true) }}
@@ -422,6 +441,24 @@ export default function IrisAppShell({
         open={reportOpen}
         onClose={() => setReportOpen(false)}
       />
+      {helpOpen && (
+        <HelpPage
+          onClose={() => setHelpOpen(false)}
+          onHelpStart={(slug, title) => {
+            setHelpOpen(false)
+            onHelpStart?.(slug, title)
+          }}
+          onOpenTarget={(target: HelpOpenTarget) => {
+            setHelpOpen(false)
+            if (target === 'progress')  { setProgressOpen(true); return }
+            if (target === 'letters')   { setLettersOpen(true);  return }
+            if (target === 'memories')  { setMemoriesOpen(true); return }
+            if (target === 'billing')   { setBillingOpen(true);  return }
+            if (target === 'report')    { setReportOpen(true);   return }
+            if (target === 'feedback')  { setFeedbackOpen(true); return }
+          }}
+        />
+      )}
     </main>
   )
 }

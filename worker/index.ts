@@ -94,6 +94,7 @@ import {
   handleAdminValidatorEdit,
   handleAdminValidatorBackfill,
 } from './admin-validator'
+import { handleHelp } from './help'
 
 const ELEVEN_API = 'https://api.elevenlabs.io/v1'
 const ELEVENLABS_TTS_MODEL = 'eleven_v4_turbo'
@@ -484,6 +485,10 @@ export default {
 
     if (url.pathname === '/api/problem-report' && request.method === 'POST') {
       return handleProblemReport(request, env)
+    }
+
+    if (url.pathname === '/api/help' && request.method === 'GET') {
+      return handleHelp(request, env)
     }
 
     // /api/client-log is retired (replaced by in-page ring buffer + /api/problem-report).

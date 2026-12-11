@@ -7441,3 +7441,127 @@ footer {
 /* =========================================================================
  * End grammar lesson card
  * ========================================================================= */
+
+/* =========================================================================
+ * Help page (HelpPage.tsx)
+ *
+ * Full-screen overlay reusing .quiz-overlay / .quiz-topbar.
+ * Reuses .wtab-search, .wtab-pill, .wtab-pill-active from the Words tab.
+ * ========================================================================= */
+
+.help-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 1rem 2rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Search wrapper — positions the clear button inside the input box */
+.help-search-wrap {
+  position: relative;
+  margin: 0.9rem 0 0.5rem;
+}
+
+.help-search-clear {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+}
+
+/* Section heading above a card group in ungrouped view */
+.help-section-label {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 1.3rem 0 0.5rem;
+}
+
+/* Card group container: joined tiles */
+.help-cards {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* Individual card */
+.help-card {
+  padding: 0.95rem 1rem 1rem;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--assistant-bg);
+}
+
+.help-card:last-child {
+  border-bottom: none;
+}
+
+/* Category label — only shown in flat (filtered) view */
+.help-card-cat {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.help-card-title {
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+  margin-bottom: 0.35rem;
+  color: var(--fg);
+}
+
+.help-card-desc {
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.help-card-action {
+  margin-top: 0.6rem;
+}
+
+/* Search match highlight */
+mark.help-highlight {
+  background: rgba(199, 93, 58, 0.22);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+/* Loading state */
+.help-loading {
+  display: flex;
+  justify-content: center;
+  padding: 2rem 0;
+}
+
+/* Empty / error state */
+.help-empty {
+  font-family: var(--font-sans);
+  color: var(--muted);
+  font-size: 0.9rem;
+  padding: 2rem 0.2rem;
+  text-align: center;
+  margin: 0;
+}
+
+/* =========================================================================
+ * End help page
+ * ========================================================================= */
