@@ -89,6 +89,7 @@ interface LevelData {
 
 interface WordsTabData {
   due_count: number
+  seen_total: number
   learning: LearningWord[]
   study_list: StudyWord[]
   seen: SeenWord[]
@@ -903,7 +904,7 @@ export function WordsTabV2({ lang }: { lang: string }) {
         <div className="wtab-list-section">
           <div className="wtab-seen-header">
             <div className="wtab-seen-count-card">
-              <span className="wtab-seen-num">{seenWords.length}</span>
+              <span className="wtab-seen-num">{data?.seen_total ?? seenWords.length}</span>
               <span className="wtab-seen-label">Words seen</span>
             </div>
             <div className="wtab-seen-controls">
@@ -1026,18 +1027,21 @@ export function WordsTabV2({ lang }: { lang: string }) {
               {chapters.length === 0 ? (
                 <p className="progress-empty-hint">No chapters yet at this level.</p>
               ) : chapters.map((ch) => {
-                const pct = ch.total > 0 ? Math.round((ch.known / ch.total) * 100) : 0
+                const masteredPct = ch.total > 0 ? Math.min(100, Math.round((ch.known / ch.total) * 100)) : 0
+                const seenNotMasteredPct = ch.total > 0 ? Math.min(100 - masteredPct, Math.round((Math.max(0, ch.seen - ch.known) / ch.total) * 100)) : 0
                 return (
                   <button key={ch.id} className="wtab-chapter-row" onClick={() => setLevelView({ cefr: levelView.cefr, chapter: ch })}>
                     <div className="wtab-chapter-info">
                       <div className="progress-word-lemma">{ch.name}</div>
                       {ch.gloss && <div className="progress-word-gloss">{ch.gloss}</div>}
                       <div className="wtab-chapter-progress-row">
-                        <div className="progress-word-bar-track">
-                          <div className="progress-word-bar-fill" style={{ width: `${pct}%`, background: wordColor(pct) }} />
+                        <div className="progress-word-bar-track" style={{ display: 'flex' }}>
+                          <div style={{ width: `${masteredPct}%`, height: '100%', background: '#7fb08a', flexShrink: 0 }} />
+                          <div style={{ width: `${seenNotMasteredPct}%`, height: '100%', background: '#c9b898', flexShrink: 0 }} />
                         </div>
-                        <span className="progress-word-pct">{ch.seen}/{ch.total}</span>
+                        <span className="progress-word-pct" style={{ minWidth: 80 }}>{ch.seen} of {ch.total} seen</span>
                       </div>
+                      {ch.known > 0 && <div className="wtab-word-counts">{ch.known} mastered</div>}
                     </div>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a39b8e" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                   </button>
@@ -1054,18 +1058,22 @@ export function WordsTabV2({ lang }: { lang: string }) {
               <p className="progress-empty-hint">No vocabulary levels loaded yet.</p>
             ) : orderedKeys.map((cefr) => {
               const lv = levels[cefr]
-              const pct = lv.total > 0 ? Math.round(((lv.chapters.reduce((s, c) => s + c.known, 0)) / lv.total) * 100) : 0
+              const lvSeen   = lv.chapters.reduce((s, c) => s + c.seen, 0)
+              const lvKnown  = lv.chapters.reduce((s, c) => s + c.known, 0)
+              const masteredPct        = lv.total > 0 ? Math.min(100, Math.round((lvKnown / lv.total) * 100)) : 0
+              const seenNotMasteredPct = lv.total > 0 ? Math.min(100 - masteredPct, Math.round((Math.max(0, lvSeen - lvKnown) / lv.total) * 100)) : 0
               return (
                 <button key={cefr} className="wtab-level-row" onClick={() => setLevelView({ cefr })}>
                   <div className="wtab-level-cefr">{cefr}</div>
                   <div className="wtab-level-info">
                     <div className="wtab-chapter-progress-row">
-                      <div className="progress-word-bar-track">
-                        <div className="progress-word-bar-fill" style={{ width: `${pct}%`, background: wordColor(pct) }} />
+                      <div className="progress-word-bar-track" style={{ display: 'flex' }}>
+                        <div style={{ width: `${masteredPct}%`, height: '100%', background: '#7fb08a', flexShrink: 0 }} />
+                        <div style={{ width: `${seenNotMasteredPct}%`, height: '100%', background: '#c9b898', flexShrink: 0 }} />
                       </div>
-                      <span className="progress-word-pct">{lv.chapters.reduce((s, c) => s + c.seen, 0)}/{lv.total}</span>
+                      <span className="progress-word-pct" style={{ minWidth: 80 }}>{lvSeen} of {lv.total} seen</span>
                     </div>
-                    <span className="wtab-level-chapters">{lv.chapters.length} chapters</span>
+                    <span className="wtab-level-chapters">{lvKnown > 0 ? `${lvKnown} mastered · ` : ''}{lv.chapters.length} chapters</span>
                   </div>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a39b8e" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>

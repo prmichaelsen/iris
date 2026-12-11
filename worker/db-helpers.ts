@@ -296,6 +296,11 @@ export function loadHistoryForClient(
 /**
  * Mark vocab cards as seen; upserts user_vocab_progress so the spaced-
  * repetition schedule advances correctly after each conversation turn.
+ *
+ * Rule: markVocabSeen MUST NOT set due_at or first_seen_at. A word is only
+ * due when the learner has actually drilled it (SM-2 upsert in shared.ts) or
+ * the introduce_words tool has explicitly introduced it. Words Iris merely
+ * mentions in conversation are "seen" (last_seen_at) but never "due".
  */
 export async function markVocabSeen(
   db: D1Database,
@@ -308,15 +313,15 @@ export async function markVocabSeen(
     db
       .prepare(
         `INSERT INTO user_vocab_progress
-           (user_id, vocab_item_id, last_seen_at, due_at, correct_count)
-         SELECT ?, v.id, ?, ? + 86400, 0
+           (user_id, vocab_item_id, last_seen_at, correct_count)
+         SELECT ?, v.id, ?, 0
          FROM vocab_items v
          WHERE v.lemma = ? AND v.language = 'deu' AND v.source = 'goethe'
          LIMIT 1
          ON CONFLICT (user_id, vocab_item_id)
          DO UPDATE SET last_seen_at = excluded.last_seen_at`,
       )
-      .bind(userId, now, now, c.lemma),
+      .bind(userId, now, c.lemma),
   )
   await db.batch(stmts)
 }

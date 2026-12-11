@@ -2556,7 +2556,7 @@ async function handleProgressWords(request: Request, env: Env): Promise<Response
   const now = nowSec()
 
   // Run all queries in parallel
-  const [dueCount, learningRows, studyRows, seenRows, chaptersRows] = await Promise.all([
+  const [dueCount, learningRows, studyRows, seenRows, chaptersRows, seenTotalRow] = await Promise.all([
     env.DB.prepare(
       `SELECT COUNT(*) as cnt FROM user_vocab_progress
        WHERE user_id = ? AND first_seen_at IS NOT NULL
@@ -2624,6 +2624,15 @@ async function handleProgressWords(request: Request, env: Env): Promise<Response
        ORDER BY CASE l.cefr_level WHEN 'A1' THEN 1 WHEN 'A2' THEN 2 WHEN 'B1' THEN 3 ELSE 4 END, l.ordinal`,
     ).bind(userId, userId, language)
       .all<{ id: number; cefr_level: string; theme: string; total_words: number; seen_count: number; practicing_count: number; known_count: number }>(),
+
+    // Real total of all words the learner has ever seen (last_seen_at IS NOT NULL),
+    // not capped by the LIMIT 500 on seenRows. Used for the Seen pill header count.
+    env.DB.prepare(
+      `SELECT COUNT(*) as cnt
+       FROM user_vocab_progress uvp
+       JOIN vocab_items vi ON vi.id = uvp.vocab_item_id
+       WHERE uvp.user_id = ? AND vi.language = ? AND uvp.last_seen_at IS NOT NULL`,
+    ).bind(userId, language).first<{ cnt: number }>(),
   ])
 
   // Build levels map
@@ -2644,6 +2653,7 @@ async function handleProgressWords(request: Request, env: Env): Promise<Response
 
   return Response.json({
     due_count: dueCount?.cnt ?? 0,
+    seen_total: seenTotalRow?.cnt ?? 0,
     learning: (learningRows.results ?? []).map((r) => ({
       lemma: r.lemma,
       gloss: r.gloss,
