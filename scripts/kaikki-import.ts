@@ -58,7 +58,7 @@ interface WordFormTag {
 }
 
 interface WordForms {
-  pos: 'verb' | 'noun'
+  pos: 'verb' | 'noun' | 'adj'
   tabs: WordFormTab[]
   tags: WordFormTag[]
 }
@@ -313,6 +313,60 @@ function convertNoun(entry: KaikkiEntry): WordForms | null {
   return { pos: 'noun', tabs, tags: entryTags }
 }
 
+// ---- Adjective conversion ----
+
+function convertAdj(entry: KaikkiEntry): WordForms | null {
+  const forms = entry.forms ?? []
+  const tags = entry.tags ?? []
+
+  // Find base comparative form (nominative singular uninflected or first comparative form)
+  const compForms = forms.filter(f => {
+    const ft = f.tags ?? []
+    return ft.includes('comparative') && !ft.includes('archaic') && !ft.includes('dated')
+  })
+  // Superlative: prefer uninflected/predicative "am X" form; fall back to first superlative
+  const supForms = forms.filter(f => {
+    const ft = f.tags ?? []
+    return ft.includes('superlative') && !ft.includes('archaic') && !ft.includes('dated')
+  })
+
+  if (compForms.length === 0 && supForms.length === 0) return null
+
+  // A word is irregular if kaikki tags say so, or if comparative doesn't follow -er pattern
+  const isIrregular = tags.some(t => t === 'irregular') ||
+    (compForms.length > 0 && !compForms[0].form.endsWith('er') && !compForms[0].form.endsWith('r'))
+
+  const tabs: WordFormTab[] = []
+
+  if (compForms.length > 0) {
+    const form = isIrregular ? `*${compForms[0].form}` : compForms[0].form
+    tabs.push({
+      name: 'Comparative',
+      rows: [{ label: 'comparative', form }],
+      tip: isIrregular ? 'Highlighted: irregular comparative.' : '',
+    })
+  }
+
+  if (supForms.length > 0) {
+    // Prefer uninflected predicative "am X" form; take first otherwise
+    const best = supForms.find(f => (f.tags ?? []).includes('uninflected')) ?? supForms[0]
+    const form = isIrregular ? `*${best.form}` : best.form
+    tabs.push({
+      name: 'Superlative',
+      rows: [{ label: 'superlative', form }],
+      tip: isIrregular ? 'Highlighted: irregular superlative.' : '',
+    })
+  }
+
+  if (tabs.length === 0) return null
+
+  const entryTags: WordFormTag[] = []
+  if (isIrregular) entryTags.push({ text: 'irregular', warn: true })
+  entryTags.push({ text: 'adj', warn: false })
+
+  return { pos: 'adj', tabs, tags: entryTags }
+}
+
 // ---- SQL helpers ----
 
 function escSql(s: string): string {
@@ -322,7 +376,7 @@ function escSql(s: string): string {
 function toInsert(lemma: string, forms: WordForms): string {
   const now = Math.floor(Date.now() / 1000)
   const json = escSql(JSON.stringify(forms))
-  return `INSERT OR IGNORE INTO word_forms_wikt (lemma, lang_code, pos, forms_json, source, created_at) VALUES ('${escSql(lemma)}', 'de', '${forms.pos}', '${json}', 'kaikki', ${now});`
+  return `INSERT OR REPLACE INTO word_forms_wikt (lemma, lang_code, pos, forms_json, source, created_at) VALUES ('${escSql(lemma)}', 'de', '${forms.pos}', '${json}', 'kaikki', ${now});`
 }
 
 // ---- Goethe lemmas ----
@@ -330,13 +384,19 @@ function toInsert(lemma: string, forms: WordForms): string {
 function extractGoetheLemmas(sqlPath: string): Set<string> {
   const content = readFileSync(sqlPath, 'utf-8')
   const lemmas = new Set<string>()
-  // Extract quoted lemma values from INSERT lines: VALUES ('deu', 'lemma', ...
-  const re = /VALUES\s*\(\s*'deu'\s*,\s*'([^']+)'/g
+  // Match each row in INSERT statements: ('deu', '<lemma>', ...)
+  // The original regex only captured the first row per INSERT; this one captures all rows.
+  const re = /\(\s*'deu'\s*,\s*'([^']+)'/g
   let m: RegExpExecArray | null
   while ((m = re.exec(content)) !== null) {
-    lemmas.add(m[1].toLowerCase())
-    // Also add capitalized variant (for nouns)
-    const cap = m[1][0].toUpperCase() + m[1].slice(1)
+    const raw = m[1]
+    // Normalize: strip trailing suffixes like "(1)", ", -ä", ", -e" that appear in display forms
+    const clean = raw.replace(/\s*[\(\,].*$/, '').trim()
+    if (!clean || clean.length < 2) continue
+    lemmas.add(clean)
+    // Also add lowercase and capitalized variants
+    lemmas.add(clean.toLowerCase())
+    const cap = clean[0].toUpperCase() + clean.slice(1).toLowerCase()
     lemmas.add(cap)
   }
   return lemmas
@@ -346,7 +406,9 @@ function extractGoetheLemmas(sqlPath: string): Set<string> {
 
 async function main() {
   const projectRoot = join(import.meta.dirname!, '..')
-  const sqlOutPath = join(projectRoot, 'migrations', '0045_kaikki_seed.sql')
+  // 0056: refresh migration — INSERT OR REPLACE so kaikki data wins over any claude_generated rows
+  // Also adds adjective forms not present in 0045.
+  const sqlOutPath = join(projectRoot, 'migrations', '0056_kaikki_refresh.sql')
   const coveragePath = join(projectRoot, 'scripts', 'kaikki-coverage.json')
   const goetheSqlPath = join(projectRoot, 'migrations', '0004_seed_goethe.sql')
 
@@ -364,7 +426,9 @@ async function main() {
   out.write('-- kaikki.org dewiktionary German inflection data (CC BY-SA 4.0)\n')
   out.write('-- Auto-generated by scripts/kaikki-import.ts — DO NOT EDIT BY HAND\n')
   out.write('-- Attribution: Inflection data: Wiktionary contributors, via kaikki.org (CC BY-SA 4.0).\n')
-  out.write('--              https://kaikki.org/dewiktionary/rawdata.html\n\n')
+  out.write('--              https://kaikki.org/dewiktionary/rawdata.html\n')
+  out.write('-- Refresh migration: uses INSERT OR REPLACE to overwrite any claude_generated rows.\n')
+  out.write('-- Adds adjective forms (comparative/superlative) not in 0045.\n\n')
 
   const gunzip = createGunzip()
   // @ts-ignore — Node fetch body → gunzip
@@ -386,7 +450,7 @@ async function main() {
     let entry: KaikkiEntry
     try { entry = JSON.parse(line) } catch { continue }
     if (entry.lang_code !== 'de') continue
-    if (entry.pos !== 'verb' && entry.pos !== 'noun') continue
+    if (entry.pos !== 'verb' && entry.pos !== 'noun' && entry.pos !== 'adj') continue
     if (!entry.word || seenLemmas.has(entry.word)) continue
     seenLemmas.add(entry.word)
 
@@ -394,6 +458,7 @@ async function main() {
     try {
       if (entry.pos === 'verb') forms = convertVerb(entry)
       else if (entry.pos === 'noun') forms = convertNoun(entry)
+      else if (entry.pos === 'adj') forms = convertAdj(entry)
     } catch (e) {
       // Conversion error — skip entry
       continue
@@ -405,7 +470,7 @@ async function main() {
   }
 
   out.end()
-  console.log(`\nDone. Processed ${total} total entries, wrote ${converted} German verb/noun records.`)
+  console.log(`\nDone. Processed ${total} total entries, wrote ${converted} German verb/noun/adj records.`)
 
   // Coverage report against Goethe list
   for (const lemma of goetheLemmas) {
@@ -428,7 +493,7 @@ async function main() {
   console.log(`SQL file written to: ${sqlOutPath}`)
   console.log(`Coverage report:     ${coveragePath}`)
   console.log('\nNext step:')
-  console.log('  wrangler d1 execute iris --file=migrations/0045_kaikki_seed.sql --remote')
+  console.log('  wrangler d1 execute iris --file=migrations/0056_kaikki_refresh.sql --remote')
 }
 
 main().catch(err => { console.error(err); process.exit(1) })

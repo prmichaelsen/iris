@@ -47,6 +47,7 @@ import { registerWordStudyCallback, resetWordStudyCallback, resetPopoverSingleto
 import { WordStudyView } from '../client/WordStudyView'
 import type { WordDefinition } from '../client/WordHoverText'
 import type { WordForms } from '../worker/word-forms'
+import { validateWordForms } from '../worker/word-forms'
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -127,6 +128,183 @@ function mockFetch(overrides: Record<string, unknown> = {}) {
     })
   }))
 }
+
+// ---------------------------------------------------------------------------
+// validateWordForms — noun, verb, adj (kaikki-imported shapes)
+// ---------------------------------------------------------------------------
+
+// Noun fixture: Tüte (feminine), kaikki-format (4 rows × 2 tabs).
+const FORMS_TÜTE: WordForms = {
+  pos: 'noun',
+  tabs: [
+    {
+      name: 'Singular',
+      rows: [
+        { label: 'Nominative', form: 'die Tüte' },
+        { label: 'Genitive',   form: '*der Tüte' },
+        { label: 'Dative',     form: '*der Tüte' },
+        { label: 'Accusative', form: 'die Tüte' },
+      ],
+      tip: 'feminine (die). Highlighted: where the article changes from nominative.',
+    },
+    {
+      name: 'Plural',
+      rows: [
+        { label: 'Nominative', form: 'die Tüten' },
+        { label: 'Genitive',   form: '*der Tüten' },
+        { label: 'Dative',     form: '*den Tüten' },
+        { label: 'Accusative', form: 'die Tüten' },
+      ],
+      tip: 'Highlighted: where the article changes from nominative plural.',
+    },
+  ],
+  tags: [{ text: 'die', warn: false }, { text: 'noun', warn: false }],
+}
+
+// Irregular verb fixture: fahren (6 rows per tab — expected Claude-generated shape).
+const FORMS_FAHREN: WordForms = {
+  pos: 'verb',
+  tabs: [
+    {
+      name: 'Present',
+      rows: [
+        { label: 'ich',           form: 'fahre' },
+        { label: 'du',            form: '*fährst' },
+        { label: 'er / sie / es', form: '*fährt' },
+        { label: 'wir',           form: 'fahren' },
+        { label: 'ihr',           form: 'fahrt' },
+        { label: 'sie / Sie',     form: 'fahren' },
+      ],
+      tip: "Highlighted: forms that don't follow the regular pattern.",
+    },
+    {
+      name: 'Simple past',
+      rows: [
+        { label: 'ich',           form: '*fuhr' },
+        { label: 'du',            form: '*fuhrst' },
+        { label: 'er / sie / es', form: '*fuhr' },
+        { label: 'wir',           form: '*fuhren' },
+        { label: 'ihr',           form: '*fuhrt' },
+        { label: 'sie / Sie',     form: '*fuhren' },
+      ],
+      tip: 'Highlighted: strong verb — simple past uses a different stem.',
+    },
+    {
+      name: 'Perfect',
+      rows: [
+        { label: 'ich',           form: '**bin** gefahren' },
+        { label: 'du',            form: '**bist** gefahren' },
+        { label: 'er / sie / es', form: '**ist** gefahren' },
+        { label: 'wir',           form: '**sind** gefahren' },
+        { label: 'ihr',           form: '**seid** gefahren' },
+        { label: 'sie / Sie',     form: '**sind** gefahren' },
+      ],
+      tip: 'Uses <b>sein</b> as the auxiliary.',
+    },
+  ],
+  tags: [
+    { text: 'strong verb', warn: true },
+    { text: 'Perfect with sein', warn: false },
+    { text: 'verb', warn: false },
+  ],
+}
+
+// Irregular adj fixture: gut (comparative *besser, superlative *am besten).
+const FORMS_GUT: WordForms = {
+  pos: 'adj',
+  tabs: [
+    {
+      name: 'Comparative',
+      rows: [{ label: 'comparative', form: '*besser' }],
+      tip: 'Highlighted: irregular comparative.',
+    },
+    {
+      name: 'Superlative',
+      rows: [{ label: 'superlative', form: '*am besten' }],
+      tip: 'Highlighted: irregular superlative.',
+    },
+  ],
+  tags: [{ text: 'irregular', warn: true }, { text: 'adj', warn: false }],
+}
+
+describe('validateWordForms', () => {
+  it('accepts noun with 2 tabs and 4 rows each (kaikki Tüte shape)', () => {
+    expect(validateWordForms(FORMS_TÜTE)).toBe(true)
+  })
+
+  it('accepts irregular verb with 3 tabs and 6 rows each', () => {
+    expect(validateWordForms(FORMS_FAHREN)).toBe(true)
+  })
+
+  it('accepts irregular adj with 2 tabs and 1 row each', () => {
+    expect(validateWordForms(FORMS_GUT)).toBe(true)
+  })
+
+  it('accepts adj with only Comparative tab (1 row)', () => {
+    const compOnly: WordForms = {
+      pos: 'adj',
+      tabs: [{ name: 'Comparative', rows: [{ label: 'comparative', form: 'schneller' }], tip: '' }],
+      tags: [{ text: 'adj', warn: false }],
+    }
+    expect(validateWordForms(compOnly)).toBe(true)
+  })
+
+  it('rejects noun with wrong row count', () => {
+    const bad: WordForms = {
+      pos: 'noun',
+      tabs: [
+        {
+          name: 'Singular',
+          rows: [{ label: 'Nominative', form: 'die Tüte' }], // only 1 row, need 4
+          tip: '',
+        },
+        {
+          name: 'Plural',
+          rows: [
+            { label: 'Nominative', form: 'die Tüten' },
+            { label: 'Genitive',   form: '*der Tüten' },
+            { label: 'Dative',     form: '*den Tüten' },
+            { label: 'Accusative', form: 'die Tüten' },
+          ],
+          tip: '',
+        },
+      ],
+      tags: [],
+    }
+    expect(validateWordForms(bad)).toBe(false)
+  })
+
+  it('rejects verb with 3-row tabs (kaikki truncated shape)', () => {
+    // kaikki verb data has 3 rows (ich/du/er) instead of 6 — validation rejects it
+    // so the worker falls through to Claude generation.
+    const truncated: WordForms = {
+      pos: 'verb',
+      tabs: [
+        {
+          name: 'Present',
+          rows: [
+            { label: 'ich', form: 'liebe' },
+            { label: 'du',  form: 'liebst' },
+            { label: 'er / sie / es', form: 'liebt' },
+          ],
+          tip: '',
+        },
+        {
+          name: 'Simple past',
+          rows: [{ label: 'ich', form: 'liebte' }],
+          tip: '',
+        },
+        {
+          name: 'Perfect',
+          rows: [{ label: 'Partizip II', form: '**haben** geliebt' }],
+          tip: '',
+        },
+      ],
+      tags: [{ text: 'verb', warn: false }],
+    }
+    expect(validateWordForms(truncated)).toBe(false)
+  })
+})
 
 // ---------------------------------------------------------------------------
 // Pure-logic tests (no DOM)
@@ -512,6 +690,34 @@ describe('WordStudyView', () => {
     expect(presentTab!.getAttribute('aria-selected')).toBe('true')
     const pastTab = screen.getByText('Simple past').closest('[role="tab"]')
     expect(pastTab!.getAttribute('aria-selected')).toBe('false')
+  })
+
+  // ---- Adjective (kaikki-imported: comparative / superlative) ----
+
+  it('renders Comparative and Superlative tabs for adj forms', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url.startsWith('/api/word-forms')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(FORMS_GUT) })
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ words: [] }) })
+    }))
+    render(<WordStudyView def={{ lemma: 'gut', article: null, gloss: 'good', cefr_level: 'A1', example_de: null, example_en: null }} onClose={() => {}} />)
+    await waitFor(() => expect(screen.getByText('Comparative')).toBeTruthy())
+    expect(screen.getByText('Superlative')).toBeTruthy()
+  })
+
+  it('highlights irregular adj comparative form with * prefix', async () => {
+    vi.stubGlobal('fetch', vi.fn((url: string) => {
+      if (url.startsWith('/api/word-forms')) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(FORMS_GUT) })
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ words: [] }) })
+    }))
+    render(<WordStudyView def={{ lemma: 'gut', article: null, gloss: 'good', cefr_level: 'A1', example_de: null, example_en: null }} onClose={() => {}} />)
+    await waitFor(() => expect(screen.getByText('besser')).toBeTruthy())
+    // The *besser form should render "besser" with the word-study-irr CSS class applied
+    const irrEl = screen.getByText('besser')
+    expect(irrEl.className).toContain('word-study-irr')
   })
 
   it('active tab gets word-study-tab-active class', async () => {

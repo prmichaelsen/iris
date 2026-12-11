@@ -56,10 +56,11 @@ introduces the source.
 | License     | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Attribution required | Yes — ShareAlike |
 | Shown in app | Yes — Terms page §15 and `client/WordStudyView.tsx` header |
-| Used for    | German word inflection data (noun/verb forms) |
+| Used for    | German word inflection data (noun/verb/adjective forms) |
 | Code        | `scripts/kaikki-import.ts`, `worker/word-forms.ts` |
 | Migration   | `migrations/0042_word_forms_wikt.sql` (table: `word_forms_wikt`) |
-| Also seeded | `migrations/0045_kaikki_seed.sql` (table: `word_forms_wikt`) |
+| Seeded      | `migrations/0045_kaikki_seed.sql` (135K noun/verb rows, 2026-11) |
+| Refreshed   | `migrations/0056_kaikki_refresh.sql` (INSERT OR REPLACE; adds adjective comparative/superlative, 2026-12-11) |
 | Date first used  | 2026-11 |
 | Date last checked | 2026-12-11 |
 
@@ -67,7 +68,10 @@ introduces the source.
 reformatted by kaikki.org. The CC BY-SA ShareAlike requirement means
 any derivative work must carry the same license. Our use (storing
 inflection data in D1 and displaying it in the app) is covered by the
-attribution already on the Terms page.
+attribution already on the Terms page. Migration 0056 uses INSERT OR
+REPLACE to ensure kaikki data wins over any claude_generated fallback
+rows, and adds adjective comparative/superlative forms not present in
+migration 0045.
 
 ---
 
