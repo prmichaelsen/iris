@@ -1283,7 +1283,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
             const isOtherOpt = answered && !isSelectedOpt
             return (
               <button
-                key={i}
+                key={`${item.item_id}-${i}`}
                 className={`quiz-opt ${state}`}
                 disabled={isOtherOpt}
                 style={{ touchAction: 'manipulation' }}
@@ -1367,7 +1367,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
             const isOtherOpt = answered && !isSelectedOpt
             return (
               <button
-                key={article}
+                key={`${item.item_id}-${article}`}
                 className={`quiz-opt ${state}`}
                 disabled={isOtherOpt}
                 style={{ touchAction: 'manipulation' }}

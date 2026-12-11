@@ -4457,9 +4457,17 @@ footer {
   min-height: 48px;
   transition: background 0.1s, border-color 0.1s;
 }
-.quiz-opt:hover:not(:disabled) {
-  background: var(--hairline);
-  border-color: var(--muted);
+@media (hover: hover) {
+  .quiz-opt:hover:not(:disabled) {
+    background: var(--hairline);
+    border-color: var(--muted);
+  }
+}
+@media (hover: none) {
+  .quiz-opt:active:not(:disabled) {
+    background: var(--hairline);
+    border-color: var(--muted);
+  }
 }
 .quiz-opt:disabled {
   cursor: default;

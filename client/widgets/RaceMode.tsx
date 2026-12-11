@@ -397,7 +397,7 @@ export function RaceModeActive({
               }
               return (
                 <button
-                  key={origIdx}
+                  key={`${qIdx}-${origIdx}`}
                   className={cls}
                   onClick={() => pickOption(origIdx)}
                   disabled={picked !== null && origIdx !== q.correct_index && origIdx !== picked}
