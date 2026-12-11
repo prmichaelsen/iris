@@ -259,6 +259,17 @@ export default function TermsPage() {
               kaikki.org/dewiktionary/rawdata.html
             </a>
           </p>
+          <p>
+            Example sentences used in exercises are sourced from{' '}
+            <a href="https://tatoeba.org" target="_blank" rel="noopener noreferrer">
+              Tatoeba
+            </a>{' '}
+            and are licensed under the{' '}
+            <a href="https://creativecommons.org/licenses/by/2.0/fr/" target="_blank" rel="noopener noreferrer">
+              Creative Commons Attribution 2.0 France License (CC BY 2.0 FR)
+            </a>.{' '}
+            Individual sentences may be CC0 where so indicated by their contributor.
+          </p>
         </section>
 
         <footer className="legal-footer">
