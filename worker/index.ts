@@ -81,6 +81,10 @@ import {
   handleAdminWeblabRevokeOverride,
   handleAdminWeblabRollout,
 } from './admin-weblabs'
+import {
+  getCachedLineAudio,
+  seedPreAuthoredScripts,
+} from './character-scenes'
 
 const ELEVEN_API = 'https://api.elevenlabs.io/v1'
 const ELEVENLABS_TTS_MODEL = 'eleven_v4_turbo'
@@ -330,6 +334,14 @@ export default {
 
     if (url.pathname === '/api/tts' && request.method === 'GET') {
       return handleTTSReplay(request, env)
+    }
+
+    if (url.pathname === '/api/character-scene/audio' && request.method === 'GET') {
+      return handleSceneAudio(request, env)
+    }
+
+    if (url.pathname === '/api/character-scene/seed' && request.method === 'POST') {
+      return handleSceneSeed(request, env)
     }
 
     if (url.pathname === '/api/quizzes' && request.method === 'GET') {
@@ -3168,4 +3180,61 @@ export async function handleMenuFeedback(
     .run()
 
   return Response.json({ ok: true })
+}
+
+// ---- Character scene audio endpoint ----
+// GET /api/character-scene/audio?script_id=<id>&line_id=<id>
+// Returns the MP3 audio for a single scene line from the TTS cache.
+// Auth-gated: session required (any signed-in user may fetch audio for
+// any published script — the script content is non-sensitive).
+async function handleSceneAudio(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  const url = new URL(request.url)
+  const scriptId = url.searchParams.get('script_id')
+  const lineId   = url.searchParams.get('line_id')
+  if (!scriptId || !lineId) return jsonError('script_id and line_id required', 400)
+
+  // Look up the script line to get text_de and voice_id.
+  const scriptRow = await env.DB
+    .prepare('SELECT lines, cefr_level FROM character_scene_scripts WHERE script_id = ?1 AND is_published = 1')
+    .bind(scriptId)
+    .first<{ lines: string; cefr_level: string }>()
+  if (!scriptRow) return jsonError('script not found', 404)
+
+  const lines = JSON.parse(scriptRow.lines) as Array<{
+    line_id: string; speaker_id: string; text_de: string
+  }>
+  const line = lines.find((l) => l.line_id === lineId)
+  if (!line) return jsonError('line not found', 404)
+
+  const { SCENE_CAST } = await import('./character-scenes')
+  const cast = SCENE_CAST[line.speaker_id as keyof typeof SCENE_CAST]
+  if (!cast) return jsonError('unknown speaker', 400)
+
+  const cached = await getCachedLineAudio(env.DB, cast.voice_id, line.text_de)
+  if (!cached) return jsonError('audio not yet generated', 404)
+
+  const mp3 = Uint8Array.from(atob(cached), (c) => c.charCodeAt(0))
+  return new Response(mp3, {
+    headers: {
+      'Content-Type': 'audio/mpeg',
+      // Cache for 1 year — pre-authored lines are immutable.
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    },
+  })
+}
+
+// ---- Character scene seed endpoint ----
+// POST /api/character-scene/seed — admin-only, seeds pre-authored scripts.
+async function handleSceneSeed(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+
+  const adminIds = (env.ADMIN_USER_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+  if (!adminIds.includes(session.userId)) return jsonError('forbidden', 403)
+
+  const { inserted } = await seedPreAuthoredScripts(env.DB)
+  return Response.json({ ok: true, inserted })
 }

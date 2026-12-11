@@ -6913,3 +6913,102 @@ footer {
 /* =========================================================================
  * End pronunciation check card
  * ========================================================================= */
+
+/* =========================================================================
+ * Character-scene widget (iris-character-scenes weblab)
+ * ========================================================================= */
+
+/* Individual scene line — transition border to accent when speaking */
+.cs-line {
+  transition: border-color 0.2s;
+}
+
+.cs-line.speaking {
+  border-color: var(--accent);
+}
+
+/* Colour dot next to character name in .turn-speaker */
+.cs-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* Character name label — override .turn-speaker uppercase/tracking */
+.cs-role {
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--font-sans);
+}
+
+/* Scene bar: location + 0.75× toggle + Replay all */
+.cs-scene-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 0.25rem 0 0;
+}
+
+.cs-scene-bar .cs-where {
+  flex: 1;
+}
+
+/* Small ghost chip buttons in the scene bar */
+.cs-chip {
+  height: 2rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--btn-ghost-border);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+@media (hover: hover) {
+  .cs-chip:hover {
+    border-color: var(--accent);
+    background: var(--user-bg);
+  }
+}
+
+/* Active state for the 0.75× toggle */
+.cs-chip.on {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Footer mic button in scene-cancel mode.
+   --p is a CSS custom property (0% – 100%) set via JS rAF. */
+.mic.cs-cancel {
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--p, 0%),
+    #4a453e var(--p, 0%)
+  );
+  border-color: transparent;
+  animation: none; /* suppress any existing pulse animation */
+}
+
+/* Fade-in for newly revealed scene lines */
+.cs-fade {
+  animation: csIn 0.35s ease both;
+}
+
+@keyframes csIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* =========================================================================
+ * End character-scene widget
+ * ========================================================================= */

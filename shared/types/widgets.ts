@@ -547,6 +547,37 @@ export interface PronunciationCheckWidget extends WidgetBase {
   final_status?: 'finished' | 'skipped'
 }
 
+// ---- Character Scene Widget ----
+//
+// Observation-only widget: a cast of recurring Berlin characters act out
+// a short scene while the learner watches. Not interactive — no answers,
+// no results. Persisted via widget_sessions with status 'completed' once
+// the scene has played through once (or been cancelled).
+//
+// speaker_id values for the launch cast: 'lena' | 'max' | 'sophie'
+
+export type SceneSpeakerId = 'lena' | 'max' | 'sophie'
+
+export interface CharacterSceneLine {
+  line_id: string        // e.g. "scene_a1_cafe_01_line_0"
+  speaker_id: SceneSpeakerId
+  text_de: string
+  text_en: string
+  // audio_url is populated by the worker when it delivers the widget.
+  // May be absent if audio generation failed — client falls back to silent.
+  audio_url?: string
+}
+
+export interface CharacterSceneWidget extends WidgetBase {
+  type: 'character-scene'
+  script_id: string
+  title_de: string
+  title_en: string
+  cefr_level: string
+  where_de: string       // scene location in German, e.g. "ein Café in Prenzlauer Berg"
+  lines: CharacterSceneLine[]
+}
+
 // ---- Discriminated Union ----
 
 export type Widget =
@@ -564,6 +595,7 @@ export type Widget =
   | GeneratedQuizWidget
   | RaceWidget
   | PronunciationCheckWidget
+  | CharacterSceneWidget
 
 // ---- Widget Result (generic envelope — extend per type) ----
 

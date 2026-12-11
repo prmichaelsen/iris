@@ -17,11 +17,13 @@ import { recordFeedbackTool } from './feedback'
 import { conjugationTool } from './conjugation'
 import { raceTool } from './race'
 import { pronunciationCheckTool } from './pronunciation-check'
+import { showSceneTool } from './show-scene'
 
 // Tools that require a specific weblab feature to be enabled.
 // Key = tool name, value = feature key (must be in treatment 'T1').
 const FEATURE_GATED_TOOLS: Record<string, string> = {
   check_pronunciation: 'iris-pronunciation-check',
+  show_scene: 'iris-character-scenes',
 }
 
 const TOOL_REGISTRY: ToolRegistration[] = [
@@ -45,6 +47,7 @@ const TOOL_REGISTRY: ToolRegistration[] = [
   conjugationTool,
   raceTool,
   pronunciationCheckTool,
+  showSceneTool,
 ]
 
 export function getTools(

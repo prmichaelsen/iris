@@ -62,6 +62,8 @@ import { RaceModeActive, RaceChatEntry, type RaceFinishResult } from './widgets/
 import { RaceErrorBoundary, SurfaceErrorBoundary } from './ErrorBoundary'
 import { DevCrashTrigger } from './DevCrashTrigger'
 import { PronunciationCard } from './widgets/PronunciationCard'
+import { CharacterSceneWidget } from './widgets/CharacterScene'
+import type { CharacterSceneWidget as CharacterSceneWidgetType } from '../shared/types/widgets'
 import TimerCountdown from './TimerCountdown'
 import IrisAppShell from './IrisAppShell'
 import { PlayButton } from './PlayButton'
@@ -254,6 +256,8 @@ function WidgetHistoryItems({
   activePronunciationId,
   pronunciationAttemptsMap,
   finishedPronunciationIds,
+  onScenePlayStart,
+  onScenePlayEnd,
 }: {
   widgets: WidgetRecord[]
   send: (payload: Record<string, unknown>) => void
@@ -267,6 +271,8 @@ function WidgetHistoryItems({
   activePronunciationId?: string | null
   pronunciationAttemptsMap?: Map<string, PronunciationAttempt[]>
   finishedPronunciationIds?: Set<string>
+  onScenePlayStart?: (getProgress: () => number, cancel: () => void) => void
+  onScenePlayEnd?: () => void
 }) {
   if (!widgets.length) return null
   return (
@@ -555,6 +561,17 @@ function WidgetHistoryItems({
               widget={enrichedWidget}
               isActive={isActive}
               onSkip={() => send({ type: 'pronunciation_skip', widget_id: pcWidget.widget_id })}
+            />
+          )
+        }
+
+        if (w.type === 'character-scene') {
+          return (
+            <CharacterSceneWidget
+              key={w.widget_id}
+              widget={w as CharacterSceneWidgetType}
+              onScenePlayStart={onScenePlayStart}
+              onScenePlayEnd={onScenePlayEnd}
             />
           )
         }
@@ -1028,6 +1045,47 @@ export default function IrisAppV2({ user, signOut }: Props) {
   // Ref for access inside stopTalk closure without stale state.
   const activePronunciationIdRef = useRef<string | null>(null)
   activePronunciationIdRef.current = activePronunciationId
+
+  // Character-scene playback state: whether a scene is currently playing.
+  const [isScenePlaying, setIsScenePlaying] = useState(false)
+  // Refs for the scene cancel callback and progress getter (set by CharacterSceneWidget).
+  const sceneCancelRef = useRef<(() => void) | null>(null)
+  const sceneProgressGetterRef = useRef<(() => number) | null>(null)
+  // Ref to the cancel button DOM node (to animate --p via rAF).
+  const sceneCancelBtnRef = useRef<HTMLButtonElement | null>(null)
+  // rAF ID for the fill-animation loop.
+  const sceneRafRef = useRef<number>(0)
+
+  // Start/end callbacks passed down to CharacterSceneWidget.
+  const onScenePlayStart = useCallback((getProgress: () => number, cancel: () => void) => {
+    sceneProgressGetterRef.current = getProgress
+    sceneCancelRef.current = cancel
+    setIsScenePlaying(true)
+  }, [])
+  const onScenePlayEnd = useCallback(() => {
+    sceneProgressGetterRef.current = null
+    sceneCancelRef.current = null
+    setIsScenePlaying(false)
+    cancelAnimationFrame(sceneRafRef.current)
+  }, [])
+
+  // rAF loop: update --p on the cancel button while a scene plays.
+  useEffect(() => {
+    if (!isScenePlaying) {
+      cancelAnimationFrame(sceneRafRef.current)
+      return
+    }
+    const tick = () => {
+      const btn = sceneCancelBtnRef.current
+      const getP = sceneProgressGetterRef.current
+      if (btn && getP) {
+        btn.style.setProperty('--p', `${getP().toFixed(1)}%`)
+      }
+      sceneRafRef.current = requestAnimationFrame(tick)
+    }
+    sceneRafRef.current = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(sceneRafRef.current)
+  }, [isScenePlaying])
 
   // Timer state (Karl timer — from DO timer_config/timer_start/timer_stop).
   const [timerEnabled, setTimerEnabled] = useState(false)
@@ -1692,11 +1750,25 @@ export default function IrisAppV2({ user, signOut }: Props) {
   // Footer matches C (IrisAppV1) DOM structure exactly: left button + right button.
   // In live mode: left = "end call" (mic mic-live), right = "live ●" (live-toggle live-toggle-on).
   // During activity prep: left = "preparing activity…" (mic-preparing), right = "cancel".
+  // During scene playback: left = cancel pill that fills orange with progress (cs-cancel).
   // Otherwise: left = hold-to-talk, right = "go live" / "starting…".
   const talkButton = (
     <>
       {/* Left button */}
-      {liveActive ? (
+      {isScenePlaying ? (
+        <button
+          ref={sceneCancelBtnRef}
+          className="mic cs-cancel"
+          onClick={() => {
+            sceneCancelRef.current?.()
+            setIsScenePlaying(false)
+            cancelAnimationFrame(sceneRafRef.current)
+          }}
+          aria-label="Cancel the scene"
+        >
+          cancel
+        </button>
+      ) : liveActive ? (
         <button
           className="mic mic-live"
           onClick={exitLive}
@@ -2008,6 +2080,8 @@ export default function IrisAppV2({ user, signOut }: Props) {
                         activePronunciationId={activePronunciationId}
                         pronunciationAttemptsMap={pronunciationAttemptsMap}
                         finishedPronunciationIds={finishedPronunciationIds}
+                        onScenePlayStart={onScenePlayStart}
+                        onScenePlayEnd={onScenePlayEnd}
                       />
                     )}
                   </div>
