@@ -73,8 +73,10 @@ function createDb(): { d1: D1Database; raw: Database.Database } {
     '0003_curriculum_schema.sql',
     '0006_vocab_gloss.sql',
     '0013_word_definitions.sql',
+    '0015_quiz_attempts.sql',
     '0044_word_definitions_examples2.sql',
     '0051_quiz_attempts_title_items.sql',
+    '0056_quiz_attempts_source_widget.sql',
     '0078_content_validator.sql',
   ]
   for (const file of migrations) {
