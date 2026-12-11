@@ -7152,6 +7152,26 @@ footer {
  * Character-scene widget (iris-character-scenes weblab)
  * ========================================================================= */
 
+/* Base: cs-widget is a flex column of line bubbles at full width */
+.cs-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+/* Full-width outer turn for widget-only character-scene turns.
+ * Uses direct-child combinators (> .cs-widget, > .text) because
+ * .cs-line elements inside the scene carry their own .text children
+ * — a plain :has(.text) would match the outer turn when lines are
+ * shown and prevent the full-width rule from applying. */
+.turn.turn-assistant:has(> .cs-widget):not(:has(> .text)) {
+  max-width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
 /* Individual scene line — transition border to accent when speaking */
 .cs-line {
   transition: border-color 0.2s;

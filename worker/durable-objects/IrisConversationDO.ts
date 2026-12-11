@@ -1337,6 +1337,16 @@ export class IrisConversationDO extends CoreChatDO {
       )
     }
 
+    // Abandon any streaming rows left by a prior crashed turn before
+    // opening a new one. loadHistory abandons rows > 5 min old; this
+    // catches rows < 5 min old (e.g. a turn that crashed during TTS).
+    await env.DB
+      .prepare(`UPDATE messages SET status = 'abandoned', updated_at = ?
+                WHERE conversation_id = ? AND status = 'streaming'`)
+      .bind(nowSec(), conversationId)
+      .run()
+      .catch(() => {})
+
     // Open a streaming assistant row; heartbeat keeps updated_at fresh.
     let currentAssistantMsgId = newId()
     {

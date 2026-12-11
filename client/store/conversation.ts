@@ -347,13 +347,20 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
         // Text is a reconnect-replay duplicate — discard.  But if liveTurn
         // carries widget(s) that the already-committed turn doesn't have yet,
         // rescue them by merging into that turn so the card isn't lost.
-        if (s.liveTurn.widgets.length > 0) {
+        // Also rescue pendingWidgets: a character-scene widget arrives while
+        // text is streaming and goes to pendingWidgets (not liveTurn.widgets)
+        // so we must check both sources here.
+        if (s.liveTurn.widgets.length > 0 || s.pendingWidgets.length > 0) {
           const existing = new Set(
             lastTurn.widgets.map((w) => w.widget?.widget_id),
           )
-          const novel = s.liveTurn.widgets.filter(
+          const novelLive = s.liveTurn.widgets.filter(
             (w) => !existing.has(w.widget?.widget_id),
           )
+          const novelPending = s.pendingWidgets.filter(
+            (w) => !existing.has(w.widget?.widget_id),
+          )
+          const novel = [...novelLive, ...novelPending]
           if (novel.length > 0) {
             const turns = [...s.turns]
             const lastIdx = turns.length - 1
@@ -361,7 +368,7 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
               ...turns[lastIdx],
               widgets: [...turns[lastIdx].widgets, ...novel],
             }
-            return { turns, liveTurn: null }
+            return { turns, liveTurn: null, pendingWidgets: [] }
           }
         }
         return { liveTurn: null, pendingWidgets: [] }
