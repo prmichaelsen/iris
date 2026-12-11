@@ -3,14 +3,17 @@
  *
  * Covers:
  *   - 401 when unauthenticated
- *   - 400 when text is empty
- *   - 400 when text is whitespace-only
+ *   - 400 when text is empty (menu kind)
+ *   - 400 when text is whitespace-only (menu kind)
  *   - 400 when text is too long (>4000 chars)
  *   - 200 + row inserted for valid "other" kind (Send feedback)
  *   - 200 + row inserted for valid "bug" kind (Report a problem), with
  *     site_version, user_agent, client_ts
  *   - Row has source='menu', conversation_id IS NULL
- *   - 429 when rate limit exceeded (5 submissions per 10 min)
+ *   - 429 when rate limit exceeded (5 menu submissions per 10 min)
+ *   - 200 when crash with empty text (crash kind does not require text)
+ *   - 200 + crash row inserted with crash_error, crash_stack, crash_route
+ *   - Crash rate limit is 10 per 10 min (separate from menu limit)
  */
 
 import { describe, it, expect } from 'vitest'
@@ -83,6 +86,7 @@ const MIGRATIONS = [
   '0063_feedback.sql',
   '0064_feedback_digested_at.sql',
   '0065_feedback_menu.sql',
+  '0074_feedback_crash.sql',
 ]
 
 function createDb(): { d1: D1Database; raw: Database.Database } {
@@ -241,6 +245,113 @@ describe('POST /api/menu-feedback', () => {
     const req = makeRequest({
       cookie,
       body: { kind: 'other', text: 'One more' },
+    })
+    const res = await handleMenuFeedback(req, { DB: d1 })
+    expect(res.status).toBe(429)
+  })
+
+  // --- crash kind ---
+
+  it('accepts crash with empty text (no user note required)', async () => {
+    const { d1, raw } = createDb()
+    seedUser(raw)
+    const req = makeRequest({
+      cookie: `iris_session=${SESSION_TOKEN}`,
+      body: {
+        kind: 'crash',
+        text: '',
+        crash_error: 'undefined is not an object',
+        crash_route: '/chat',
+      },
+    })
+    const res = await handleMenuFeedback(req, { DB: d1 })
+    expect(res.status).toBe(200)
+
+    const rows = raw.prepare('SELECT * FROM feedback').all() as any[]
+    expect(rows).toHaveLength(1)
+    expect(rows[0].kind).toBe('crash')
+    expect(rows[0].source).toBe('crash')
+    expect(rows[0].user_quote).toBeNull()
+    expect(rows[0].crash_error).toBe('undefined is not an object')
+    expect(rows[0].crash_route).toBe('/chat')
+  })
+
+  it('stores crash_error, crash_stack, crash_route, crash_data', async () => {
+    const { d1, raw } = createDb()
+    seedUser(raw)
+    const req = makeRequest({
+      cookie: `iris_session=${SESSION_TOKEN}`,
+      body: {
+        kind: 'crash',
+        text: 'I was using the quiz',
+        crash_error: 'Cannot read properties of undefined',
+        crash_stack: 'at QuizFullScreen (QuizFullScreen.tsx:42)',
+        crash_route: '/quiz',
+        crash_data: JSON.stringify({ buildVersion: 'abc123', url: 'https://askiris.site' }),
+        site_version: '2.0.0',
+        user_agent: 'Mozilla/5.0 Test',
+        client_ts: Date.now(),
+      },
+    })
+    const res = await handleMenuFeedback(req, { DB: d1 })
+    expect(res.status).toBe(200)
+
+    const rows = raw.prepare('SELECT * FROM feedback').all() as any[]
+    expect(rows).toHaveLength(1)
+    const row = rows[0] as Record<string, unknown>
+    expect(row.kind).toBe('crash')
+    expect(row.source).toBe('crash')
+    expect(row.user_quote).toBe('I was using the quiz')
+    expect(row.crash_error).toBe('Cannot read properties of undefined')
+    expect(row.crash_stack).toBe('at QuizFullScreen (QuizFullScreen.tsx:42)')
+    expect(row.crash_route).toBe('/quiz')
+    expect(typeof row.crash_data).toBe('string')
+    expect(row.site_version).toBe('2.0.0')
+  })
+
+  it('crash has separate rate limit (10/10min, not shared with menu)', async () => {
+    const { d1, raw } = createDb()
+    seedUser(raw)
+    const cookie = `iris_session=${SESSION_TOKEN}`
+
+    // Send 5 menu submissions (hits menu limit)
+    for (let i = 0; i < 5; i++) {
+      const req = makeRequest({
+        cookie,
+        body: { kind: 'other', text: `Menu feedback ${i + 1}` },
+      })
+      const res = await handleMenuFeedback(req, { DB: d1 })
+      expect(res.status).toBe(200)
+    }
+
+    // Crash submission should still succeed (separate bucket)
+    const crashReq = makeRequest({
+      cookie,
+      body: { kind: 'crash', text: '', crash_error: 'test crash' },
+    })
+    const crashRes = await handleMenuFeedback(crashReq, { DB: d1 })
+    expect(crashRes.status).toBe(200)
+  })
+
+  it('crash returns 429 after 10 crash submissions within 10 min', async () => {
+    const { d1, raw } = createDb()
+    seedUser(raw)
+    const cookie = `iris_session=${SESSION_TOKEN}`
+
+    // Send 10 crash reports (should all succeed)
+    for (let i = 0; i < 10; i++) {
+      const req = makeRequest({
+        cookie,
+        body: { kind: 'crash', text: '', crash_error: `crash ${i + 1}` },
+      })
+      const res = await handleMenuFeedback(req, { DB: d1 })
+      expect(res.status).toBe(200)
+    }
+
+    // 11th should be rate-limited
+    const req = makeRequest({
+      cookie,
+      body: { kind: 'crash', text: '', crash_error: 'one more crash' },
     })
     const res = await handleMenuFeedback(req, { DB: d1 })
     expect(res.status).toBe(429)

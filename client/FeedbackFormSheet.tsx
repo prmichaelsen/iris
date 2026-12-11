@@ -1,13 +1,19 @@
 /**
- * FeedbackFormSheet — "Send feedback" and "Report a problem" bottom sheets.
+ * FeedbackFormSheet — "Send feedback", "Report a problem", and crash report
+ * bottom sheets.
  *
- * Usage:
+ * Usage (menu):
  *   <FeedbackFormSheet kind="feedback" open={open} onClose={close} />
  *   <FeedbackFormSheet kind="bug"      open={open} onClose={close} />
  *
- * - Phone: slides up from bottom (same .bs-scrim/.bs-sheet pattern).
+ * Usage (crash boundary — auto-opened by ErrorBoundary):
+ *   <FeedbackFormSheet kind="crash" open={open} onClose={close}
+ *     crashDetails={{ error, componentStack, route }} />
+ *
+ * - Phone: slides up from bottom (.bs-scrim/.bs-sheet pattern).
  * - Desktop (hover+fine+768px+): centered modal.
- * - Primary button disabled while textarea empty/whitespace.
+ * - Primary button disabled while textarea empty/whitespace (except crash,
+ *   which can be sent with no additional note).
  * - On submit: "Sending…" in-flight state.
  * - On success: in-sheet confirmation (circle-check, text, auto-close ~1.6s).
  * - On error: inline error, sheet stays open.
@@ -17,12 +23,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
-export type FeedbackKind = 'feedback' | 'bug'
+export type FeedbackKind = 'feedback' | 'bug' | 'crash'
+
+export interface CrashDetails {
+  error: string
+  componentStack?: string
+  route?: string
+  buildVersion?: string
+}
 
 interface FeedbackFormSheetProps {
   kind: FeedbackKind
   open: boolean
   onClose: () => void
+  /** Pre-filled crash context — only used when kind='crash'. */
+  crashDetails?: CrashDetails
 }
 
 const FOCUSABLE = 'button:not([disabled]),textarea:not([disabled])'
@@ -38,6 +53,7 @@ const CONFIG = {
     apiKind: 'other' as const,
     note: null,
     testId: 'feedback-sheet',
+    requireText: true,
   },
   bug: {
     title: 'Report a problem',
@@ -47,10 +63,23 @@ const CONFIG = {
     apiKind: 'bug' as const,
     note: "We'll include the time, your browser and device, and the version of the site you were using.",
     testId: 'report-sheet',
+    requireText: true,
+  },
+  crash: {
+    title: 'Something went wrong',
+    body: 'Iris ran into an error. Your report has been sent automatically. Add a note if you can.',
+    placeholder: 'What were you doing? (optional)',
+    primaryLabel: 'Send',
+    apiKind: 'crash' as const,
+    note: null,
+    testId: 'crash-report-sheet',
+    requireText: false,
   },
 }
 
-export function FeedbackFormSheet({ kind, open, onClose }: FeedbackFormSheetProps) {
+export function FeedbackFormSheet({
+  kind, open, onClose, crashDetails,
+}: FeedbackFormSheetProps) {
   const cfg = CONFIG[kind]
   const sheetRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLElement | null>(null)
@@ -125,9 +154,10 @@ export function FeedbackFormSheet({ kind, open, onClose }: FeedbackFormSheetProp
   if (!open) return null
 
   const isEmpty = text.trim().length === 0
+  const canSubmit = cfg.requireText ? !isEmpty : true
 
   async function handleSubmit() {
-    if (isEmpty || state === 'submitting') return
+    if ((cfg.requireText && isEmpty) || state === 'submitting') return
     setFormState('submitting')
     setErrorMsg(null)
 
@@ -135,11 +165,18 @@ export function FeedbackFormSheet({ kind, open, onClose }: FeedbackFormSheetProp
       const body: Record<string, unknown> = {
         kind: cfg.apiKind,
         text: text.trim(),
+        site_version: document.documentElement.dataset.siteVersion ?? null,
+        user_agent: navigator.userAgent,
+        client_ts: Date.now(),
       }
-      if (kind === 'bug') {
-        body.site_version = document.documentElement.dataset.siteVersion ?? null
-        body.user_agent = navigator.userAgent
-        body.client_ts = Date.now()
+      if (kind === 'crash' && crashDetails) {
+        body.crash_error = crashDetails.error
+        body.crash_stack = crashDetails.componentStack ?? null
+        body.crash_route = crashDetails.route ?? window.location.pathname
+        body.crash_data = JSON.stringify({
+          buildVersion: crashDetails.buildVersion ?? null,
+          url: window.location.href,
+        })
       }
 
       const resp = await fetch('/api/menu-feedback', {
@@ -186,12 +223,19 @@ export function FeedbackFormSheet({ kind, open, onClose }: FeedbackFormSheetProp
               <circle cx="12" cy="12" r="10" />
               <polyline points="9 12 11 14 15 10" />
             </svg>
-            <p className="fbs-confirm-text">Thanks. We received your message.</p>
+            <p className="fbs-confirm-text">
+              {kind === 'crash' ? 'Report sent. Thank you.' : 'Thanks. We received your message.'}
+            </p>
           </div>
         ) : (
           <>
             <h2 className="bs-title" id="fbs-title">{cfg.title}</h2>
             <p className="bs-body">{cfg.body}</p>
+            {kind === 'crash' && crashDetails && (
+              <div className="fbs-crash-detail" data-testid="fbs-crash-detail">
+                <code className="fbs-crash-error">{crashDetails.error}</code>
+              </div>
+            )}
             <textarea
               className="fbs-textarea"
               placeholder={cfg.placeholder}
@@ -200,6 +244,7 @@ export function FeedbackFormSheet({ kind, open, onClose }: FeedbackFormSheetProp
               rows={4}
               disabled={state === 'submitting'}
               data-testid="fbs-textarea"
+              style={{ fontSize: '16px' }}
             />
             {cfg.note && (
               <p className="fbs-note" data-testid="fbs-note">{cfg.note}</p>
@@ -211,7 +256,7 @@ export function FeedbackFormSheet({ kind, open, onClose }: FeedbackFormSheetProp
               <button
                 className="btn btn-md btn-primary btn--full"
                 onClick={handleSubmit}
-                disabled={isEmpty || state === 'submitting'}
+                disabled={!canSubmit || state === 'submitting'}
                 data-testid="fbs-submit"
               >
                 {state === 'submitting' ? 'Sending…' : cfg.primaryLabel}
@@ -221,7 +266,7 @@ export function FeedbackFormSheet({ kind, open, onClose }: FeedbackFormSheetProp
                 onClick={onClose}
                 data-testid="fbs-cancel"
               >
-                Cancel
+                {kind === 'crash' ? 'Dismiss' : 'Cancel'}
               </button>
             </div>
           </>

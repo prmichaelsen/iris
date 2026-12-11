@@ -24,6 +24,7 @@ import ProgressPage from './ProgressPage'
 import LettersPage from './LettersPage'
 import SettingsPage from './SettingsPage'
 import { FeedbackFormSheet } from './FeedbackFormSheet'
+import { SurfaceErrorBoundary } from './ErrorBoundary'
 import { isSettingsEnabled } from './barge-in'
 import { isMultiLanguageEnabled } from './multi-lang'
 import { CreditNotice } from './CreditNotice'
@@ -374,15 +375,25 @@ export default function IrisAppShell({
         </div>
       )}
 
-      {billingOpen && <BillingPage onClose={() => setBillingOpen(false)} />}
-      {progressOpen && (
-        <ProgressPage
-          lang={lang !== 'auto' ? lang : 'deu'}
-          langName={currentLangMeta?.english ?? 'German'}
-          onClose={() => setProgressOpen(false)}
-        />
+      {billingOpen && (
+        <SurfaceErrorBoundary label="billing">
+          <BillingPage onClose={() => setBillingOpen(false)} />
+        </SurfaceErrorBoundary>
       )}
-      {lettersOpen && <LettersPage onClose={() => setLettersOpen(false)} />}
+      {progressOpen && (
+        <SurfaceErrorBoundary label="progress">
+          <ProgressPage
+            lang={lang !== 'auto' ? lang : 'deu'}
+            langName={currentLangMeta?.english ?? 'German'}
+            onClose={() => setProgressOpen(false)}
+          />
+        </SurfaceErrorBoundary>
+      )}
+      {lettersOpen && (
+        <SurfaceErrorBoundary label="letters">
+          <LettersPage onClose={() => setLettersOpen(false)} />
+        </SurfaceErrorBoundary>
+      )}
       {memoriesOpen && (
         <Suspense fallback={null}>
           <IrisMyMemories onClose={() => setMemoriesOpen(false)} />

@@ -59,7 +59,8 @@ import {
   ConjugationDrillResult,
 } from './widgets/ConjugationDrill'
 import { RaceModeActive, RaceChatEntry, type RaceFinishResult } from './widgets/RaceMode'
-import { RaceErrorBoundary } from './ErrorBoundary'
+import { RaceErrorBoundary, SurfaceErrorBoundary } from './ErrorBoundary'
+import { DevCrashTrigger } from './DevCrashTrigger'
 import { PronunciationCard } from './widgets/PronunciationCard'
 import TimerCountdown from './TimerCountdown'
 import IrisAppShell from './IrisAppShell'
@@ -1808,6 +1809,8 @@ export default function IrisAppV2({ user, signOut }: Props) {
       )}
 
       {/* Conversation history — Virtuoso virtualized list */}
+      <SurfaceErrorBoundary label="chat">
+      <DevCrashTrigger />
       {(() => {
         // Build display items: completed turns + optional partial / live-caption.
         type DisplayItem =
@@ -2014,7 +2017,10 @@ export default function IrisAppV2({ user, signOut }: Props) {
           />
         )
       })()}
+      </SurfaceErrorBoundary>
+
       {/* Conjugation drill fullscreen overlay */}
+      <SurfaceErrorBoundary label="conjugation-drill">
       {conjugationOpenId && (() => {
         const turns = store.turns
         for (let ti = turns.length - 1; ti >= 0; ti--) {
@@ -2058,6 +2064,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
         }
         return null
       })()}
+      </SurfaceErrorBoundary>
 
       {/* Race mode fullscreen overlay (iris-race-mode weblab gate) */}
       {raceOpenId && (() => {
@@ -2141,6 +2148,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
       )}
 
       {/* W7+W8: Quiz fullscreen overlay */}
+      <SurfaceErrorBoundary label="quiz">
       {quizOpenId && (() => {
         const turns = store.turns
         for (let ti = turns.length - 1; ti >= 0; ti--) {
@@ -2284,6 +2292,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
         }
         return null
       })()}
+      </SurfaceErrorBoundary>
 
       {/* Full-screen word study overlay — mirrors v1 */}
       {wordStudyDef && (

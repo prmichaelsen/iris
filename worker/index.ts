@@ -3057,8 +3057,11 @@ async function handleSettingsSet(request: Request, env: Env): Promise<Response> 
 }
 
 // ---- POST /api/menu-feedback ----
-// Accepts user feedback from the ... menu (Send feedback / Report a problem).
-// Authenticated. Rate-limited to 5 submissions per user per 10 minutes.
+// Accepts user feedback from the ... menu (Send feedback / Report a problem)
+// and auto-submitted crash reports from error boundaries.
+// Authenticated. Rate-limited per source:
+//   menu:  5 submissions / user / 10 min
+//   crash: 10 submissions / user / 10 min (auto-submit; must not silently drop)
 
 interface MenuFeedbackBody {
   kind?: unknown
@@ -3066,6 +3069,11 @@ interface MenuFeedbackBody {
   site_version?: unknown
   user_agent?: unknown
   client_ts?: unknown
+  // crash-specific (only present when kind='crash')
+  crash_error?: unknown
+  crash_stack?: unknown
+  crash_route?: unknown
+  crash_data?: unknown
 }
 
 export async function handleMenuFeedback(
@@ -3082,24 +3090,28 @@ export async function handleMenuFeedback(
     return jsonError('Invalid JSON', 400)
   }
 
-  const kind = body.kind === 'bug' ? 'bug' : 'other'
+  const isCrash = body.kind === 'crash'
+  const kind = isCrash ? 'crash' : (body.kind === 'bug' ? 'bug' : 'other')
+  const source = isCrash ? 'crash' : 'menu'
+
   const text = typeof body.text === 'string' ? body.text.trim() : ''
-  if (!text) return jsonError('Text is required', 400)
+  // Crash reports can have empty text (auto-submitted with no user note)
+  if (!isCrash && !text) return jsonError('Text is required', 400)
   if (text.length > 4000) return jsonError('Text too long', 400)
 
   const userId = session.user.id
   const tenMinutesAgo = nowSec() - 600
+  const rateLimit = isCrash ? 10 : 5
 
-  // Rate-limit: 5 submissions per user per 10 minutes
   const recentCount = await env.DB
     .prepare(
       `SELECT COUNT(*) AS cnt FROM feedback
-         WHERE user_id = ? AND source = 'menu' AND created_at > ?`,
+         WHERE user_id = ? AND source = ? AND created_at > ?`,
     )
-    .bind(userId, tenMinutesAgo)
+    .bind(userId, source, tenMinutesAgo)
     .first<{ cnt: number }>()
 
-  if ((recentCount?.cnt ?? 0) >= 5) {
+  if ((recentCount?.cnt ?? 0) >= rateLimit) {
     return jsonError('Too many submissions. Please try again later.', 429)
   }
 
@@ -3115,23 +3127,42 @@ export async function handleMenuFeedback(
   const clientTs = typeof body.client_ts === 'number'
     ? Math.floor(body.client_ts / 1000)  // ms → s
     : null
+  const crashError = isCrash && typeof body.crash_error === 'string'
+    ? body.crash_error.slice(0, 1000)
+    : null
+  const crashStack = isCrash && typeof body.crash_stack === 'string'
+    ? body.crash_stack.slice(0, 8000)
+    : null
+  const crashRoute = isCrash && typeof body.crash_route === 'string'
+    ? body.crash_route.slice(0, 256)
+    : null
+  const crashData = isCrash && typeof body.crash_data === 'string'
+    ? body.crash_data.slice(0, 2000)
+    : null
 
   await env.DB
     .prepare(
       `INSERT INTO feedback
          (id, user_id, conversation_id, kind, summary, user_quote,
-          source, site_version, user_agent, client_ts, created_at)
-       VALUES (?, ?, NULL, ?, ?, ?, 'menu', ?, ?, ?, ?)`,
+          source, site_version, user_agent, client_ts,
+          crash_error, crash_stack, crash_route, crash_data,
+          created_at)
+       VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       id,
       userId,
       kind,
-      text.slice(0, 200),   // summary (truncated for digest)
-      text,                  // user_quote (full text)
+      (text || crashError || '').slice(0, 200), // summary
+      text || null,                              // user_quote
+      source,
       siteVersion,
       userAgent,
       clientTs,
+      crashError,
+      crashStack,
+      crashRoute,
+      crashData,
       createdAt,
     )
     .run()
