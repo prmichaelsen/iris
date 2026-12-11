@@ -6406,7 +6406,7 @@ footer {
   border-radius: 8px;
   padding: 1rem 1.125rem;
   margin: 0.25rem 0;
-  font-family: var(--font-sans, system-ui, sans-serif);
+  font-family: var(--font-sans);
 }
 
 .sq-ref-row {
@@ -6417,7 +6417,7 @@ footer {
 
 .sq-ref {
   font-size: 1.5rem;
-  font-family: Georgia, serif;
+  font-family: var(--font-serif);
   line-height: 1.4;
   flex: 1;
   flex-wrap: wrap;
@@ -6526,7 +6526,7 @@ footer {
   color: var(--text-secondary, #c8bfb3);
   padding-top: 0.6rem;
   border-top: 1px solid var(--hairline, #3a352e);
-  font-family: Georgia, serif;
+  font-family: var(--font-serif);
   font-style: italic;
   line-height: 1.55;
 }
@@ -6544,7 +6544,7 @@ footer {
   font-size: 0.8rem;
   color: var(--text-muted, #9b948b);
   font-style: italic;
-  font-family: Georgia, serif;
+  font-family: var(--font-serif);
 }
 
 .sq-btn-skip {
@@ -6556,7 +6556,7 @@ footer {
   color: var(--text-muted, #9b948b);
   cursor: pointer;
   font-style: italic;
-  font-family: Georgia, serif;
+  font-family: var(--font-serif);
 }
 
 .sq-btn-skip:hover {
@@ -6572,7 +6572,7 @@ footer {
   font-size: 0.875rem;
   color: #7fa86a;
   margin-top: 0.5rem;
-  font-family: Georgia, serif;
+  font-family: var(--font-serif);
   font-style: italic;
 }
 
