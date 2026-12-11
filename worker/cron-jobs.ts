@@ -13,11 +13,13 @@
  *   "0 2 * * *"   — credit refunds
  *   "10 2 * * *"  — provider alerts
  *   "20 2 * * *"  — feedback digest
+ *   "0 3 * * *"   — content validator seeder (03:00 UTC daily)
  */
 
 import { runExpiredCreditRefunds } from './billing'
 import { runProviderAlerts } from './provider-checks'
 import { runFeedbackDigest } from './feedback-digest'
+import { runValidatorSeeder } from './content-validator'
 import type { Env } from './tools/shared'
 
 export type CronJob = (env: Env) => Promise<unknown>
@@ -26,6 +28,7 @@ export const CRON_JOBS: Record<string, CronJob> = {
   '0 2 * * *':  (e) => runExpiredCreditRefunds(e),
   '10 2 * * *': (e) => runProviderAlerts(e),
   '20 2 * * *': (e) => runFeedbackDigest(e),
+  '0 3 * * *':  (e) => runValidatorSeeder(e),
 }
 
 /**

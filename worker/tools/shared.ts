@@ -38,6 +38,12 @@ export interface Env {
   AZURE_SPEECH_KEY?: string
   /** Azure region for speech endpoint (e.g. "westus2"). */
   AZURE_SPEECH_REGION?: string
+  /**
+   * Cloudflare Queue for the background content validator.
+   * Producer binding: enqueues item+field messages from the seeder cron.
+   * Consumer processes each message in its own invocation.
+   */
+  VALIDATOR_QUEUE?: Queue<import('../content-validator').ValidatorMsg>
 }
 
 export interface VocabCard {

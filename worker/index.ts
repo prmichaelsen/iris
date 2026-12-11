@@ -85,6 +85,15 @@ import {
   getCachedLineAudio,
   seedPreAuthoredScripts,
 } from './character-scenes'
+import { runOneValidatorPass, type ValidatorMsg } from './content-validator'
+import {
+  handleAdminValidatorGet,
+  handleAdminValidatorPasses,
+  handleAdminValidatorAccept,
+  handleAdminValidatorKeep,
+  handleAdminValidatorEdit,
+  handleAdminValidatorBackfill,
+} from './admin-validator'
 
 const ELEVEN_API = 'https://api.elevenlabs.io/v1'
 const ELEVENLABS_TTS_MODEL = 'eleven_v4_turbo'
@@ -244,6 +253,20 @@ export default {
     // Per-cron jobs are registered in worker/cron-jobs.ts. Each runs in its
     // own try/catch so a throwing job cannot affect another.
     await dispatchCronJob(event.cron, env)
+  },
+
+  // Content validator queue consumer — processes one item per invocation.
+  // max_batch_size=1 in wrangler.toml so each message has its own 30s budget.
+  async queue(batch: MessageBatch<ValidatorMsg>, env: Env): Promise<void> {
+    for (const msg of batch.messages) {
+      try {
+        await runOneValidatorPass(env.DB, env.ANTHROPIC_API_KEY, msg.body)
+        msg.ack()
+      } catch (e) {
+        console.warn('[iris] validator queue error:', e)
+        msg.retry()
+      }
+    }
   },
 
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -453,6 +476,27 @@ export default {
 
     if (url.pathname === '/api/client-log' && request.method === 'POST') {
       return handleClientLog(request, env)
+    }
+
+    // ---- Admin: content validator ----
+    // All endpoints gated on ADMIN_USER_IDS via session auth; 404 to non-admins.
+    if (url.pathname === '/api/admin/validator' && request.method === 'GET') {
+      return handleAdminValidatorGet(request, env)
+    }
+    if (url.pathname === '/api/admin/validator/passes' && request.method === 'GET') {
+      return handleAdminValidatorPasses(request, env)
+    }
+    if (url.pathname === '/api/admin/validator/accept' && request.method === 'POST') {
+      return handleAdminValidatorAccept(request, env)
+    }
+    if (url.pathname === '/api/admin/validator/keep' && request.method === 'POST') {
+      return handleAdminValidatorKeep(request, env)
+    }
+    if (url.pathname === '/api/admin/validator/edit' && request.method === 'POST') {
+      return handleAdminValidatorEdit(request, env)
+    }
+    if (url.pathname === '/api/admin/validator/backfill' && request.method === 'POST') {
+      return handleAdminValidatorBackfill(request, env)
     }
 
     // ---- Memories routes ----
