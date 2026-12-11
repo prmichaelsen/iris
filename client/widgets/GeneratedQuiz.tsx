@@ -222,7 +222,7 @@ export function computeQuizScore(results: GeneratedQuizItemResult[]): number {
 
 /** Per-answer server grading data delivered via widget_item_graded. */
 export interface PerItemServerResult {
-  verdict: 'correct' | 'almost' | 'wrong'
+  verdict: 'correct' | 'almost' | 'wrong' | 'error'
   wrong_token_start?: number
   wrong_token_end?: number
   replacement?: string
@@ -367,6 +367,11 @@ export function QuizFullScreen({
   // Grading timeout: set of item_ids that have timed out waiting for server result
   const [gradeTimedOut, setGradeTimedOut] = useState<Set<string>>(new Set())
   const gradeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Stable ref to perItemResults so the timer-start effect can read the latest
+  // value without depending on it (which would reset the timer on every other
+  // item's grade arriving).
+  const perItemResultsRef = useRef(perItemResults)
+  useEffect(() => { perItemResultsRef.current = perItemResults })
 
   const overlayRef = useRef<HTMLDivElement>(null)
   const questionHeadingRef = useRef<HTMLHeadingElement>(null)
@@ -396,9 +401,11 @@ export function QuizFullScreen({
     questionHeadingRef.current?.focus()
   }, [index])
 
-  // Grading timeout: start a 20s timer when a translate item is picked but
-  // the server hasn't responded yet. Clear when the result arrives or when
-  // the user advances.
+  // Grading timeout: start a 20s timer when a translate item is picked.
+  // perItemResults is intentionally excluded from the deps — adding it would
+  // reset the 20s clock every time an unrelated item in the same quiz gets
+  // graded. perItemResultsRef (above) gives a stable read-once check at
+  // mount time without triggering a reset.
   useEffect(() => {
     if (gradeTimerRef.current) {
       clearTimeout(gradeTimerRef.current)
@@ -406,8 +413,8 @@ export function QuizFullScreen({
     }
     if (!picked || item?.kind !== 'translate') return
     const itemId = picked.item_id
-    const serverResult = perItemResults?.get(itemId)
-    if (serverResult) return  // already graded
+    // Read via ref so we don't add perItemResults to the dep array.
+    if (perItemResultsRef.current?.get(itemId)) return  // already graded
 
     gradeTimerRef.current = setTimeout(() => {
       setGradeTimedOut((s) => { const n = new Set(s); n.add(itemId); return n })
@@ -420,8 +427,22 @@ export function QuizFullScreen({
         gradeTimerRef.current = null
       }
     }
+  // perItemResults excluded on purpose — see comment above
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [picked?.item_id, item?.kind, perItemResults])
+  }, [picked?.item_id, item?.kind])
+
+  // Cancel the grade timer as soon as the server result arrives for this item.
+  // This is a separate effect so it runs on perItemResults changes without
+  // resetting the 20s clock started above.
+  useEffect(() => {
+    if (!picked || item?.kind !== 'translate') return
+    const serverResult = perItemResults?.get(picked.item_id)
+    if (!serverResult) return
+    if (gradeTimerRef.current) {
+      clearTimeout(gradeTimerRef.current)
+      gradeTimerRef.current = null
+    }
+  }, [perItemResults, picked?.item_id, item?.kind])
 
   // Register a "retry pending grade" function with the parent so it can
   // re-send the widget_answer when the WebSocket reconnects.
@@ -608,14 +629,19 @@ export function QuizFullScreen({
               item.kind === 'translate' &&
               !serverResult
 
-            // Grading timed out for this item.
-            const timedOut = gradeTimedOut.has(item.item_id)
+            // Grading timed out for this item, or the server returned an
+            // error verdict — both show the same retry UI.
+            const timedOut =
+              gradeTimedOut.has(item.item_id) ||
+              serverResult?.verdict === 'error'
 
             const feedbackText = serverResult
               ? serverResult.verdict === 'correct'
                 ? 'Richtig!'
                 : serverResult.verdict === 'almost'
                 ? 'Fast! Alles andere stimmt.'
+                : item.kind === 'translate'
+                ? 'Leider falsch.'
                 : getFeedback(item, picked)
               : getFeedback(item, picked)
 

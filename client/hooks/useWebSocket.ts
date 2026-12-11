@@ -92,6 +92,7 @@ export interface WidgetItemGradedMsg {
     wrong_token_end?: number
     replacement?: string
     reason?: string
+    also_correct?: string
   } | null
 }
 

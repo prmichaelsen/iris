@@ -678,7 +678,27 @@ export class IrisConversationDO extends CoreChatDO {
         await this.handleLanguageChange(userId, msg.language_code as string)
       }
     } else if (msg.type === 'widget_answer') {
-      await this.handleWidgetAnswer(msg)
+      try {
+        await this.handleWidgetAnswer(msg)
+      } catch (err) {
+        // D1 write or grading threw after gradeWidgetItem returned — the
+        // client is waiting and will hang until its 20s timer fires.
+        // Send an error verdict immediately so the user gets "try again" now.
+        const widgetId = typeof msg.widget_id === 'string' ? msg.widget_id : null
+        const itemIndex = typeof msg.item_index === 'number' ? msg.item_index : null
+        const clientAnswerId = typeof msg.client_answer_id === 'string' ? msg.client_answer_id : null
+        console.error('[iris DO] handleWidgetAnswer threw:', err)
+        if (widgetId !== null && itemIndex !== null && clientAnswerId !== null) {
+          this.broadcastRaw({
+            type: 'widget_item_graded',
+            widget_id: widgetId,
+            item_index: itemIndex,
+            client_answer_id: clientAnswerId,
+            is_correct: null,
+            grading_data: { verdict: 'error', feedback: 'Server error; please try again.' },
+          })
+        }
+      }
     } else if (msg.type === 'widget_finish') {
       await this.handleWidgetFinish(msg)
     } else if (msg.type === 'race_finish') {

@@ -1136,7 +1136,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
     },
     onWidgetItemGraded: (data: WidgetItemGradedMsg) => {
       if (!data.grading_data?.verdict) return
-      const verdict = data.grading_data.verdict as 'correct' | 'almost' | 'wrong'
+      const verdict = data.grading_data.verdict as 'correct' | 'almost' | 'wrong' | 'error'
       // Look up item_id from the store to key the result.
       const turns = useConversationStore.getState().turns
       for (let i = turns.length - 1; i >= 0; i--) {
@@ -1154,6 +1154,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
           wrong_token_end: data.grading_data.wrong_token_end,
           replacement: data.grading_data.replacement,
           reason: data.grading_data.reason,
+          also_correct: data.grading_data.also_correct as string | undefined,
         }
         setQuizPerItemResults((m) => {
           const n = new Map(m)

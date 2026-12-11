@@ -107,11 +107,15 @@ export async function gradeWidgetItem(
         verdict: result.correct ? 'correct' : (result as { almost?: boolean }).almost ? 'almost' : 'wrong',
         feedback: (result as { feedback?: string }).feedback ?? null,
       }
-      if (result.kind === 'fill-blank' || result.kind === 'freeform') {
+      if (result.kind === 'fill-blank' || result.kind === 'freeform' || result.kind === 'translate') {
         if (result.wrong_token_start !== undefined) gradingData.wrong_token_start = result.wrong_token_start
         if (result.wrong_token_end !== undefined) gradingData.wrong_token_end = result.wrong_token_end
         if (result.replacement) gradingData.replacement = result.replacement
         if (result.reason) gradingData.reason = result.reason
+      }
+      if (result.kind === 'translate') {
+        const r = result as { also_correct?: string }
+        if (r.also_correct) gradingData.also_correct = r.also_correct
       }
       return { isCorrect: result.correct, gradingData }
     }
