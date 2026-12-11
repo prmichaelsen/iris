@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lesson card, ruled</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#f0ebe1}a:hover{color:#fff}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #1a1816; color: #f0ebe1; font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif; display: flex; flex-direction: column">
+  <div style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-bottom: 1px solid rgba(240,235,225,0.14)">
+    <span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 6px; background: #b8613f; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700; font-style: italic">I</span>
+    <span style="font-size: 24px; font-style: italic; font-weight: 700; letter-spacing: 0.02em; line-height: 1">Iris</span>
+    <span style="display: inline-block; padding: 3px 10px; border: 1px solid #3a352f; border-radius: 999px; font-size: 14px; color: #999; font-style: italic; line-height: 1.4">German</span>
+    <button aria-label="More" style="margin-left: auto; width: 44px; height: 44px; border: 0; background: transparent; color: #f0ebe1; display: flex; align-items: center; justify-content: center">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg>
+    </button>
+  </div>
+  <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: 12px">
+    <div style="align-self: flex-end; max-width: 85%; background: #2a2622; border: 1px solid #3a352f; border-radius: 8px; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px">
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: #999">You</div>
+      <span style="font-size: 17px; line-height: 1.5">Can we do the accusative?</span>
+    </div>
+    <div style="background: #221f1c; border: 1px solid #3a352f; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column">
+      <div style="padding: 12px 18px 0"><div style="display: flex; align-items: center; gap: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: #999">Iris<button aria-label="Play" style="width: 22px; height: 22px; padding: 0; border: 1px solid #c75d3a; border-radius: 50%; background: transparent; color: #c75d3a; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"></path></svg></button></div></div>
+      <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 18px 12px"><span style="font-size: 19px; font-weight: 700">Accusative Case</span><span style="font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #999">Grammar · A1 · 5</span></div>
+      <p style="margin: 0; padding: 12px 18px; border-top: 1px solid #3a352f; font-size: 16px; line-height: 1.5">In German, the article changes when a noun is the direct object of a sentence. For masculine nouns, "der" becomes "den" and "ein" becomes "einen". Feminine and neuter nouns do not change in the accusative.</p>
+      <div style="border-top: 1px solid #3a352f; padding: 4px 18px 8px; display: flex; flex-direction: column">
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 9px 0; border-bottom: 1px solid #3a352f;"><span style="font-size: 16px">Ich sehe <span style="font-weight: 700; text-decoration: underline; text-decoration-color: #c75d3a; text-decoration-thickness: 2px; text-underline-offset: 3px">den</span> Mann.</span><span style="font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; color: #999; line-height: 1.6">I see the man.</span></div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 9px 0; border-bottom: 1px solid #3a352f;"><span style="font-size: 16px">Sie kauft <span style="font-weight: 700; text-decoration: underline; text-decoration-color: #c75d3a; text-decoration-thickness: 2px; text-underline-offset: 3px">einen</span> Apfel.</span><span style="font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; color: #999; line-height: 1.6">She buys an apple.</span></div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 9px 0;"><span style="font-size: 16px">Er hat <span style="font-weight: 700; text-decoration: underline; text-decoration-color: #c75d3a; text-decoration-thickness: 2px; text-underline-offset: 3px">die</span> Katze.</span><span style="font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; color: #999; line-height: 1.6">He has the cat.</span></div>
+      </div>
+    </div>
+    <div style="align-self: flex-start; max-width: 85%; background: #221f1c; border: 1px solid #3a352f; border-radius: 8px; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px">
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: #999">Iris<button aria-label="Play" style="width: 22px; height: 22px; padding: 0; border: 1px solid #c75d3a; border-radius: 50%; background: transparent; color: #c75d3a; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"></path></svg></button></div>
+      <span style="font-size: 17px; line-height: 1.5">Jetzt üben wir. I'll give you some fill-in-the-blank sentences.</span>
+    </div>
+  </div>
+  <div style="flex-shrink: 0; display: flex; justify-content: center; padding: 16px 12px 20px; border-top: 1px solid rgba(240,235,225,0.14)">
+    <button style="flex: 1; max-width: 300px; padding: 16px 24px; font-size: 18px; font-family: inherit; font-style: italic; border: 2px solid #c75d3a; border-radius: 999px; background: #c75d3a; color: #fff">Hold to talk</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
