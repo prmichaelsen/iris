@@ -276,12 +276,38 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
     }),
 
   commitTurn: (turn: TurnRecord) =>
-    set((s) => ({
-      turns: [...s.turns, turn],
-      liveTurn: null,
-    })),
+    set((s) => {
+      // Dedup: skip if the last turn already has the same role and identical
+      // non-trivial text.  This handles two scenarios:
+      //   1. `transcript` fires AFTER `loadHistory` already placed the user
+      //      turn into turns[] via a reconnect (causing a double user bubble).
+      //   2. The user briefly sends the same phrase twice during a reconnect
+      //      window (UI shows connecting… but button is not disabled).
+      const last = s.turns[s.turns.length - 1]
+      if (last && last.role === turn.role) {
+        const getText = (t: TurnRecord): string =>
+          t.segments
+            .filter(
+              (seg): seg is { type: 'text'; text: string } =>
+                seg.type === 'text',
+            )
+            .map((seg) => seg.text)
+            .join('')
+        const lastText = getText(last).trim()
+        const newText = getText(turn).trim()
+        if (newText.length > 2 && lastText === newText) {
+          // Same non-trivial text from same role — discard to prevent bubble dupe.
+          return { liveTurn: null }
+        }
+      }
+      return { turns: [...s.turns, turn], liveTurn: null }
+    }),
 
-  loadHistory: (turns: TurnRecord[]) => set({ turns }),
+  // loadHistory replaces the entire turns array on WS reconnect.
+  // It MUST also clear liveTurn: without this, any partial text streaming
+  // before the reconnect persists in liveTurn and new streaming content
+  // appends to it, merging two separate replies into one bubble (reply-shatter).
+  loadHistory: (turns: TurnRecord[]) => set({ turns, liveTurn: null }),
 
   setSpeaker: (name: string, id: string) => set({ speakerName: name, speakerId: id }),
 

@@ -559,7 +559,7 @@ export function RaceChatEntry({
           </span>
           <span className="quiz-entry-body">
             <span className="quiz-entry-title">German Sprint</span>
-            <span className="quiz-entry-meta">Race data unavailable — start a new race to try again</span>
+            <span className="quiz-entry-meta">Race completed</span>
           </span>
         </span>
       </div>
