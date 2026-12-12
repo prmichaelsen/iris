@@ -43,7 +43,7 @@
 
 .demo-step {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) 410px;
   gap: 2.5rem;
   align-items: start;
   padding: 0 0 4rem;
@@ -121,16 +121,16 @@
   animation-range-end: var(--scroll-end);
 }
 
-/* Phone frame */
+/* Phone frame — iPhone 12 screen (390×844) + 10px padding each side = 410×864 frame */
 .demo-phone {
-  width: 340px;
-  height: 640px;
-  border-radius: 34px;
+  width: 410px;
+  height: 864px;
+  border-radius: 41px;
   padding: 10px;
   background: #0e0d0c;
   border: 1px solid var(--border);
   position: sticky;
-  top: max(1rem, calc((100svh - 640px) / 2));
+  top: max(1rem, calc((100svh - 864px) / 2));
 }
 
 /* Screen inside phone frame — mirrors the app layout */
@@ -215,7 +215,7 @@
 }
 
 /* Mobile */
-@media (max-width: 820px) {
+@media (max-width: 870px) {
   .demo-page {
     padding: 2.5rem 1.25rem 4rem;
   }
@@ -237,19 +237,22 @@
     gap: 1.25rem;
   }
 
-  /* Phone stays 640px tall on mobile; scroll-linking applies the same way.
+  /* Phone stays 864px tall on mobile; scroll-linking applies the same way.
    * phone-track constrains width; phone is sticky with a reduced top offset. */
   .demo-phone-track {
     width: 100%;
-    max-width: 360px;
+    max-width: 410px;
   }
 
   .demo-phone {
-    width: 100%;
-    max-width: 360px;
-    top: max(.5rem, calc((100svh - 640px) / 2));
+    width: 410px;
+    top: max(.5rem, calc((100svh - 864px) / 2));
   }
 }
+
+/* Very narrow viewports: useScrollLinkedPhones.ts applies a zoom inline style
+ * to .demo-phone when the track is narrower than 410px. This scales the whole
+ * frame (content + phone) uniformly so it fits without cropping. */
 
 /* Demo-specific word states */
 .demo-tapped {

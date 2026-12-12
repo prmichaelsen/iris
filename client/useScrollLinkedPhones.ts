@@ -67,8 +67,27 @@ export function useScrollLinkedPhones() {
       return parseFloat(getComputedStyle(phone).top) || 16
     }
 
+    // Phone frame CSS width (px). Used to compute uniform scale on narrow viewports.
+    const PHONE_FRAME_WIDTH = 410
+
     function layout() {
       items.forEach(it => {
+        // Scale the phone frame down uniformly when the track is narrower than
+        // the frame. This keeps content laying out at the full 390px internal
+        // width while the whole frame shrinks to fit — no cropping, no distortion.
+        const trackWidth = it.track.offsetWidth
+        const scale = Math.min(1, trackWidth / PHONE_FRAME_WIDTH)
+        if (scale < 1) {
+          it.phone.style.zoom = scale.toFixed(4)
+          // Re-centre the scaled phone vertically in the viewport.
+          const phoneVisualH = 864 * scale
+          const centeredTop = Math.round(Math.max(8, (window.innerHeight - phoneVisualH) / 2))
+          it.phone.style.top = `${centeredTop}px`
+        } else {
+          it.phone.style.zoom = ''
+          it.phone.style.top = ''  // let CSS rule govern
+        }
+
         it.overflow = it.sc
           ? Math.max(0, it.sc.scrollHeight - it.sc.clientHeight)
           : 0
