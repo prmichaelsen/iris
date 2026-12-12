@@ -3,13 +3,15 @@
 First lesson — iris ad render pipeline
 
 Source:   iris repo agent/design/mocks/iris-animated-ads/v3/first-lesson.html
-Output:   agent/ads/first-lesson/out/first-lesson-11.mp4  (1080x1080)
-          agent/ads/first-lesson/out/first-lesson-45.mp4  (1080x1350)
+Output:   agent/ads/first-lesson/out/first-lesson-11.mp4   (1080x1080)
+          agent/ads/first-lesson/out/first-lesson-45.mp4   (1080x1350)
+          agent/ads/first-lesson/out/first-lesson-916.mp4  (1080x1920)
 
 Usage:
-  python3 render.py               # render both ratios
+  python3 render.py               # render all three ratios
   python3 render.py --ratio 11    # 1:1 only
   python3 render.py --ratio 45    # 4:5 only
+  python3 render.py --ratio 916   # 9:16 only
   python3 render.py --no-tts      # skip TTS, reuse cached audio
   python3 render.py --no-frames   # skip frame capture, reuse cached frames
 """
@@ -206,7 +208,10 @@ def capture_frames(html_path: Path, H: int, ratio_name: str,
         page.wait_for_timeout(300)
 
         # Switch to the requested ratio if needed
-        if H == 1350:
+        if H == 1920:
+            page.evaluate("() => { if(window.setH) setH(1920); if(window.rebuild) rebuild(false); }")
+            page.wait_for_timeout(200)
+        elif H == 1350:
             page.evaluate("() => { if(window.setH) setH(1350); if(window.rebuild) rebuild(false); }")
             page.wait_for_timeout(200)
         else:
@@ -348,15 +353,15 @@ def probe(path: Path) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ratio", choices=["11", "45"],
-                    help="Render only this ratio (default: both)")
+    ap.add_argument("--ratio", choices=["11", "45", "916"],
+                    help="Render only this ratio (default: all three)")
     ap.add_argument("--no-tts", action="store_true",
                     help="Skip TTS generation, reuse cached audio")
     ap.add_argument("--no-frames", action="store_true",
                     help="Skip frame capture, reuse cached frames")
     args = ap.parse_args()
 
-    ratios = [("11", 1080), ("45", 1350)]
+    ratios = [("11", 1080), ("45", 1350), ("916", 1920)]
     if args.ratio:
         ratios = [(r, H) for r, H in ratios if r == args.ratio]
 
@@ -387,7 +392,12 @@ def main() -> None:
             print(w)
 
     for ratio_name, H in ratios:
-        label = f"1:1 ({H}x{H})" if H == 1080 else f"4:5 (1080x{H})"
+        if H == 1080:
+            label = f"1:1 ({H}x{H})"
+        elif H == 1350:
+            label = f"4:5 (1080x{H})"
+        else:
+            label = f"9:16 (1080x{H})"
         print(f"\n=== Ratio {ratio_name}: {label} ===")
 
         print(f"\n--- Frame capture ---")

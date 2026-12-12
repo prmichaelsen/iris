@@ -135,10 +135,15 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   border-top:1.5px solid rgba(255,255,255,.09);padding:0 48px}
 .full .ff .mic{max-width:480px;font-size:42px;padding:34px 40px}
 .full .ff .live{font-size:36px;padding:28px 36px;border-width:2px}
+/* --- 9:16 (1080x1920, Reels/Stories): header and footer grow into the overlay zones (top 220, bottom 340)
+   so the chat column, which carries the content, sits between them --- */
+.r916 .full .fh{height:220px;padding-top:80px}
+.r916 .full .ff{height:340px;align-items:flex-start;padding-top:30px}
 
 
 #title{top:56px}
 .r45 #title{top:86px}
+.r916 #title{top:236px}
 
 #title .l1{font-size:92px}
 :root{--serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;--sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
@@ -194,6 +199,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .qt{flex:1;font:500 40px/1 var(--sans);color:#f0ebe1}
 .qc{position:relative;width:110px;height:36px;font:34px/1 var(--sans);color:#a59d90}
 .qc span{position:absolute;right:0;top:0}
+.r916 .qtop{height:220px;padding-top:80px}
 .qprog{height:6px;flex:none;background:rgba(255,255,255,.09)}
 .qprog i{display:block;height:100%;background:#c75d3a;transform-origin:0 0;transform:scaleX(0)}
 .qbody{flex:1;position:relative;overflow:hidden}
@@ -265,6 +271,8 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>1:1</button>
   <button class="ctl" id="r45" type="button" aria-pressed="false" aria-label="Portrait, 4:5">
     <svg width="12" height="15" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="16" height="20" rx="2"/></svg>4:5</button>
+  <button class="ctl" id="r916" type="button" aria-pressed="false" aria-label="Tall, 9:16">
+    <svg width="10" height="16" viewBox="0 0 18 29" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="14" height="25" rx="2"/></svg>9:16</button>
   <div class="prog" aria-hidden="true"><i id="pfill"></i></div>
   <span class="time" id="time">0 / 0s</span>
 </div>
@@ -389,8 +397,8 @@ function micHold(){
     const dur=Math.min(1.5,Math.max(.8,.6+.035*l.text.length)), s=Math.max(prev,l.t-dur), e=l.t;
     key(mic,s,{transform:'scale(1)'}); key(mic,s+.08,{transform:'scale(.98)'}); key(mic,e,{transform:'scale(.98)'}); key(mic,e+.1,{transform:'scale(1)'});
     key(bg,s,{opacity:0}); key(bg,s+.1,{opacity:1},LIN); key(bg,e,{opacity:1}); key(bg,e+.15,{opacity:0},LIN);
-    key(l1,s,{opacity:1}); key(l1,s+.1,{opacity:0},LIN); key(l1,e,{opacity:0}); key(l1,e+.15,{opacity:1},LIN);
-    key(l2,s,{opacity:0}); key(l2,s+.1,{opacity:1},LIN); key(l2,e,{opacity:1}); key(l2,e+.15,{opacity:0},LIN);
+    key(l1,s,{opacity:1}); key(l1,s+.03,{opacity:0},LIN); key(l1,e,{opacity:0}); key(l1,e+.03,{opacity:1},LIN);
+    key(l2,s,{opacity:0}); key(l2,s+.03,{opacity:1},LIN); key(l2,e,{opacity:1}); key(l2,e+.03,{opacity:0},LIN);
     key(mic,s,{boxShadow:PD}); key(mic,s+.01,{boxShadow:PU},LIN);
     for(let k=s+.01;k<e;k+=1.2){ key(mic,Math.min(e,k+.6),{boxShadow:PD},'ease-in-out'); if(k+1.2<e) key(mic,k+1.2,{boxShadow:PU},'ease-in-out'); }
     key(mic,e+.01,{boxShadow:PD},LIN);
@@ -492,25 +500,29 @@ const EE={out:p=>1-Math.pow(1-p,3), io:p=>p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2, b
 const NS=3; let EH=1080, dust=[], stEls=[], lnEls=[], ctx=null;
 (function(){ const r=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x);};
   for(let i=0;i<170;i++){ const u=r(i)*2-1,a=r(i+500)*6.283,q=Math.sqrt(1-u*u); dust.push([q*Math.cos(a)*1500,u*1500,q*Math.sin(a)*1500,r(i+900)]); } })();
-function endLayout(H){ EH=H; stEls=$$('.star'); ctx=$('#dust').getContext('2d');
+function endLayout(H){ EH=H; stEls=$$('.star'); const cv=$('#dust'); if(cv.height!==(H===1920?1920:1350)) cv.height=H===1920?1920:1350; ctx=cv.getContext('2d');
   const sv=$('#lines'); sv.innerHTML=Array.from({length:NS},()=>'<polyline fill="none" stroke="rgba(240,190,150,.55)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>').join('');
   lnEls=$$('polyline',sv); }
 const TH=t=>lerp(-2.4,0,EE.io(seg(t,END0,END1)));
 const TAU=t=>lerp(0.12,1.0,EE.io(seg(t,END0,END1)));
+/* 9:16: same ring and star order as 4:5, stretched tall and centred higher, so the two back stars sit above
+   the copy (left and right of the wordmark) and the front star sits under the Start talking pill */
+const E9={fx:.94, fy:1.6, cy:680, a0:Math.PI+Math.PI/NS};
 function ring(a,R,t){ const tau=TAU(t), x=R*Math.sin(a), z=R*Math.cos(a), y2=z*Math.sin(tau), z2=z*Math.cos(tau), k=1100/(1100-z2);
+  if(EH===1920) return {x:540+x*k*E9.fx, y:E9.cy+y2*k*E9.fy, k, z:z2};
   return {x:540+x*k, y:EH/2+y2*k*(EH>1200?1:0.8), k, z:z2}; }
-const ANG=i=>Math.PI+Math.PI/NS+i*2*Math.PI/NS;
+const ANG=i=>(EH===1920?E9.a0:Math.PI+Math.PI/NS)+i*2*Math.PI/NS;
 function endRender(t){
   if(!ctx) return;
   const vis=seg(t,OUT+.2,OUT+1.0);
   $('#dust').style.opacity=vis; $('#lines').style.opacity=vis;
-  ctx.clearRect(0,0,1080,1350);
+  ctx.clearRect(0,0,1080,EH===1920?1920:1350);
   if(vis>0){ const th=TH(t)*0.35, tau=TAU(t)*0.6, dz=lerp(-1400,0,EE.out(seg(t,OUT,OUT+1.9)));
     for(const d of dust){ let x=d[0]*Math.cos(th)+d[2]*Math.sin(th), z=-d[0]*Math.sin(th)+d[2]*Math.cos(th);
       const y=d[1]*Math.cos(tau)+z*Math.sin(tau); z=-d[1]*Math.sin(tau)+z*Math.cos(tau)-dz; if(z>1500) continue;
       const k=1100/(1600-z), sx=540+x*k, sy=EH/2+y*k; if(sx<0||sx>1080||sy<0||sy>EH) continue;
       ctx.fillStyle='rgba(233,227,216,'+((0.15+0.55*d[3])*clamp(k,0,1))+')'; const sz=1+1.6*d[3]*k; ctx.fillRect(sx,sy,sz,sz); } }
-  const R=t=>(EH>1200?470:440)*EE.out(seg(t,END0,END0+1.4)), cy=EH/2;
+  const R=t=>(EH===1920?440:EH>1200?470:440)*EE.out(seg(t,END0,END0+1.4)), cy=EH===1920?E9.cy:EH/2;
   const P=[];
   for(let i=0;i<NS;i++){ const s0=END0+i*.22, a=ANG(i)+TH(t), p=ring(a,R(t),t); P.push(p);
     const s=stEls[i], on=seg(t,s0,s0+.4), pop=t>=s0?EE.back(seg(t,s0,s0+.6)):0, depth=clamp((p.z+500)/700,.25,1);
@@ -524,7 +536,7 @@ function endRender(t){
     for(let j=0;j<=24;j++){ const p=ring(a0+span*j/24,R(t),t); pts.push(p.x.toFixed(1)+','+p.y.toFixed(1)); }
     l.setAttribute('points',pts.join(' ')); }
   const ec=$('.endcard'), t0=END0+0.8; ec.style.opacity=t>=t0?1:0;
-  ec.style.transform=EH>1200?'translateY(-52%)':'translateY(-56%) scale(.86)';
+  ec.style.transform=EH===1920?'translateY(-50%)':EH>1200?'translateY(-52%)':'translateY(-56%) scale(.86)';
   $$('.endcard>*').forEach((n,i)=>{ const p=EE.out(seg(t,t0+i*.32,t0+i*.32+.9));
     n.style.opacity=p; n.style.transform='perspective(900px) translateY('+((1-p)*40).toFixed(1)+'px) rotateX('+((1-p)*-35).toFixed(1)+'deg)'; });
 }
@@ -566,8 +578,9 @@ function fit(){
   stage.style.transform='scale('+s+')';
   ctrls.style.width=Math.max(1080*s,Math.min(window.innerWidth-16,340))+'px';
 }
-function setH(h){ H=h; stage.style.setProperty('--H',H+'px'); stage.classList.toggle('r45',H>1080);
-  $('#r11').setAttribute('aria-pressed',String(H===1080)); $('#r45').setAttribute('aria-pressed',String(H!==1080)); }
+function setH(h){ H=h; stage.style.setProperty('--H',H+'px'); stage.classList.toggle('r45',H===1350); stage.classList.toggle('r916',H===1920);
+  $('#r11').setAttribute('aria-pressed',String(H===1080)); $('#r45').setAttribute('aria-pressed',String(H===1350));
+  $('#r916').setAttribute('aria-pressed',String(H===1920)); }
 function rebuild(keepT){
   const t=keepT?now():0; const running=clockA&&clockA.playState==='running';
   anims.forEach(a=>a.cancel()); anims=[]; clockA=null;
@@ -581,7 +594,8 @@ function rebuild(keepT){
    The phone's screen holds the full-frame app scaled by 1/S, so at phone scale S it is exactly the frame. */
 function phonePT(x,y,z,a,b,c,s){ return 'translate3d('+x+'px,'+y+'px,'+z+'px) rotateX('+a+'deg) rotateY('+b+'deg) rotateZ('+c+'deg) scale('+(s||1)+')'; }
 function intro(H,mode){
-  const pw=H>1080?560:460, ph=pw*844/390, S=1080/(pw-28)*1.05, dy=380;
+  /* 9:16: the phone is nearly the frame's shape, so it is drawn larger and the push-in is gentle (S ~1.4) */
+  const T9=H===1920, pw=T9?840:H>1080?560:460, ph=pw*844/390, S=1080/(pw-28)*1.05, dy=T9?560:380;
   SS=S; K0=(1080-96)/600; P0=1.3; P1=2.0;
   stage.style.setProperty('--pw',pw+'px');
   $('#full').style.transform='scale('+(1/S)+')';
@@ -592,7 +606,8 @@ function intro(H,mode){
   key(p,0.9,{transform:phonePT(0,dy,0,0,0,0,1)});
   key(p,P0,{transform:phonePT(0,0,0,0,0,0,1)},'cubic-bezier(.4,0,.6,1)');
   key(p,P1,{transform:phonePT(0,0,0,0,0,0,S)},INOUT);
-  const scrH=(ph-28)*S, top=Math.round((H-scrH)/2+46*S), bot=Math.round((scrH-H)/2-18*S);
+  /* 9:16 header/footer carry their own status-bar and home-area padding, so no extra island/bottom inset */
+  const scrH=(ph-28)*S, top=Math.round((H-scrH)/2+(T9?0:46)*S), bot=Math.round((scrH-H)/2-(T9?0:18)*S);
   [['#fh',top],['#fvp',top],['#ff',bot]].forEach(x=>{ key(x[0],0,{transform:'translateY('+x[1]+'px)'});
     move(x[0],P0,P1,{transform:'translateY('+x[1]+'px)'},{transform:'translateY(0px)'},INOUT); });
   /* title */
@@ -651,6 +666,7 @@ function titleIn(t,gap){ $$('.title .w').forEach((w,i)=>{ const s=t+i*(gap||.2);
 $('#replay').addEventListener('click',()=>{ play(0); });
 $('#r11').addEventListener('click',()=>{ if(H!==1080){ setH(1080); rebuild(true); } });
 $('#r45').addEventListener('click',()=>{ if(H!==1350){ setH(1350); rebuild(true); } });
+$('#r916').addEventListener('click',()=>{ if(H!==1920){ setH(1920); rebuild(true); } });
 window.addEventListener('resize',fit);
 (function tick(){ const t=now(); $('#time').textContent=(Math.min(TOTAL,Math.floor(t)))+' / '+TOTAL+'s'; if(window.endRender) endRender(t); requestAnimationFrame(tick); })();
 window.__seek=(t)=>seek(t); window.__total=()=>TOTAL;
