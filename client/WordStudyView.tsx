@@ -308,7 +308,12 @@ export function WordStudyView({ def, onClose, language = 'deu' }: WordStudyViewP
               let blob = wordTtsCache.get(displayTitle)
               if (!blob) {
                 try {
-                  const r = await fetch(`/api/tts?word=${encodeURIComponent(displayTitle)}`)
+                  // POST /api/tts — moved from GET for CSRF protection
+                  const r = await fetch('/api/tts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ word: displayTitle }),
+                  })
                   if (r.ok) {
                     blob = await r.blob()
                     wordTtsCache.set(displayTitle, blob)

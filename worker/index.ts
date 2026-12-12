@@ -97,6 +97,7 @@ import {
 } from './admin-validator'
 import { handleHelp } from './help'
 import { maybeSendFeedbackAlert } from './feedback-alert'
+import { checkCsrfOrigin } from './csrf'
 
 const ELEVEN_API = 'https://api.elevenlabs.io/v1'
 const ELEVENLABS_TTS_MODEL = 'eleven_v4_turbo'
@@ -275,6 +276,14 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
 
+    // Server-side CSRF / Origin check.
+    // Applies to every non-GET/HEAD/OPTIONS /api/* request and to the
+    // /api/voice-v2 WebSocket upgrade. Returns 403 for foreign or absent
+    // origins. Signature-verified endpoints (Stripe webhook, email confirm)
+    // are exempt inside checkCsrfOrigin.
+    const csrfReject = checkCsrfOrigin(request, url.pathname)
+    if (csrfReject) return csrfReject
+
     // WebSocket route — routed to IrisConversationDO (one DO per user).
     if (url.pathname === '/api/voice-v2') {
       const session = await getCurrentUser(env.DB, request)
@@ -358,8 +367,16 @@ export default {
       return handleTranslateSwap(request, env, ctx)
     }
 
-    if (url.pathname === '/api/tts' && request.method === 'GET') {
+    // TTS generation is POST-only to prevent CSRF via GET navigation.
+    // GET /api/tts returns 405; update any clients still using GET.
+    if (url.pathname === '/api/tts' && request.method === 'POST') {
       return handleTTSReplay(request, env)
+    }
+    if (url.pathname === '/api/tts' && request.method === 'GET') {
+      return new Response(
+        JSON.stringify({ error: 'method_not_allowed', message: 'Use POST /api/tts' }),
+        { status: 405, headers: { 'Content-Type': 'application/json', Allow: 'POST' } },
+      )
     }
 
     if (url.pathname === '/api/character-scene/audio' && request.method === 'GET') {
@@ -1133,19 +1150,29 @@ async function handleTTSReplay(request: Request, env: Env): Promise<Response> {
   const session = await getCurrentUser(env.DB, request)
   if (!session) return jsonError('unauthorized', 401)
 
-  const url = new URL(request.url)
-  const messageId = url.searchParams.get('message_id')
-  const word = url.searchParams.get('word')
+  // POST /api/tts — read params from JSON body.
+  // Accepts { word, speed? } OR { message_id }.
+  // Previously a GET; moved to POST so CSRF protection (Origin check on
+  // non-GET requests) covers TTS generation and prevents resource draining
+  // via crafted navigation links.
+  let body: { word?: unknown; message_id?: unknown; speed?: unknown }
+  try {
+    body = await request.json()
+  } catch {
+    return jsonError('Invalid JSON', 400)
+  }
+  const messageId = typeof body.message_id === 'string' ? body.message_id : null
+  const word = typeof body.word === 'string' ? body.word : null
 
   // ---- Word pronunciation path ----
-  // GET /api/tts?word=<lemma-with-article>[&speed=1.0]
+  // POST /api/tts { word: "<lemma-with-article>", speed?: 1.0 }
   // Speaks a German word (e.g. "fahren", "die Tüte") in Iris's voice.
   if (word !== null) {
     const text = word.trim()
     if (!text) return jsonError('word must not be empty', 400)
     if (text.length > 150) return jsonError('word too long', 400)
     // Optional speed for the SettingsPage sample; clamped to ElevenLabs range.
-    const rawSpeed = parseFloat(url.searchParams.get('speed') ?? '1.0')
+    const rawSpeed = typeof body.speed === 'number' ? body.speed : parseFloat(String(body.speed ?? '1.0'))
     const speed = isNaN(rawSpeed) ? 1.0 : Math.max(0.7, Math.min(1.2, rawSpeed))
     const character = getCharacter('iris')
     const voiceId = character?.voice_id ?? DEFAULT_VOICE_ID

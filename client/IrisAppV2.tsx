@@ -2173,7 +2173,12 @@ export default function IrisAppV2({ user, signOut }: Props) {
                               let blob = ttsAudioCacheRef.current.get(turn.id)
                               if (!blob) {
                                 try {
-                                  const r = await fetch(`/api/tts?message_id=${encodeURIComponent(turn.id)}`)
+                                  // POST /api/tts — moved from GET for CSRF protection
+                                  const r = await fetch('/api/tts', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ message_id: turn.id }),
+                                  })
                                   if (r.ok) {
                                     blob = await r.blob()
                                     ttsAudioCacheRef.current.set(turn.id, blob)

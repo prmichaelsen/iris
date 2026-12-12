@@ -535,7 +535,12 @@ export function WordToken({ word, lang, display }: { word: string; lang: string;
                     let blob = wordTtsCache.get(displayWord)
                     if (!blob) {
                       try {
-                        const r = await fetch(`/api/tts?word=${encodeURIComponent(displayWord)}`)
+                        // POST /api/tts — moved from GET for CSRF protection
+                        const r = await fetch('/api/tts', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ word: displayWord }),
+                        })
                         if (r.ok) {
                           blob = await r.blob()
                           wordTtsCache.set(displayWord, blob)
