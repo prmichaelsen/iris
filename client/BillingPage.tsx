@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 // ---- Types (mirror server shapes) ----
 
@@ -165,6 +165,110 @@ function fmtCredits(c: number): string {
   if (c > 0) return '+' + abs
   if (c < 0) return '−' + abs  // true minus −
   return '0'
+}
+
+// ---- Minutes-estimation explainer ----
+
+export const MINUTES_EXPLAINER_TITLE = 'How minutes are estimated'
+export const MINUTES_EXPLAINER_BODY =
+  "Minutes count only the time Iris spends speaking. Time you spend " +
+  "thinking, pausing or talking isn't counted, so a real session lasts " +
+  "longer than the minutes shown. Credits pay for Iris's replies, her " +
+  "voice, and understanding what you say."
+
+/** Lucide circle-help path (inline — client/ does not use lucide-react). */
+function CircleHelpIcon() {
+  return (
+    <svg
+      width="16" height="16" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor"
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+      <path d="M12 17h.01" />
+    </svg>
+  )
+}
+
+const FOCUSABLE_SEL = 'button:not([disabled]),a[href],input:not([disabled])'
+
+interface MinutesExplainerSheetProps {
+  open: boolean
+  onClose: () => void
+  triggerRef: RefObject<HTMLButtonElement | null>
+}
+
+/**
+ * Info sheet explaining how minute estimates are calculated.
+ * Phone: slides up from bottom (bs-* classes).
+ * Desktop: centred modal (the bs CSS promotes to centered at ≥768px).
+ * Escape closes; focus is returned to the trigger button.
+ */
+export function MinutesExplainerSheet({ open, onClose, triggerRef }: MinutesExplainerSheetProps) {
+  const sheetRef = useRef<HTMLDivElement>(null)
+
+  // Focus trap + Escape
+  useEffect(() => {
+    if (!open) return
+    const sheet = sheetRef.current
+    if (!sheet) return
+    const first = sheet.querySelector<HTMLElement>(FOCUSABLE_SEL)
+    first?.focus()
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (!sheet) return
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        onClose()
+        return
+      }
+      if (e.key !== 'Tab') return
+      const focusable = Array.from(sheet.querySelectorAll<HTMLElement>(FOCUSABLE_SEL))
+      if (focusable.length === 0) return
+      if (e.shiftKey) {
+        if (document.activeElement === focusable[0]) {
+          e.preventDefault(); focusable[focusable.length - 1].focus()
+        }
+      } else {
+        if (document.activeElement === focusable[focusable.length - 1]) {
+          e.preventDefault(); focusable[0].focus()
+        }
+      }
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
+  }, [open, onClose])
+
+  // Return focus to trigger on close
+  useEffect(() => {
+    if (!open) triggerRef.current?.focus()
+  }, [open, triggerRef])
+
+  if (!open) return null
+
+  return createPortal(
+    <div
+      className="bs-scrim"
+      aria-modal="true"
+      role="dialog"
+      aria-labelledby="me-sheet-title"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
+    >
+      <div className="bs-sheet" ref={sheetRef}>
+        <div className="bs-handle" aria-hidden="true" />
+        <h2 className="bs-title" id="me-sheet-title">{MINUTES_EXPLAINER_TITLE}</h2>
+        <p className="bs-body">{MINUTES_EXPLAINER_BODY}</p>
+        <div className="bs-actions">
+          <button className="btn btn-md btn-ghost btn--full" onClick={onClose}>
+            Got it
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
 }
 
 // ---- Popover (exact time) ----
@@ -396,6 +500,10 @@ export default function BillingPage({ onClose }: BillingPageProps) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // Minutes-explainer sheet
+  const [explainerOpen, setExplainerOpen] = useState(false)
+  const helpBtnRef = useRef<HTMLButtonElement>(null)
+
   // Pack selection
   const [selectedPack, setSelectedPack] = useState<PackId | 'custom'>('pack_2500')
   const [customDollars, setCustomDollars] = useState('')
@@ -602,7 +710,28 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                 {billingHeader.balance.toLocaleString()}&nbsp;
                 <span style={{ fontSize: 20, fontWeight: 400, color: '#d7d0c5' }}>credits</span>
               </span>
-              <span style={{ fontSize: 15, color: '#d7d0c5' }}>{billingHeader.approx_label}</span>
+              <span style={{ fontSize: 15, color: '#d7d0c5', display: 'flex', alignItems: 'center', gap: 4 }}>
+                {billingHeader.approx_label && <span>{billingHeader.approx_label}</span>}
+                <button
+                  ref={helpBtnRef}
+                  aria-label="How minutes are estimated"
+                  onClick={() => setExplainerOpen(true)}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                    minWidth: 44, minHeight: 44, width: 44, height: 44,
+                    background: 'none', border: 'none', cursor: 'pointer',
+                    color: '#6a6560', borderRadius: 8, flexShrink: 0,
+                    marginLeft: billingHeader.approx_label ? -6 : 0,
+                  }}
+                >
+                  <CircleHelpIcon />
+                </button>
+              </span>
+              <MinutesExplainerSheet
+                open={explainerOpen}
+                onClose={() => setExplainerOpen(false)}
+                triggerRef={helpBtnRef}
+              />
             </section>
 
             {/* Top-up section */}
