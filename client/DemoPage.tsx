@@ -152,12 +152,7 @@ export default function DemoPage() {
       </header>
 
       <main className="demo-page">
-        <div className="demo-eyebrow">Demo</div>
         <h1 className="demo-h1">Your first 15 minutes with Iris</h1>
-        <p className="demo-lede">
-          A real beginner session on askiris.site, rebuilt screen by screen.
-          The words on each screen are what Iris and the learner said.
-        </p>
 
         <div className="demo-steps" ref={stepsRef}>
           {STEPS.map(({ id, time, title, caption, Screen }) => (
