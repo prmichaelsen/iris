@@ -8,6 +8,7 @@ import {
   IrisTurn, IrisTurnNoPlay, UserTurn, Para, ToolBadge,
   QuizEntry, QuizTopbar, PlayBtn,
 } from './DemoScreenParts'
+import { IconCheck, IconX } from './widgets/icons'
 
 /** s9: Going live */
 export function S9() {
@@ -85,16 +86,6 @@ export function S11() {
 
 /** s12: Results */
 export function S12() {
-  const CheckIcon = () => (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20 6 9 17l-5-5"/>
-    </svg>
-  )
-  const XIcon = () => (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
-    </svg>
-  )
   const ArrowIcon = () => (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M5 12h14M13 6l6 6-6 6"/>
@@ -110,7 +101,7 @@ export function S12() {
           <div className="quiz-score-big">2&thinsp;/&thinsp;5</div>
           <div className="quiz-score-sub">2 correct · 3 wrong</div>
           <div className="quiz-save-status">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+            <IconCheck size={16} />
             Saved to your progress
           </div>
         </div>
@@ -133,21 +124,21 @@ export function S12() {
         </div>
         <div className="quiz-result-rows">
           <div className="quiz-result-row quiz-result-correct">
-            <span className="quiz-result-icon"><CheckIcon /></span>
+            <span className="quiz-result-icon"><IconCheck /></span>
             <div className="quiz-result-content">
               <div className="quiz-result-prompt">Hallo! Ich heiße Marco. ___ heißt du?</div>
               <div className="quiz-result-correction"><span className="quiz-result-answer-given">Wie</span></div>
             </div>
           </div>
           <div className="quiz-result-row quiz-result-correct">
-            <span className="quiz-result-icon"><CheckIcon /></span>
+            <span className="quiz-result-icon"><IconCheck /></span>
             <div className="quiz-result-content">
               <div className="quiz-result-prompt">How would you respond if someone says 'Freut mich'?</div>
               <div className="quiz-result-correction"><span className="quiz-result-answer-given">Freut mich auch!</span></div>
             </div>
           </div>
           <div className="quiz-result-row quiz-result-incorrect">
-            <span className="quiz-result-icon"><XIcon /></span>
+            <span className="quiz-result-icon"><IconX /></span>
             <div className="quiz-result-content">
               <div className="quiz-result-prompt">Name</div>
               <div className="quiz-result-correction">
@@ -160,7 +151,7 @@ export function S12() {
             </div>
           </div>
           <div className="quiz-result-row quiz-result-incorrect">
-            <span className="quiz-result-icon"><XIcon /></span>
+            <span className="quiz-result-icon"><IconX /></span>
             <div className="quiz-result-content">
               <div className="quiz-result-prompt">Where do you come from?</div>
               <div className="quiz-result-correction">
@@ -173,7 +164,7 @@ export function S12() {
             </div>
           </div>
           <div className="quiz-result-row quiz-result-incorrect">
-            <span className="quiz-result-icon"><XIcon /></span>
+            <span className="quiz-result-icon"><IconX /></span>
             <div className="quiz-result-content">
               <div className="quiz-result-prompt">Wie geht's? Gut, danke! Und ___?</div>
               <div className="quiz-result-correction">

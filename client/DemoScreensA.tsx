@@ -9,6 +9,7 @@ import {
   DemoAppHeader, DemoFooterIdle, DemoFooterSpeaking,
   IrisTurn, IrisTurnNoPlay, UserTurn, Para, ToolBadge, PlayBtn,
 } from './DemoScreenParts'
+import { IconCheck } from './widgets/icons'
 
 // ---- S6 static word data (pre-generated from /api/word?q=<lemma>&lang=de) ----
 
@@ -252,11 +253,6 @@ export function S3() {
 
 /** s4: Six out of six */
 export function S4() {
-  const CheckIcon = () => (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20 6 9 17l-5-5"/>
-    </svg>
-  )
   const fcWords = ['ja / yes', 'bitte / please', 'hallo / hello', 'tschüss / bye', 'nein / no', 'danke / thanks']
   return (
     <div className="app">
@@ -274,7 +270,7 @@ export function S4() {
                   const [de, en] = w.split(' / ')
                   return (
                     <div key={i} className="fc-result-row fc-result-row-ok">
-                      <span className="fc-ic-wrap"><CheckIcon /></span>
+                      <span className="fc-ic-wrap"><IconCheck /></span>
                       <div className="fc-rt">
                         <div className="fc-row-line">
                           <span className="fc-result-word">{de}</span>
