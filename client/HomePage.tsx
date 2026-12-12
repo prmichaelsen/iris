@@ -1,7 +1,9 @@
 import { useState, useRef, useLayoutEffect, useEffect } from 'react'
 import { PlayButton } from './PlayButton'
+import type { FeatureBundle } from './barge-in'
+import { isPronunciationCheckEnabled } from './barge-in'
 
-// ---- Public billing stats ----
+// ---- Public billing stats + features ----
 
 /** Live Iris voice minutes per 1,000 credits from getRollingStats.
  *  Falls back to 20 (compile-time constant from billing.ts) while loading
@@ -11,20 +13,23 @@ const MINUTES_PER_1000_FALLBACK = 20
 // Falls back to 3 until the billing-conv-ratio directive lands a live value.
 const REAL_CONV_RATIO = 3
 
-function useBillingStats(): { irisMins: number; realMins: number } {
+function usePublicData(): { irisMins: number; realMins: number; features: FeatureBundle | null } {
   const [mins, setMins] = useState(MINUTES_PER_1000_FALLBACK)
+  const [features, setFeatures] = useState<FeatureBundle | null>(null)
   useEffect(() => {
     fetch('/api/features/public')
-      .then((r) => r.json() as Promise<{ billing?: { minutes_per_1000_credits?: number } }>)
+      .then((r) => r.json() as Promise<{ features?: FeatureBundle; billing?: { minutes_per_1000_credits?: number } }>)
       .then((d) => {
         const v = d.billing?.minutes_per_1000_credits
         if (typeof v === 'number' && v > 0) setMins(v)
+        setFeatures(d.features ?? {})
       })
       .catch(() => { /* keep fallback */ })
   }, [])
   return {
     irisMins: mins,
     realMins: Math.round(mins * REAL_CONV_RATIO),
+    features,
   }
 }
 
@@ -408,7 +413,7 @@ const LETTER_ICON = (
 // ---- Main component ----
 
 export default function HomePage() {
-  const { irisMins, realMins } = useBillingStats()
+  const { irisMins, realMins, features } = usePublicData()
   return (
     <div className="homepage">
       {/* Header */}
@@ -453,13 +458,15 @@ export default function HomePage() {
         <HomeChatPreview />
       </section>
 
-      <section className="homepage-feature">
-        <h2 className="homepage-feature-title">{MIC_ICON}Pronunciation help</h2>
-        <p className="homepage-feature-body">
-          Say it out loud and Iris tells you which sounds to work on, like the
-          German ü, the ch in ich, or a long o. Then she has you try again.
-        </p>
-      </section>
+      {isPronunciationCheckEnabled(features ?? undefined) && (
+        <section className="homepage-feature">
+          <h2 className="homepage-feature-title">{MIC_ICON}Pronunciation help</h2>
+          <p className="homepage-feature-body">
+            Say it out loud and Iris tells you which sounds to work on, like the
+            German ü, the ch in ich, or a long o. Then she has you try again.
+          </p>
+        </section>
+      )}
 
       <section className="homepage-feature">
         <h2 className="homepage-feature-title">{PROGRESS_ICON}Your progress</h2>

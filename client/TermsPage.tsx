@@ -5,7 +5,18 @@
  * Marked DRAFT until originator approves and removes the banner.
  */
 
+import { useState, useEffect } from 'react'
+import type { FeatureBundle } from './barge-in'
+import { isPronunciationCheckEnabled } from './barge-in'
+
 export default function TermsPage() {
+  const [features, setFeatures] = useState<FeatureBundle | null>(null)
+  useEffect(() => {
+    fetch('/api/features/public')
+      .then((r) => r.json() as Promise<{ features?: FeatureBundle }>)
+      .then((d) => setFeatures(d.features ?? {}))
+      .catch(() => setFeatures({}))
+  }, [])
   return (
     <main className="legal-page">
       <div className="legal-content">
@@ -175,6 +186,15 @@ export default function TermsPage() {
               Your email address is shared with Mandrill to send
               account-related messages such as password resets.
             </li>
+            {isPronunciationCheckEnabled(features ?? undefined) && (
+              <li>
+                <strong>Microsoft Azure Cognitive Services</strong> —
+                pronunciation assessment. When pronunciation feedback is
+                enabled on your account, your spoken audio is sent to
+                Microsoft Azure for phoneme-level scoring. Azure does not
+                retain this data beyond the duration of the API call.
+              </li>
+            )}
           </ul>
         </section>
 

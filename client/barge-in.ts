@@ -19,3 +19,12 @@ export function isBargeinEnabled(features?: FeatureBundle): boolean {
 export function isSettingsEnabled(features?: FeatureBundle): boolean {
   return features?.['iris-settings']?.treatment === 'T1'
 }
+
+/**
+ * Returns true only when the iris-pronunciation-check feature is in
+ * treatment T1 — meaning the user has the explicit pronunciation
+ * assessment widget (Azure Speech PA).
+ */
+export function isPronunciationCheckEnabled(features?: FeatureBundle): boolean {
+  return features?.['iris-pronunciation-check']?.treatment === 'T1'
+}
