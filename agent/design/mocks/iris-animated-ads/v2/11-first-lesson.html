@@ -167,13 +167,26 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 /* tap a word */
 .wt{position:relative;display:inline-block}
 .wt .wth{position:absolute;left:-6px;right:-6px;top:2px;bottom:0;border-radius:8px;background:rgba(240,235,225,.14);opacity:0}
-.wpop{position:absolute;left:0;top:0;z-index:5;padding:22px 30px 24px;background:#2b2824;color:#f0ebe1;border-radius:18px;
-  border:2px solid rgba(255,255,255,.1);box-shadow:0 10px 44px rgba(0,0,0,.55);white-space:nowrap;text-align:left;opacity:0;
-  transform-origin:var(--arrow-left,50%) 0}
-.wpop::after{content:'';position:absolute;left:var(--arrow-left,50%);bottom:100%;margin-left:-14px;border:14px solid transparent;
+/* word popover: client/styles.css .word-popover* (dark tokens), scaled x2.5 (1rem = 40px on the 1080 screen) */
+.wpop{position:absolute;left:0;top:0;z-index:5;min-width:450px;max-width:800px;padding:25px 30px;background:#2b2824;color:#f0ebe1;
+  border-radius:20px;box-shadow:0 10px 45px rgba(0,0,0,.5);font:34px/1.35 var(--serif);white-space:normal;text-align:left;
+  border:2px solid rgba(255,255,255,.1);opacity:0;transform-origin:var(--arrow-left,50%) 0}
+.wpop::after{content:'';position:absolute;left:var(--arrow-left,50%);bottom:100%;margin-left:-15px;border:15px solid transparent;
   border-bottom-color:#2b2824}
-.wpop .wph{font:600 38px/1.2 var(--sans);margin-bottom:6px}
-.wpop .wpg{font:34px/1.3 var(--sans);color:#d7d0c5}
+.wpop .wp-head{display:flex;align-items:center;gap:20px;margin-bottom:8px}
+.wpop .wp-lemma{font-size:38px}
+.wpop .wp-lemma strong{font-weight:600}
+.wpop .wp-cefr{font:600 28px/1.35 var(--serif);padding:3px 15px;border-radius:25px;background:rgba(34,197,94,.18);color:#4ade80}
+.wpop .pb{margin-left:auto;width:56px;height:56px;border-width:2px}
+.wpop .pb svg{width:22px;height:22px}
+.wpop .wp-gloss{color:#d7d0c5;margin-bottom:15px}
+.wpop .wp-ex{margin-top:15px;padding-top:15px;border-top:2px solid rgba(255,255,255,.08);font-size:31px}
+.wpop .ex-de{color:#f0ebe1;font-style:italic}
+.wpop .ex-en{color:#a8a099;margin-top:5px}
+.wpop .wp-foot{display:flex;align-items:center;justify-content:space-between;margin-top:20px;padding-top:20px;
+  border-top:2px solid rgba(255,255,255,.08);gap:15px}
+.wpop .wp-more{font-size:33px;font-style:italic;color:#c75d3a}
+.wpop .wp-add{color:#c75d3a;display:flex;padding:5px}
 /* quiz overlay (the app's full-screen quiz panel) */
 .qz{position:absolute;inset:0;z-index:10;background:#1a1816;display:flex;flex-direction:column;opacity:0}
 .qtop{height:140px;flex:none;display:flex;align-items:center;gap:20px;padding:0 52px 0 34px;border-bottom:1.5px solid rgba(255,255,255,.09)}
@@ -200,11 +213,14 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .qp{font:40px/1.35 var(--serif);color:#f0ebe1}
 .qp i{color:#f3d9c9}
 .qa{font:italic 34px/1.3 var(--serif);color:#a59d90;margin-top:6px}
-/* tap indicator */
-.finger{position:absolute;left:0;top:0;width:0;height:0;z-index:50;opacity:0;pointer-events:none}
-.finger svg{position:absolute;left:-53px;top:-5px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.55))}
-.rip{position:absolute;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;border:5px solid rgba(240,235,225,.85);
-  z-index:49;opacity:0;pointer-events:none}
+/* tap effect on the touched item: soft ripple from its centre */
+.rip{position:absolute;border-radius:50%;z-index:49;opacity:0;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(240,235,225,.34),rgba(240,235,225,.12) 60%,rgba(240,235,225,0))}
+/* hold to talk: the real app's pressed + .mic-listening state (#b94a3a, pulse) */
+.full .ff .mic{position:relative}
+.mic .mbg{position:absolute;inset:-2px;border-radius:999px;background:#b94a3a;opacity:0}
+.mic .ml{position:relative;display:block}
+.mic .ml2{position:absolute;left:0;right:0;top:50%;margin-top:-.5em;line-height:1;opacity:0}
 /* end panel, from 08 Constellation */
 #dust,#lines{position:absolute;left:0;top:0;z-index:4;opacity:0;pointer-events:none}
 #stars{position:absolute;inset:0;z-index:5;pointer-events:none}
@@ -236,7 +252,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 <div class="full" id="full">
 <div class="fh" id="fh"><span class="ph-title">Iris</span><span class="ph-tag" id="tag"></span><span class="dots"><svg width="40" height="40" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></span></div>
 <div class="chatvp" id="fvp"><div class="turns" id="turns"></div></div>
-<div class="ff" id="ff"><span class="mic">hold to talk</span><span class="live">go live</span></div><div class="qz" id="qz"><div class="qtop"><span class="qx"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="qt">Quiz</span><span class="qc"><span class="k1">1 / 2</span><span class="k2">2 / 2</span></span></div><div class="qprog"><i id="qfill"></i></div><div class="qbody"><div class="qq q1"><p class="qques">What does <i>hallo</i> mean?</p><div class="qopts"><div class="qo"><span class="ot">bye</span></div><div class="qo right"><span class="ot">hello</span><span class="okl">hello</span></div><div class="qo"><span class="ot">please</span></div><div class="qo"><span class="ot">thanks</span></div></div></div><div class="qq q2"><p class="qques">How do you say ‘my name is’?</p><div class="qopts"><div class="qo"><span class="ot">Tschüss</span></div><div class="qo"><span class="ot">Hallo</span></div><div class="qo right"><span class="ot">Ich heiße</span><span class="okl">Ich heiße</span></div><div class="qo"><span class="ot">Danke</span></div></div></div><div class="qq qr"><div class="qsw"><div class="qsb">2 / 2</div><div class="qss">correct</div></div><div class="qrows"><div class="qrow"><span class="ic"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="qp">What does <i>hallo</i> mean?</div><div class="qa">hello</div></div></div><div class="qrow"><span class="ic"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="qp">How do you say ‘my name is’?</div><div class="qa">Ich heiße</div></div></div></div></div></div></div><div class="finger" id="finger"><svg width="132" height="156" viewBox="0 0 110 130" aria-hidden="true"><path d="M34 62V14a10 10 0 0 1 20 0v38a9 9 0 0 1 17 3a8.5 8.5 0 0 1 16 4a8 8 0 0 1 15 5v24c0 18-12 30-30 30H52c-12 0-20-6-26-14L12 84c-4-6-2-13 4-15c5-2 10 0 13 4l5 7z" fill="#f0ebe1" stroke="#151311" stroke-width="3.5" stroke-linejoin="round"/><path d="M54 52v14M71 55v13M87 59v11" fill="none" stroke="#151311" stroke-width="3" stroke-linecap="round"/></svg></div></div>
+<div class="ff" id="ff"><span class="mic"><span class="mbg"></span><span class="ml ml1">hold to talk</span><span class="ml ml2">listening…</span></span><span class="live">go live</span></div><div class="qz" id="qz"><div class="qtop"><span class="qx"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="qt">Quiz</span><span class="qc"><span class="k1">1 / 2</span><span class="k2">2 / 2</span></span></div><div class="qprog"><i id="qfill"></i></div><div class="qbody"><div class="qq q1"><p class="qques">What does <i>hallo</i> mean?</p><div class="qopts"><div class="qo"><span class="ot">bye</span></div><div class="qo right"><span class="ot">hello</span><span class="okl">hello</span></div><div class="qo"><span class="ot">please</span></div><div class="qo"><span class="ot">thanks</span></div></div></div><div class="qq q2"><p class="qques">How do you say ‘my name is’?</p><div class="qopts"><div class="qo"><span class="ot">Tschüss</span></div><div class="qo"><span class="ot">Hallo</span></div><div class="qo right"><span class="ot">Ich heiße</span><span class="okl">Ich heiße</span></div><div class="qo"><span class="ot">Danke</span></div></div></div><div class="qq qr"><div class="qsw"><div class="qsb">2 / 2</div><div class="qss">correct</div></div><div class="qrows"><div class="qrow"><span class="ic"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="qp">What does <i>hallo</i> mean?</div><div class="qa">hello</div></div></div><div class="qrow"><span class="ic"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="qp">How do you say ‘my name is’?</div><div class="qa">Ich heiße</div></div></div></div></div></div></div></div>
 </div></div>
 </div><canvas id="dust" width="1080" height="1350"></canvas><svg id="lines" width="1080" height="1350" viewBox="0 0 1080 1350"></svg><div id="stars"><div class="star"><i class="dot"></i><div class="lab"><b>hallo</b><span>hello</span></div></div><div class="star"><i class="dot"></i><div class="lab"><b>Ich heiße</b><span>my name is</span></div></div><div class="star"><i class="dot"></i><div class="lab"><b>tschüss</b><span>bye</span></div></div></div><div class="endcard"><div class="wm">Iris</div><div class="hl">Speak to Iris and Iris speaks back.</div><div class="sub">The new way to learn a language: with a real conversation partner.</div><div class="url">askiris.site</div><div class="pill">Start talking</div></div>
 </div></div>
@@ -346,6 +362,7 @@ const CUES=[
 ];
 
 /* beat times (s) */
+const SLIDE='cubic-bezier(.22,1,.36,1)', SOFT='cubic-bezier(.25,1,.5,1)';
 const FC1=11.7, FC_SWAP=12.7, FC2=13.7, WORD=22.0, WORD_OFF=24.4, QIN=27.8, Q1=29.4, QSWAP=30.3, Q2=31.9, QRES=32.8, QOUT=35.0,
       OUT=41.2, END0=41.5, END1=43.8;
 function rel(el,anc){ let x=0,y=0; while(el&&el!==anc){ x+=el.offsetLeft; y+=el.offsetTop; el=el.offsetParent; } return {x,y}; }
@@ -354,57 +371,64 @@ function chat11(turns,items){
   turns.innerHTML=''; return items.map(it=>{ const d=bubble(it); if(it.cls) d.classList.add(it.cls); turns.appendChild(d); return d; });
 }
 const FT=(x,y,s)=>'translate('+Math.round(x)+'px,'+Math.round(y)+'px) scale('+s+')';
-function finger(groups){
-  const f=$('#finger'), full=$('#full');
-  $$('.rip',full).forEach(r=>r.remove());
-  key(f,0,{opacity:0});
-  const g0=groups[0][0]; key(f,0,{transform:FT(g0.x+240,g0.y+420,1)});
-  groups.forEach(g=>{
-    const a=g[0], b=g[g.length-1];
-    key(f,a.t-.8,{transform:FT(a.x+240,a.y+420,1)}); key(f,a.t-.8,{opacity:0});
-    key(f,a.t-.5,{opacity:1},LIN);
-    g.forEach((p,i)=>{
-      if(i>0){ const q=g[i-1]; key(f,q.t+.25,{transform:FT(q.x,q.y,1)}); }
-      key(f,p.t-.14,{transform:FT(p.x,p.y,1)},'cubic-bezier(.25,.8,.3,1)');
-      key(f,p.t-.02,{transform:FT(p.x,p.y,.86)},'cubic-bezier(.4,0,.6,1)');
-      key(f,p.t+.16,{transform:FT(p.x,p.y,1)},'cubic-bezier(.3,0,.3,1)');
-      const r=document.createElement('div'); r.className='rip'; r.style.left=(p.x-60)+'px'; r.style.top=(p.y-60)+'px'; full.appendChild(r);
-      key(r,0,{opacity:0,transform:'scale(.2)'}); key(r,p.t-.01,{opacity:0,transform:'scale(.2)'});
-      key(r,p.t,{opacity:.9},LIN); key(r,p.t+.5,{opacity:0,transform:'scale(1.5)'},'cubic-bezier(.2,.7,.3,1)');
-    });
-    key(f,b.t+.35,{transform:FT(b.x,b.y,1)}); key(f,b.t+.95,{transform:FT(b.x+240,b.y+420,1)},'cubic-bezier(.5,0,.7,1)');
-    key(f,b.t+.55,{opacity:1}); key(f,b.t+.85,{opacity:0},LIN);
-  });
+/* tap effect without a pointer: the touched item presses to .97 and a soft ripple spreads from its centre */
+function tap(el,p){ const full=$('#full'), d=Math.max(el.offsetWidth,el.offsetHeight)*1.1;
+  const r=document.createElement('div'); r.className='rip';
+  r.style.width=r.style.height=d+'px'; r.style.left=(p.x-d/2)+'px'; r.style.top=(p.y-d/2)+'px'; full.appendChild(r);
+  key(r,0,{opacity:0,transform:'scale(.2)'}); key(r,p.t-.01,{opacity:0,transform:'scale(.2)'});
+  key(r,p.t+.06,{opacity:1},LIN); key(r,p.t+.55,{opacity:0,transform:'scale(1)'},'cubic-bezier(.2,.7,.3,1)');
+  key(el,0,{transform:'scale(1)'}); key(el,p.t-.03,{transform:'scale(1)'}); key(el,p.t+.08,{transform:'scale(.97)'},'cubic-bezier(.4,0,.6,1)');
+  key(el,p.t+.34,{transform:'scale(1)'},SOFT); }
+/* hold to talk looks held during each learner turn: scale .98, #b94a3a, label "listening…", pulse; released as the bubble lands */
+function micHold(){
+  const mic=$('#ff .mic'), bg=$('.mbg',mic), l1=$('.ml1',mic), l2=$('.ml2',mic);
+  const PU='0px 0px 0px 0px rgba(185,74,58,0.5)', PD='0px 0px 0px 30px rgba(185,74,58,0)';
+  key(mic,0,{transform:'scale(1)',boxShadow:PD}); key(bg,0,{opacity:0}); key(l1,0,{opacity:1}); key(l2,0,{opacity:0});
+  let prev=P1+.05;
+  LINES.forEach(l=>{ if(l.pre||l.who!=='you'){ prev=Math.max(prev,l.t+.35); return; }
+    const dur=Math.min(1.5,Math.max(.8,.6+.035*l.text.length)), s=Math.max(prev,l.t-dur), e=l.t;
+    key(mic,s,{transform:'scale(1)'}); key(mic,s+.08,{transform:'scale(.98)'}); key(mic,e,{transform:'scale(.98)'}); key(mic,e+.1,{transform:'scale(1)'});
+    key(bg,s,{opacity:0}); key(bg,s+.1,{opacity:1},LIN); key(bg,e,{opacity:1}); key(bg,e+.15,{opacity:0},LIN);
+    key(l1,s,{opacity:1}); key(l1,s+.1,{opacity:0},LIN); key(l1,e,{opacity:0}); key(l1,e+.15,{opacity:1},LIN);
+    key(l2,s,{opacity:0}); key(l2,s+.1,{opacity:1},LIN); key(l2,e,{opacity:1}); key(l2,e+.15,{opacity:0},LIN);
+    key(mic,s,{boxShadow:PD}); key(mic,s+.01,{boxShadow:PU},LIN);
+    for(let k=s+.01;k<e;k+=1.2){ key(mic,Math.min(e,k+.6),{boxShadow:PD},'ease-in-out'); if(k+1.2<e) key(mic,k+1.2,{boxShadow:PU},'ease-in-out'); }
+    key(mic,e+.01,{boxShadow:PD},LIN);
+    prev=l.t+.35; });
 }
 function correct(optEl,t){ const ok=$('.okl',optEl);
   key(ok,0,{opacity:0}); key(ok,t+.02,{opacity:0}); key(ok,t+.2,{opacity:1},LIN);
-  key(optEl,0,{transform:'scale(1)'}); key(optEl,t-.02,{transform:'scale(1)'}); key(optEl,t+.1,{transform:'scale(.96)'});
-  key(optEl,t+.36,{transform:'scale(1)'},BACK); }
+}
 function BUILD(H){
   intro(H,'lid');
   const full=$('#full'), vp=$('#fvp');
   const els=chat11($('#turns'),LINES);
   tags($('#tag'),[[0.3,'Start'],[10.5,'3 min in'],[16.2,'5 min in'],[25.0,'9 min in'],[35.6,'13 min in']],OUT);
 
-  /* rows 9-10: two flashcards, a finger taps the right answer on each */
+  /* rows 9-10: two flashcards, the right answer is tapped on each */
   const fc=els[LINES.findIndex(l=>l.kind==='fc')];
   const c1=$('.c1',fc), c2=$('.c2',fc), r1=$('.c1 .right',fc), r2=$('.c2 .right',fc);
   key(c2,0,{transform:'translateX(110%)',opacity:0});
   move(c1,FC_SWAP,FC_SWAP+.5,{transform:'translateX(0%)',opacity:1},{transform:'translateX(-110%)',opacity:0},'cubic-bezier(.5,0,.6,1)');
-  move(c2,FC_SWAP+.1,FC_SWAP+.65,{transform:'translateX(110%)',opacity:0},{transform:'translateX(0%)',opacity:1},'cubic-bezier(.2,.85,.3,1.05)');
+  move(c2,FC_SWAP+.1,FC_SWAP+.65,{transform:'translateX(110%)',opacity:0},{transform:'translateX(0%)',opacity:1},SLIDE);
   key($('.n2',fc),0,{opacity:0}); move($('.n1',fc),FC_SWAP,FC_SWAP+.3,{opacity:1},{opacity:0},LIN); move($('.n2',fc),FC_SWAP+.2,FC_SWAP+.5,{opacity:0},{opacity:1},LIN);
   correct(r1,FC1); correct(r2,FC2);
 
   /* row 11: score card 2 / 2 (01 look) */
   const sc=els[LINES.findIndex(l=>l.kind==='score')], st=LINES.find(l=>l.kind==='score').t;
   $$('.row',sc).forEach((r,i)=>{ const s=st+.4+i*.2;
-    move(r,s,s+.45,{opacity:0,transform:'translate3d(0px,24px,-120px) scale(.9)'},{opacity:1,transform:'translate3d(0px,0px,0px) scale(1)'},BACK); });
-  move($('.fc-score',sc),st+.9,st+1.4,{opacity:0,transform:'scale(1.8)'},{opacity:1,transform:'scale(1)'},BACK);
+    move(r,s,s+.45,{opacity:0,transform:'translate3d(0px,24px,-120px) scale(.9)'},{opacity:1,transform:'translate3d(0px,0px,0px) scale(1)'},SOFT); });
+  move($('.fc-score',sc),st+.9,st+1.4,{opacity:0,transform:'scale(1.8)'},{opacity:1,transform:'scale(1)'},SOFT);
 
   /* row 16: tap "kennenzulernen", the word popover opens under it */
   const wi=LINES.findIndex(l=>l.padT), wb=els[wi], wt=$('#wt',wb);
   const pop=document.createElement('div'); pop.className='wpop';
-  pop.innerHTML='<div class="wph">kennenzulernen</div><div class="wpg">to get to know</div>'; wb.appendChild(pop);
+  /* data from client/DemoScreensA.tsx S6_DEFS.kennenzulernen; structure from client/WordHoverText.tsx */
+  pop.innerHTML='<div class="wp-head"><span class="wp-lemma"><strong>kennenlernen</strong></span><span class="wp-cefr">A1</span>'+PLAY+'</div>'+
+    '<div class="wp-gloss">get to know, meet</div><div class="wp-ex"><div class="ex-de">Ich möchte deine Eltern kennenlernen.</div>'+
+    '<div class="ex-en">I would like to meet your parents.</div></div><div class="wp-foot"><span class="wp-more">Learn more</span>'+
+    '<span class="wp-add"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></div>';
+  wb.appendChild(pop);
   const wr=rel(wt,wb), pw=pop.offsetWidth, ph=pop.offsetHeight;
   const pl=Math.max(-10,Math.min(wb.offsetWidth-pw+10,wr.x+wt.offsetWidth/2-pw/2)), ptop=wr.y+wt.offsetHeight+18;
   pop.style.left=pl+'px'; pop.style.top=ptop+'px'; pop.style.setProperty('--arrow-left',(wr.x+wt.offsetWidth/2-pl)+'px');
@@ -414,30 +438,32 @@ function BUILD(H){
   const hl=$('.wth',wt);
   key(hl,0,{opacity:0}); move(hl,WORD,WORD+.15,{opacity:0},{opacity:1},LIN); move(hl,WORD_OFF,WORD_OFF+.25,{opacity:1},{opacity:0},LIN);
   key(pop,0,{opacity:0,transform:'translateY(-10px) scale(.94)'});
-  move(pop,WORD+.05,WORD+.35,{opacity:0,transform:'translateY(-10px) scale(.94)'},{opacity:1,transform:'translateY(0px) scale(1)'},BACK);
+  move(pop,WORD+.05,WORD+.35,{opacity:0,transform:'translateY(-10px) scale(.94)'},{opacity:1,transform:'translateY(0px) scale(1)'},SOFT);
   move(pop,WORD_OFF,WORD_OFF+.25,{opacity:1,transform:'translateY(0px) scale(1)'},{opacity:0,transform:'translateY(-6px) scale(.97)'},LIN);
 
   /* rows 19-20: the quiz panel pops up over the chat, two taps, then 2 / 2 */
   const qz=$('#qz'), q1=$('.q1',qz), q2=$('.q2',qz), qr=$('.qr',qz);
   key(qz,0,{opacity:0,transform:'translate3d(0px,90px,0px) scale(.94)'});
-  move(qz,QIN,QIN+.5,{opacity:0,transform:'translate3d(0px,90px,0px) scale(.94)'},{opacity:1,transform:'translate3d(0px,0px,0px) scale(1)'},'cubic-bezier(.2,.85,.3,1.08)');
+  move(qz,QIN,QIN+.5,{opacity:0,transform:'translate3d(0px,90px,0px) scale(.94)'},{opacity:1,transform:'translate3d(0px,0px,0px) scale(1)'},SLIDE);
   move(qz,QOUT,QOUT+.4,{opacity:1,transform:'translate3d(0px,0px,0px) scale(1)'},{opacity:0,transform:'translate3d(0px,70px,0px) scale(.96)'},'cubic-bezier(.5,0,.7,1)');
   key(q2,0,{opacity:0,transform:'translateX(100%)'}); key(qr,0,{opacity:0,transform:'scale(1)'});
   move(q1,QSWAP,QSWAP+.45,{opacity:1,transform:'translateX(0%)'},{opacity:0,transform:'translateX(-100%)'},'cubic-bezier(.5,0,.6,1)');
-  move(q2,QSWAP+.1,QSWAP+.6,{opacity:0,transform:'translateX(100%)'},{opacity:1,transform:'translateX(0%)'},'cubic-bezier(.2,.85,.3,1.05)');
+  move(q2,QSWAP+.1,QSWAP+.6,{opacity:0,transform:'translateX(100%)'},{opacity:1,transform:'translateX(0%)'},SLIDE);
   move(q2,QRES,QRES+.35,{opacity:1},{opacity:0},LIN);
   move(qr,QRES+.2,QRES+.6,{opacity:0},{opacity:1},LIN);
-  const qsb=$('.qsb',qr); move(qsb,QRES+.3,QRES+.85,{transform:'scale(1.8)'},{transform:'scale(1)'},BACK);
+  const qsb=$('.qsb',qr); move(qsb,QRES+.3,QRES+.85,{transform:'scale(1.8)'},{transform:'scale(1)'},SOFT);
   $$('.qrow',qr).forEach((r,i)=>{ const s=QRES+.6+i*.2;
-    move(r,s,s+.45,{transform:'translate3d(0px,30px,0px)',opacity:0},{transform:'translate3d(0px,0px,0px)',opacity:1},BACK); });
+    move(r,s,s+.45,{transform:'translate3d(0px,30px,0px)',opacity:0},{transform:'translate3d(0px,0px,0px)',opacity:1},SOFT); });
   key($('.k2',qz),0,{opacity:0}); move($('.k1',qz),QSWAP,QSWAP+.3,{opacity:1},{opacity:0},LIN);
   move($('.k2',qz),QSWAP+.2,QSWAP+.5,{opacity:0},{opacity:1},LIN);
   key('#qfill',0,{transform:'scaleX(0)'}); key('#qfill',QIN+.4,{transform:'scaleX(0)'}); key('#qfill',QIN+.8,{transform:'scaleX(.5)'});
   key('#qfill',QSWAP+.1,{transform:'scaleX(.5)'}); key('#qfill',QSWAP+.5,{transform:'scaleX(1)'});
   const o1=$('.q1 .right',qz), o2=$('.q2 .right',qz); correct(o1,Q1); correct(o2,Q2);
 
-  /* one finger for every tap */
-  finger([[at2(r1,FC1),at2(r2,FC2)],[at2(wt,WORD)],[at2(o1,Q1),at2(o2,Q2)]]);
+  /* tap effect on each touched item */
+  $$('.rip',full).forEach(r=>r.remove());
+  [[r1,FC1],[r2,FC2],[wt,WORD],[o1,Q1],[o2,Q2]].forEach(x=>tap(x[0],at2(x[0],x[1])));
+  micHold();
 
   outro(OUT);
   endLayout(H);
@@ -449,8 +475,11 @@ function chat11Keep(turns,items,els){
   const scrollTo=(t,ny)=>{ if(ny!==y){ move(turns,t-.02,t+.55,{transform:'translateY('+y+'px)'},{transform:'translateY('+ny+'px)'}); y=ny; ys.push([t+.55,y]); } };
   els.forEach((d,i)=>{ const it=items[i], t=it.t;
     if(it.pre){ d.style.transformOrigin='0 0'; key(d,0,{transform:'scale('+K0+')'}); key(d,P0,{transform:'scale('+K0+')'}); key(d,P1,{transform:'scale(1)'},INOUT); return; }
-    move(d,t,t+.6,{opacity:0,transform:'translate3d(0px,80px,-260px) rotateX(28deg)'},
-                  {opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'},'cubic-bezier(.2,.85,.3,1.1)');
+    /* slide from the centre of the chat column to its own side (Iris left, learner right); ease-out, no overshoot */
+    const cw=turns.clientWidth, dx=Math.min(300,Math.max(60,(cw-d.offsetWidth)/2))*(it.who==='you'?-1:1);
+    key(d,0,{opacity:0,transform:'translateX('+Math.round(dx)+'px)'});
+    move(d,t,t+.5,{transform:'translateX('+Math.round(dx)+'px)'},{transform:'translateX(0px)'},SLIDE);
+    move(d,t,t+.35,{opacity:0},{opacity:1},LIN);
     scrollTo(t,Math.min(0,vh-(d.offsetTop+d.offsetHeight+26)));
     if(it.padT) scrollTo(it.padT,Math.min(y,vh-(d.offsetTop+d.offsetHeight+26+(it.pad||0))));
   });

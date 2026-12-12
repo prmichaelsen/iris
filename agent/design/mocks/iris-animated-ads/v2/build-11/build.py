@@ -301,7 +301,7 @@ MINI = ("""<div class="mini" id="phone"><div class="scr"><span class="island"></
 <div class="full" id="full">
 <div class="fh" id="fh"><span class="ph-title">Iris</span><span class="ph-tag" id="tag"></span>""" + DOTS % (40, 40) + """</div>
 <div class="chatvp" id="fvp"><div class="turns" id="turns"></div>%FULLEXTRA%</div>
-<div class="ff" id="ff"><span class="mic">hold to talk</span><span class="live">go live</span></div>%FULLTOP%</div>
+<div class="ff" id="ff"><span class="mic"><span class="mbg"></span><span class="ml ml1">hold to talk</span><span class="ml ml2">listening…</span></span><span class="live">go live</span></div>%FULLTOP%</div>
 </div></div>""")
 FULL = ''
 
