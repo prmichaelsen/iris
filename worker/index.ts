@@ -570,10 +570,10 @@ interface AuthBody {
 }
 
 async function handleSignup(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  // Rate limit: 5 signups per IP per hour
+  // Rate limit: 15 signups per IP per hour
   const rawIp = request.headers.get('CF-Connecting-IP') ?? 'unknown'
   const ipHash = await hashKey(rawIp)
-  const ipCheck = await checkRateLimit(env.DB, `signup_ip:${ipHash}`, 5, 3600)
+  const ipCheck = await checkRateLimit(env.DB, `signup_ip:${ipHash}`, 15, 3600)
   if (!ipCheck.allowed) {
     logRateLimitHit('signup', ipHash)
     return rateLimitResponse(ipCheck.retryAfterSeconds)
@@ -691,10 +691,10 @@ async function sendSignupConfirmationEmail(
 }
 
 async function handleLogin(request: Request, env: Env): Promise<Response> {
-  // Rate limit: 20 attempts per IP per 15 min (broad ceiling)
+  // Rate limit: 15 attempts per IP per 15 min
   const rawIp = request.headers.get('CF-Connecting-IP') ?? 'unknown'
   const ipHash = await hashKey(rawIp)
-  const ipCheck = await checkRateLimit(env.DB, `login_ip:${ipHash}`, 20, 900)
+  const ipCheck = await checkRateLimit(env.DB, `login_ip:${ipHash}`, 15, 900)
   if (!ipCheck.allowed) {
     logRateLimitHit('login', ipHash, 'ip')
     return rateLimitResponse(ipCheck.retryAfterSeconds)
@@ -710,10 +710,10 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
   const password = typeof body.password === 'string' ? body.password : null
   if (!email || !password) return jsonError('Email and password required', 400)
 
-  // Rate limit: 5 failed attempts per email per 15 min
+  // Rate limit: 15 failed attempts per email per 15 min
   // Check BEFORE the DB lookup so the email key is established early.
   const emailHash = await hashKey(email)
-  const emailCheck = await checkRateLimit(env.DB, `login_email:${emailHash}`, 5, 900)
+  const emailCheck = await checkRateLimit(env.DB, `login_email:${emailHash}`, 15, 900)
   if (!emailCheck.allowed) {
     logRateLimitHit('login', ipHash, 'email')
     return rateLimitResponse(emailCheck.retryAfterSeconds)
@@ -805,10 +805,10 @@ async function handlePasswordResetRequest(request: Request, env: Env): Promise<R
     return Response.json({ error: 'password_reset_unavailable' }, { status: 503 })
   }
 
-  // Rate limit per IP: 10 per hour. Return 429 (not silent 200) for IP abuse.
+  // Rate limit per IP: 15 per hour. Return 429 (not silent 200) for IP abuse.
   const rawIp = request.headers.get('CF-Connecting-IP') ?? 'unknown'
   const ipHash = await hashKey(rawIp)
-  const ipCheck = await checkRateLimit(env.DB, `reset_ip:${ipHash}`, 10, 3600)
+  const ipCheck = await checkRateLimit(env.DB, `reset_ip:${ipHash}`, 15, 3600)
   if (!ipCheck.allowed) {
     logRateLimitHit('reset-request', ipHash, 'ip')
     return rateLimitResponse(ipCheck.retryAfterSeconds)
@@ -889,10 +889,10 @@ async function handlePasswordResetRequest(request: Request, env: Env): Promise<R
  * UI can show a "Email confirmed" toast.
  */
 async function handleConfirmEmail(request: Request, env: Env): Promise<Response> {
-  // Rate limit: 20 per IP per hour (token guessing)
+  // Rate limit: 15 per IP per hour (token guessing)
   const rawIp = request.headers.get('CF-Connecting-IP') ?? 'unknown'
   const ipHash = await hashKey(rawIp)
-  const ipCheck = await checkRateLimit(env.DB, `confirm_ip:${ipHash}`, 20, 3600)
+  const ipCheck = await checkRateLimit(env.DB, `confirm_ip:${ipHash}`, 15, 3600)
   if (!ipCheck.allowed) {
     logRateLimitHit('confirm-email', ipHash)
     return rateLimitResponse(ipCheck.retryAfterSeconds)

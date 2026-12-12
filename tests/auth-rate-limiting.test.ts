@@ -6,10 +6,10 @@
  *   - Over the limit: 429 with Retry-After
  *   - Different IPs / emails are independent buckets
  *   - Successful login does not consume the per-email failure budget
- *   - signup rate limit (5/IP/hr)
- *   - login rate limit: IP (20/IP/15min) and email (5/email/15min)
- *   - reset-request IP rate limit (10/IP/hr)
- *   - confirm-email IP rate limit (20/IP/hr)
+ *   - signup rate limit (15/IP/hr)
+ *   - login rate limit: IP (15/IP/15min) and email (15/email/15min)
+ *   - reset-request IP rate limit (15/IP/hr)
+ *   - confirm-email IP rate limit (15/IP/hr)
  *   - logout / me loose IP ceiling (120/IP/min)
  */
 
@@ -27,7 +27,7 @@ function createDb(): D1Database {
 
   // Apply auth_rate_limits migration directly
   const migSql = readFileSync(
-    join(process.cwd(), 'migrations', '0084_auth_rate_limits.sql'),
+    join(process.cwd(), 'migrations', '0086_auth_rate_limits.sql'),
     'utf-8',
   )
   db.exec(migSql)
@@ -152,54 +152,54 @@ describe('login per-email success decrement', () => {
     return createDb()
   }
 
-  it('per-email limit 5: five failures are blocked on the sixth', async () => {
+  it('per-email limit 15: fifteen failures are blocked on the sixteenth', async () => {
     const db = createDb()
     const key = 'login_email:somehash'
-    for (let i = 0; i < 5; i++) {
-      const r = await checkRateLimit(db, key, 5, 900)
+    for (let i = 0; i < 15; i++) {
+      const r = await checkRateLimit(db, key, 15, 900)
       expect(r.allowed).toBe(true)
     }
-    const blocked = await checkRateLimit(db, key, 5, 900)
+    const blocked = await checkRateLimit(db, key, 15, 900)
     expect(blocked.allowed).toBe(false)
   })
 
   it('a different email is not blocked when another email is at limit', async () => {
     const db = createDb()
-    for (let i = 0; i < 5; i++) {
-      await checkRateLimit(db, 'login_email:emailA', 5, 900)
+    for (let i = 0; i < 15; i++) {
+      await checkRateLimit(db, 'login_email:emailA', 15, 900)
     }
-    const other = await checkRateLimit(db, 'login_email:emailB', 5, 900)
+    const other = await checkRateLimit(db, 'login_email:emailB', 15, 900)
     expect(other.allowed).toBe(true)
   })
 })
 
 describe('reset-request IP limit', () => {
-  it('blocks after 10 attempts per IP per hour', async () => {
+  it('blocks after 15 attempts per IP per hour', async () => {
     const db = createDb()
-    for (let i = 0; i < 10; i++) {
-      await checkRateLimit(db, 'reset_ip:ipHash1', 10, 3600)
+    for (let i = 0; i < 15; i++) {
+      await checkRateLimit(db, 'reset_ip:ipHash1', 15, 3600)
     }
-    const blocked = await checkRateLimit(db, 'reset_ip:ipHash1', 10, 3600)
+    const blocked = await checkRateLimit(db, 'reset_ip:ipHash1', 15, 3600)
     expect(blocked.allowed).toBe(false)
   })
 
   it('a different IP is not affected', async () => {
     const db = createDb()
-    for (let i = 0; i < 10; i++) {
-      await checkRateLimit(db, 'reset_ip:ipHash1', 10, 3600)
+    for (let i = 0; i < 15; i++) {
+      await checkRateLimit(db, 'reset_ip:ipHash1', 15, 3600)
     }
-    const other = await checkRateLimit(db, 'reset_ip:ipHash2', 10, 3600)
+    const other = await checkRateLimit(db, 'reset_ip:ipHash2', 15, 3600)
     expect(other.allowed).toBe(true)
   })
 })
 
 describe('confirm-email IP limit', () => {
-  it('blocks after 20 attempts per IP per hour', async () => {
+  it('blocks after 15 attempts per IP per hour', async () => {
     const db = createDb()
-    for (let i = 0; i < 20; i++) {
-      await checkRateLimit(db, 'confirm_ip:ipHash1', 20, 3600)
+    for (let i = 0; i < 15; i++) {
+      await checkRateLimit(db, 'confirm_ip:ipHash1', 15, 3600)
     }
-    const blocked = await checkRateLimit(db, 'confirm_ip:ipHash1', 20, 3600)
+    const blocked = await checkRateLimit(db, 'confirm_ip:ipHash1', 15, 3600)
     expect(blocked.allowed).toBe(false)
   })
 })
