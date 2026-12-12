@@ -246,7 +246,7 @@ containing only a `.cs-widget` block needs an equivalent for
 
 ## 3. What the model sees
 
-Recommendation: **hidden note, not character turns.**
+Recommendation: **hidden note with inline lines, not character turns.**
 
 Scene lines are pre-authored scripts, not model-generated output.
 Injecting them into the model's context window as character-role
@@ -256,19 +256,34 @@ echo, (c) risk Claude mimicking scene character register in later
 turns.
 
 The right model history entry is a single hidden user-side note,
-inserted once after the `__scene_end__` row:
+inserted once after the `__scene_end__` row. **The note must include
+the German text of each line** — without it, Claude cannot meaningfully
+comment on vocabulary or grammar.
 
 ```
-[A scene was shown: "Lena stellt Sophie vor" (A1). The learner
-observed 6 lines of natural German at ein Café in Prenzlauer Berg.
-Comment on vocabulary or grammar from the scene in your follow-up.]
+[A scene was shown: "Lena stellt Sophie vor" (A1) at ein Café in
+Prenzlauer Berg.
+Lines:
+Lena: "Guten Morgen, Sophie! Ich möchte dir meinen Freund vorstellen."
+Max: "Hallo! Freut mich sehr."
+Sophie: "Schön, dich kennenzulernen."
+In your follow-up, comment on one vocabulary item or grammar pattern
+from these lines.]
 ```
 
-This gives Claude enough to give a useful follow-up without loading
-the full transcript into context. The hidden note is stored as an
-ordinary user message with `character='__scene_note__'` and
-excluded from `loadHistoryForClient` (never shown to the client)
-but included in `loadHistory` (sent to the model).
+The scene lines appear as plain text inside a system note, not as
+chat turns. Claude sees them as external content it was shown, not as
+prior output — so there is no authorship confusion. Claude can then
+genuinely comment (e.g. "Ich möchte + infinitive for polite requests,
+or the verb-second rule in the last line").
+
+Note text is built server-side from the stored `SceneLineBlock` rows
+at `loadHistory` time, so no extra storage is needed.
+
+The hidden note is stored as an ordinary user message with
+`character='__scene_note__'` and excluded from
+`loadHistoryForClient` (never shown to the client) but included in
+`loadHistory` (sent to the model).
 
 ---
 
