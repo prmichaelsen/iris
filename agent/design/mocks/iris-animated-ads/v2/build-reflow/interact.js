@@ -1,0 +1,15 @@
+const { chromium } = require('playwright'); const path = require('path');
+(async () => { const b = await chromium.launch(); const errs = [];
+  const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+  p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + path.resolve('01-open-up-reflow.html'));
+  await p.waitForTimeout(1500); await p.click('#r45'); await p.waitForTimeout(700); await p.click('#r11'); await p.waitForTimeout(1200);
+  await p.click('#replay'); await p.waitForTimeout(1600);
+  const s1 = await p.evaluate(() => document.querySelector('.turn.first .tx').children.length);
+  await p.waitForTimeout(800);
+  const s2 = await p.evaluate(() => document.querySelector('.turn.first .tx').children.length);
+  const c = await b.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } }); const q = await c.newPage();
+  q.on('pageerror', e => errs.push(e.message)); await q.goto('file://' + path.resolve('01-open-up-reflow.html')); await q.waitForTimeout(300);
+  const rm = await q.evaluate(() => document.getElementById('time').textContent);
+  console.log({ spansMidIntroAfterReplay: s1, spansAfterIntro: s2, reducedMotionTime: rm, errs });
+  await b.close(); })();
