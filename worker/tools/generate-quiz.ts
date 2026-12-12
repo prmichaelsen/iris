@@ -291,7 +291,24 @@ Rules:
   context or from general common knowledge. Never ask questions where the
   answer requires information not given (e.g. "What does it cost?" when no
   price was mentioned). The sentence with the answer filled in must be
-  grammatically correct German.`
+  grammatically correct German.
+- CONVERSATION CONSTRAINT: Items MUST only test vocabulary and grammar
+  patterns that appear explicitly in the conversation history or the
+  learner's study list shown above. "General common knowledge" does NOT
+  justify testing vocabulary the learner has never encountered — if a
+  word or grammar form is not present in the conversation or study list,
+  do not test it. For a beginner with a short conversation, generate
+  FEWER items rather than introducing untested material. A quiz that
+  tests unknown material fails the learner's trust.
+- CEFR LEVEL CONSTRAINT: Use the CEFR level to filter the complexity of
+  language in your sentences and explanations, but do not use it as
+  license to introduce vocabulary beyond what is in the conversation.
+  An A1 learner who has only heard greetings must not be quizzed on
+  noun genders or prepositional phrases they have never seen.
+- For translate items with direction "to_target": make the instruction
+  unambiguous — phrase it as "Translate this sentence into German:" not
+  "Translate into German:" so the learner knows they are translating
+  the given source, not answering a question.`
 
 async function generateItems(
   anthropic: Anthropic,
@@ -309,10 +326,12 @@ async function generateItems(
     ? `\nFocus the quiz on: ${opts.topicHint}`
     : ''
 
-  const userPrompt = `Author a German quiz with exactly ${opts.count} items at CEFR ${opts.cefrLevel}.${topicBlock}
+  const userPrompt = `Author a German quiz with up to ${opts.count} items at CEFR ${opts.cefrLevel}.${topicBlock}
+IMPORTANT: Only test vocabulary and patterns present in the conversation below and/or the study list.
+If the conversation is too short to support ${opts.count} items without introducing new material, generate fewer items.
 
 Recent conversation between the tutor and learner:
-${opts.conversationDigest || '(none yet — make a general A2 mixed quiz)'}
+${opts.conversationDigest || '(no conversation yet — return {"title":"No content yet","items":[]})'}
 ${studyBlock}
 
 Return JSON object only.`

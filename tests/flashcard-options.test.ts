@@ -425,3 +425,59 @@ describe('synonym distractor removal — no two correct answers', () => {
     expect(cm.correct_index).toBe(0)
   })
 })
+
+// ---------------------------------------------------------------------------
+// Tests — pickVocab lemma deduplication
+// ---------------------------------------------------------------------------
+
+/**
+ * pickVocab queries vocab_items LEFT JOIN vocab_examples. A word with multiple
+ * example sentences produces multiple rows. The fix deduplicates by lemma so
+ * a flashcard set never shows the same word twice (e.g. "bitte" appearing
+ * twice because it had two example sentences).
+ */
+function deduplicateByLemma<T extends { lemma: string }>(rows: T[]): T[] {
+  const seen = new Set<string>()
+  return rows.filter((r) => {
+    if (seen.has(r.lemma)) return false
+    seen.add(r.lemma)
+    return true
+  })
+}
+
+describe('pickVocab lemma deduplication', () => {
+  it('removes duplicate rows for the same lemma', () => {
+    const rows = [
+      { lemma: 'hallo', gloss: 'hello', sentence_de: 'Hallo!' },
+      { lemma: 'bitte', gloss: 'please', sentence_de: 'Bitte.' },
+      { lemma: 'bitte', gloss: 'please', sentence_de: 'Ja, bitte!' }, // second example
+      { lemma: 'danke', gloss: 'thanks', sentence_de: 'Danke!' },
+    ]
+    const deduped = deduplicateByLemma(rows)
+    expect(deduped).toHaveLength(3)
+    expect(deduped.map((r) => r.lemma)).toEqual(['hallo', 'bitte', 'danke'])
+  })
+
+  it('keeps the first occurrence (not the second)', () => {
+    const rows = [
+      { lemma: 'bitte', gloss: 'please', sentence_de: 'Bitte.' },
+      { lemma: 'bitte', gloss: 'please', sentence_de: 'Ja, bitte!' },
+    ]
+    const deduped = deduplicateByLemma(rows)
+    expect(deduped).toHaveLength(1)
+    expect(deduped[0].sentence_de).toBe('Bitte.')
+  })
+
+  it('passes through a list with no duplicates unchanged', () => {
+    const rows = [
+      { lemma: 'hallo' },
+      { lemma: 'tschüss' },
+      { lemma: 'danke' },
+      { lemma: 'bitte' },
+      { lemma: 'ja' },
+      { lemma: 'nein' },
+    ]
+    const deduped = deduplicateByLemma(rows)
+    expect(deduped).toHaveLength(6)
+  })
+})

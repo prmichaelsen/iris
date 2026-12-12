@@ -154,7 +154,7 @@ export function S5() {
           </IrisTurn>
           <UserTurn>Ich heiße Patrick.</UserTurn>
           <IrisTurn>
-            <Para>Schön, dich kennenlernen, Patrick! That means "nice to meet you." You can reply with "Freut mich!" — a short, friendly "pleased to meet you too." Want to try it?</Para>
+            <Para>Schön, dich kennenzulernen, Patrick! That means "nice to meet you." You can reply with "Freut mich!" — a short, friendly "pleased to meet you too." Want to try it?</Para>
           </IrisTurn>
         </div>
       </div>
@@ -163,7 +163,7 @@ export function S5() {
   )
 }
 
-/** s6: Tap a word — shows word popover on "kennenlernen" */
+/** s6: Tap a word — shows word popover on "kennenzulernen" */
 export function S6() {
   return (
     <div className="app">
@@ -178,7 +178,7 @@ export function S6() {
           <IrisTurn>
             <Para>
               Schön, dich{' '}
-              <span className="word-token demo-tapped">kennenlernen</span>
+              <span className="word-token demo-tapped">kennenzulernen</span>
               , Patrick! That means "nice to meet you." You can reply with "Freut mich!" — a short, friendly "pleased to meet you too." Want to try it?
             </Para>
           </IrisTurn>

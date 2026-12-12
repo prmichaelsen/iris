@@ -131,14 +131,25 @@ export async function pickVocab(
       sentence_en: string | null
     }>()
 
-  return (result.results || []).map((r) => ({
-    lemma: r.lemma,
-    display: r.display,
-    article: r.article,
-    cefr_level: r.cefr_level,
-    sentence_de: r.sentence_de ?? '',
-    sentence_en: r.sentence_en ?? '',
-  }))
+  // Deduplicate by lemma: a vocab_item with multiple vocab_examples rows produces
+  // duplicate rows in the JOIN above. Keep only the first occurrence of each lemma
+  // so a flashcard set never shows the same word twice (e.g. "bitte" appearing
+  // twice because it has two example sentences).
+  const seenLemmas = new Set<string>()
+  return (result.results || [])
+    .filter((r) => {
+      if (seenLemmas.has(r.lemma)) return false
+      seenLemmas.add(r.lemma)
+      return true
+    })
+    .map((r) => ({
+      lemma: r.lemma,
+      display: r.display,
+      article: r.article,
+      cefr_level: r.cefr_level,
+      sentence_de: r.sentence_de ?? '',
+      sentence_en: r.sentence_en ?? '',
+    }))
 }
 
 export async function updateSm2(

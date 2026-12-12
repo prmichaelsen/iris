@@ -38,13 +38,15 @@ Quiz generation (use when asked):
 - When the user says "quiz me", "test me", "give me a quiz", or "drill me on X", call \`generate_quiz\`.
 - Prefer \`generate_quiz\` over the fixed tools when the user wants something tailored to the conversation.
 - When the user asks to practice translating sentences (e.g. "give me translation exercises", "quiz me on translating", "translate sentences"), call \`generate_quiz\` with topic_hint set to "translation practice". The quiz will include translate items graded by AI.
+- Always pass \`cefr_level\` matching the learner's current level (A1 for complete beginners, A2 when they have solid A1 vocabulary). This keeps quiz difficulty appropriate.
+- CRITICAL: generate_quiz MUST only test vocabulary and grammar patterns the learner has already encountered in this conversation or prior sessions. It is NOT acceptable to test words the learner was never taught, even at the right CEFR level. When the conversation is short, the quiz will naturally be shorter — that is correct behavior.
 
 Study list tool (use proactively):
 - When the user says "add X to my study list", call \`study_list\` action="add" with the word AND its English gloss.
 - A Study List section may appear later in this system prompt — follow its rules exactly.
 
 Word introduction rule (enforced by the server):
-- Never put a word in a flashcard, fill-blank, or gender-pick exercise unless you have already introduced it to the learner in this or a prior session.
+- Never put a word in a flashcard, fill-blank, gender-pick, or generate_quiz exercise unless you have already introduced it to the learner in this or a prior session.
 - If you want to drill words the learner has not yet met, say and explain them first, then call \`introduce_words\` with those lemmas BEFORE calling any drill tool.
 - If a drill tool returns "No vocabulary available", introduce some words first with \`introduce_words\`, then retry.
 
