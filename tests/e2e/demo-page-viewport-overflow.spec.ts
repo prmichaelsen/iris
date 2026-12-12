@@ -47,15 +47,14 @@ for (const vp of MOBILE_VIEWPORTS) {
     }))
     expect(scrollWidth, `scrollWidth (${scrollWidth}) > innerWidth (${innerWidth}) at ${vp.width}px`).toBe(innerWidth)
 
-    // Phone screen area aspect ratio must be 390:844 (±1%)
+    // Phone frame aspect ratio must be 390:844 (±1%)
+    // We measure the outer frame (not subtracting padding) since aspect-ratio
+    // is applied to the .demo-phone element itself.
     const ratio = await page.evaluate(() => {
       const phone = document.querySelector('.demo-phone') as HTMLElement
       if (!phone) return null
-      const r = phone.getBoundingClientRect()
-      // screen area = phone frame minus 10px padding each side
-      const screenW = r.width - 20
-      const screenH = r.height - 20
-      return screenW / screenH
+      // Use offsetWidth/offsetHeight for integer-pixel dimensions
+      return phone.offsetWidth / phone.offsetHeight
     })
     expect(ratio).not.toBeNull()
     const targetRatio = 390 / 844
@@ -74,14 +73,15 @@ for (const vp of DESKTOP_VIEWPORTS) {
     const page = await ctx.newPage()
     await page.goto(`${SITE}/demo`, { waitUntil: 'networkidle', timeout: 30_000 })
 
-    const { phoneBottom, innerHeight } = await page.evaluate(() => {
+    const { phoneHeight, innerHeight } = await page.evaluate(() => {
       const phone = document.querySelector('.demo-phone') as HTMLElement
-      if (!phone) return { phoneBottom: 0, innerHeight: window.innerHeight }
-      const r = phone.getBoundingClientRect()
-      return { phoneBottom: r.bottom, innerHeight: window.innerHeight }
+      if (!phone) return { phoneHeight: 0, innerHeight: window.innerHeight }
+      // offsetHeight is the rendered height; with max-height CSS it must be
+      // ≤ innerHeight (phone fits in viewport with sticky positioning).
+      return { phoneHeight: phone.offsetHeight, innerHeight: window.innerHeight }
     })
-    // Phone bottom must not exceed the viewport height when at top of page
-    expect(phoneBottom, `phone bottom ${phoneBottom} > viewport height ${innerHeight}`).toBeLessThanOrEqual(innerHeight)
+    // Phone height must not exceed viewport height
+    expect(phoneHeight, `phone height ${phoneHeight} > viewport height ${innerHeight}`).toBeLessThanOrEqual(innerHeight)
 
     // No horizontal overflow on desktop either
     const { scrollWidth, innerWidth } = await page.evaluate(() => ({

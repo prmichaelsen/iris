@@ -125,11 +125,14 @@
 }
 
 /* Phone frame — fills available width up to 410px; height from 390:844 aspect ratio.
- * The min() third term caps width so the phone never taller than the viewport.
+ * max-height ensures the phone never taller than the viewport even on short screens.
+ * When max-height clamps the height, the browser recalculates width via aspect-ratio.
  * No transform scaling: content reflows at the actual rendered width. */
 .demo-phone {
-  width: min(100%, 410px, calc((100svh - 2rem) * 390 / 844));
+  width: min(100%, 410px);
   aspect-ratio: 390 / 844;
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100svh - 2rem);  /* preferred: stable viewport height on mobile */
   border-radius: 41px;
   padding: 10px;
   background: #0e0d0c;
