@@ -6,7 +6,6 @@
 import './DemoPage.css'
 import { S1, S2, S3, S4, S5, S6, S7, S8 } from './DemoScreensA'
 import { S9, S10, S11, S12, S13, S14, S15 } from './DemoScreensB'
-import { useScrollLinkedPhones } from './useScrollLinkedPhones'
 
 // ---- Logo (matches HomePage) ----
 function IrisLogo({ size = 28 }: { size?: number }) {
@@ -138,9 +137,6 @@ const STEPS: Step[] = [
 // ---- Page component ----
 
 export default function DemoPage() {
-  // Drives inner phone scroll from page scroll while the phone is sticky.
-  const stepsRef = useScrollLinkedPhones()
-
   return (
     <div className="homepage">
       {/* Header — matches HomePage */}
@@ -154,7 +150,7 @@ export default function DemoPage() {
       <main className="demo-page">
         <h1 className="demo-h1">Your first 15 minutes with Iris</h1>
 
-        <div className="demo-steps" ref={stepsRef}>
+        <div className="demo-steps">
           {STEPS.map(({ id, time, title, caption, Screen }) => (
             <section className="demo-step" id={id} key={id}>
               <div className="demo-copy">
@@ -162,7 +158,7 @@ export default function DemoPage() {
                 <h2>{title}</h2>
                 <p>{caption}</p>
               </div>
-              <div className="demo-phone-track">
+              <div className="demo-phone-wrap">
                 <div className="demo-phone">
                   <div className="demo-screen">
                     <Screen />
