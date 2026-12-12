@@ -1,0 +1,7 @@
+# Override root .gitignore — ad output is intentionally committed
+!out/
+
+# Build intermediates — do not commit
+audio/silence.wav
+video_only.mp4
+concat.txt
