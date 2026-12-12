@@ -58,6 +58,7 @@ import {
   getBillingPageData,
   getActivityPage,
   runExpiredCreditRefunds,
+  getRollingStats,
   CUSTOM_MIN_CENTS,
   CUSTOM_MAX_CENTS,
   PACKS,
@@ -327,16 +328,26 @@ export default {
     }
 
     // Public (unauthenticated) feature-flag bundle — used by SignUpPage before login.
+    // Also includes billing stats so the homepage and sign-up page can display
+    // live minutes figures without requiring authentication.
     if (url.pathname === '/api/features/public' && request.method === 'GET') {
       const keys = FEATURE_KEYS_FOR_CLIENT
-      const entries = await Promise.all(
-        keys.map(async (key) => {
-          const result = await evaluateFeature(env.DB, key, {})
-          return [key, { treatment: result.treatment }] as const
-        }),
-      )
+      const [entries, stats] = await Promise.all([
+        Promise.all(
+          keys.map(async (key) => {
+            const result = await evaluateFeature(env.DB, key, {})
+            return [key, { treatment: result.treatment }] as const
+          }),
+        ),
+        getRollingStats(env.DB),
+      ])
       return new Response(
-        JSON.stringify({ features: Object.fromEntries(entries) }),
+        JSON.stringify({
+          features: Object.fromEntries(entries),
+          billing: {
+            minutes_per_1000_credits: stats.minutes_per_1000_credits,
+          },
+        }),
         { headers: { 'Content-Type': 'application/json' } },
       )
     }

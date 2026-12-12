@@ -10,6 +10,10 @@ function findLang(code: string) {
   return LANGUAGES.find((l) => l.code === code)
 }
 
+// Fallback minutes (see billing.ts MINUTES_PER_1000_CREDITS_FALLBACK)
+const MINUTES_PER_1000_FALLBACK = 20
+const REAL_CONV_RATIO = 3
+
 export default function SignUpPage() {
   const [selectedCode, setSelectedCode] = useState<string>('deu')
   const [showMore, setShowMore] = useState(false)
@@ -19,14 +23,21 @@ export default function SignUpPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [features, setFeatures] = useState<FeatureBundle | null>(null)
+  const [irisMins, setIrisMins] = useState(MINUTES_PER_1000_FALLBACK)
 
-  // Fetch public feature flags (unauthenticated) to gate multi-language UI.
+  // Fetch public feature flags (unauthenticated) — also includes billing stats.
   useEffect(() => {
     fetch('/api/features/public')
-      .then((r) => r.json())
-      .then((d: { features?: FeatureBundle }) => setFeatures(d.features ?? {}))
+      .then((r) => r.json() as Promise<{ features?: FeatureBundle; billing?: { minutes_per_1000_credits?: number } }>)
+      .then((d) => {
+        setFeatures(d.features ?? {})
+        const v = d.billing?.minutes_per_1000_credits
+        if (typeof v === 'number' && v > 0) setIrisMins(v)
+      })
       .catch(() => setFeatures({}))
   }, [])
+
+  const realMins = Math.round(irisMins * REAL_CONV_RATIO)
 
   const multiLang = isMultiLanguageEnabled(features ?? undefined)
 
@@ -96,7 +107,7 @@ export default function SignUpPage() {
       <main className="authpage-main">
         <h1 className="authpage-h1">Create your account</h1>
         <p className="authpage-welcome">
-          1,000 welcome credits to start — about 3 hours of conversation.
+          1,000 welcome credits to start — about {irisMins} Iris voice minutes, an estimated {realMins} min of real conversation time.
         </p>
 
         {/* Language chips — only shown when multi-language is enabled */}

@@ -1,5 +1,32 @@
-import { useState, useRef, useLayoutEffect } from 'react'
+import { useState, useRef, useLayoutEffect, useEffect } from 'react'
 import { PlayButton } from './PlayButton'
+
+// ---- Public billing stats ----
+
+/** Live Iris voice minutes per 1,000 credits from getRollingStats.
+ *  Falls back to 20 (compile-time constant from billing.ts) while loading
+ *  or if the fetch fails. */
+const MINUTES_PER_1000_FALLBACK = 20
+// Ratio used to estimate real conversation time from Iris voice time.
+// Falls back to 3 until the billing-conv-ratio directive lands a live value.
+const REAL_CONV_RATIO = 3
+
+function useBillingStats(): { irisMins: number; realMins: number } {
+  const [mins, setMins] = useState(MINUTES_PER_1000_FALLBACK)
+  useEffect(() => {
+    fetch('/api/features/public')
+      .then((r) => r.json() as Promise<{ billing?: { minutes_per_1000_credits?: number } }>)
+      .then((d) => {
+        const v = d.billing?.minutes_per_1000_credits
+        if (typeof v === 'number' && v > 0) setMins(v)
+      })
+      .catch(() => { /* keep fallback */ })
+  }, [])
+  return {
+    irisMins: mins,
+    realMins: Math.round(mins * REAL_CONV_RATIO),
+  }
+}
 
 // ---- Demo word definitions (no auth required) ----
 // Keyed by lowercase form of the word as it appears in the Iris message.
@@ -381,6 +408,7 @@ const LETTER_ICON = (
 // ---- Main component ----
 
 export default function HomePage() {
+  const { irisMins, realMins } = useBillingStats()
   return (
     <div className="homepage">
       {/* Header */}
@@ -508,8 +536,8 @@ export default function HomePage() {
       <section className="homepage-pricing">
         <h2 className="homepage-pricing-h2">Pay only for what you use</h2>
         <p className="homepage-pricing-body">
-          No subscription. Buy credits when you need them and they never expire.
-          A $10 top-up is about 3 hours of conversation.
+          No subscription. Buy credits when you need them.
+          A $10 top-up is about {irisMins} Iris voice minutes, an estimated {realMins} min of real conversation time.
         </p>
         <a href="/sign-up" className="btn btn-ghost btn-lg btn--full">Create your account</a>
       </section>
