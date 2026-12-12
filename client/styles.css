@@ -88,6 +88,7 @@
   font-style: italic;
   cursor: pointer;
   border: 1px solid transparent;
+  text-decoration: none;
   transition: border-color 0.15s, background 0.15s, opacity 0.15s;
 }
 
