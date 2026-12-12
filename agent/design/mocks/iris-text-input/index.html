@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: design.iris-text-input-mock~a3f70c91
+kind: design
+status: active
+weight: 0.7
+tags: ["topic:iris","iris","topic:ui","ui","mock","text-input","keyboard-fallback","accessibility"]
+summary: >
+  Three-option mock for the iris text keyboard fallback (§C of the
+  2026-12-12 UAT audit). Option A: a collapsible text-input tray below
+  the mic (both modes always reachable). Option B: a mode-swap toggle
+  that replaces the mic with a text input row (clean, one mode at a
+  time). Option C: a Settings toggle that persists text mode across
+  sessions (accessibility-first). Built from live iris CSS tokens.
+  Also: type to chat, keyboard fallback, accessibility mode, text input
+  footer, mic alternative, type instead of speak.
+rationale: >
+  Originator requested mocks before building; §C of UAT audit is
+  the missing text input path for users who cannot or prefer not to
+  speak. Three distinct options surface the design tradeoffs.
+applies: >
+  building iris text keyboard fallback, reviewing §C text input options,
+  deciding between mic-only and mixed input modes
+seeded_questions:
+  - "iris text input fallback mock"
+  - "iris keyboard input option"
+  - "how to type instead of speak in iris"
+  - "iris accessibility text mode"
+@scry.entry.end -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris — Text input options</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg:#fafaf7;--fg:#1a1a1a;--muted:#666;
+  --accent:#c75d3a;--accent-alt:#b94a3a;
+  --user-bg:#efebe3;--assistant-bg:#f7f3ea;
+  --border:#e5e0d4;--hairline:rgba(0,0,0,.10);
+  --btn-ghost-border:#c4c4c4;
+  --font-serif:Georgia,'Iowan Old Style',Palatino,serif;
+  --font-sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --header-h:56px;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#1a1816;--fg:#f0ebe1;--muted:#999;
+  --user-bg:#2a2622;--assistant-bg:#221f1c;
+  --border:#3a352f;--hairline:rgba(240,235,225,.14);
+  --btn-ghost-border:#6b6b6b;
+}}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-serif);}
+/* Page chrome */
+.page{max-width:1200px;margin:0 auto;padding:2rem 1rem 3rem;}
+h1{font-size:1.4rem;font-style:italic;margin:0 0 .25rem;}
+.subtitle{color:var(--muted);font-size:.9rem;font-family:var(--font-sans);margin:0 0 2rem;}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:2rem;align-items:start;}
+.option-label{font-family:var(--font-sans);font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:0 0 .4rem;}
+.option-title{font-size:1.05rem;font-style:italic;margin:0 0 .4rem;}
+.option-desc{font-family:var(--font-sans);font-size:.85rem;color:var(--muted);margin:0 0 1rem;line-height:1.5;}
+/* Phone frame */
+.phone{width:100%;max-width:360px;height:620px;border:2px solid var(--border);border-radius:28px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column;position:relative;box-shadow:0 4px 24px rgba(0,0,0,.12);}
+/* App layout inside phone */
+.app{display:flex;flex-direction:column;height:100%;padding:0 .75rem .75rem;}
+.app-header{height:var(--header-h);flex-shrink:0;display:flex;align-items:center;gap:.5rem;border-bottom:1px solid var(--hairline);margin:0 -.75rem;padding:0 .75rem;}
+.app-title{font-size:20px;font-style:italic;font-weight:bold;}
+.lang-pill{padding:.15rem .6rem;border:1px solid var(--border);border-radius:999px;font-size:.8rem;color:var(--muted);font-style:italic;}
+.spacer{flex:1;}
+.settings-btn{background:none;border:none;color:var(--muted);cursor:pointer;padding:.25rem;display:flex;align-items:center;}
+.conv{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:.6rem;padding:.75rem 0;}
+.turn{padding:.65rem .85rem;border-radius:.5rem;border:1px solid var(--border);max-width:85%;font-size:.95rem;line-height:1.5;}
+.turn-user{margin-left:auto;background:var(--user-bg);}
+.turn-assistant{margin-right:auto;background:var(--assistant-bg);}
+.turn-label{font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:.2rem;font-family:var(--font-sans);}
+/* Footer */
+footer{flex-shrink:0;border-top:1px solid var(--hairline);padding-top:.75rem;margin:0 -.75rem;padding-left:.75rem;padding-right:.75rem;}
+.mic{flex:1;max-width:280px;padding:.85rem 1.25rem;font-size:1rem;font-family:inherit;border:2px solid var(--accent);border-radius:999px;background:var(--accent);color:#fbf6ee;cursor:pointer;font-style:italic;transition:transform .1s;user-select:none;}
+.mic:hover{transform:scale(1.02);}
+.footer-row{display:flex;gap:.6rem;align-items:center;justify-content:center;}
+/* Icon button */
+.icon-btn{background:none;border:1px solid var(--btn-ghost-border);border-radius:999px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--fg);transition:border-color .15s,background .15s;flex-shrink:0;}
+.icon-btn:hover{border-color:var(--accent);background:var(--user-bg);}
+.icon-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(199,93,58,.08);}
+/* Text input row */
+.text-row{display:flex;gap:.5rem;align-items:center;padding:.6rem 0 .1rem;}
+.text-field{flex:1;padding:.7rem 1rem;font-size:1rem;font-family:inherit;border:1.5px solid var(--border);border-radius:999px;background:var(--bg);color:var(--fg);outline:none;transition:border-color .15s;}
+.text-field:focus{border-color:var(--accent);}
+.text-field::placeholder{color:var(--muted);}
+.send-btn{width:44px;height:44px;border-radius:999px;background:var(--accent);border:none;color:#fbf6ee;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.send-btn:hover{opacity:.9;}
+/* Tray (Option A) */
+.tray{overflow:hidden;max-height:0;transition:max-height .25s ease,opacity .2s;opacity:0;}
+.tray.open{max-height:80px;opacity:1;}
+/* Settings overlay (Option C) */
+.settings-overlay{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;z-index:10;transform:translateY(100%);transition:transform .25s ease;}
+.settings-overlay.open{transform:translateY(0);}
+.settings-header{height:var(--header-h);display:flex;align-items:center;gap:.5rem;border-bottom:1px solid var(--hairline);padding:0 .75rem;flex-shrink:0;}
+.settings-back{background:none;border:none;color:var(--accent);font-family:inherit;font-size:.9rem;cursor:pointer;padding:0;}
+.settings-title{font-style:italic;font-size:1rem;}
+.settings-list{padding:.75rem;}
+.settings-row{display:flex;align-items:center;gap:.75rem;padding:.75rem 0;border-bottom:1px solid var(--hairline);}
+.settings-row-text{flex:1;}
+.settings-row-label{font-size:.95rem;margin:0;}
+.settings-row-sub{font-size:.8rem;color:var(--muted);font-family:var(--font-sans);margin:.1rem 0 0;}
+.toggle{width:46px;height:26px;border-radius:999px;background:var(--border);border:none;cursor:pointer;position:relative;transition:background .2s;flex-shrink:0;}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s;}
+.toggle.on{background:var(--accent);}
+.toggle.on::after{left:calc(100% - 23px);}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>iris — text input options</h1>
+<p class="subtitle">§C keyboard fallback · 3 options · tap to interact</p>
+<div class="grid">
+
+<!-- OPTION A: Tray -->
+<div>
+<p class="option-label">Option A</p>
+<p class="option-title">Keyboard tray</p>
+<p class="option-desc">A keyboard icon opens a collapsible text tray below the mic. Both modes are always reachable — tap the icon again to collapse. Best for occasional use.</p>
+<div class="phone" id="phone-a">
+  <div class="app">
+    <header class="app-header">
+      <span class="app-title">iris</span>
+      <span class="lang-pill">German</span>
+      <div class="spacer"></div>
+    </header>
+    <div class="conv">
+      <div class="turn turn-user"><div class="turn-label">You</div>Wie sagt man "umbrella" auf Deutsch?</div>
+      <div class="turn turn-assistant"><div class="turn-label">Iris</div>Der <strong>Regenschirm!</strong> Saying it: <em>REH-gen-shirm.</em> Want to try?</div>
+      <div class="turn turn-user"><div class="turn-label">You</div>I can't speak right now 🤫</div>
+      <div class="turn turn-assistant"><div class="turn-label">Iris</div>No problem — tap the keyboard icon and type your answers.</div>
+    </div>
+    <footer>
+      <div class="footer-row">
+        <button class="mic">Hold to talk</button>
+        <button class="icon-btn" id="kb-btn-a" onclick="toggleTray()" title="Text input">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="6" y1="10" x2="6.01" y2="10" stroke-linecap="round" stroke-width="2.5"/><line x1="10" y1="10" x2="10.01" y2="10" stroke-linecap="round" stroke-width="2.5"/><line x1="14" y1="10" x2="14.01" y2="10" stroke-linecap="round" stroke-width="2.5"/><line x1="18" y1="10" x2="18.01" y2="10" stroke-linecap="round" stroke-width="2.5"/><line x1="6" y1="14" x2="18" y2="14" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="tray" id="tray-a">
+        <div class="text-row">
+          <input class="text-field" placeholder="Type a message…" autocomplete="off">
+          <button class="send-btn">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+</div>
+</div>
+
+<!-- OPTION B: Mode swap -->
+<div>
+<p class="option-label">Option B</p>
+<p class="option-title">Mode swap</p>
+<p class="option-desc">The keyboard icon replaces the mic button with a text input row. A mic icon in the text row switches back. Clean — only one mode shows at a time.</p>
+<div class="phone" id="phone-b">
+  <div class="app">
+    <header class="app-header">
+      <span class="app-title">iris</span>
+      <span class="lang-pill">German</span>
+      <div class="spacer"></div>
+    </header>
+    <div class="conv">
+      <div class="turn turn-user"><div class="turn-label">You</div>Wie sagt man "umbrella" auf Deutsch?</div>
+      <div class="turn turn-assistant"><div class="turn-label">Iris</div>Der <strong>Regenschirm!</strong> Saying it: <em>REH-gen-shirm.</em> Want to try?</div>
+      <div class="turn turn-user"><div class="turn-label">You</div>I can't speak right now 🤫</div>
+      <div class="turn turn-assistant"><div class="turn-label">Iris</div>No problem — tap the keyboard icon and type your answers.</div>
+    </div>
+    <footer>
+      <div class="footer-row" id="mic-row-b">
+        <button class="mic">Hold to talk</button>
+        <button class="icon-btn" onclick="swapToText()" title="Switch to text">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="6" y1="10" x2="6.01" y2="10" stroke-linecap="round" stroke-width="2.5"/><line x1="10" y1="10" x2="10.01" y2="10" stroke-linecap="round" stroke-width="2.5"/><line x1="14" y1="10" x2="14.01" y2="10" stroke-linecap="round" stroke-width="2.5"/><line x1="18" y1="10" x2="18.01" y2="10" stroke-linecap="round" stroke-width="2.5"/><line x1="6" y1="14" x2="18" y2="14" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="footer-row" id="text-row-b" style="display:none">
+        <button class="icon-btn" onclick="swapToMic()" title="Switch to voice">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0014 0"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="9" y1="22" x2="15" y2="22"/></svg>
+        </button>
+        <input class="text-field" placeholder="Type a message…" autocomplete="off">
+        <button class="send-btn">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+    </footer>
+  </div>
+</div>
+</div>
+
+<!-- OPTION C: Settings toggle -->
+<div>
+<p class="option-label">Option C</p>
+<p class="option-title">Settings mode</p>
+<p class="option-desc">A toggle in Settings switches the footer to text-only mode permanently. Good for users who never want to speak. Tap the sliders icon to open settings.</p>
+<div class="phone" id="phone-c" style="position:relative">
+  <div class="app">
+    <header class="app-header">
+      <span class="app-title">iris</span>
+      <span class="lang-pill">German</span>
+      <div class="spacer"></div>
+      <button class="settings-btn icon-btn" onclick="openSettings()" title="Settings" style="border:none;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M2 12h2M20 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      </button>
+    </header>
+    <div class="conv">
+      <div class="turn turn-user"><div class="turn-label">You</div>Wie sagt man "umbrella" auf Deutsch?</div>
+      <div class="turn turn-assistant"><div class="turn-label">Iris</div>Der <strong>Regenschirm!</strong> Saying it: <em>REH-gen-shirm.</em> Want to try?</div>
+    </div>
+    <footer>
+      <div class="footer-row" id="footer-c-mic">
+        <button class="mic">Hold to talk</button>
+      </div>
+      <div class="footer-row" id="footer-c-text" style="display:none;padding-bottom:.1rem;">
+        <input class="text-field" placeholder="Type a message…" autocomplete="off">
+        <button class="send-btn">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </div>
+    </footer>
+  </div>
+  <!-- Settings overlay -->
+  <div class="settings-overlay" id="settings-c">
+    <div class="settings-header">
+      <button class="settings-back" onclick="closeSettings()">← Back</button>
+      <div class="spacer"></div>
+      <span class="settings-title">Settings</span>
+      <div class="spacer"></div>
+    </div>
+    <div class="settings-list">
+      <div class="settings-row">
+        <div class="settings-row-text">
+          <p class="settings-row-label">Text input mode</p>
+          <p class="settings-row-sub">Type messages instead of speaking</p>
+        </div>
+        <button class="toggle" id="text-toggle-c" onclick="toggleTextMode()"></button>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-text">
+          <p class="settings-row-label">Auto-play Iris</p>
+          <p class="settings-row-sub">Iris speaks her replies aloud</p>
+        </div>
+        <button class="toggle on"></button>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-text">
+          <p class="settings-row-label">Slow speech</p>
+          <p class="settings-row-sub">Iris speaks at 0.75× speed</p>
+        </div>
+        <button class="toggle"></button>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+</div><!-- end grid -->
+</div><!-- end page -->
+
+<script>
+// Option A
+function toggleTray() {
+  const tray = document.getElementById('tray-a');
+  const btn = document.getElementById('kb-btn-a');
+  tray.classList.toggle('open');
+  btn.classList.toggle('active');
+  if (tray.classList.contains('open')) {
+    setTimeout(() => tray.querySelector('input').focus(), 250);
+  }
+}
+
+// Option B
+function swapToText() {
+  document.getElementById('mic-row-b').style.display = 'none';
+  document.getElementById('text-row-b').style.display = 'flex';
+  setTimeout(() => document.querySelector('#text-row-b .text-field').focus(), 50);
+}
+function swapToMic() {
+  document.getElementById('mic-row-b').style.display = 'flex';
+  document.getElementById('text-row-b').style.display = 'none';
+}
+
+// Option C
+function openSettings() {
+  document.getElementById('settings-c').classList.add('open');
+}
+function closeSettings() {
+  document.getElementById('settings-c').classList.remove('open');
+}
+function toggleTextMode() {
+  const toggle = document.getElementById('text-toggle-c');
+  const on = toggle.classList.toggle('on');
+  document.getElementById('footer-c-mic').style.display = on ? 'none' : 'flex';
+  document.getElementById('footer-c-text').style.display = on ? 'flex' : 'none';
+}
+</script>
+</body></html>
