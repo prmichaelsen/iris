@@ -32,14 +32,14 @@ const STEPS: Step[] = [
     id: 's1',
     time: 'Start',
     title: 'Iris says hello',
-    caption: 'The session opens with Iris asking what you already know. You answer out loud: hold the button and talk.',
+    caption: 'The session opens with Iris asking how much German you already know. You answer out loud: hold the button and talk.',
     Screen: S1,
   },
   {
     id: 's2',
     time: '2 min in',
     title: 'The first six words',
-    caption: 'Iris teaches two words at a time and asks you to say them back. After six, it saves them to your progress.',
+    caption: 'Iris teaches a few starter words and has you say each one back. Those words become your first flashcards.',
     Screen: S2,
   },
   {
@@ -53,7 +53,7 @@ const STEPS: Step[] = [
     id: 's4',
     time: '3 min in',
     title: 'Six out of six',
-    caption: 'The result card lists every word. Iris then offers two paths: A1 words, or open conversation.',
+    caption: "The result card lists every word. Then Iris asks how you'd like to keep going.",
     Screen: S4,
   },
   {
@@ -95,7 +95,7 @@ const STEPS: Step[] = [
     id: 's10',
     time: '10 min in',
     title: 'Asking for a quiz',
-    caption: 'The learner asks for a quiz. Iris builds five questions on introductions and greetings.',
+    caption: 'The learner asks for a quiz. Iris builds it from what you just practiced: introductions and greetings.',
     Screen: S10,
   },
   {
