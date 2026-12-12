@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Sixteen minutes — iris ad render pipeline
-Storyboard: iris repo agent/design/mocks/iris-ad-storyboards/ at e3bb752
-Output:     agent/ads/sixteen-minutes/out/sixteen-minutes.mp4
+Fifteen minutes — iris ad render pipeline
+Storyboard: iris repo agent/design/mocks/iris-ad-storyboards/ (caption updated from e3bb752)
+Output:     agent/ads/fifteen-minutes/out/fifteen-minutes.mp4
 
 Usage: python3 render.py
 """
@@ -31,7 +31,7 @@ VOICE_IRIS    = "XB0fDUnXU5powFXDhCwa"   # Helen — Iris character
 VOICE_LEARNER = "TX3LPaxmHKxFdv7VOQHJ"  # Liam  — placeholder learner voice
 
 # ─── Storyboard panels ──────────────────────────────────────────────────────
-# sb_idx: 0-based index into the Sixteen minutes section panels
+# sb_idx: 0-based index into the Fifteen minutes section panels
 # duration: seconds this panel holds on screen
 # audio:   list of voice clips timed to absolute seconds in the 27s video
 PANELS = [
@@ -70,7 +70,7 @@ PANELS = [
                    "start": 16.2, "placeholder": False}],
     },
     {
-        "sb_idx": 6, "duration": 4.0, "caption": "Sixteen minutes.",
+        "sb_idx": 6, "duration": 4.0, "caption": "Fifteen minutes.",
         "audio": [{"role": "iris",
                    "text": "Perfekt ausgesprochen! Bis bald, Patrick — gute Nacht!",
                    "start": 20.1, "placeholder": False}],
@@ -130,7 +130,7 @@ def generate_audio() -> list[dict]:
 # ─── Panel screenshots ───────────────────────────────────────────────────────
 
 def screenshot_panels() -> list[Path]:
-    """Screenshot each of the 8 Sixteen minutes panels at 1080×1920."""
+    """Screenshot each of the 8 Fifteen minutes panels at 1080×1920."""
     sb_html = STORYBOARD.read_text()
     css_match = re.search(r"<style>(.*?)</style>", sb_html, re.DOTALL)
     if not css_match:
@@ -150,7 +150,7 @@ def screenshot_panels() -> list[Path]:
         panels_html: list[str] = page.evaluate("""
         () => {
             const sections = document.querySelectorAll('section');
-            const sec = sections[1];   // index 1 = Sixteen minutes
+            const sec = sections[1];   // index 1 = Fifteen minutes
             const figs = sec.querySelectorAll('figure.panel');
             return Array.from(figs).map(f => f.querySelector('.frame-in').innerHTML);
         }
@@ -279,7 +279,7 @@ def probe(path: Path) -> None:
 # ─── Main ────────────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
-    output = OUT_DIR / "sixteen-minutes.mp4"
+    output = OUT_DIR / "fifteen-minutes.mp4"
 
     print(f"=== Storyboard  : {STORYBOARD}")
     print(f"=== Total duration: {TOTAL_DURATION}s")
