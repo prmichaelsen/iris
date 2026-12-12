@@ -1,0 +1,2510 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Iris ad storyboards</title><style>.screen{
+  color-scheme: light dark;
+  --bg: #fafaf7;
+  --fg: #1a1a1a;
+  --muted: #666;
+  /* Layout tokens */
+  --header-h: 56px; /* app header height — used by mic-gate-overlay top offset */
+  /* Brand semantic tokens — see client/theme-tokens.ts for the role table.
+     --accent     #c75d3a  primary actions, selection, focus, progress
+     --accent-alt #b94a3a  errors, wrong answers, pressed mic, quest failed
+     --brand-mark #b8613f  logo/app icon only; billing usage bar data color */
+  --accent: #c75d3a;
+  --accent-alt: #b94a3a;
+  --brand-mark: #b8613f;
+  --user-bg: #efebe3;
+  --assistant-bg: #f7f3ea;
+  /* Character scene bubble tints — 5-slot set, monochrome variants of
+   * --assistant-bg. Slot 0 is the base bubble colour. Slots 1/3 are
+   * grays (darker / lighter than base); slots 2/4 are warm variants.
+   * Slot 1 is close to --bg in dark mode — border separates them.
+   * Assignment: sophie→0, lena→1, max→2; slots 3+4 for future cast. */
+  --cs-tint-0: #f7f3ea;  /* base   — Sophie            */
+  --cs-tint-1: #ebe6dc;  /* darker gray                */
+  --cs-tint-2: #f6e8df;  /* warm                       */
+  --cs-tint-3: #fdfbf6;  /* lighter gray               */
+  --cs-tint-4: #eed8cd;  /* warmer                     */
+  --border: #e5e0d4;
+  --hairline: rgba(0,0,0,0.10);
+  /* Ghost button neutral border tokens (not the warm --border) */
+  --btn-ghost-border: #c4c4c4;
+  --btn-ghost-border-disabled: #e4e4e4;
+  --col-max: 720px;
+  /* ----------------------------------------------------------------
+   * Typography tokens — see client/theme-tokens.ts for the rule.
+   *
+   * --font-serif  Iris voice: anything Iris or a character says,
+   *               German words and sentences, headings, logo,
+   *               primary buttons.
+   * --font-sans   Interface chrome: labels, counts and numbers,
+   *               tabs, badges, timestamps, form helper text.
+   * --font-mono   Reserved; define only when something needs it.
+   * No other font-family values without an explicit decision.
+   * ---------------------------------------------------------------- */
+  --font-serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  
+}
+.screen{
+    --bg: #1a1816;
+    --fg: #f0ebe1;
+    --muted: #999;
+    --user-bg: #2a2622;
+    --assistant-bg: #221f1c;
+    /* Character scene bubble tints — 5-slot dark-mode values */
+    --cs-tint-0: #221f1c;  /* base   — Sophie            */
+    --cs-tint-1: #171513;  /* darker gray                */
+    --cs-tint-2: #30241c;  /* warm                       */
+    --cs-tint-3: #34312d;  /* lighter gray               */
+    --cs-tint-4: #422e24;  /* warmer                     */
+    --border: #3a352f;
+    --hairline: rgba(240,235,225,0.14);
+  --btn-ghost-border: #6b6b6b;
+  --btn-ghost-border-disabled: #3e3e3e;
+  }
+.btn{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  font-family: inherit;
+  font-style: italic;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+}
+.btn:focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.btn-sm{
+  padding: 0.5rem 1.25rem;
+  font-size: 0.85rem;
+}
+.btn-md{
+  padding: 0 1.5rem;
+  min-height: 46px;
+  font-size: 1rem;
+}
+.btn--full{
+  width: 100%;
+}
+.btn-primary{
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fbf6ee;
+}
+.btn-primary:hover:not(:disabled){
+  opacity: 0.9;
+}
+.btn-primary:disabled{
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.btn-ghost{
+  background: transparent;
+  border-color: var(--btn-ghost-border);
+  color: var(--fg);
+}
+.btn-ghost:hover:not(:disabled){
+  border-color: var(--accent);
+  background: var(--user-bg);
+}
+.btn-ghost:disabled{
+  color: var(--muted);
+  border-color: var(--btn-ghost-border-disabled);
+  cursor: not-allowed;
+}
+header.app-header{
+  height: var(--header-h);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  position: relative;
+  border-bottom: 1px solid var(--hairline);
+  /* Full-bleed hairline: pull to viewport edges, re-pad content */
+  margin-left: calc(-1 * max(0.75rem, env(safe-area-inset-left, 0px)));
+  margin-right: calc(-1 * max(0.75rem, env(safe-area-inset-right, 0px)));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+.app-title{
+  font-size: 24px;
+  font-style: italic;
+  font-weight: bold;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+.more-btn{
+  margin-left: auto;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  border-radius: 0.4rem;
+  flex-shrink: 0;
+}
+@media (hover: hover){
+.more-btn:hover{
+    background: var(--user-bg);
+  }
+}
+.more-btn:focus:not(:focus-visible){
+  background: transparent;
+  outline: none;
+}
+.more-btn:focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.more-menu{
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 220px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+  z-index: 100;
+  overflow: hidden;
+}
+.more-menu-email{
+  padding: 0.75rem 1rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.more-menu-label{
+  display: block;
+  font-size: 0.65rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 0.15rem;
+}
+.more-menu-user{
+  display: block;
+  font-size: 0.85rem;
+  color: var(--fg);
+  font-style: italic;
+  word-break: break-all;
+}
+.more-menu-item{
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  font-size: 0.95rem;
+  font-family: inherit;
+  background: transparent;
+  border: none;
+  color: var(--fg);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.1s;
+}
+.more-menu-item:hover{
+  background: var(--user-bg);
+}
+.more-menu-signout{
+  color: var(--muted);
+}
+.more-menu-divider{
+  height: 1px;
+  background: var(--border);
+  margin: 2px 0;
+}
+.more-menu-legal{
+  padding: 0.4rem 0.75rem 0.5rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.more-menu-legal a{
+  color: var(--muted);
+  text-decoration: underline;
+}
+.transcript{
+  flex: 1;
+  min-height: 0;
+  height: 0;
+}
+.transcript-empty{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.turn{
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  max-width: 85%;
+  /* Virtuoso wraps items individually. Spacing comes from the
+   * per-item paddingBottom wrapper in itemContent so Virtuoso
+   * includes it in height measurement. No margin here. */
+}
+.turn-user{
+  margin-left: auto;
+  background: var(--user-bg);
+}
+.turn-assistant{
+  margin-right: auto;
+  background: var(--assistant-bg);
+}
+.turn-speaker{
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+.turn-text{
+  font-size: 1.05rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.replay{
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+@media (hover: hover){
+.replay:hover{
+    color: var(--fg);
+    border-color: var(--fg);
+    background: var(--user-bg);
+  }
+}
+.text{
+  font-size: 1.05rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+footer{
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid var(--hairline);
+  padding-top: 1rem;
+  /* Full-bleed hairline: pull to viewport edges */
+  margin-left: calc(-1 * max(0.75rem, env(safe-area-inset-left, 0px)));
+  margin-right: calc(-1 * max(0.75rem, env(safe-area-inset-right, 0px)));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+.mic{
+  flex: 1;
+  max-width: 300px;
+  padding: 1rem 1.5rem;
+  font-size: 1.1rem;
+  font-family: inherit;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+  transition: transform 0.1s, background 0.2s;
+  font-style: italic;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.mic:hover:not(:disabled){
+  transform: scale(1.02);
+}
+.mic:active:not(:disabled){
+  transform: scale(0.98);
+}
+.mic-listening{
+  background: #b94a3a;
+  border-color: #b94a3a;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.mic-thinking,
+.mic-speaking,
+.mic-preparing{
+  background: var(--muted);
+  border-color: var(--muted);
+}
+.mic:disabled{
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.mic-live{
+  background: #b94a3a;
+  border-color: #b94a3a;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.live-toggle{
+  padding: 0.75rem 1rem;
+  font-size: 0.9rem;
+  font-family: inherit;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+.live-toggle:disabled{
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.live-toggle-on{
+  background: #b94a3a;
+  border-color: #b94a3a;
+  color: white;
+}
+@keyframes pulse{
+  0%, 100% { box-shadow: 0 0 0 0 rgba(185, 74, 58, 0.5); }
+  50% { box-shadow: 0 0 0 12px rgba(185, 74, 58, 0); }
+}
+.turn.turn-assistant:has(.fc-widget):not(:has(.text)),
+.turn.turn-assistant:has(.fcf-widget):not(:has(.text)),
+.turn.turn-assistant:has(.gp-widget):not(:has(.text)),
+.turn.turn-assistant:has(.fb-widget):not(:has(.text)){
+  max-width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.fc-widget{
+  background: var(--assistant-bg);
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  padding: 1.25rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+.turn.turn-assistant:has(.fc-widget):not(:has(.text)) .turn-speaker,
+.turn.turn-assistant:has(.fcf-widget):not(:has(.text)) .turn-speaker,
+.turn.turn-assistant:has(.gp-widget):not(:has(.text)) .turn-speaker,
+.turn.turn-assistant:has(.fb-widget):not(:has(.text)) .turn-speaker{
+  background: var(--assistant-bg);
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 0.875rem 0.875rem 0 0;
+  padding: 0.5rem 1.25rem 0.25rem;
+  margin-bottom: 0;
+}
+.turn.turn-assistant:has(.fc-widget):not(:has(.text)) .fc-widget,
+.turn.turn-assistant:has(.fcf-widget):not(:has(.text)) .fcf-widget,
+.turn.turn-assistant:has(.gp-widget):not(:has(.text)) .gp-widget,
+.turn.turn-assistant:has(.fb-widget):not(:has(.text)) .fb-widget{
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top: none;
+}
+.fc-header{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+}
+.fc-word{
+  font-size: 1.75rem;
+  font-style: italic;
+  text-align: center;
+  padding: 1.25rem 0 0.75rem;
+  line-height: 1.3;
+}
+.fc-options{
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.fc-option{
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
+  font-family: inherit;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  min-height: 46px;
+}
+@media (hover:hover){
+.fc-option:hover:not(:disabled){
+    border-color: var(--accent);
+    background: var(--user-bg);
+  }
+}
+.fc-option:disabled{
+  cursor: default;
+}
+.fc-option-correct{
+  border-color: #7fa86a !important;
+  background: rgba(127, 168, 106, 0.15) !important;
+  color: #7fa86a !important;
+}
+.fc-option-wrong{
+  border-color: #d07a55 !important;
+  background: rgba(208, 122, 85, 0.1) !important;
+  color: #d07a55 !important;
+  opacity: 0.75;
+}
+.fc-score-wrap{
+  text-align: center;
+  padding: 0.25rem 0 0.75rem;
+}
+.fc-score-big{
+  display: block;
+  font-size: 2rem;
+  font-style: italic;
+}
+.fc-score-sub{
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+.fc-result-rows{
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.fc-result-row{
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.625rem;
+  background: rgba(255, 255, 255, 0.04);
+}
+.fc-result-row-ok{
+  background: rgba(127, 168, 106, 0.1);
+  align-items: center;
+}
+.fc-result-row-wrong{
+  background: rgba(190, 90, 55, 0.07);
+}
+.fc-ic-wrap{
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+  display: flex;
+}
+.fc-result-row-ok .fc-ic-wrap{
+  margin-top: 0;
+}
+.fc-rt{
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.fc-row-line{
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+}
+.fc-result-word{
+  font-style: italic;
+  font-size: 1.125rem;
+}
+.fc-result-meaning{
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.fc-result-answer-row{
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 1rem;
+}
+.fc-result-yours{
+  color: #d07a55;
+  font-style: italic;
+}
+.fc-result-correct{
+  color: #7fa86a;
+  font-style: italic;
+}
+.fc-actions{
+  display: flex;
+  justify-content: center;
+  padding-top: 0.75rem;
+}
+@keyframes timer-pulse{
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.9;
+  }
+}
+.screen{
+  --popover-bg: #ffffff;
+  --popover-fg: #111;
+  --popover-muted: #6b7280;
+  --popover-border: rgba(0, 0, 0, 0.08);
+  --popover-divider: rgba(0, 0, 0, 0.06);
+  --popover-gloss: #374151;
+  --popover-example-de: #111;
+  --popover-shadow: 0 4px 18px rgba(0, 0, 0, 0.18);
+  --token-underline: rgba(0, 0, 0, 0.15);
+  --token-hover-bg: rgba(59, 130, 246, 0.08);
+  --token-hover-underline: rgba(59, 130, 246, 0.55);
+  --cefr-default-bg: rgba(0, 0, 0, 0.06);
+  --cefr-default-fg: #333;
+}
+.screen{
+    --popover-bg: #2b2824;
+    --popover-fg: #f0ebe1;
+    --popover-muted: #a8a099;
+    --popover-border: rgba(255, 255, 255, 0.1);
+    --popover-divider: rgba(255, 255, 255, 0.08);
+    --popover-gloss: #d7d0c5;
+    --popover-example-de: #f0ebe1;
+    --popover-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+    --token-underline: rgba(255, 255, 255, 0.2);
+    --token-hover-bg: rgba(96, 165, 250, 0.15);
+    --token-hover-underline: rgba(96, 165, 250, 0.7);
+    --cefr-default-bg: rgba(255, 255, 255, 0.08);
+    --cefr-default-fg: #d7d0c5;
+  }
+.word-token{
+  position: relative;
+  cursor: help;
+  transition: background-color 0.1s ease;
+}
+@media (hover: hover){
+.word-token:hover{
+    background: var(--token-hover-bg);
+  }
+}
+.word-popover{
+  min-width: 180px;
+  max-width: 320px;
+  padding: 10px 12px;
+  background: var(--popover-bg);
+  color: var(--popover-fg);
+  border-radius: 8px;
+  box-shadow: var(--popover-shadow);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  z-index: 1000;
+  white-space: normal;
+  text-align: left;
+  border: 1px solid var(--popover-border);
+}
+.word-popover::after{
+  content: '';
+  position: absolute;
+  left: var(--arrow-left, 50%);
+  border-width: 6px;
+  border-style: solid;
+}
+.word-popover-above::after{
+  top: 100%;
+  border-color: var(--popover-bg) transparent transparent transparent;
+}
+.word-popover-below::after{
+  bottom: 100%;
+  border-color: transparent transparent var(--popover-bg) transparent;
+}
+.word-popover-header{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+.word-popover-lemma{
+  font-size: 0.95rem;
+}
+.word-popover-lemma strong{
+  font-weight: 600;
+}
+.word-popover-cefr{
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--cefr-default-bg);
+  color: var(--cefr-default-fg);
+}
+.cefr-a1{ background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+.cefr-a2{ background: rgba(34, 197, 94, 0.25); color: #4ade80; }
+.cefr-b1{ background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
+.cefr-b2{ background: rgba(59, 130, 246, 0.25); color: #60a5fa; }
+.cefr-c1{ background: rgba(168, 85, 247, 0.20); color: #c084fc; }
+.cefr-c2{ background: rgba(168, 85, 247, 0.28); color: #c084fc; }
+.word-popover-dialect-note{
+  font-size: 0.72rem;
+  color: var(--accent);
+  font-style: italic;
+  margin-bottom: 4px;
+}
+.word-popover-gloss{
+  color: var(--popover-gloss);
+  margin-bottom: 6px;
+}
+.word-popover-example{
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--popover-divider);
+  font-size: 0.78rem;
+}
+.example-de{ color: var(--popover-example-de); font-style: italic; }
+.example-en{ color: var(--popover-muted); margin-top: 2px; }
+.word-popover-loading{
+  color: var(--popover-muted);
+  font-size: 0.8rem;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.word-popover-footer{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--popover-divider);
+  gap: 6px;
+}
+.word-popover-learn-more{
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 0.82rem;
+  color: var(--accent);
+  cursor: pointer;
+  font-style: italic;
+}
+.word-popover-learn-more:hover{ text-decoration: underline; }
+.word-popover-add-icon{
+  background: none;
+  border: none;
+  padding: 2px;
+  color: var(--accent);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.word-popover-add-icon:hover{ opacity: 0.75; }
+@keyframes iris-spin{
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+@media (hover: none){
+.word-token:active{
+    background: var(--token-hover-bg);
+  }
+}
+.translate-swap-block{
+  display: inline;
+}
+.translate-swap-toggle{
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 5px;
+  padding: 1px 5px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--popover-border);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--popover-muted);
+  cursor: pointer;
+  line-height: 1.4;
+  transition: background-color 0.1s, color 0.1s;
+  user-select: none;
+}
+@media (hover: hover){
+.translate-swap-toggle:hover{
+    background: var(--token-hover-bg);
+    color: var(--popover-fg);
+  }
+}
+.translate-swap-toggle.active{
+  background: var(--token-hover-bg);
+  color: var(--popover-fg);
+  border-color: var(--token-hover-underline);
+}
+.translate-swap-toggle:disabled{
+  opacity: 0.5;
+  cursor: default;
+}
+.translate-swap-btn-anchor{
+  display: inline-block;
+  vertical-align: middle; /* anchor sits at x-height midpoint */
+  width: 30px;
+  height: 0;              /* zero line-box contribution */
+  overflow: visible;
+  margin-left: 4px;
+}
+.translate-swap-btn{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  position: relative;
+  top: -15px;             /* center on the 0-height anchor = x-height */
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--popover-muted);
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.1s, color 0.1s;
+  flex-shrink: 0;
+}
+@media (hover: hover){
+.translate-swap-btn:hover{
+    background: rgba(255, 255, 255, 0.07);
+  }
+}
+.translate-swap-btn.active{
+  color: var(--accent);
+  background: rgba(199, 93, 58, 0.14);
+}
+.translate-swap-btn:disabled{
+  opacity: 0.5;
+  cursor: default;
+}
+.translate-swap-para{
+  display: block;
+  margin-bottom: 0.4em;
+}
+.translate-swap-para:last-child{
+  margin-bottom: 0;
+}
+.translate-swap-status{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 2px;
+  vertical-align: middle;
+  font-size: 0.8rem;
+  color: var(--popover-muted);
+  font-style: italic;
+}
+.translate-swap-status-error{
+  font-style: normal;
+}
+.translate-swap-retry{
+  font-size: 0.8rem;
+  font-style: normal;
+  color: var(--accent);
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.more-menu-item{
+  position: relative;
+}
+.more-menu-badge{
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-sans);
+}
+.more-menu-balance{
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-style: italic;
+  font-family: var(--font-sans);
+}
+.more-menu-balance-low{
+  color: var(--accent-alt);
+}
+.text-romanization{
+  font-size: 0.82em;
+  color: var(--muted);
+  font-style: italic;
+  margin-top: 0.25rem;
+  font-family: var(--font-sans);
+}
+.quiz-overlay{
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.quiz-topbar{
+  height: 56px;
+  border-bottom: 1px solid var(--hairline);
+  flex-shrink: 0;
+}
+.quiz-topbar-inner{
+  max-width: var(--col-max);
+  margin: 0 auto;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0 0 1rem;
+  box-sizing: border-box;
+}
+.quiz-close-btn{
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--fg);
+  border-radius: 8px;
+}
+@media (hover: hover){
+.quiz-close-btn:hover{
+    background: var(--hairline);
+  }
+}
+.quiz-close-btn:focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.quiz-topbar-title{
+  flex: 1;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.quiz-topbar-counter{
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.quiz-progress-bar{
+  height: 3px;
+  background: var(--hairline);
+  flex-shrink: 0;
+  position: relative;
+}
+.quiz-progress-bar-inner{
+  max-width: var(--col-max);
+  margin: 0 auto;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+.quiz-progress-fill{
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+.quiz-body{
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.5rem 1rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: var(--col-max);
+  width: 100%;
+  margin: 0 auto;
+}
+.quiz-body-results{
+  gap: 1rem;
+}
+.quiz-question{
+  font-size: 1.25rem;
+  line-height: 1.5;
+  margin: 0;
+  color: var(--fg);
+}
+.quiz-noun-big{
+  font-size: 1.75rem;
+  text-align: center;
+  margin: 0.25rem 0 0.5rem;
+  color: var(--fg);
+}
+.quiz-options{
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.quiz-options-grid{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.quiz-options-rows{
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.quiz-opt{
+  padding: 0.75rem 0.875rem;
+  background: var(--assistant-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 1rem;
+  font-family: inherit;
+  color: var(--fg);
+  text-align: center;
+  min-height: 48px;
+  transition: background 0.1s, border-color 0.1s;
+}
+@media (hover: hover){
+.quiz-opt:hover:not(:disabled){
+    background: var(--hairline);
+    border-color: var(--muted);
+  }
+}
+@media (hover: none){
+.quiz-opt:active:not(:disabled){
+    background: var(--hairline);
+    border-color: var(--muted);
+  }
+}
+.quiz-opt:disabled{
+  cursor: default;
+}
+.quiz-opt:focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.quiz-opt-correct{
+  background: rgba(127, 154, 106, 0.18) !important;
+  border-color: #7f9a6a !important;
+  color: #7f9a6a !important;
+}
+.quiz-opt-wrong{
+  background: rgba(199, 93, 58, 0.15) !important;
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+}
+.quiz-opt-dim{
+  opacity: 0.4;
+}
+.quiz-mc{
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.quiz-fill{
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.quiz-sentence{
+  font-size: 1.1rem;
+  line-height: 1.6;
+  color: var(--fg);
+}
+.quiz-blank{
+  /* Render as a single underline-style blank rather than underscore characters.
+     The ___ text is kept for a11y / copy-paste but made transparent; the
+     border-bottom provides the single unbroken visual line.
+     line-height:1 removes the inherited half-leading (1.6×) that otherwise
+     pushes the box bottom 5–6 px below the text baseline. With half-leading
+     gone the box bottom sits 2–4 px below baseline — matching the position
+     of text-decoration:underline on the surrounding text. */
+  display: inline-block;
+  min-width: 3em;
+  border-bottom: 2px solid var(--accent);
+  color: transparent;
+  line-height: 1;
+  vertical-align: 0;
+}
+.quiz-hint{
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.quiz-translation{
+  font-size: 0.875rem;
+  color: var(--muted);
+  font-style: italic;
+  line-height: 1.4;
+}
+.quiz-result-translation{
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-style: italic;
+  margin-top: 2px;
+}
+.quiz-input-row{
+  display: flex;
+  gap: 0.5rem;
+}
+.quiz-input{
+  flex: 1;
+  padding: 0.75rem;
+  font-size: 16px; /* iOS: prevent autozoom */
+  font-family: inherit;
+  background: var(--assistant-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--fg);
+  min-height: 48px;
+}
+.quiz-input:focus{
+  outline: none;
+  border-color: var(--accent);
+}
+.quiz-input:disabled{
+  opacity: 0.6;
+}
+.tr-dir{
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.tr-stack{
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.tr-stack .quiz-submit{
+  align-self: flex-end;
+}
+.tr-area{
+  resize: none;
+  line-height: 1.4;
+  overflow-y: auto;
+  max-height: 40vh;
+  width: 100%;
+  box-sizing: border-box;
+}
+@media all{
+.tr-area{ max-height: 180px; }
+}
+.tr-also{
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.tr-also-label{
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.quiz-feedback-live{
+  display: contents;
+}
+.quiz-feedback-row{
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  animation: quiz-fadein 0.15s ease;
+}
+@keyframes quiz-fadein{
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.quiz-feedback{
+  margin: 0;
+  font-size: 1rem;
+  color: var(--fg);
+}
+.quiz-feedback-error{
+  color: var(--error, #c0392b);
+}
+.quiz-retry-btn{
+  align-self: flex-end;
+  padding: 0.75rem 1.5rem;
+  background: transparent;
+  color: var(--accent);
+  border: 1.5px solid var(--accent);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 1rem;
+  font-family: inherit;
+  min-height: 48px;
+}
+.quiz-retry-btn:hover{
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.quiz-retry-btn:focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.quiz-weiter{
+  align-self: flex-end;
+}
+.tr-dir{
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.tr-stack{
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.tr-stack .quiz-input{
+  width: 100%;
+}
+.tr-stack .quiz-submit{
+  align-self: flex-end;
+}
+.tr-area{
+  resize: none;
+  overflow-y: auto;
+  max-height: 40vh;
+  min-height: 72px; /* approx 2 rows */
+  line-height: 1.4;
+  /* Native auto-grow in Chromium 123+ */
+  field-sizing: content;
+}
+.tr-also{
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.tr-also-label{
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.quiz-score-wrap{
+  text-align: center;
+  padding: 0.75rem 0 1.25rem;
+}
+.quiz-score-big{
+  font-size: 2.5rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+.quiz-score-sub{
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-top: 0.5rem;
+}
+.quiz-result-rows{
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.quiz-result-row{
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: none;
+}
+.quiz-result-correct{
+  background: rgba(127, 154, 106, 0.1);
+}
+.quiz-result-incorrect{
+  background: rgba(190, 90, 55, 0.07);
+}
+.quiz-result-almost{
+  background: rgba(209, 162, 74, 0.08);
+}
+.quiz-result-icon{
+  flex-shrink: 0;
+  margin-top: 3px;
+  display: flex;
+}
+.quiz-result-content{
+  flex: 1;
+  min-width: 0;
+  font-size: 1rem;
+  color: var(--fg);
+}
+.quiz-result-prompt{
+  line-height: 1.4;
+  font-size: 1rem;
+}
+.quiz-result-correction{
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  margin-top: 0.3rem;
+}
+.quiz-result-correction-row{
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  font-size: 1rem;
+}
+.quiz-result-feedback{
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-style: italic;
+  line-height: 1.4;
+}
+.quiz-result-unconfirmed{
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin-top: 0.2rem;
+}
+.quiz-result-wrong{
+  color: var(--accent);
+  font-style: italic;
+}
+.quiz-result-wrong-almost{
+  color: #d1a24a;
+}
+.quiz-result-arrow{
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+}
+.quiz-result-right{
+  color: #7fa86a;
+  font-style: italic;
+}
+.quiz-result-answer-given{
+  color: #7fa86a;
+  font-style: italic;
+  font-size: 1rem;
+}
+.quiz-result-actions{
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+  padding-top: 1rem;
+  flex-wrap: wrap;
+}
+.quiz-all-results-link{
+  display: flex;
+  justify-content: center;
+  margin-top: 0.75rem;
+}
+.quiz-all-results-btn{
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-family: inherit;
+  padding: 0.25rem 0.5rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.quiz-all-results-btn:hover{
+  opacity: 0.8;
+}
+.quiz-all-results-loading{
+  display: flex;
+  justify-content: center;
+  padding: 2rem 0;
+}
+.quiz-all-results-empty{
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.95rem;
+  padding: 1.5rem 0;
+}
+.quiz-all-results-rows{
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+.quiz-all-results-row{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-alt, rgba(255, 255, 255, 0.03));
+}
+.quiz-all-results-row-score{
+  font-size: 1.1rem;
+  font-family: var(--font-serif);
+  color: var(--fg);
+  font-weight: 500;
+}
+.quiz-all-results-row-meta{
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.quiz-all-results-row-date{
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.quiz-all-results-row-current{
+  font-size: 0.75rem;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 0.1rem 0.5rem;
+  line-height: 1.4;
+}
+.quiz-save-status{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  min-height: 1.5rem;
+  margin-top: 0.35rem;
+}
+.quiz-save-status-error{
+  color: #d07a55;
+}
+.quiz-save-retry-btn{
+  background: none;
+  border: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: inherit;
+  font-family: inherit;
+  padding: 0;
+  text-decoration: underline;
+}
+.quiz-save-retry-btn:focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.quiz-xp-block{
+  margin: 0.5rem 1rem 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: rgba(199, 93, 58, 0.08);
+  border: 1px solid rgba(199, 93, 58, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.quiz-xp-head{
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.quiz-xp-gain{
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--accent);
+  font-family: var(--font-sans);
+  letter-spacing: 0.01em;
+}
+.quiz-xp-badges{
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+  flex: 1;
+}
+.quiz-xp-badge{
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border: 1px solid rgba(199, 93, 58, 0.45);
+  border-radius: 0.25rem;
+  padding: 0.1em 0.45em;
+  font-family: var(--font-sans);
+}
+.quiz-xp-details-btn{
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: none;
+  border: none;
+  font-size: 0.82rem;
+  color: var(--muted);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  padding: 0;
+  margin-left: auto;
+  min-height: 2.5rem;
+  min-width: 2.5rem;
+}
+.quiz-xp-details-btn:focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+.quiz-xp-breakdown{
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding-top: 0.1rem;
+}
+.quiz-xp-line{
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  font-family: var(--font-sans);
+}
+.quiz-xp-line-amount{
+  color: var(--accent);
+  font-weight: 600;
+  min-width: 2.5rem;
+}
+.quiz-xp-line-label{
+  color: var(--muted);
+}
+.quiz-xp-lvl-row{
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-family: var(--font-sans);
+  color: var(--muted);
+  margin-top: 0.1rem;
+}
+.quiz-xp-lvl-label{
+  font-weight: 600;
+  color: var(--fg);
+}
+.quiz-xp-bar-track{
+  height: 0.4rem;
+  border-radius: 0.25rem;
+  background: rgba(128, 120, 110, 0.2);
+  overflow: hidden;
+}
+.quiz-xp-bar-fill{
+  height: 100%;
+  border-radius: 0.25rem;
+  background: var(--accent);
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.quiz-level-up-overlay{
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  background: radial-gradient(circle, rgba(199, 93, 58, 0.35) 0%, rgba(17, 17, 17, 0.94) 70%);
+  cursor: pointer;
+  user-select: none;
+}
+.quiz-lu-label{
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+}
+.quiz-lu-number{
+  font-family: var(--font-serif);
+  font-size: 5rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+}
+.quiz-lu-sub{
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.5rem;
+  color: rgba(255, 255, 255, 0.85);
+}
+.quiz-lu-hint{
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.4);
+  position: absolute;
+  bottom: 2rem;
+}
+@keyframes quiz-lu-in{
+  from { opacity: 0; transform: scale(0.6); }
+  70% { transform: scale(1.08); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes quiz-lu-out{
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.95); }
+}
+@media (prefers-reduced-motion: reduce){
+.quiz-level-up-overlay{
+    transition: opacity 0.2s;
+  }
+}
+.quiz-score-skeleton-wrap{
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0 0.5rem;
+}
+.quiz-score-skeleton-label{
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.quiz-result-skeleton-row{
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.75rem 1rem;
+}
+.quiz-result-skeleton-line{
+  height: 0.6875rem;
+  border-radius: 0.375rem;
+  background: linear-gradient(90deg, rgba(128,120,110,0.12) 25%, rgba(128,120,110,0.22) 50%, rgba(128,120,110,0.12) 75%);
+  background-size: 200% 100%;
+  animation: quiz-skeleton-shine 1.4s linear infinite;
+}
+@keyframes quiz-skeleton-shine{
+  to { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce){
+.quiz-result-skeleton-line{
+    animation: none;
+  }
+}
+.quiz-grading-inner{
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--fg);
+}
+.quiz-grading-label{
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.quiz-grading-sub{
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.quiz-entry{
+  /* Reset native <button> appearance */
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+
+  /* Card layout */
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-top: 0.75rem;
+  margin-top: 0.6rem;
+  border-top: 1px solid var(--hairline);
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  width: 100%;
+  color: var(--fg);
+  transition: opacity 0.12s;
+}
+.quiz-entry:hover{
+  opacity: 0.82;
+}
+.quiz-entry-top{
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+.quiz-entry-icon{
+  flex-shrink: 0;
+  display: flex;
+  color: var(--muted);
+  margin-top: 0.1rem;
+}
+.quiz-entry-body{
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.quiz-entry-title{
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--fg);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.quiz-entry-meta{
+  font-size: 0.8rem;
+  color: var(--muted);
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.quiz-entry-action{
+  display: flex;
+}
+.quiz-entry-start-btn{
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  background: var(--accent);
+  color: var(--bg);
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.quiz-entry-link{
+  font-size: 0.85rem;
+  color: var(--accent);
+  font-weight: 500;
+  align-self: center;
+  white-space: nowrap;
+}
+@media not all{
+.quiz-entry{
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+  }
+.quiz-entry-top{
+    flex: 1;
+    min-width: 0;
+  }
+.quiz-entry-action{
+    flex-shrink: 0;
+  }
+.quiz-entry-start-btn{
+    flex: none;
+    min-height: 38px;
+    padding: 0 1.25rem;
+  }
+}
+@keyframes billing-spin{
+  to { transform: rotate(360deg); }
+}
+.screen{
+  --word-ok:  #7fa86a;   /* green: "added" state                    */
+  --word-alm: #d1a24a;   /* amber: irregular form text               */
+  --word-hl:  #3a2e22;   /* dark brown: irregular form background    */
+}
+.word-study-body{
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  -webkit-overflow-scrolling: touch;
+}
+.word-study-title-row{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.word-study-lemma{
+  font-size: 20px;
+  font-style: italic;
+  font-weight: 400;
+  margin: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.word-study-gloss{
+  color: var(--muted);
+  font-size: 15px;
+}
+.word-study-tags{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.word-study-tag{
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.word-study-tag-warn{
+  border-color: var(--word-alm);
+  color: var(--word-alm);
+}
+.word-study-forms-loading{
+  color: var(--muted);
+  font-size: 14px;
+}
+.word-study-tabs{
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0;
+}
+.word-study-tab{
+  flex: 1;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 8px 4px;
+  font-size: 14px;
+  font-family: inherit;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: center;
+  margin-bottom: -1px; /* overlap container border */
+}
+.word-study-tab:hover{ color: var(--fg); }
+.word-study-tab-active{
+  color: var(--fg);
+  border-bottom-color: var(--accent);
+  font-weight: 500;
+}
+.word-study-table{
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16.5px;
+  margin-top: 8px;
+}
+.word-study-table tr{
+  border-bottom: 1px solid var(--hairline, var(--border));
+}
+.word-study-table tr:last-child{
+  border-bottom: none;
+}
+.word-study-label{
+  width: 40%;
+  white-space: nowrap;
+  color: var(--muted);
+  padding: 4px 8px 4px 0;
+  vertical-align: top;
+  font-size: 16.5px;
+}
+.word-study-form{
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  padding: 4px 0;
+  vertical-align: top;
+  font-size: 16.5px;
+}
+.word-study-irr{
+  background: var(--word-hl);
+  color: var(--word-alm);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-style: italic;
+}
+.word-study-tip{
+  font-size: 13px;
+  color: var(--muted);
+}
+.word-study-examples{
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.word-study-example-block{
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.word-study-example-block-2{
+  padding-top: 4px;
+}
+.word-study-example-en{
+  color: var(--muted);
+  font-style: normal;
+  font-size: 13px;
+}
+.word-study-alert{
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--word-ok);
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--word-ok);
+  background: rgba(127, 168, 106, 0.08);
+}
+.word-study-alert svg{ flex-shrink: 0; margin-top: 1px; }
+.word-study-add-btn{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 50px;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent);
+  background: none;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 17px;
+  font-style: italic;
+  cursor: pointer;
+  margin-top: auto;
+}
+.word-study-add-btn:hover{ opacity: 0.85; }
+.word-study-add-btn:disabled{ opacity: 0.5; cursor: default; }
+.word-study-add-btn-done{
+  border-color: var(--word-ok);
+  color: var(--word-ok);
+}
+.word-progress-block{
+  margin: 12px 0 4px;
+  min-height: 0;
+}
+.word-progress-inner{
+  background: var(--surface, rgba(255,255,255,0.04));
+  border: 1px solid var(--border, rgba(255,255,255,0.1));
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.word-progress-row{
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.word-progress-stat{
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.word-progress-num{
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text, #e8e0d4);
+  line-height: 1.1;
+}
+.word-progress-unit{
+  font-size: 0.72rem;
+  color: var(--text-muted, #a39b8e);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.word-progress-meta{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 0.8rem;
+  color: var(--text-muted, #a39b8e);
+}
+.word-progress-last{ }
+.word-progress-chapter{ }
+.word-progress-chapter-gloss{
+  color: var(--text-muted, #a39b8e);
+  opacity: 0.8;
+}
+.word-progress-due{
+  color: #e08a66;
+  font-weight: 500;
+}
+.word-progress-label{
+  font-size: 0.82rem;
+  color: var(--text-muted, #a39b8e);
+}
+.quiz-inline-highlight{
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.quiz-inline-wrong{
+  color: #d1a24a;
+  text-decoration: line-through;
+  text-decoration-color: #d1a24a;
+}
+.quiz-inline-replacement{
+  color: #7fa86a;
+  font-weight: 500;
+}
+.quiz-inline-reason{
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-style: italic;
+}
+.quiz-work-on{
+  margin: 0.5rem 0 0.25rem;
+  padding: 0.75rem 1rem;
+  background: var(--hairline);
+  border-radius: 10px;
+}
+.quiz-work-on-label{
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.4rem;
+}
+.quiz-work-on-body{
+  font-size: 0.95rem;
+  color: var(--fg);
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.mic-gate-overlay{
+  position: fixed;
+  top: var(--header-h);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2rem;
+  text-align: center;
+  /* Prevent iOS Safari from propagating touch-drags to scroll containers
+     behind this fixed overlay. The JS useEffect adds a non-passive
+     touchmove listener as an additional guard. */
+  touch-action: none;
+  overscroll-behavior: none;
+}
+.mic-gate-icon{
+  color: var(--accent);
+  margin-bottom: 0.25rem;
+}
+.mic-gate-title{
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--fg);
+  margin: 0;
+  font-family: var(--font-serif);
+}
+.mic-gate-body{
+  font-size: 1rem;
+  color: var(--muted);
+  max-width: 280px;
+  margin: 0;
+  line-height: 1.5;
+  font-family: var(--font-serif);
+}
+.mic-gate-btn{
+  flex: none;        /* don't grow in the column flex container */
+  margin-top: 0.5rem;
+}
+.mic-gate-error{
+  font-size: 0.9rem;
+  color: var(--accent-alt);
+  max-width: 280px;
+  margin: 0.5rem 0 0;
+  line-height: 1.5;
+  font-family: var(--font-sans);
+}
+@keyframes bs-slide-up{
+  from { transform: translateY(60px); opacity: 0.6; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+.btn-primary.bs-btn-danger{
+  border-color: var(--accent-alt, #b94a3a);
+  background: var(--accent-alt, #b94a3a);
+}
+@keyframes race-bonus{
+  0%   { opacity: 0; transform: translate(-50%, 0); }
+  20%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -14px); }
+}
+.turn.turn-assistant:has(> .cs-widget):not(:has(> .text)){
+  max-width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.mic.cs-cancel{
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--p, 0%),
+    #4a453e var(--p, 0%)
+  );
+  background-origin: border-box;
+  border-color: transparent;
+  animation: none; /* suppress any existing pulse animation */
+}
+@keyframes csIn{
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: none; }
+}
+.mic.cs-cancel.cs-cancel--filling{
+  animation: cs-fill-progress var(--cs-total-ms, 10s) linear forwards;
+}
+@keyframes cs-fill-progress{
+  from {
+    background: linear-gradient(
+      to right,
+      var(--accent) 0%,
+      #4a453e 0%
+    );
+  }
+  to {
+    background: linear-gradient(
+      to right,
+      var(--accent) 100%,
+      #4a453e 100%
+    );
+  }
+}
+.turn.cs-line-turn[data-speaker="lena"]{ background: var(--cs-tint-1); }
+.turn.cs-line-turn[data-speaker="max"]{ background: var(--cs-tint-2); }
+.turn.cs-line-turn[data-speaker="sophie"]{ background: var(--cs-tint-0); }
+.turn.cs-line-turn--speaking{
+  border-left: 3px solid var(--accent);
+  padding-left: calc(1rem - 3px);
+}
+.turn.turn-assistant:has(.lc-widget){
+  max-width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.turn.turn-assistant:has(.lc-widget) .turn-speaker{
+  background: var(--assistant-bg);
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 0.875rem 0.875rem 0 0;
+  padding: 0.5rem 1.25rem 0.25rem;
+  margin-bottom: 0;
+}
+.turn.turn-assistant:has(.lc-widget) .lc-widget{
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-top: none;
+}
+.iris-play-btn{
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.iris-play-btn::before{
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 44px;
+  min-height: 44px;
+}
+.iris-play-btn__circle{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+@media (hover: hover){
+.iris-play-btn:hover .iris-play-btn__circle{
+    color: var(--fg);
+    border-color: var(--fg);
+    background: var(--user-bg);
+  }
+}
+.iris-play-btn--push{
+  margin-left: auto;
+}
+.memories-overlay{
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--bg, #1b1a18);
+  display: flex;
+  flex-direction: column;
+}
+.memories-panel{
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+  max-width: 600px;
+  width: 100%;
+  margin: 0 auto;
+}
+.memories-header{
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-bottom: 1px solid rgba(240, 235, 225, 0.14);
+  flex-shrink: 0;
+}
+.memories-back{
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--fg, #f0ebe1);
+  cursor: pointer;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.memories-back:hover{
+  background: rgba(240, 235, 225, 0.06);
+}
+.memories-title{
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+  font-size: 22px;
+  font-style: italic;
+  font-weight: 400;
+  color: var(--fg, #f0ebe1);
+}
+.memories-body{
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.memories-sub{
+  margin: 0;
+  color: var(--dim, #a39b8e);
+  font-size: 17px;
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+}
+.memories-links{
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  /* negative margins pull the row closer to the subheader above and
+     the search box below, targeting ~12px visual gap to search */
+  margin: -12px 0 -16px -6px;
+  font-size: 16px;
+  color: var(--dim, #a39b8e);
+}
+.memories-link{
+  background: none;
+  border: 0;
+  min-height: 44px;
+  padding: 0 6px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--soft, #d7d0c5);
+  text-decoration: underline;
+  text-decoration-color: rgba(240, 235, 225, 0.35);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.memories-link:hover{
+  color: var(--fg, #f0ebe1);
+}
+.memories-link-del{
+  color: #e08a72;
+  text-decoration-color: rgba(224, 138, 114, 0.45);
+}
+.memories-link:disabled{
+  opacity: 0.4;
+  cursor: default;
+  text-decoration: none;
+}
+.memories-btn{
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(74, 69, 62, 0.8);
+  background: transparent;
+  color: var(--fg, #f0ebe1);
+  font-family: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.memories-btn:disabled{
+  opacity: 0.4;
+  cursor: default;
+}
+.memories-btn-danger{
+  border-color: #b8432f;
+  background: #b8432f;
+  color: #fff;
+  width: 100%;
+}
+.memories-off-banner{
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid rgba(74, 69, 62, 0.8);
+  border-radius: 12px;
+  background: var(--surface, #211f1c);
+  color: var(--soft, #d7d0c5);
+  font-size: 16px;
+  line-height: 1.45;
+}
+.memories-off-banner svg{
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--dim, #a39b8e);
+}
+.memories-search{
+  position: relative;
+  display: block;
+}
+.memories-search-icon{
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--dim, #a39b8e);
+  pointer-events: none;
+}
+.memories-search input{
+  width: 100%;
+  height: 48px;
+  border-radius: 12px;
+  border: 1px solid rgba(74, 69, 62, 0.8);
+  background: var(--surface, #211f1c);
+  color: var(--fg, #f0ebe1);
+  font-family: inherit;
+  /* 16px minimum to prevent iOS autozoom */
+  font-size: 16px;
+  padding: 0 14px 0 44px;
+  outline: none;
+  -webkit-text-size-adjust: 100%;
+}
+.memories-search input:focus{
+  border-color: var(--accent, #c75d3a);
+}
+.memories-search input::placeholder{
+  color: #7d766b;
+}
+.memories-count{
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: var(--dim, #a39b8e);
+  margin-top: 10px;
+  margin-bottom: -14px;
+}
+.memories-list{
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.memories-list .memories-row:first-child{
+  padding-top: 10px;
+  min-height: 0;
+}
+.memories-row{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(58, 54, 49, 0.8);
+  min-height: 72px;
+}
+.memories-row-text{
+  flex: 1;
+  min-width: 0;
+}
+.memories-row-text strong{
+  display: block;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--fg, #f0ebe1);
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+}
+.memories-row-text span{
+  display: block;
+  color: var(--dim, #a39b8e);
+  font-size: 15px;
+  margin-top: 4px;
+}
+.memories-row mark{
+  background: rgba(199, 93, 58, 0.3);
+  color: inherit;
+  border-radius: 2px;
+}
+.memories-row-del{
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--dim, #a39b8e);
+  cursor: pointer;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.memories-row-del:hover{
+  color: var(--fg, #f0ebe1);
+  background: rgba(240, 235, 225, 0.06);
+}
+.memories-empty{
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 56px 24px;
+  color: var(--dim, #a39b8e);
+}
+.memories-empty p{
+  margin: 0;
+  font-size: 18px;
+  color: var(--soft, #d7d0c5);
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif;
+}
+.memories-empty small{
+  font-size: 15px;
+  line-height: 1.5;
+}
+.memories-no-match{
+  color: var(--dim, #a39b8e);
+  font-size: 16px;
+  padding: 24px 0;
+  text-align: center;
+}
+
+
+:root{--sb-bg:#1a1816;--sb-card:#211f1c;--sb-border:#34302b;--sb-fg:#ece6dc;--sb-muted:#9b9387}
+*{box-sizing:border-box}
+body.sb{margin:0;background:var(--sb-bg);color:var(--sb-fg);font-family:Georgia,'Times New Roman',serif}
+.sb main{max-width:1400px;margin:0 auto;padding:2.5rem 1.5rem 4rem}
+.sb h1{font-style:italic;font-weight:bold;font-size:1.9rem;margin:0 0 2rem}
+.sb section{margin:0 0 3.5rem}
+.sb h2{font-weight:normal;font-size:1.45rem;margin:0 0 .3rem}
+.sb .pitch{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--sb-muted);font-size:.95rem;margin:0 0 1.25rem}
+.sb .row-panels{display:flex;flex-wrap:wrap;gap:14px}
+.sb .panel{margin:0;flex:1 1 150px;max-width:calc(25% - 11px);min-width:150px;display:flex;flex-direction:column}
+@media (min-width:1100px){.sb .panel{max-width:calc(12.5% - 13px)}}
+@media (max-width:600px){.sb .panel{max-width:calc(50% - 7px)}}
+.sb .frame{position:relative;width:100%;aspect-ratio:9/16;border-radius:10px;overflow:hidden;border:1px solid var(--sb-border);background:#0e0d0c}
+.sb .frame-in{position:absolute;left:0;top:0;width:360px;height:640px;transform-origin:0 0}
+.sb figcaption{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:.76rem;line-height:1.45;color:#c9c1b4;padding:.55rem .1rem 0}
+.sb .tc{font-variant-numeric:tabular-nums;color:var(--sb-muted);letter-spacing:.04em;margin-bottom:.3rem}
+.sb figcaption .row{display:block;margin-bottom:.3rem}
+.sb figcaption .k{display:block;text-transform:uppercase;font-size:.62rem;letter-spacing:.08em;color:var(--sb-muted)}
+.sb figcaption b{font-weight:600;color:var(--sb-fg)}
+/* stages (360x640 units) */
+.stage{position:relative;width:360px;height:640px;background:var(--bg);overflow:hidden}
+.stage-full .screen{position:absolute;inset:0;border-radius:0}
+.stage-framed{background:#15130f}
+.phone-wrap{position:absolute;left:30px;right:30px;top:118px;bottom:14px}
+.stage-framed .phone{width:100%;height:100%;border-radius:30px;padding:8px;background:#0e0d0c;border:1px solid #3a352f;position:relative}
+.adcap{position:absolute;left:18px;right:18px;bottom:96px;z-index:5;text-align:center;font-family:var(--font-serif);
+  font-size:25px;line-height:1.25;color:#fff;background:rgba(18,16,14,.86);padding:12px 14px;border-radius:12px}
+.adcap-top{top:34px;bottom:auto;background:none;padding:0;font-size:26px}
+.stage-framed .adcap-top{top:auto;bottom:auto}
+.adclock{position:absolute;top:22px;left:0;right:0;text-align:center;font-family:system-ui,-apple-system,sans-serif;
+  font-size:44px;font-weight:600;letter-spacing:.02em;color:#fff;font-variant-numeric:tabular-nums;z-index:5}
+.stage-framed .adclock + .adcap-top{top:78px;font-size:20px;color:#d9d1c4}
+.stage-framed .adcap-top:first-child{top:40px}
+.push-mic .screen{transform:scale(2.1);transform-origin:22% 97%}
+.push-mic .adcap{bottom:auto;top:120px}
+.tap .sb-tap{position:relative;background:rgba(232,200,120,.28);border-radius:4px}
+.tap .sb-tap::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;
+  border:3px solid rgba(255,255,255,.85);box-shadow:0 0 0 6px rgba(255,255,255,.18)}
+.sb-tap{background:rgba(232,200,120,.28);border-radius:4px}
+.stage-end{display:flex;align-items:center;justify-content:center;background:var(--bg)}
+.end-inner{text-align:center}
+.end-mark{font-family:var(--font-serif);font-style:italic;font-weight:bold;font-size:76px;color:var(--fg)}
+.end-line{font-family:var(--font-serif);font-size:23px;color:#d9d1c4;margin:14px 28px 0}
+.end-url{font-family:var(--font-sans);font-size:19px;color:var(--muted);margin-top:26px;letter-spacing:.03em}
+/* frame adapters from the demo */
+.screen{height:100%;overflow:hidden;display:flex;flex-direction:column;position:relative;background:var(--bg);color:var(--fg);font-family:var(--font-serif);border-radius:22px}
+.screen .app{display:flex;flex-direction:column;height:100%;padding:0 .75rem 1rem;position:relative}
+.screen .scroll{flex:1;min-height:0;overflow-y:auto;position:relative;padding:.75rem 0;scrollbar-width:none}
+.screen .scroll::-webkit-scrollbar{display:none}
+.screen .turns>*+*{margin-top:.75rem}
+.screen .quiz-overlay,.screen .memories-overlay{position:absolute;inset:0}
+.screen .quiz-body,.screen .memories-body{scrollbar-width:none}
+.screen .quiz-body::-webkit-scrollbar{display:none}
+.screen .word-popover{position:absolute;z-index:3}
+.screen footer{padding-bottom:0}
+.screen button{font-size:16px}
+</style></head><body class="sb"><main><h1>Iris ad storyboards</h1><section><h2>Just talk</h2><p class="pitch">Speaking is the product: you hold the button, say it, and Iris answers. 27 s.</p><div class="row-panels"><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-full "><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="top"><div class="turns"><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Hi, I'm Iris! I'm ready to help you learn Deutsch. I can put together quizzes and flashcards for you right here, remember what words you need to work on, and help you learn conversational Deutsch like you would with a real conversation partner. Please tell me a little bit about what you know about Deutsch so far?<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div></div></div><footer><button class="mic mic-idle">hold to talk</button><button class="live-toggle">go live</button></footer></div></div><div class="adcap">Learn German by talking.</div></div></div></div><figcaption><div class="tc">0:00–0:03</div><div class="row"><span class="k">Voice</span><span><b>Iris:</b> “Hi, I'm Iris! I'm ready to help you learn Deutsch.”</span></div><div class="row"><span class="k">Caption</span><span>Learn German by talking.</span></div><div class="row"><span class="k">Motion</span><span>Iris's first message slides up; the play button pulses while she speaks.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-full "><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="bottom"><div class="turns"><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Hi, I'm Iris! I'm ready to help you learn Deutsch. I can put together quizzes and flashcards for you right here, remember what words you need to work on, and help you learn conversational Deutsch like you would with a real conversation partner. Please tell me a little bit about what you know about Deutsch so far?<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">I'm completely new to it.</div></div></div></div><footer><button class="mic mic-listening">listening…</button><button class="live-toggle">go live</button></footer></div></div><div class="adcap">Hold the button and talk.</div></div></div></div><figcaption><div class="tc">0:03–0:06</div><div class="row"><span class="k">Voice</span><span><b>Learner (recorded):</b> “I'm completely new to it.”</span></div><div class="row"><span class="k">Caption</span><span>Hold the button and talk.</span></div><div class="row"><span class="k">Motion</span><span>Thumb presses “hold to talk”; it turns red and reads “listening…”; the words appear in a You bubble.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-full "><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="bottom"><div class="turns"><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">I'm completely new to it.</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">No problem at all — we'll start right from the beginning! Since you're just starting, I'll mix in plenty of English, and nudge you toward more Deutsch as you go. Let's learn a few friendly words first. Let's start with "hallo" — that just means "hello." Try saying it: hallo! And "tschüss" is a casual "bye" — it sounds like "chooss." Can you try those two out loud?<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div></div></div><footer><button class="mic mic-speaking">speaking…</button><button class="live-toggle">go live</button></footer></div></div><div class="adcap">Iris answers, with English help.</div></div></div></div><figcaption><div class="tc">0:06–0:10</div><div class="row"><span class="k">Voice</span><span><b>Iris:</b> “Let's start with “hallo” — that just means “hello.” Try saying it: hallo!”</span></div><div class="row"><span class="k">Caption</span><span>Iris answers, with English help.</span></div><div class="row"><span class="k">Motion</span><span>Reply streams in; the screen scrolls with it; button shows “speaking…”.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-full "><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="bottom"><div class="turns"><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">No problem at all — we'll start right from the beginning! Since you're just starting, I'll mix in plenty of English, and nudge you toward more Deutsch as you go. Let's learn a few friendly words first. Let's start with "hallo" — that just means "hello." Try saying it: hallo! And "tschüss" is a casual "bye" — it sounds like "chooss." Can you try those two out loud?<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">Hallo and Tschüss.</div></div></div></div><footer><button class="mic mic-listening">listening…</button><button class="live-toggle">go live</button></footer></div></div><div class="adcap">Say it back.</div></div></div></div><figcaption><div class="tc">0:10–0:13</div><div class="row"><span class="k">Voice</span><span><b>Learner (recorded):</b> “Hallo. Tschüss.”</span></div><div class="row"><span class="k">Caption</span><span>Say it back.</span></div><div class="row"><span class="k">Motion</span><span>Button held again; “Hallo and Tschüss.” rises into the chat.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-full "><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="bottom"><div class="turns"><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">Hallo and Tschüss.</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Perfect, that sounded great! Now two polite ones: "danke" means "thank you," and "bitte" means "please" (and also "you're welcome"). Try saying: danke, bitte.<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div></div></div><footer><button class="mic mic-speaking">speaking…</button><button class="live-toggle">go live</button></footer></div></div><div class="adcap">Iris tells you how it went.</div></div></div></div><figcaption><div class="tc">0:13–0:17</div><div class="row"><span class="k">Voice</span><span><b>Iris:</b> “Perfect, that sounded great! Now two polite ones: danke, bitte.”</span></div><div class="row"><span class="k">Caption</span><span>Iris tells you how it went.</span></div><div class="row"><span class="k">Motion</span><span>Reply slides in; “danke” and “bitte” brighten as she says them.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-full "><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="bottom"><div class="turns"><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Perfect, that sounded great! Now two polite ones: "danke" means "thank you," and "bitte" means "please" (and also "you're welcome"). Try saying: danke, bitte.<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">Danke, bitte.</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Wunderbar! Last two easy ones: "ja" means "yes," and "nein" means "no." Give those a try!<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div></div></div><footer><button class="mic mic-speaking">speaking…</button><button class="live-toggle">go live</button></footer></div></div><div class="adcap">Two words at a time.</div></div></div></div><figcaption><div class="tc">0:17–0:21</div><div class="row"><span class="k">Voice</span><span><b>Learner (recorded), then Iris:</b> “Danke, bitte.” — “Wunderbar!”</span></div><div class="row"><span class="k">Caption</span><span>Two words at a time.</span></div><div class="row"><span class="k">Motion</span><span>Quick exchange: You bubble, then Iris's reply.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-full push-mic"><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="bottom"><div class="turns"><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Wunderbar! Last two easy ones: "ja" means "yes," and "nein" means "no." Give those a try!<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div></div></div><footer><button class="mic mic-idle">hold to talk</button><button class="live-toggle">go live</button></footer></div></div><div class="adcap">Just talk.</div></div></div></div><figcaption><div class="tc">0:21–0:24</div><div class="row"><span class="k">Voice</span><span><b>None (music only)</b></span></div><div class="row"><span class="k">Caption</span><span>Just talk.</span></div><div class="row"><span class="k">Motion</span><span>Camera pushes in on the “hold to talk” button until it fills the lower third; the button breathes once.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-end"><div class="end-inner"><div class="end-mark">Iris</div><div class="end-line">A German tutor you talk to.</div><div class="end-url">askiris.site</div></div></div></div></div><figcaption><div class="tc">0:24–0:27</div><div class="row"><span class="k">Voice</span><span><b>Iris:</b> “Bis bald!”</span></div><div class="row"><span class="k">Caption</span><span>Iris · A German tutor you talk to. · askiris.site</span></div><div class="row"><span class="k">Motion</span><span>Wordmark fades in, then the line, then the address.</span></div></figcaption></figure></div></section><section><h2>Sixteen minutes</h2><p class="pitch">A real first session as a time-lapse, from 7:11 to 7:27. 27 s.</p><div class="row-panels"><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-framed "><div class="adclock">7:11</div><div class="adcap adcap-top">Completely new.</div><div class="phone-wrap"><div class="phone"><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="bottom"><div class="turns"><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Hi, I'm Iris! I'm ready to help you learn Deutsch. I can put together quizzes and flashcards for you right here, remember what words you need to work on, and help you learn conversational Deutsch like you would with a real conversation partner. Please tell me a little bit about what you know about Deutsch so far?<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">I'm completely new to it.</div></div></div></div><footer><button class="mic mic-idle">hold to talk</button><button class="live-toggle">go live</button></footer></div></div></div></div></div></div></div><figcaption><div class="tc">0:00–0:03</div><div class="row"><span class="k">Voice</span><span><b>Learner (recorded):</b> “I'm completely new to it.”</span></div><div class="row"><span class="k">Caption</span><span>Completely new.</span></div><div class="row"><span class="k">Motion</span><span>Clock reads 7:11; phone rises into frame; You bubble appears.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-framed "><div class="adclock">7:14</div><div class="adcap adcap-top">First six words, out loud.</div><div class="phone-wrap"><div class="phone"><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="bottom"><div class="turns"><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">Hallo and Tschüss.</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Perfect, that sounded great! Now two polite ones: "danke" means "thank you," and "bitte" means "please" (and also "you're welcome"). Try saying: danke, bitte.<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">Danke, bitte.</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Wunderbar! Last two easy ones: "ja" means "yes," and "nein" means "no." Give those a try!<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">Ja and nein.</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Excellent! You've got your first six Deutsch words. Let me save those to your progress so we can practice them. Great! Let's do some flashcards to lock those in!<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div><div style="display:block;margin:4px 0"><span style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:10px;border:1px solid #4a453e;font-size:11px;line-height:1.4;color:#a39b8e;font-family:Georgia,serif;white-space:nowrap">Flashcard</span></div><div class="translate-swap-para"><span class="translate-swap-block">Give those a try — just pick the English meaning for each word!<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div></div></div><footer><button class="mic mic-idle">hold to talk</button><button class="live-toggle">go live</button></footer></div></div></div></div></div></div></div><figcaption><div class="tc">0:03–0:06</div><div class="row"><span class="k">Voice</span><span><b>Iris:</b> “Excellent! You've got your first six Deutsch words.”</span></div><div class="row"><span class="k">Caption</span><span>First six words, out loud.</span></div><div class="row"><span class="k">Motion</span><span>Clock ticks 7:11 → 7:14; chat fast-scrolls through hallo, danke, ja.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-framed "><div class="adclock">7:15</div><div class="adcap adcap-top">Six out of six.</div><div class="phone-wrap"><div class="phone"><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="top"><div class="turns"><div class="turn turn-assistant"><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="fc-widget fc-result"><div class="fc-score-wrap"><div class="fc-score-big">6 / 6</div><div class="fc-score-sub">correct</div></div><div class="fc-result-rows"><div class="fc-result-row fc-result-row-ok"><span class="fc-ic-wrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div class="fc-rt"><div class="fc-row-line"><span class="fc-result-word">ja</span><span class="fc-result-meaning">yes</span></div></div></div><div class="fc-result-row fc-result-row-ok"><span class="fc-ic-wrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div class="fc-rt"><div class="fc-row-line"><span class="fc-result-word">bitte</span><span class="fc-result-meaning">please</span></div></div></div><div class="fc-result-row fc-result-row-ok"><span class="fc-ic-wrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div class="fc-rt"><div class="fc-row-line"><span class="fc-result-word">hallo</span><span class="fc-result-meaning">hello</span></div></div></div><div class="fc-result-row fc-result-row-ok"><span class="fc-ic-wrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div class="fc-rt"><div class="fc-row-line"><span class="fc-result-word">tschüss</span><span class="fc-result-meaning">bye</span></div></div></div><div class="fc-result-row fc-result-row-ok"><span class="fc-ic-wrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div class="fc-rt"><div class="fc-row-line"><span class="fc-result-word">bitte</span><span class="fc-result-meaning">please</span></div></div></div><div class="fc-result-row fc-result-row-ok"><span class="fc-ic-wrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div class="fc-rt"><div class="fc-row-line"><span class="fc-result-word">danke</span><span class="fc-result-meaning">thanks</span></div></div></div></div><div class="fc-actions"><button class="btn btn-md btn-ghost"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Take again</button></div></div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Perfect score — six out of six! You're off to a wonderful start. Super! Remember, you can start a quiz, do flashcards, or add words to your study list at any time just by asking me. Would you like to focus on learning the A1 words I have for you, or just chat?<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div></div></div><footer><button class="mic mic-idle">hold to talk</button><button class="live-toggle">go live</button></footer></div></div></div></div></div></div></div><figcaption><div class="tc">0:06–0:09</div><div class="row"><span class="k">Voice</span><span><b>Iris:</b> “Perfect score — six out of six!”</span></div><div class="row"><span class="k">Caption</span><span>Six out of six.</span></div><div class="row"><span class="k">Motion</span><span>Result rows tick green one by one, top to bottom.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-framed "><div class="adclock">7:16</div><div class="adcap adcap-top">Introducing yourself.</div><div class="phone-wrap"><div class="phone"><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="bottom"><div class="turns"><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">How do I introduce myself?</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Great question! The simplest way is: "Ich heiße..." followed by your name. "Ich" means "I," and "heiße" means "am called." So for example, "Ich heiße Iris." What's your name — try saying "Ich heiße..." with it!<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">Ich heiße Patrick.</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Schön, dich kennenzulernen, Patrick! That means "nice to meet you." You can reply with "Freut mich!" — a short, friendly "pleased to meet you too." Want to try it?<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div></div></div><footer><button class="mic mic-idle">hold to talk</button><button class="live-toggle">go live</button></footer></div></div></div></div></div></div></div><figcaption><div class="tc">0:09–0:13</div><div class="row"><span class="k">Voice</span><span><b>Learner (recorded), then Iris:</b> “Ich heiße Patrick.” — “Schön, dich kennenzulernen, Patrick!”</span></div><div class="row"><span class="k">Caption</span><span>Introducing yourself.</span></div><div class="row"><span class="k">Motion</span><span>Clock ticks to 7:16; You bubble, then Iris's reply slides in.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-framed "><div class="adclock">7:23</div><div class="adcap adcap-top">A quiz on what you just practiced.</div><div class="phone-wrap"><div class="phone"><div class="screen"><div class="quiz-overlay"><div class="quiz-topbar"><div class="quiz-topbar-inner"><span class="quiz-topbar-title">Introductions and Greetings</span><span class="quiz-topbar-counter">2 / 5</span><button class="quiz-close-btn" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div><div class="quiz-progress-bar"><div class="quiz-progress-bar-inner"><div class="quiz-progress-fill" style="width:20%"></div></div></div><div class="quiz-body"><div class="quiz-mc"><p class="quiz-question">How would you respond if someone says 'Freut mich'?</p><div class="quiz-options quiz-options-grid"><button class="quiz-opt quiz-opt-dim">Ich komme aus Berlin.</button><button class="quiz-opt quiz-opt-correct">Freut mich auch!</button><button class="quiz-opt quiz-opt-dim">Wie geht's?</button><button class="quiz-opt quiz-opt-dim">Ich heiße Anna.</button></div></div><div class="quiz-feedback-row"><p class="quiz-feedback">Richtig!</p><button class="btn btn-md btn-primary quiz-weiter">Next</button></div></div></div></div></div></div></div></div></div><figcaption><div class="tc">0:13–0:16</div><div class="row"><span class="k">Voice</span><span><b>None (music only)</b></span></div><div class="row"><span class="k">Caption</span><span>A quiz on what you just practiced.</span></div><div class="row"><span class="k">Motion</span><span>Clock jumps to 7:23; “Freut mich auch!” turns green; “Richtig!” fades in.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-framed "><div class="adclock">7:25</div><div class="adcap adcap-top">And how to say goodnight.</div><div class="phone-wrap"><div class="phone"><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="bottom"><div class="turns"><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">Let's call it a day. But first, how do I say that in German?</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Nice ask! You can say: "Machen wir Schluss für heute." That means "let's call it a day." A shorter version is just "Schluss für heute!" Bis morgen, Patrick — schlaf gut!<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div></div></div><footer><button class="mic mic-idle">hold to talk</button><button class="live-toggle">go live</button></footer></div></div></div></div></div></div></div><figcaption><div class="tc">0:16–0:20</div><div class="row"><span class="k">Voice</span><span><b>Iris:</b> “Machen wir Schluss für heute.”</span></div><div class="row"><span class="k">Caption</span><span>And how to say goodnight.</span></div><div class="row"><span class="k">Motion</span><span>Clock ticks to 7:25; the German sentence brightens as Iris says it.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-framed "><div class="adclock">7:27</div><div class="adcap adcap-top">Sixteen minutes.</div><div class="phone-wrap"><div class="phone"><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="bottom"><div class="turns"><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">Schluss für heute.</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Perfekt ausgesprochen! Bis bald, Patrick — gute Nacht!<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div></div></div><footer><button class="mic mic-idle">hold to talk</button><button class="live-toggle">go live</button></footer></div></div></div></div></div></div></div><figcaption><div class="tc">0:20–0:24</div><div class="row"><span class="k">Voice</span><span><b>Iris:</b> “Perfekt ausgesprochen! Bis bald, Patrick — gute Nacht!”</span></div><div class="row"><span class="k">Caption</span><span>Sixteen minutes.</span></div><div class="row"><span class="k">Motion</span><span>Clock stops at 7:27 and holds; phone settles.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-end"><div class="end-inner"><div class="end-mark">Iris</div><div class="end-line">Your first session starts with hallo.</div><div class="end-url">askiris.site</div></div></div></div></div><figcaption><div class="tc">0:24–0:27</div><div class="row"><span class="k">Voice</span><span><b>None (music only)</b></span></div><div class="row"><span class="k">Caption</span><span>Iris · Your first session starts with hallo. · askiris.site</span></div><div class="row"><span class="k">Motion</span><span>Wordmark fades in, then the line, then the address.</span></div></figcaption></figure></div></section><section><h2>Tap any word</h2><p class="pitch">Reading along: tap a word, see its meaning and forms, keep it for later. 23 s.</p><div class="row-panels"><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-framed "><div class="adcap adcap-top">Iris speaks. You can read along.</div><div class="phone-wrap"><div class="phone"><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="bottom"><div class="turns"><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">How do I introduce myself?</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Great question! The simplest way is: "Ich heiße..." followed by your name. "Ich" means "I," and "heiße" means "am called." So for example, "Ich heiße Iris." What's your name — try saying "Ich heiße..." with it!<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">Ich heiße Patrick.</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Schön, dich kennenzulernen, Patrick! That means "nice to meet you." You can reply with "Freut mich!" — a short, friendly "pleased to meet you too." Want to try it?<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div></div></div><footer><button class="mic mic-idle">hold to talk</button><button class="live-toggle">go live</button></footer></div></div></div></div></div></div></div><figcaption><div class="tc">0:00–0:03</div><div class="row"><span class="k">Voice</span><span><b>Iris:</b> “Schön, dich kennenzulernen, Patrick!”</span></div><div class="row"><span class="k">Caption</span><span>Iris speaks. You can read along.</span></div><div class="row"><span class="k">Motion</span><span>Iris's reply slides in; the phone is framed close on her bubble.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-framed tap"><div class="adcap adcap-top">Tap any German word.</div><div class="phone-wrap"><div class="phone"><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="bottom"><div class="turns"><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">How do I introduce myself?</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Great question! The simplest way is: "Ich heiße..." followed by your name. "Ich" means "I," and "heiße" means "am called." So for example, "Ich heiße Iris." What's your name — try saying "Ich heiße..." with it!<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">Ich heiße Patrick.</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Schön, dich <span class="word-token sb-tap">kennenzulernen</span>, Patrick! That means "nice to meet you." You can reply with "Freut mich!" — a short, friendly "pleased to meet you too." Want to try it?<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div></div></div><footer><button class="mic mic-idle">hold to talk</button><button class="live-toggle">go live</button></footer></div></div></div></div></div></div></div><figcaption><div class="tc">0:03–0:05</div><div class="row"><span class="k">Voice</span><span><b>None (music only)</b></span></div><div class="row"><span class="k">Caption</span><span>Tap any German word.</span></div><div class="row"><span class="k">Motion</span><span>A tap ring lands on “kennenzulernen”; the word highlights.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-framed "><div class="adcap adcap-top">See what it means.</div><div class="phone-wrap"><div class="phone"><div class="screen"><div class="app"><header class="app-header"><span class="app-title">Iris</span><button class="more-btn" aria-label="More"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button></header><div class="scroll" data-scroll="bottom"><div class="turns"><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">How do I introduce myself?</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Great question! The simplest way is: "Ich heiße..." followed by your name. "Ich" means "I," and "heiße" means "am called." So for example, "Ich heiße Iris." What's your name — try saying "Ich heiße..." with it!<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div><div class="turn turn-user"><span class="turn-speaker">You</span><div class="text">Ich heiße Patrick.</div></div><div class="turn turn-assistant "><span class="turn-speaker">Iris<button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></span><div class="text"><div class="translate-swap-para"><span class="translate-swap-block">Schön, dich <span class="word-token sb-tap">kennenzulernen</span>, Patrick! That means "nice to meet you." You can reply with "Freut mich!" — a short, friendly "pleased to meet you too." Want to try it?<span class="translate-swap-btn-anchor"><button class="translate-swap-btn" aria-label="Translate"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button></span></span></div></div></div></div><div class="word-popover word-popover-below demo-pop" data-pop="1"><div class="word-popover-header"><span class="word-popover-lemma"><strong>kennenlernen</strong></span><span class="word-popover-cefr cefr-a1">A1</span><button class="iris-play-btn iris-play-btn--push" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button></div><div class="word-popover-gloss">to get to know, meet</div><div class="word-popover-example"><div class="example-de">Ich möchte deine Freunde kennenlernen.</div><div class="example-en">I would like to get to know your friends.</div></div><div class="word-popover-footer"><button class="word-popover-learn-more">Learn more</button><button class="word-popover-add-icon" aria-label="Add to study list"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div></div></div><footer><button class="mic mic-idle">hold to talk</button><button class="live-toggle">go live</button></footer></div></div></div></div></div></div></div><figcaption><div class="tc">0:05–0:09</div><div class="row"><span class="k">Voice</span><span><b>Iris:</b> “kennenlernen”</span></div><div class="row"><span class="k">Caption</span><span>See what it means.</span></div><div class="row"><span class="k">Motion</span><span>Popover grows from the word; its play button plays the word in Iris's voice.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-framed sheet-top"><div class="adcap adcap-top">Every form of the verb.</div><div class="phone-wrap"><div class="phone"><div class="screen"><div class="quiz-overlay word-study-overlay"><div class="quiz-topbar"><div class="quiz-topbar-inner"><span class="quiz-topbar-title">Word details</span><button class="quiz-close-btn" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div><div class="quiz-body word-study-body"><div class="word-study-title-row"><button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button><h2 class="word-study-lemma">kennenlernen</h2><span class="word-popover-cefr cefr-a1">A1</span></div><div class="word-study-gloss">to get to know, meet</div><div class="word-study-tags"><span class="word-study-tag">separable verb</span><span class="word-study-tag">regular weak verb</span><span class="word-study-tag">Perfect with haben</span><span class="word-study-tag">verb</span></div><div class="word-study-tabs"><button class="word-study-tab word-study-tab-active">Present</button><button class="word-study-tab">Simple past</button><button class="word-study-tab">Perfect</button></div><table class="word-study-table"><tbody><tr><td class="word-study-label">ich</td><td class="word-study-form">lerne kennen</td></tr><tr><td class="word-study-label">du</td><td class="word-study-form">lernst kennen</td></tr><tr><td class="word-study-label">er / sie / es</td><td class="word-study-form">lernt kennen</td></tr><tr><td class="word-study-label">wir</td><td class="word-study-form">lernen kennen</td></tr><tr><td class="word-study-label">ihr</td><td class="word-study-form">lernt kennen</td></tr><tr><td class="word-study-label">sie / Sie</td><td class="word-study-form">lernen kennen</td></tr></tbody></table><div class="word-study-tip">Separable verb: the prefix <i>kennen-</i> is separated in present tense and moves to the end of the clause.</div><div class="word-study-examples"><div class="word-study-example-block"><i>Ich möchte deine Freunde kennenlernen.</i><span class="word-study-example-en">I would like to get to know your friends.</span></div><div class="word-study-example-block"><i>Wir haben uns auf der Party kennengelernt.</i><span class="word-study-example-en">We met each other at the party.</span></div></div><button class="word-study-add-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg> Add to study list</button></div></div></div></div></div></div></div></div><figcaption><div class="tc">0:09–0:13</div><div class="row"><span class="k">Voice</span><span><b>None (music only)</b></span></div><div class="row"><span class="k">Caption</span><span>Every form of the verb.</span></div><div class="row"><span class="k">Motion</span><span>“Learn more” is tapped; Word details slides up; the Present table fills row by row.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-framed sheet-bottom"><div class="adcap adcap-top">Examples and a grammar tip.</div><div class="phone-wrap"><div class="phone"><div class="screen"><div class="quiz-overlay word-study-overlay"><div class="quiz-topbar"><div class="quiz-topbar-inner"><span class="quiz-topbar-title">Word details</span><button class="quiz-close-btn" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div><div class="quiz-body word-study-body"><div class="word-study-title-row"><button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button><h2 class="word-study-lemma">kennenlernen</h2><span class="word-popover-cefr cefr-a1">A1</span></div><div class="word-study-gloss">to get to know, meet</div><div class="word-study-tags"><span class="word-study-tag">separable verb</span><span class="word-study-tag">regular weak verb</span><span class="word-study-tag">Perfect with haben</span><span class="word-study-tag">verb</span></div><div class="word-study-tabs"><button class="word-study-tab word-study-tab-active">Present</button><button class="word-study-tab">Simple past</button><button class="word-study-tab">Perfect</button></div><table class="word-study-table"><tbody><tr><td class="word-study-label">ich</td><td class="word-study-form">lerne kennen</td></tr><tr><td class="word-study-label">du</td><td class="word-study-form">lernst kennen</td></tr><tr><td class="word-study-label">er / sie / es</td><td class="word-study-form">lernt kennen</td></tr><tr><td class="word-study-label">wir</td><td class="word-study-form">lernen kennen</td></tr><tr><td class="word-study-label">ihr</td><td class="word-study-form">lernt kennen</td></tr><tr><td class="word-study-label">sie / Sie</td><td class="word-study-form">lernen kennen</td></tr></tbody></table><div class="word-study-tip">Separable verb: the prefix <i>kennen-</i> is separated in present tense and moves to the end of the clause.</div><div class="word-study-examples"><div class="word-study-example-block"><i>Ich möchte deine Freunde kennenlernen.</i><span class="word-study-example-en">I would like to get to know your friends.</span></div><div class="word-study-example-block"><i>Wir haben uns auf der Party kennengelernt.</i><span class="word-study-example-en">We met each other at the party.</span></div></div><button class="word-study-add-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg> Add to study list</button></div></div></div></div></div></div></div></div><figcaption><div class="tc">0:13–0:16</div><div class="row"><span class="k">Voice</span><span><b>Iris:</b> “Wir haben uns auf der Party kennengelernt.”</span></div><div class="row"><span class="k">Caption</span><span>Examples and a grammar tip.</span></div><div class="row"><span class="k">Motion</span><span>Sheet scrolls to the examples; a tap lands on “Add to study list”.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-framed sheet-bottom"><div class="adcap adcap-top">Iris works it into your conversations.</div><div class="phone-wrap"><div class="phone"><div class="screen"><div class="quiz-overlay word-study-overlay"><div class="quiz-topbar"><div class="quiz-topbar-inner"><span class="quiz-topbar-title">Word details</span><button class="quiz-close-btn" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div><div class="quiz-body word-study-body"><div class="word-study-title-row"><button class="iris-play-btn" aria-label="Play"><span class="iris-play-btn__circle"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></button><h2 class="word-study-lemma">kennenlernen</h2><span class="word-popover-cefr cefr-a1">A1</span></div><div class="word-study-gloss">to get to know, meet</div><div class="word-study-tags"><span class="word-study-tag">separable verb</span><span class="word-study-tag">regular weak verb</span><span class="word-study-tag">Perfect with haben</span><span class="word-study-tag">verb</span></div><div class="word-study-tabs"><button class="word-study-tab word-study-tab-active">Present</button><button class="word-study-tab">Simple past</button><button class="word-study-tab">Perfect</button></div><table class="word-study-table"><tbody><tr><td class="word-study-label">ich</td><td class="word-study-form">lerne kennen</td></tr><tr><td class="word-study-label">du</td><td class="word-study-form">lernst kennen</td></tr><tr><td class="word-study-label">er / sie / es</td><td class="word-study-form">lernt kennen</td></tr><tr><td class="word-study-label">wir</td><td class="word-study-form">lernen kennen</td></tr><tr><td class="word-study-label">ihr</td><td class="word-study-form">lernt kennen</td></tr><tr><td class="word-study-label">sie / Sie</td><td class="word-study-form">lernen kennen</td></tr></tbody></table><div class="word-study-tip">Separable verb: the prefix <i>kennen-</i> is separated in present tense and moves to the end of the clause.</div><div class="word-study-examples"><div class="word-study-example-block"><i>Ich möchte deine Freunde kennenlernen.</i><span class="word-study-example-en">I would like to get to know your friends.</span></div><div class="word-study-example-block"><i>Wir haben uns auf der Party kennengelernt.</i><span class="word-study-example-en">We met each other at the party.</span></div></div><div class="word-study-alert"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Added “kennenlernen” to your study list. Iris will work it into your conversations.</div><button class="word-study-add-btn word-study-add-btn-done"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> On your study list</button></div></div></div></div></div></div></div></div><figcaption><div class="tc">0:16–0:20</div><div class="row"><span class="k">Voice</span><span><b>None (music only)</b></span></div><div class="row"><span class="k">Caption</span><span>Iris works it into your conversations.</span></div><div class="row"><span class="k">Motion</span><span>Button turns green, “On your study list”; the confirmation fades in above it.</span></div></figcaption></figure><figure class="panel"><div class="frame"><div class="frame-in"><div class="stage stage-end"><div class="end-inner"><div class="end-mark">Iris</div><div class="end-line">Read along. Tap any word.</div><div class="end-url">askiris.site</div></div></div></div></div><figcaption><div class="tc">0:20–0:23</div><div class="row"><span class="k">Voice</span><span><b>Iris:</b> “Bis bald!”</span></div><div class="row"><span class="k">Caption</span><span>Iris · Read along. Tap any word. · askiris.site</span></div><div class="row"><span class="k">Motion</span><span>Wordmark fades in, then the line, then the address.</span></div></figcaption></figure></div></section></main><script>
+function fit(){document.querySelectorAll('.frame').forEach(function(f){
+  f.querySelector('.frame-in').style.transform='scale('+(f.clientWidth/360)+')';});}
+function scrolls(){
+  document.querySelectorAll('.scroll').forEach(function(e){
+    var m=e.getAttribute('data-scroll');
+    if(m==='bottom'||e.classList.contains('scroll-bottom'))e.scrollTop=e.scrollHeight; else e.scrollTop=0;});
+  document.querySelectorAll('.sheet-bottom .quiz-body').forEach(function(e){e.scrollTop=e.scrollHeight});
+  document.querySelectorAll('[data-pop]').forEach(function(p){
+    var sc=p.closest('.scroll'), w=sc.querySelector('.sb-tap'); if(!w)return;
+    var top=w.offsetTop, el=w.offsetParent;
+    while(el&&el!==sc){top+=el.offsetTop; el=el.offsetParent;}
+    p.style.top=(top+w.offsetHeight+8)+'px'; p.style.left='4px'; p.style.right='4px';
+    sc.scrollTop=Math.max(0,top-140);});
+}
+window.addEventListener('resize',fit);
+fit(); scrolls(); if(document.fonts)document.fonts.ready.then(function(){fit();scrolls();});
+</script></body></html>
