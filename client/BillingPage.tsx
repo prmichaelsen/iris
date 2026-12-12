@@ -629,7 +629,8 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                       aria-checked={checked}
                       onClick={() => setSelectedPack(pack.id as PackId)}
                       style={{
-                        height: 64, borderRadius: 10, cursor: 'pointer',
+                        minHeight: 64, padding: '10px 4px', boxSizing: 'border-box',
+                        borderRadius: 10, cursor: 'pointer',
                         border: checked ? '2px solid var(--accent)' : '1px solid #3a3631',
                         background: checked ? 'rgba(199,93,58,.16)' : 'transparent',
                         color: '#f0ebe1',
@@ -639,7 +640,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                       }}
                     >
                       <span style={{ fontSize: 18, fontWeight: 700 }}>{pack.credits}</span>
-                      <span style={{ fontSize: 12, color: '#a39b8e' }}>
+                      <span style={{ fontSize: 12, color: '#a39b8e', textAlign: 'center' }}>
                         {pack.price} · {billingHeader?.pack_labels?.[pack.id] ?? ''}
                       </span>
                     </button>
