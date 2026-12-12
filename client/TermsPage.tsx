@@ -80,8 +80,9 @@ export default function TermsPage() {
             Iris uses a prepaid credit system. You purchase credits in advance;
             each AI conversation turn costs a small number of credits based on
             the AI processing performed. New accounts receive a one-time
-            welcome grant of 1,000 credits (approximately 3 hours of
-            conversation at typical usage).
+            welcome grant of 1,000 credits (approximately 9 Iris voice
+            minutes at typical usage, roughly 30 minutes of real
+            conversation time).
           </p>
           <p>
             Payments are processed by <strong>Stripe</strong>. We do not store
