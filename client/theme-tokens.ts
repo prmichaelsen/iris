@@ -226,8 +226,8 @@ export const THEME_TOKENS: ThemeToken[] = [
     shortKey: 'status-success-fg',
     label: 'Success Text',
     group: 'status',
-    default: { dark: '#4ade80', light: '#166534' },
-    usedFor: 'correct-answer labels',
+    default: { dark: '#7fa86a', light: '#3d7a2e' },
+    usedFor: 'correct-answer labels, confirmation banners',
   },
   {
     key: '--color-status-error-bg',

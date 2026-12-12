@@ -752,8 +752,8 @@ export default function BillingPage({ onClose }: BillingPageProps) {
             style={{
               display: 'flex', alignItems: 'center', gap: 10,
               padding: '12px 14px', borderRadius: 10,
-              background: 'rgba(72,160,96,.18)', border: '1px solid rgba(72,160,96,.4)',
-              color: '#a4e0b4',
+              background: 'var(--status-ok-bg)', border: '1px solid var(--status-ok-border)',
+              color: 'var(--status-ok)',
             }}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -768,7 +768,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
               onClick={() => setPurchaseSuccess(false)}
               style={{
                 marginLeft: 'auto', background: 'none', border: 'none',
-                color: '#a4e0b4', cursor: 'pointer', padding: 4,
+                color: 'var(--status-ok)', cursor: 'pointer', padding: 4,
                 display: 'flex', alignItems: 'center',
               }}
             >

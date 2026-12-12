@@ -343,12 +343,12 @@ export default function IrisAppShell({
             display: 'flex', alignItems: 'center', gap: 10,
             padding: '10px 16px',
             background: emailBanner === 'confirmed'
-              ? 'rgba(72,160,96,.18)'
-              : 'rgba(200,100,80,.18)',
+              ? 'var(--status-ok-bg)'
+              : 'var(--status-err-bg)',
             borderBottom: emailBanner === 'confirmed'
-              ? '1px solid rgba(72,160,96,.35)'
-              : '1px solid rgba(200,100,80,.35)',
-            color: emailBanner === 'confirmed' ? '#a4e0b4' : '#e8a898',
+              ? '1px solid var(--status-ok-border)'
+              : '1px solid var(--status-err-border)',
+            color: emailBanner === 'confirmed' ? 'var(--status-ok)' : 'var(--status-err)',
             fontSize: 15,
           }}
         >
