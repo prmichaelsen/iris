@@ -397,8 +397,8 @@ function micHold(){
     const dur=Math.min(1.5,Math.max(.8,.6+.035*l.text.length)), s=Math.max(prev,l.t-dur), e=l.t;
     key(mic,s,{transform:'scale(1)'}); key(mic,s+.08,{transform:'scale(.98)'}); key(mic,e,{transform:'scale(.98)'}); key(mic,e+.1,{transform:'scale(1)'});
     key(bg,s,{opacity:0}); key(bg,s+.1,{opacity:1},LIN); key(bg,e,{opacity:1}); key(bg,e+.15,{opacity:0},LIN);
-    key(l1,s,{opacity:1}); key(l1,s+.1,{opacity:0},LIN); key(l1,e,{opacity:0}); key(l1,e+.15,{opacity:1},LIN);
-    key(l2,s,{opacity:0}); key(l2,s+.1,{opacity:1},LIN); key(l2,e,{opacity:1}); key(l2,e+.15,{opacity:0},LIN);
+    key(l1,s,{opacity:1}); key(l1,s+.03,{opacity:0},LIN); key(l1,e,{opacity:0}); key(l1,e+.03,{opacity:1},LIN);
+    key(l2,s,{opacity:0}); key(l2,s+.03,{opacity:1},LIN); key(l2,e,{opacity:1}); key(l2,e+.03,{opacity:0},LIN);
     key(mic,s,{boxShadow:PD}); key(mic,s+.01,{boxShadow:PU},LIN);
     for(let k=s+.01;k<e;k+=1.2){ key(mic,Math.min(e,k+.6),{boxShadow:PD},'ease-in-out'); if(k+1.2<e) key(mic,k+1.2,{boxShadow:PU},'ease-in-out'); }
     key(mic,e+.01,{boxShadow:PD},LIN);
