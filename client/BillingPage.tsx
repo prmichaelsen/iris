@@ -37,7 +37,7 @@ interface RollingStats {
 // Returned by /api/billing (initial load)
 interface BillingData {
   balance: number
-  /** Dynamic label: "~N turns · ~X min of conversation" */
+  /** Dynamic label: "~N turns · ~N Iris voice minutes" */
   approx_label: string
   /** Pack time labels keyed by pack id — dynamic from server rolling stats */
   pack_labels: Record<string, string>

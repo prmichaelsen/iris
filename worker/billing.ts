@@ -981,9 +981,12 @@ export async function getBillingPageData(
 
   const { credits_per_exchange, minutes_per_1000_credits } = stats
 
-  // Balance label: "~N turns · ~X min of conversation"
-  const approxLabel = balance > 0
-    ? `${creditsToLabel(balance, credits_per_exchange, minutes_per_1000_credits)} of conversation`
+  // Balance label: "~N turns · ~N Iris voice minutes"
+  // Uses always-minutes format (no hr/min conversion) with "Iris voice minutes" unit.
+  const balanceTurns = Math.round(balance / credits_per_exchange)
+  const balanceMins  = Math.round(balance * minutes_per_1000_credits / 1000)
+  const approxLabel  = balance > 0
+    ? `~${balanceTurns} turns · ~${balanceMins} Iris voice minutes`
     : 'No conversation credits remaining'
 
   // Per-pack labels (dynamic)
