@@ -43,7 +43,8 @@ async function executeFlashcardFreeform(
   if (!targetLang) return 'Please select a language first.'
   const cefrLevel = (input.cefr_level as string) || undefined
 
-  const vocabCards = await pickVocab(env.DB, userId, targetLang.code, 1, cefrLevel)
+  // seenOnly=true: only drill words the learner has already been introduced to.
+  const vocabCards = await pickVocab(env.DB, userId, targetLang.code, 1, cefrLevel, true)
   if (vocabCards.length === 0) {
     return `No vocabulary available for ${targetLang.english}. Try a different CEFR level.`
   }

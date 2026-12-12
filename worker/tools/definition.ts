@@ -91,7 +91,10 @@ async function executeDefinition(
   const cefrLevel = (input.cefr_level as string) || undefined
   const speak = Boolean(input.speak)
 
-  const vocabCards = await pickVocab(env.DB, userId, targetLang.code, count, cefrLevel)
+  // seenOnly=true: only drill words the learner has already been introduced to.
+  // The safety valve in pickVocab falls back to unrestricted if no words have
+  // been introduced yet (e.g., mid-tutorial), so this never blocks the flow.
+  const vocabCards = await pickVocab(env.DB, userId, targetLang.code, count, cefrLevel, true)
   if (vocabCards.length === 0) {
     return `No vocabulary available for ${targetLang.english}. Try a different CEFR level.`
   }
