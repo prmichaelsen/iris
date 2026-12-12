@@ -13,6 +13,7 @@
  *   Connecting  + connected        → Idle
  *   Connecting  + error            → Error
  *   Idle        + startTalk        → Listening
+ *   Speaking    + startTalk        → Listening (PTT barge-in: stops playback, starts next turn)
  *   Idle        + disconnect       → Reconnecting
  *   Idle        + error            → Error
  *   Listening   + stopTalk         → Thinking
@@ -117,6 +118,12 @@ export function transitionMachine(
   switch (event.type) {
     case 'startTalk':
       if (state.status === 'Idle') {
+        return { status: 'Listening' }
+      }
+      // PTT barge-in: allow pressing the talk button while Iris is Speaking.
+      // The caller (startTalk in IrisAppV2) stops active playback first, then
+      // sends this event so the machine enters Listening for the new turn.
+      if (state.status === 'Speaking') {
         return { status: 'Listening' }
       }
       return state

@@ -1454,8 +1454,12 @@ export default function IrisAppV2({ user, signOut }: Props) {
     // Must be SYNC before any await — iOS forgets the gesture across
     // microtask boundaries. Matches C's startTalk (IrisAppV1.tsx ~L1286).
     unlockAudioPlayback()
-    // V14: Barge-in — stop any active TTS playback when user starts talking.
-    if (isBargeinEnabled(user.features)) stopActivePlayback()
+    // Always stop active TTS playback when the user presses the talk button.
+    // Pressing the button is an explicit user action — no weblab gate needed.
+    // The state machine allows Speaking → Listening for mid-speech barge-in
+    // so the turn proceeds correctly even when audio was mid-stream.
+    // (Live-mode barge-in in onLiveCaption remains separately gated.)
+    stopActivePlayback()
     appendEvent('ptt_start')
     store.send({ type: 'startTalk' })
     setRecording(true)
@@ -1806,7 +1810,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
     }
   }, [startTalk, stopTalk, cancelTalk])
 
-  const disabled = status === 'Thinking' || status === 'Speaking' || status === 'ActivityPreparing'
+  // The talk button is enabled in Speaking state so the user can barge-in:
+  // press the button mid-speech to stop Iris and start a new turn.
+  const disabled = status === 'Thinking' || status === 'ActivityPreparing'
   // True when the user has fewer credits than the preflight minimum.
   const creditBlocked = balance !== null && isOutOfCredits(balance)
 

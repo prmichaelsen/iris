@@ -78,9 +78,16 @@ describe('talk lifecycle', () => {
     expect(transitionMachine(listening, { type: 'cancelTalk' })).toEqual({ status: 'Idle' })
   })
 
-  test('startTalk ignored when not Idle', () => {
+  test('startTalk ignored when not Idle or Speaking', () => {
     expect(transitionMachine(thinking, { type: 'startTalk' })).toEqual(thinking)
-    expect(transitionMachine(speaking(), { type: 'startTalk' })).toEqual(speaking())
+  })
+
+  test('Speaking + startTalk → Listening (PTT barge-in)', () => {
+    // User pressed talk button while Iris was speaking. The caller stops
+    // active playback first; the machine transitions to Listening so the
+    // new turn proceeds through Listening → Thinking → Speaking normally.
+    expect(transitionMachine(speaking(), { type: 'startTalk' })).toEqual({ status: 'Listening' })
+    expect(transitionMachine(speakingWithPending('quiz'), { type: 'startTalk' })).toEqual({ status: 'Listening' })
   })
 
   test('stopTalk ignored when not Listening', () => {

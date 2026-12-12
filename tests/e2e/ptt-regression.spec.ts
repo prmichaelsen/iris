@@ -621,3 +621,160 @@ test.describe('Suite C — iOS touch+mouse double-fire guard: one blob per gestu
     await browser.close()
   })
 })
+
+// ---------------------------------------------------------------------------
+// Suite D — PTT barge-in: press talk button while Iris is Speaking
+// ---------------------------------------------------------------------------
+//
+// Verifies that when the user presses the PTT button mid-speech:
+//   1. The state machine transitions Speaking → Listening (button is enabled
+//      and transitions correctly, not disabled/ignored).
+//   2. Recording starts and the turn completes normally on release.
+//
+// Flow:
+//   - Do a first PTT turn (hold/release with clip) and wait for transcript+done.
+//   - Wait for Iris to reply: watch for state to reach Speaking (data-testid v2-status).
+//   - While in Speaking state, press the PTT button.
+//   - Assert state changes to Listening (barge-in worked).
+//   - Release the button and assert the second turn completes (transcript+done).
+//
+// The first turn's clip makes Iris say something, so there is real TTS audio
+// to interrupt. The test fails if the button is disabled during Speaking (the
+// old behaviour) or if the state machine ignores startTalk from Speaking.
+
+test.describe('Suite D — PTT barge-in: press talk while Iris is speaking', () => {
+  test.setTimeout(180_000)
+
+  let clips: Map<string, string>
+  try {
+    clips = loadClips()
+  } catch {
+    clips = new Map()
+  }
+  const clipPath =
+    clips.get('again') ??
+    clips.get('enough') ??
+    clips.values().next().value ??
+    null
+
+  test('T1: press PTT during Speaking → Listening; second turn completes', async () => {
+    if (!clipPath) {
+      console.warn('[ptt-regression Suite D] No audio clip. Skipping barge-in test.')
+      return
+    }
+
+    const runDir = makeRunDir('ptt-regression-suite-d')
+
+    const browser = await chromium.launch({
+      headless: true,
+      args: [
+        '--use-fake-ui-for-media-stream',
+        '--use-fake-device-for-media-stream',
+        `--use-file-for-fake-audio-capture=${clipPath}%noloop`,
+        '--autoplay-policy=no-user-gesture-required',
+      ],
+    })
+
+    const ctx = await browser.newContext({
+      ...IPHONE_PROFILE,
+      recordVideo: { dir: runDir, size: { width: 390, height: 844 } },
+    })
+    await ctx.addCookies([
+      {
+        name: 'iris_session',
+        value: SESSION_COOKIE,
+        domain: 'askiris.site',
+        path: '/',
+        httpOnly: true,
+        secure: true,
+        sameSite: 'Lax',
+      },
+    ])
+
+    const page = await ctx.newPage()
+    await page.addInitScript(wsAndAudioTapScript)
+    await page.goto(T1_URL, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await waitForWS(page)
+
+    // ---- Turn 1: get Iris to reply so there is audio to interrupt ----
+    await pttHoldRelease(page, 2_500)
+    await assertTurnCompleted(page, 90_000)
+
+    // Wait for Speaking state: Iris's TTS audio is in-flight.
+    // We watch the v2-status element for 'speaking' text.
+    // If Iris is fast (all done before we can interrupt), skip gracefully.
+    let reachedSpeaking = false
+    try {
+      await page.waitForFunction(
+        () => {
+          const el = document.querySelector('[data-testid="v2-status"]')
+          return el?.textContent?.toLowerCase().includes('speaking')
+        },
+        { timeout: 20_000 },
+      )
+      reachedSpeaking = true
+    } catch {
+      console.warn(
+        '[ptt-regression Suite D] Iris did not reach Speaking within 20s.' +
+        ' The TTS may have completed before we could barge in. Skipping barge-in assertion.',
+      )
+    }
+
+    if (reachedSpeaking) {
+      // ---- Barge-in: press PTT while in Speaking state ----
+      // Clear prior messages so second-turn assertions are unambiguous.
+      await page.evaluate(() => {
+        const msgs = (window as any).__irisMessages as Array<{ type?: string }>
+        for (let i = msgs.length - 1; i >= 0; i--) {
+          if (msgs[i].type === 'done' || msgs[i].type === 'transcript' || msgs[i].type === 'billing_blocked')
+            msgs.splice(i, 1)
+        }
+      })
+
+      const micBtn = page.locator('[data-testid="v2-talk-button"]:not([disabled])')
+      await micBtn.waitFor({ timeout: 5_000 })
+      const box = await micBtn.boundingBox()
+      if (!box) throw new Error('mic button has no bounding box during Speaking state')
+      const cx = box.x + box.width / 2
+      const cy = box.y + box.height / 2
+
+      await page.mouse.move(cx, cy)
+      await page.mouse.down()
+
+      // Assert state transitions to Listening (barge-in worked).
+      await page.waitForFunction(
+        () => {
+          const el = document.querySelector('[data-testid="v2-status"]')
+          return el?.textContent?.toLowerCase().includes('listening')
+        },
+        { timeout: 5_000 },
+      )
+
+      // Hold for a moment to capture some audio, then release.
+      await page.waitForTimeout(1_500)
+      await page.mouse.up()
+
+      // ---- Assert second turn completes ----
+      await assertTurnCompleted(page, 90_000)
+
+      // No billing block.
+      const billingOk = await page.evaluate(
+        () => !((window as any).__irisMessages as Array<{ type?: string }>).some((m) => m.type === 'billing_blocked'),
+      )
+      expect(billingOk, 'billing_blocked must not be received on barge-in turn').toBe(true)
+    }
+
+    await page.screenshot({
+      path: path.join(SCREENSHOTS_DIR, 'suite-d-after-bargein.png'),
+    })
+    saveRunSummary(runDir, {
+      suite: 'D',
+      clipPath,
+      reachedSpeaking,
+      url: T1_URL,
+    })
+
+    await ctx.close()
+    await browser.close()
+  })
+})
