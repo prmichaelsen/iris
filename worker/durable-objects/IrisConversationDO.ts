@@ -1853,19 +1853,20 @@ export class IrisConversationDO extends CoreChatDO {
       }
 
       // ---- Paragraph separator between iterations ----
-      // When a silent tool (set_context, view_progress, regions, pen_pal tools, etc.)
-      // produces no badge, the client's appendDelta will concatenate the next
-      // iteration's text directly onto this iteration's text segment, e.g.
-      // "...first.Let's start with...". Inject '\n\n' so the segments are
-      // visually separated as a paragraph break (.turn-text has white-space: pre-wrap).
+      // When a tool call separates two text segments, the client's appendDelta
+      // will concatenate the segments directly, producing "...first.Let's start
+      // with..." or "...practice them.Great! Let's do some flashcards". Inject
+      // '\n\n' so each iteration's text begins on its own paragraph.
       //
-      // Skip on character switch: the char-switch path already finalises and
-      // opens a new message bubble, so no separator is needed.
+      // Skip on character switch: the char-switch path finalises the current
+      // bubble and opens a new one, so no separator is needed.
       //
-      // Skip when a badge was produced: the badge creates its own block-level
-      // visual break, and an extra '\n\n' would add an unwanted blank line
-      // before the badge.
-      if (!interceptedCharSwitch && !iterHasBadge && iterText.trim()) {
+      // We no longer skip when a badge was produced. The separator applies to
+      // the TEXT accumulated in this iteration (iterText). The badge is a
+      // separate block-level element in contentBlocks; the separator only
+      // affects the text stream, not the badge. Badges produce their own
+      // visual separation in the UI.
+      if (!interceptedCharSwitch && iterText.trim()) {
         const sep = '\n\n'
         fullAssistantText += sep
         contentBlockText += sep

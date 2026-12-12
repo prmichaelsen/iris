@@ -295,16 +295,16 @@ export function QuizChatEntry({
   // Strip any accidental "Quiz:" prefix from the model title.
   const cleanTitle = widget.title.replace(/^quiz\s*[:—-]\s*/i, '').trim()
 
-  // Build dim meta line: "5 Fragen · A2 · Alltag"
-  const questionWord = total === 1 ? 'Frage' : 'Fragen'
+  // Build dim meta line: "5 questions · A2 · Alltag"
+  const questionWord = total === 1 ? 'question' : 'questions'
   const topicPart = widget.topic_hint ? shortTitle(widget.topic_hint, 20) : undefined
   let metaLine: string
   if (result) {
-    metaLine = `${result.score}/${result.total} richtig · ${widget.cefr_level}`
+    metaLine = `${result.score}/${result.total} correct · ${widget.cefr_level}`
   } else if (notStarted) {
     metaLine = [`${total} ${questionWord}`, widget.cefr_level, topicPart].filter(Boolean).join(' · ')
   } else {
-    metaLine = `${currentIndex + 1}/${total} Fragen · ${widget.cefr_level}`
+    metaLine = `${currentIndex + 1}/${total} questions · ${widget.cefr_level}`
   }
 
   return (
@@ -1376,6 +1376,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
           <input
             ref={args.inputRef}
             type="text"
+            name="quiz-answer"
             className="quiz-input"
             lang="de"
             autoCorrect="off"
@@ -1457,6 +1458,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
         <div className="tr-stack">
           <textarea
             className="quiz-input tr-area"
+            name="quiz-answer"
             lang={targetLang}
             autoCorrect="off"
             autoCapitalize="off"
@@ -1508,6 +1510,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
         <input
           ref={args.inputRef}
           type="text"
+          name="quiz-answer"
           className="quiz-input"
           lang="de"
           autoCorrect="off"
