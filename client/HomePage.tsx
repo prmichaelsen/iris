@@ -288,8 +288,8 @@ export default function HomePage() {
           out loud, corrects you gently, and helps with your pronunciation.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <a href="/sign-up" className="btn btn-primary btn-md btn--full">Start talking</a>
-          <a href="/demo" className="btn btn-ghost btn-md btn--full">See how it works</a>
+          <a href="/sign-up" className="btn btn-primary btn-lg btn--full">Start talking</a>
+          <a href="/demo" className="btn btn-ghost btn-lg btn--full">See how it works</a>
         </div>
       </section>
 
@@ -394,7 +394,7 @@ export default function HomePage() {
           No subscription. Buy credits when you need them and they never expire.
           A $10 top-up is about 3 hours of conversation.
         </p>
-        <a href="/sign-up" className="homepage-cta-outline">Create your account</a>
+        <a href="/sign-up" className="btn btn-ghost btn-lg btn--full">Create your account</a>
       </section>
 
       {/* Footer */}

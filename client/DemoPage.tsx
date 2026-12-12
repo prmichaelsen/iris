@@ -175,7 +175,7 @@ export default function DemoPage() {
 
         <div className="demo-cta-wrap">
           <p className="demo-cta-heading">Ready to try it?</p>
-          <a href="/sign-up" className="homepage-cta">Start talking</a>
+          <a href="/sign-up" className="btn btn-primary btn-lg btn--full">Start talking</a>
         </div>
       </main>
 
