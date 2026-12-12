@@ -2,36 +2,39 @@
 /**
  * Regression tests: German-entry inputs must carry autocorrect-off attrs.
  *
+ * autoCapitalize="none" is the HTML spec value that disables autocapitalize
+ * on iOS. The older "off" value is non-standard; "none" is the correct form.
+ *
  * Tests:
  *   FillBlankActive — German fill-blank input:
- *     - has lang="de", autoCorrect="off", autoCapitalize="off",
+ *     - has lang="de", autoCorrect="off", autoCapitalize="none",
  *       autoComplete="off", spellCheck=false
  *
  *   GeneratedQuiz fill-blank — German fill-blank input:
- *     - has lang="de", autoCorrect="off", autoCapitalize="off",
+ *     - has lang="de", autoCorrect="off", autoCapitalize="none",
  *       autoComplete="off", spellCheck=false
  *
  *   GeneratedQuiz freeform — German freeform input:
- *     - has lang="de", autoCorrect="off", autoCapitalize="off",
+ *     - has lang="de", autoCorrect="off", autoCapitalize="none",
  *       autoComplete="off", spellCheck=false
  *
  *   GeneratedQuiz translate (to_de) — textarea targets German:
- *     - has lang="de", autoCorrect="off", autoCapitalize="off",
+ *     - has lang="de", autoCorrect="off", autoCapitalize="none",
  *       autoComplete="off", spellCheck=false
  *
  *   GeneratedQuiz translate (to_en) — textarea targets English:
  *     - has lang="en" (not "de"); autoCorrect/autoCapitalize/autoComplete
- *       "off", spellCheck false
+ *       "off"/"none", spellCheck false
  *
  *   ConjugationDrillActive — German conjugation input:
- *     - has lang="de", autoCorrect="off", autoCapitalize="off",
+ *     - has lang="de", autoCorrect="off", autoCapitalize="none",
  *       autoComplete="off", spellCheck=false
  *
  *   FlashcardFreeformActive — English-answer input:
  *     - does NOT have lang="de"
  *
  *   LettersPage reply textarea — German letter composition:
- *     - has lang="de", autoCorrect="off", autoCapitalize="off",
+ *     - has lang="de", autoCorrect="off", autoCapitalize="none",
  *       autoComplete="off", spellCheck=false
  *
  * Requires: jsdom, @testing-library/react
@@ -57,7 +60,7 @@ afterEach(cleanup)
 const GERMAN_ATTRS = {
   lang: 'de',
   autoCorrect: 'off',
-  autoCapitalize: 'off',
+  autoCapitalize: 'none',  // HTML spec value; 'off' is non-standard
   autoComplete: 'off',
   spellCheck: false,
 }
@@ -196,7 +199,7 @@ describe('German-entry input autocorrect attrs', () => {
     if (!ta) return
     expect(ta.getAttribute('lang'), 'translate-de: lang').toBe('de')
     expect(ta.getAttribute('autocorrect'), 'translate-de: autocorrect').toBe('off')
-    expect(ta.getAttribute('autocapitalize'), 'translate-de: autocapitalize').toBe('off')
+    expect(ta.getAttribute('autocapitalize'), 'translate-de: autocapitalize').toBe('none')
     expect(ta.getAttribute('autocomplete'), 'translate-de: autocomplete').toBe('off')
     expect(ta.getAttribute('spellcheck'), 'translate-de: spellcheck').toBe('false')
   })

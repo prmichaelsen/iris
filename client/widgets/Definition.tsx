@@ -108,7 +108,7 @@ export function DefinitionActive({ widget, onSubmit }: ActiveProps) {
           type="text"
           className="def-input"
           autoCorrect="off"
-          autoCapitalize="off"
+          autoCapitalize="none"
           spellCheck={false}
           placeholder="Type the English meaning..."
           value={currentInput}

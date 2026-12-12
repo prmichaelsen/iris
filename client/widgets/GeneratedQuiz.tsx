@@ -1382,7 +1382,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
             name="quiz-answer"
             lang="de"
             autoCorrect="off"
-            autoCapitalize="off"
+            autoCapitalize="none"
             autoComplete="off"
             spellCheck={false}
             value={args.draft}
@@ -1463,7 +1463,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
             name="quiz-answer"
             lang={targetLang}
             autoCorrect="off"
-            autoCapitalize="off"
+            autoCapitalize="none"
             autoComplete="off"
             spellCheck={false}
             rows={2}
@@ -1517,7 +1517,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
           name="quiz-answer"
           lang="de"
           autoCorrect="off"
-          autoCapitalize="off"
+          autoCapitalize="none"
           autoComplete="off"
           spellCheck={false}
           value={args.draft}

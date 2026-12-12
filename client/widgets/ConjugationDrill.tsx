@@ -83,7 +83,7 @@ function DrillRow({
           disabled={disabled}
           lang="de"
           autoCorrect="off"
-          autoCapitalize="off"
+          autoCapitalize="none"
           autoComplete="off"
           spellCheck={false}
           onChange={(e) => onChange(e.target.value)}

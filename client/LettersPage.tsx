@@ -191,7 +191,7 @@ export default function LettersPage({ onClose }: LettersPageProps) {
                     className="letters-reply-textarea"
                     lang="de"
                     autoCorrect="off"
-                    autoCapitalize="off"
+                    autoCapitalize="none"
                     autoComplete="off"
                     spellCheck={false}
                     placeholder="Write your reply…"

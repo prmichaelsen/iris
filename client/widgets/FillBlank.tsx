@@ -159,7 +159,7 @@ export function FillBlankActive({ widget, onSubmit }: ActiveProps) {
           name="quiz-answer"
           lang="de"
           autoCorrect="off"
-          autoCapitalize="off"
+          autoCapitalize="none"
           autoComplete="off"
           spellCheck={false}
           value={currentInput}
