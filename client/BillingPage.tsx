@@ -65,20 +65,15 @@ const PACKS = [
 type PackId = 'pack_1000' | 'pack_2500' | 'pack_5000'
 type Filter = 'all' | 'use' | 'top'
 
-/** Compute ~turns · ~time label from raw credits and rolling-stats rates. */
+/** Compute ~turns label from raw credits and rolling-stats credits/turn rate. */
 function creditsToLabel(
   credits: number,
   creditsPerExchange: number,
-  secondsPerExchange: number,
+  _secondsPerExchange: number,
 ): string {
   if (credits <= 0) return ''
   const exchanges = Math.round(credits / creditsPerExchange)
-  const totalSec  = Math.round(exchanges * secondsPerExchange)
-  const mins      = Math.round(totalSec / 60)
-  const timePart  = mins < 60
-    ? `${mins} min`
-    : `${Math.floor(mins / 60)} hr${mins % 60 > 0 ? ` ${mins % 60} min` : ''}`
-  return `~${exchanges} turns · ~${timePart}`
+  return `~${exchanges} turns`
 }
 
 // ---- Time helpers ----

@@ -65,20 +65,25 @@ export const PACKS = {
 } as const
 export type PackId = keyof typeof PACKS
 
-/** Format credits as "~N turns · ~X min of conversation". */
+/**
+ * Format credits as "~N turns".
+ *
+ * Note: a time component was removed (2026-12-12). The server measures
+ * per-turn processing time (turn_wall + iris_speech + user_speech ≈ 12-15s),
+ * but real user experience time is ~3-4× higher once think time and natural
+ * conversation pauses are included. With only 1-2 reliable session samples,
+ * a defensible population-level estimate cannot be derived. The exchanges
+ * figure is reliable (median credits/turn is stable across users); minutes
+ * were understating the value by ~10× and have been removed.
+ */
 export function creditsToLabel(
   credits: number,
   creditsPerExchange: number,
-  secondsPerExchange: number,
+  _secondsPerExchange: number,
 ): string {
   if (credits <= 0) return '0 turns'
   const exchanges = Math.round(credits / creditsPerExchange)
-  const totalSec  = Math.round(exchanges * secondsPerExchange)
-  const mins      = Math.round(totalSec / 60)
-  const timePart  = mins < 60
-    ? `${mins} min`
-    : `${Math.floor(mins / 60)} hr${mins % 60 > 0 ? ` ${mins % 60} min` : ''}`
-  return `~${exchanges} turns · ~${timePart}`
+  return `~${exchanges} turns`
 }
 
 // ---- Turn usage type ----
@@ -941,9 +946,9 @@ export async function getBillingPageData(
 
   const { credits_per_exchange, seconds_per_exchange } = stats
 
-  // Balance label: "~N turns · ~X min of conversation"
+  // Balance label: "~N turns of conversation"
   const approxLabel = balance > 0
-    ? `~${creditsToLabel(balance, credits_per_exchange, seconds_per_exchange)} of conversation`
+    ? `${creditsToLabel(balance, credits_per_exchange, seconds_per_exchange)} of conversation`
     : 'No conversation credits remaining'
 
   // Per-pack labels (dynamic)
