@@ -89,6 +89,13 @@
   max-width: 30em;
 }
 
+/* Phone track — wrapper that provides the scroll-linked height budget.
+ * height = phone frame height + inner overflow, set by useScrollLinkedPhones.
+ * The phone itself is sticky inside the track so the page drives inner scroll. */
+.demo-phone-track {
+  position: relative;
+}
+
 /* Phone frame */
 .demo-phone {
   width: 340px;
@@ -98,7 +105,7 @@
   background: #0e0d0c;
   border: 1px solid var(--border);
   position: sticky;
-  top: 2rem;
+  top: max(1rem, calc((100vh - 640px) / 2));
 }
 
 /* Screen inside phone frame — mirrors the app layout */
@@ -123,10 +130,17 @@
   position: relative;
 }
 
+/* Inner scroller is overflow: hidden so touch/wheel over the phone scrolls
+ * the page (which drives inner scrollTop via useScrollLinkedPhones). */
+.demo-screen .scroll,
+.demo-screen .quiz-body,
+.demo-screen .memories-body {
+  overflow-y: hidden !important;
+}
+
 .demo-screen .scroll {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
   position: relative;
   padding: .75rem 0;
   scrollbar-width: none;
@@ -198,16 +212,17 @@
     gap: 1.25rem;
   }
 
-  .demo-phone {
-    position: static;
+  /* Phone stays 640px tall on mobile; scroll-linking applies the same way.
+   * phone-track constrains width; phone is sticky with a reduced top offset. */
+  .demo-phone-track {
     width: 100%;
     max-width: 360px;
-    height: auto;
   }
 
-  .demo-screen {
-    height: auto;
-    min-height: 480px;
+  .demo-phone {
+    width: 100%;
+    max-width: 360px;
+    top: max(.5rem, calc((100vh - 640px) / 2));
   }
 }
 
