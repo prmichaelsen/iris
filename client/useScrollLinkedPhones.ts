@@ -69,6 +69,18 @@ export function useScrollLinkedPhones() {
 
     function layout() {
       items.forEach(it => {
+        // Floor mode: CSS drops sticky at very short viewports (landscape phones).
+        // Skip scroll-linked setup when the phone is not sticky.
+        if (getComputedStyle(it.phone).position !== 'sticky') {
+          it.track.style.height = ''
+          it.track.classList.remove('demo-phone-track--scrollable')
+          it.track.style.removeProperty('--phone-scroll')
+          it.track.style.removeProperty('--scroll-start')
+          it.track.style.removeProperty('--scroll-end')
+          it.overflow = 0
+          return
+        }
+
         it.overflow = it.sc
           ? Math.max(0, it.sc.scrollHeight - it.sc.clientHeight)
           : 0
