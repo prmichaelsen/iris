@@ -95,7 +95,7 @@ export function S4() {
       <path d="M20 6 9 17l-5-5"/>
     </svg>
   )
-  const fcWords = ['ja / yes', 'bitte / please', 'hallo / hello', 'tschüss / bye', 'bitte / please', 'danke / thanks']
+  const fcWords = ['ja / yes', 'bitte / please', 'hallo / hello', 'tschüss / bye', 'nein / no', 'danke / thanks']
   return (
     <div className="app">
       <DemoAppHeader />
