@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iris confirmation messages</title>
+<style>
+  :root{color-scheme:dark;--bg:#1a1816;--fg:#f0ebe1;--muted:#a39b8e;--accent:#c75d3a;
+    --user-bg:#2a2622;--assistant-bg:#221f1c;--border:#3a352f;
+    --serif:Georgia,'Iowan Old Style',Palatino,serif;--sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    --ok-bg:rgba(72,160,96,.18);--ok-bd:rgba(72,160,96,.4);--ok-fg:#a4e0b4;
+    --err-bg:rgba(200,90,70,.18);--err-bd:rgba(200,90,70,.42);--err-fg:#e8a898}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#121110;color:var(--fg);font-family:var(--serif)}
+  .page{min-height:100%;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 12px 24px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .tab{font:500 15px var(--sans);color:var(--fg);background:transparent;border:1px solid var(--border);
+    border-radius:999px;padding:9px 16px;cursor:pointer}
+  .tab[aria-selected="true"]{border:2px solid var(--accent);background:rgba(199,93,58,.16);padding:8px 15px}
+  .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .act{font:15px var(--sans);color:var(--muted);background:none;border:1px solid var(--border);border-radius:8px;padding:8px 12px;cursor:pointer}
+  .act:active{transform:scale(.98)}
+  /* phone */
+  .phone{position:relative;width:min(390px,calc((100vh - 120px)*390/844),100%);aspect-ratio:390/844;
+    border-radius:34px;border:10px solid #050505;background:var(--bg);overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;transition:opacity .25s}
+  .screen.away{opacity:0}
+  header.app{height:56px;flex:0 0 56px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--border)}
+  header.app .logo{font-style:italic;font-weight:700;font-size:24px}
+  .iconbtn{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;background:none;border:none;color:var(--muted);cursor:pointer;border-radius:8px;margin-right:-10px}
+  .chat{flex:1;overflow-y:auto;padding:14px 14px 8px;display:flex;flex-direction:column;gap:10px}
+  .b{max-width:82%;padding:10px 13px;border-radius:14px;font-size:16px;line-height:1.4}
+  .b small{display:block;font:600 10px var(--sans);letter-spacing:.1em;color:var(--muted);margin-bottom:3px}
+  .b.iris{background:var(--assistant-bg);border:1px solid var(--border);align-self:flex-start}
+  .b.you{background:var(--user-bg);align-self:flex-end}
+  .bar{flex:0 0 auto;display:flex;gap:10px;align-items:center;justify-content:center;padding:12px 16px 22px}
+  .mic{font:italic 17px var(--serif);color:#fff;background:var(--accent);border:none;border-radius:999px;padding:13px 34px;cursor:pointer}
+  .mic:active{transform:scale(.98)}
+  .ghost{font:italic 15px var(--serif);color:var(--fg);background:none;border:1px solid #6b6b6b;border-radius:999px;padding:9px 16px;cursor:pointer}
+  /* menu */
+  .menu{position:absolute;top:52px;right:10px;background:#24211e;border:1px solid var(--border);border-radius:12px;padding:6px;
+    min-width:190px;box-shadow:0 10px 30px rgba(0,0,0,.4);display:none;z-index:30}
+  .menu.open{display:block}
+  .menu button{display:block;width:100%;text-align:left;font:16px var(--serif);color:var(--fg);background:none;border:none;padding:11px 12px;border-radius:8px;cursor:pointer}
+  .menu button:hover{background:rgba(255,255,255,.05)}
+  /* billing sheet */
+  .sheet{position:absolute;inset:0;top:44px;background:#1b1917;border-radius:16px 16px 0 0;border-top:1px solid var(--border);
+    transform:translateY(105%);transition:transform .32s cubic-bezier(.22,1,.36,1);display:flex;flex-direction:column;z-index:20}
+  .sheet.open{transform:none}
+  .sheet header{height:56px;flex:0 0 56px;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid var(--border)}
+  .sheet header h2{margin:0;font-style:italic;font-weight:700;font-size:22px}
+  .sbody{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:14px}
+  .card{background:#211f1c;border:1px solid #3a3631;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:4px}
+  .cap{font:12px var(--sans);letter-spacing:.12em;color:var(--muted)}
+  .bal{font-size:34px;font-weight:700;line-height:1.1}
+  .bal span{font-size:18px;font-weight:400;color:#d7d0c5}
+  .approx{font-size:14px;color:#d7d0c5}
+  .packs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .pack{min-height:60px;border-radius:10px;border:1px solid #3a3631;background:transparent;color:var(--fg);font:15px var(--serif);cursor:pointer;padding:8px 4px}
+  .pack b{display:block;font-size:17px}
+  .pack span{font-size:12px;color:var(--muted)}
+  .pack[aria-checked="true"]{border:2px solid var(--accent);background:rgba(199,93,58,.16)}
+  .buy{font:italic 18px var(--serif);color:#fff;background:var(--accent);border:none;border-radius:999px;padding:14px;cursor:pointer}
+  .fine{font-size:13px;color:var(--muted);text-align:center;margin:-4px 0 0}
+  /* messages */
+  .msg{display:flex;align-items:center;gap:10px;font:15px/1.35 var(--serif);border:1px solid}
+  .msg.ok{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok-fg)}
+  .msg.err{background:var(--err-bg);border-color:var(--err-bd);color:var(--err-fg)}
+  .msg svg{flex:0 0 auto}
+  .msg .x{margin-left:auto;flex:0 0 auto;width:36px;height:36px;margin-right:-8px;display:inline-flex;align-items:center;justify-content:center;background:none;border:none;color:inherit;cursor:pointer}
+  /* 1 toast */
+  .toast{position:absolute;left:10px;right:10px;top:8px;z-index:50;border-radius:12px;padding:10px 12px;
+    background-clip:padding-box;backdrop-filter:blur(6px);box-shadow:0 8px 24px rgba(0,0,0,.45);
+    transform:translateY(-140%);transition:transform .35s cubic-bezier(.22,1,.36,1)}
+  .toast.ok{background-color:#1f2d23}.toast.err{background-color:#33221e}
+  .toast.show{transform:none}
+  /* 2 notice row */
+  .notice{border-width:0 0 1px 0;padding:6px 12px 6px 14px;overflow:hidden;max-height:0;opacity:0;transition:max-height .3s ease,opacity .2s}
+  .notice.show{max-height:90px;opacity:1}
+  /* 3 inline banner */
+  .inline{border-radius:10px;padding:10px 12px}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="tabs" role="tablist" aria-label="Option">
+    <button class="tab" role="tab" data-opt="toast" aria-selected="true">1 Toast</button>
+    <button class="tab" role="tab" data-opt="notice" aria-selected="false">2 Notice</button>
+    <button class="tab" role="tab" data-opt="inline" aria-selected="false">3 Inline</button>
+  </div>
+  <div class="acts">
+    <button class="act" data-arrive="confirmed">Open confirmation link</button>
+    <button class="act" data-arrive="error">Open expired link</button>
+  </div>
+  <div class="phone" id="phone">
+    <div class="screen" id="screen">
+      <header class="app">
+        <span class="logo">Iris</span>
+        <button class="iconbtn" id="more" aria-label="More">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+        </button>
+      </header>
+      <div id="appNoticeSlot"></div>
+      <div class="chat" id="chat">
+        <div id="chatInlineSlot"></div>
+        <div class="b iris"><small>IRIS</small>Hi, I’m Iris! I’ll help you learn Deutsch. What do you know so far?</div>
+        <div class="b you"><small>YOU</small>I’m completely new to it.</div>
+        <div class="b iris"><small>IRIS</small>Let’s start with “<i>hallo</i>” and “<i>tschüss</i>.” They mean ‘hello’ and ‘bye’. Can you try saying <i>hallo</i>?</div>
+      </div>
+      <div class="bar"><button class="mic">hold to talk</button><button class="ghost">go live</button></div>
+      <div class="menu" id="menu" role="menu">
+        <button role="menuitem" id="openBilling">Billing</button>
+        <button role="menuitem">Settings</button>
+        <button role="menuitem">Send feedback</button>
+        <button role="menuitem">Report a problem</button>
+        <button role="menuitem">Help</button>
+      </div>
+      <section class="sheet" id="sheet" aria-label="Billing">
+        <header>
+          <button class="iconbtn" id="closeBilling" aria-label="Back" style="margin:0">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <h2>Billing</h2>
+        </header>
+        <div id="billNoticeSlot"></div>
+        <div class="sbody" id="sbody">
+          <div id="billInlineSlot"></div>
+          <div class="card">
+            <span class="cap">CREDIT BALANCE</span>
+            <span class="bal"><span id="balNum" style="font-size:inherit;font-weight:inherit;color:inherit">9,250</span>&nbsp;<span>credits</span></span>
+            <span class="approx" id="approx">~712 turns · ~1 hr 23 min of conversation</span>
+          </div>
+          <span class="cap">TOP UP</span>
+          <div class="packs" role="radiogroup" aria-label="Top-up pack">
+            <button class="pack" role="radio" aria-checked="false" data-c="1000" data-p="10"><b>1,000</b><span>$10</span></button>
+            <button class="pack" role="radio" aria-checked="true" data-c="2500" data-p="25"><b>2,500</b><span>$25</span></button>
+            <button class="pack" role="radio" aria-checked="false" data-c="5000" data-p="50"><b>5,000</b><span>$50</span></button>
+          </div>
+          <button class="buy" id="buy">Buy 2,500 credits · $25</button>
+          <p class="fine">Secure checkout by Stripe. Credits never expire.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const COPY={
+  confirmed:{kind:'ok',text:'Email confirmed. Welcome to Iris!'},
+  error:{kind:'err',text:'That confirmation link has expired or is invalid.'},
+  purchase:{kind:'ok',text:'Top-up successful! Your new balance will appear below.'}
+};
+const ICON={
+  ok:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+  err:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>'
+};
+const X='<button class="x" aria-label="Dismiss"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>';
+let opt='toast', balance=9250, pack={c:2500,p:25}, toastTimer=null;
+
+function clearMsgs(){ $$('.msg').forEach(m=>m.remove()); clearTimeout(toastTimer); }
+function make(cls,key){
+  const c=COPY[key], el=document.createElement('div');
+  el.className='msg '+c.kind+' '+cls; el.setAttribute('role',c.kind==='err'?'alert':'status');
+  el.innerHTML=ICON[c.kind]+'<span>'+c.text+'</span>'+X; return el;
+}
+function show(key, where){ /* where: 'app' | 'bill' */
+  clearMsgs();
+  if(opt==='toast'){
+    const el=make('toast',key); $('#screen').appendChild(el);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('show')));
+    const hide=()=>{ el.classList.remove('show'); setTimeout(()=>el.remove(),400); };
+    el.querySelector('.x').onclick=()=>{ clearTimeout(toastTimer); hide(); };
+    toastTimer=setTimeout(hide,3000);
+  } else if(opt==='notice'){
+    const el=make('notice',key); $(where==='bill'?'#billNoticeSlot':'#appNoticeSlot').appendChild(el);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('show')));
+    el.querySelector('.x').onclick=()=>{ el.classList.remove('show'); setTimeout(()=>el.remove(),320); };
+  } else {
+    const el=make('inline',key); $(where==='bill'?'#billInlineSlot':'#chatInlineSlot').appendChild(el);
+    el.querySelector('.x').onclick=()=>el.remove();
+    (where==='bill'?$('#sbody'):$('#chat')).scrollTop=0;
+  }
+}
+/* arriving on the page: the screen reloads, then the message appears */
+function arrive(fn){
+  $('#menu').classList.remove('open'); clearMsgs(); $('#screen').classList.add('away');
+  setTimeout(()=>{ fn(); $('#screen').classList.remove('away'); setTimeout(()=>fn.after&&fn.after(),280); },450);
+}
+function arriveEmail(key){
+  const f=()=>{ $('#sheet').classList.remove('open'); };
+  f.after=()=>show(key,'app'); arrive(f);
+}
+$$('.tab').forEach(t=>t.onclick=()=>{ $$('.tab').forEach(x=>x.setAttribute('aria-selected',x===t)); opt=t.dataset.opt; clearMsgs(); });
+$$('[data-arrive]').forEach(b=>b.onclick=()=>arriveEmail(b.dataset.arrive));
+$('#more').onclick=e=>{ e.stopPropagation(); $('#menu').classList.toggle('open'); };
+document.addEventListener('click',e=>{ if(!e.target.closest('#menu')) $('#menu').classList.remove('open'); });
+$('#openBilling').onclick=()=>{ $('#menu').classList.remove('open'); $('#sheet').classList.add('open'); };
+$('#closeBilling').onclick=()=>{ clearMsgs(); $('#sheet').classList.remove('open'); };
+$$('.pack').forEach(p=>p.onclick=()=>{ $$('.pack').forEach(x=>x.setAttribute('aria-checked',x===p)); pack={c:+p.dataset.c,p:+p.dataset.p};
+  $('#buy').textContent='Buy '+pack.c.toLocaleString()+' credits · $'+pack.p; });
+/* Buy leaves for checkout; coming back reopens Billing with the new balance */
+$('#buy').onclick=()=>{
+  const f=()=>{ balance+=pack.c; $('#balNum').textContent=balance.toLocaleString();
+    $('#approx').textContent='~'+Math.round(balance/13).toLocaleString()+' turns · ~'+(m=>Math.floor(m/60)+' hr '+(m%60)+' min')(Math.round(balance*83/9250))+' of conversation';
+    $('#sheet').classList.add('open'); };
+  f.after=()=>show('purchase','bill'); arrive(f);
+};
+</script>
+</body>
+</html>
