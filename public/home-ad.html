@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Iris: First lesson</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="Homepage embed of the Iris First lesson animated ad. The Iris app screen drawn at its real CSS size (fluid width, 4:5), playing a first German session: hallo and tschuess, two flashcards, introducing yourself, a word popover, a two-question quiz. Loops, plays only while visible, static frame under reduced motion.">
+<style>
+/* tokens: client/styles.css :root + dark scheme */
+:root{color-scheme:light dark;--bg:#fafaf7;--fg:#1a1a1a;--muted:#666;--accent:#c75d3a;--user-bg:#efebe3;--assistant-bg:#f7f3ea;
+  --border:#e5e0d4;--hairline:rgba(0,0,0,.1);
+  --popover-bg:#fff;--popover-fg:#111;--popover-border:rgba(0,0,0,.08);--popover-divider:rgba(0,0,0,.06);--popover-gloss:#374151;
+  --popover-muted:#6b7280;--popover-shadow:0 4px 18px rgba(0,0,0,.18);--cefr-a1-bg:rgba(34,197,94,.15);--cefr-a1-fg:#166534;
+  --ok:#5f8a4a;--ok-bg:rgba(127,168,106,.15);--hl:rgba(184,97,63,.18);
+  --font-serif:Georgia,"Iowan Old Style","Palatino Linotype",Palatino,serif;--font-sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1816;--fg:#f0ebe1;--muted:#999;--user-bg:#2a2622;--assistant-bg:#221f1c;--border:#3a352f;
+  --hairline:rgba(240,235,225,.14);--popover-bg:#2b2824;--popover-fg:#f0ebe1;--popover-border:rgba(255,255,255,.1);
+  --popover-divider:rgba(255,255,255,.08);--popover-gloss:#d7d0c5;--popover-muted:#a8a099;--popover-shadow:0 4px 18px rgba(0,0,0,.5);
+  --cefr-a1-bg:rgba(34,197,94,.18);--cefr-a1-fg:#4ade80;--ok:#7fa86a;--ok-bg:rgba(127,168,106,.15);--hl:rgba(240,235,225,.14)}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font-family:var(--font-serif);-webkit-text-size-adjust:100%}
+#root{position:relative;width:100%;height:100%;overflow:hidden;contain:strict}
+.paused *{animation-play-state:paused!important}
+
+/* opening title */
+#title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0}
+#title .l1{display:block;font-size:7.4vw;line-height:1.1}
+#title .l2{display:block;font-size:17vw;line-height:1;font-style:italic;font-weight:700;letter-spacing:.01em;margin-top:.5vw}
+#title .w{display:inline-block}
+
+/* app screen (IrisAppShell header, transcript, footer) */
+#screen{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0}
+.app-header{height:56px;flex:none;display:flex;align-items:center;gap:8px;padding:0 4px 0 12px;border-bottom:1px solid var(--hairline)}
+.app-title{font-size:24px;font-style:italic;font-weight:700;letter-spacing:.02em;line-height:1}
+.tag{position:relative;margin-left:auto;width:96px;height:26px}
+.tag span{position:absolute;right:0;top:0;padding:.2rem .65rem;border:1px solid var(--border);border-radius:999px;font-size:.85rem;
+  color:var(--muted);font-style:italic;line-height:1.4;white-space:nowrap;opacity:0}
+.more-btn{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--fg);flex:none}
+.chatvp{flex:1;position:relative;overflow:hidden}
+.turns{position:absolute;left:0;right:0;top:0;padding:12px;display:flex;flex-direction:column;gap:12px}
+.turn{position:relative;padding:.75rem 1rem;border-radius:.5rem;border:1px solid var(--border);max-width:85%;flex:none;opacity:0}
+.turn.iris{margin-right:auto;background:var(--assistant-bg)}
+.turn.you{margin-left:auto;background:var(--user-bg)}
+.spk{display:flex;align-items:center;gap:.5rem;font-size:.75rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:.25rem;font-family:var(--font-serif)}
+.pb{width:1.4rem;height:1.4rem;border-radius:50%;border:1px solid var(--accent);color:var(--accent);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.tx{font-size:1.05rem;line-height:1.5}
+.tx i{font-style:italic}
+.ff{flex:none;display:flex;gap:12px;align-items:center;justify-content:center;border-top:1px solid var(--hairline);padding:12px 12px 14px}
+.mic{position:relative;flex:1;max-width:300px;padding:1rem 1.5rem;font-size:1.1rem;line-height:1.2;border:2px solid var(--accent);border-radius:999px;
+  background:var(--accent);color:#fff;font-style:italic;text-align:center;white-space:nowrap;transition:transform .1s,background .2s,border-color .2s}
+.mic.held{transform:scale(.98)}
+.mic-listening{background:#b94a3a;border-color:#b94a3a;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(185,74,58,.5)}50%{box-shadow:0 0 0 12px rgba(185,74,58,0)}}
+.mic .ml{display:block;transition:opacity .12s linear}
+.mic .ml2{position:absolute;left:0;right:0;top:50%;margin-top:-.6em;opacity:0}
+.mic-listening .ml1{opacity:0}.mic-listening .ml2{opacity:1}
+.live-toggle{padding:.75rem 1rem;font-size:.9rem;border:1px solid var(--border);border-radius:999px;color:var(--fg);white-space:nowrap}
+
+/* flashcards (v3 look, app tokens) */
+.turn.fcb{width:85%}
+.fch{display:flex;justify-content:space-between;align-items:center;font:500 .75rem/1 var(--font-sans);color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin:.15rem 0 .6rem}
+.fcn{position:relative;width:40px;height:12px}
+.fcn span{position:absolute;right:0;top:0}
+.fcstage{display:grid;overflow:hidden;margin:0 -4px;padding:0 4px 4px}
+.fcc{grid-area:1/1;display:flex;flex-direction:column;gap:8px}
+.fcc .front{height:84px;border-radius:10px;border:1px solid var(--border);background:linear-gradient(160deg,var(--user-bg),var(--assistant-bg));
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.fcc .lab{font:600 .68rem/1 var(--font-sans);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.fcc .de{font-size:1.75rem;font-style:italic;line-height:1.05}
+.fcc .bar{width:24px;height:2px;border-radius:1px;background:var(--accent)}
+.fcc .opts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.opt{position:relative;min-height:40px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:.5rem;
+  background:var(--bg);font:15px/1.1 var(--font-sans)}
+.okl{position:absolute;inset:-1px;border-radius:inherit;display:flex;align-items:center;justify-content:center;gap:6px;
+  border:1px solid #7fa86a;background:var(--ok-bg);color:var(--ok);opacity:0}
+.opt .okl{background:color-mix(in srgb,#7fa86a 15%,var(--bg))}
+/* score card (fc-score-wrap / fc-result-rows) */
+.fc-score{text-align:center;padding:.15rem 0 .6rem}
+.fc-score .big{display:block;font-size:2rem;font-style:italic;line-height:1.15}
+.fc-score .sub{display:block;font:.8rem/1.2 var(--font-sans);color:var(--muted);letter-spacing:.06em}
+.rows{display:flex;flex-direction:column;gap:.5rem}
+.row{display:flex;align-items:center;gap:.75rem;padding:.6rem .875rem;border-radius:.625rem;background:var(--ok-bg)}
+.row .ic{color:#7fa86a;display:flex}
+.row .w{font-style:italic;font-size:1.125rem}
+.row .m{color:var(--muted);font-size:.95rem}
+
+/* tapped word + word popover (client/styles.css .word-popover*) */
+.wt{position:relative;display:inline-block}
+.wt .wth{position:absolute;left:-2px;right:-2px;top:1px;bottom:0;border-radius:3px;background:var(--hl);opacity:0}
+.word-popover{position:absolute;left:0;top:0;z-index:5;min-width:180px;max-width:280px;padding:10px 12px;background:var(--popover-bg);color:var(--popover-fg);
+  border-radius:8px;box-shadow:var(--popover-shadow);font-size:.85rem;line-height:1.35;text-align:left;border:1px solid var(--popover-border);opacity:0}
+.word-popover::after{content:'';position:absolute;left:var(--arrow-left,50%);bottom:100%;margin-left:-6px;border:6px solid transparent;border-bottom-color:var(--popover-bg)}
+.wp-head{display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.wp-lemma{font-size:.95rem}.wp-lemma strong{font-weight:600}
+.wp-cefr{font-size:.7rem;font-weight:600;padding:1px 6px;border-radius:10px;background:var(--cefr-a1-bg);color:var(--cefr-a1-fg)}
+.wp-head .pb{margin-left:auto}
+.wp-gloss{color:var(--popover-gloss);margin-bottom:6px}
+.wp-ex{margin-top:6px;padding-top:6px;border-top:1px solid var(--popover-divider);font-size:.78rem}
+.wp-ex .de{font-style:italic}.wp-ex .en{color:var(--popover-muted);margin-top:2px}
+.wp-foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--popover-divider);gap:6px}
+.wp-more{font-size:.82rem;color:var(--accent);font-style:italic}
+.wp-add{color:var(--accent);display:flex;padding:2px}
+
+/* quiz overlay (client/styles.css .quiz-*) */
+.qz{position:absolute;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;opacity:0}
+.qtop{height:56px;flex:none;display:flex;align-items:center;gap:.5rem;padding:0 16px 0 4px;border-bottom:1px solid var(--hairline)}
+.qx{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--fg)}
+.qt{flex:1;font-size:1rem;font-weight:500}
+.qc{position:relative;width:40px;height:16px;font-size:.85rem;color:var(--muted)}
+.qc span{position:absolute;right:0;top:0;white-space:nowrap}
+.qprog{height:3px;flex:none;background:var(--hairline)}
+.qprog i{display:block;height:100%;background:var(--accent);transform-origin:0 0;transform:scaleX(0)}
+.qbody{flex:1;position:relative;overflow:hidden}
+.qq{position:absolute;left:0;right:0;top:0;padding:1.5rem 1rem;display:flex;flex-direction:column;gap:1.25rem}
+.qques{margin:0;font-size:1.25rem;line-height:1.5}
+.qques i{font-style:italic}
+.qopts{display:flex;flex-direction:column;gap:.5rem}
+.qo{position:relative;min-height:48px;display:flex;align-items:center;justify-content:center;padding:.75rem .875rem;border:1px solid var(--border);
+  border-radius:10px;background:var(--assistant-bg);font-size:1rem}
+.qo .okl{border-color:#7f9a6a;background:color-mix(in srgb,#7f9a6a 18%,var(--assistant-bg));color:var(--ok)}
+.qsw{text-align:center;padding:.25rem 0 .5rem}
+.qsb{font-size:2.5rem;font-weight:600;line-height:1.1}
+.qss{font-size:.9rem;color:var(--muted);margin-top:.5rem}
+.qrows{display:flex;flex-direction:column;gap:.5rem}
+.qrow{display:flex;align-items:flex-start;gap:.75rem;padding:.75rem 1rem;border-radius:12px;background:var(--ok-bg)}
+.qrow .ic{color:#7fa86a;display:flex;margin-top:3px}
+.qp{font-size:1rem;line-height:1.4}.qp i{font-style:italic}
+.qa{color:var(--ok);font-style:italic;font-size:1rem;margin-top:.2rem}
+
+/* press ripple */
+.rip{position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none;opacity:0;z-index:3;
+  background:radial-gradient(closest-side,rgba(127,120,110,.32),rgba(127,120,110,.12) 60%,rgba(127,120,110,0))}
+</style></head>
+<body>
+<div id="root" role="img" aria-label="Animation: a first German lesson with Iris. Iris teaches hallo and tschüss, runs two flashcards, explains a tapped word and gives a short quiz.">
+<div id="title" aria-hidden="true"><span class="l1"><span class="w">Learn</span> <span class="w">German</span> <span class="w">with</span></span><span class="l2"><span class="w">Iris</span></span></div>
+<div id="screen" aria-hidden="true">
+  <div class="app-header"><span class="app-title">Iris</span><span class="tag" id="tag"></span><span class="more-btn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></span></div>
+  <div class="chatvp" id="vp"><div class="turns" id="turns"></div></div>
+  <div class="ff"><span class="mic" id="mic"><span class="ml ml1">hold to talk</span><span class="ml ml2">listening…</span></span><span class="live-toggle">go live</span></div>
+  <div class="qz" id="qz">
+    <div class="qtop"><span class="qx"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="qt">Quiz</span><span class="qc"><span class="k1">1 / 2</span><span class="k2">2 / 2</span></span></div>
+    <div class="qprog"><i id="qfill"></i></div>
+    <div class="qbody">
+      <div class="qq q1"><p class="qques">What does <i>hallo</i> mean?</p><div class="qopts"><div class="qo">bye</div><div class="qo right">hello<span class="okl">hello</span></div><div class="qo">please</div><div class="qo">thanks</div></div></div>
+      <div class="qq q2"><p class="qques">How do you say ‘my name is’?</p><div class="qopts"><div class="qo">Tschüss</div><div class="qo">Hallo</div><div class="qo right">Ich heiße<span class="okl">Ich heiße</span></div><div class="qo">Danke</div></div></div>
+      <div class="qq qr"><div class="qsw"><div class="qsb">2 / 2</div><div class="qss">correct</div></div><div class="qrows">
+        <div class="qrow"><span class="ic">CHECK18</span><div><div class="qp">What does <i>hallo</i> mean?</div><div class="qa">hello</div></div></div>
+        <div class="qrow"><span class="ic">CHECK18</span><div><div class="qp">How do you say ‘my name is’?</div><div class="qa">Ich heiße</div></div></div>
+      </div></div>
+    </div>
+  </div>
+</div>
+</div>
+<script>
+(function(){
+'use strict';
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const CHECK=s=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 12.6c1.9 1.4 3.6 3.2 5.1 5.1C12 12 15.7 7.3 20.6 3.6c.6 0 1 .5.8 1.1C16.6 8.9 12.6 14 9.6 20.2c-.4.6-1.3.6-1.6 0-1.3-2.2-2.9-4.2-4.9-5.9-.6-.5-.4-1.6.3-1.7z" fill="#7fa86a" stroke="#7fa86a" stroke-width="1.3" stroke-linejoin="round" transform="skewX(-6) translate(1.5 0)"/></svg>';
+const PLAY='<span class="pb"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5,3 19,12 5,21"/></svg></span>';
+$$('.qrow .ic').forEach(e=>e.innerHTML=CHECK(18));
+
+/* ---- script: same lines, order and beat times as v3 first-lesson ---- */
+const FCHTML='<div class="fch"><span>Flashcards</span><span class="fcn"><span class="n1">1 / 2</span><span class="n2">2 / 2</span></span></div><div class="fcstage">'+
+  '<div class="fcc c1"><div class="front"><span class="lab">Deutsch</span><span class="de">hallo</span><span class="bar"></span></div><div class="opts"><div class="opt">thanks</div><div class="opt right">hello<span class="okl">'+CHECK(15)+'<span>hello</span></span></div><div class="opt">bye</div><div class="opt">please</div></div></div>'+
+  '<div class="fcc c2"><div class="front"><span class="lab">Deutsch</span><span class="de">tschüss</span><span class="bar"></span></div><div class="opts"><div class="opt">hello</div><div class="opt">please</div><div class="opt">yes</div><div class="opt right">bye<span class="okl">'+CHECK(15)+'<span>bye</span></span></div></div></div></div>';
+const SCHTML='<div class="fc-score"><span class="big">2 / 2</span><span class="sub">correct</span></div><div class="rows">'+
+  '<div class="row"><span class="ic">'+CHECK(16)+'</span><span class="w">hallo</span><span class="m">hello</span></div>'+
+  '<div class="row"><span class="ic">'+CHECK(16)+'</span><span class="w">tschüss</span><span class="m">bye</span></div></div>';
+const LINES=[
+ {t:0.3,who:'iris',html:'Hi, I’m Iris! I’ll help you learn Deutsch. What do you know so far?',pre:true},
+ {t:2.5,who:'you',html:'I’m completely new to it.'},
+ {t:3.7,who:'iris',html:'Let’s start with “<i>hallo</i>” and “<i>tschüss</i>.” They mean ‘hello’ and ‘bye’. Can you try saying <i>hallo</i>?'},
+ {t:6.6,who:'you',html:'Hallo!'},
+ {t:7.5,who:'iris',html:'Yes, there you go! Now <i>tschüss</i>?'},
+ {t:8.7,who:'you',html:'Tschüss!'},
+ {t:9.6,who:'iris',html:'Perfect!'},
+ {t:10.5,who:'iris',kind:'fc',raw:FCHTML,cls:'fcb'},
+ {t:14.6,who:'iris',kind:'score',raw:SCHTML},
+ {t:16.2,who:'you',html:'How do I introduce myself?'},
+ {t:17.4,who:'iris',html:'Say “<i>Ich heiße</i>” and then your name.'},
+ {t:19.0,who:'you',html:'Ich heiße Patrick.'},
+ {t:20.2,who:'iris',html:'Schön, dich <span class="wt" id="wt"><span class="wth"></span>kennenzulernen</span>, Patrick!',padT:21.3},
+ {t:25.0,who:'you',html:'Can you quiz me?'},
+ {t:26.2,who:'iris',html:'Sure, here’s a quick quiz on what we just practiced.'},
+ {t:35.6,who:'you',html:'Let’s call it a day. How do I say that in German?'},
+ {t:37.2,who:'iris',html:'Machen wir Schluss für heute!'},
+ {t:38.5,who:'you',html:'Machen wir Schluss für heute!'},
+ {t:39.7,who:'iris',html:'Bis bald, Patrick!'}];
+const FC1=11.7, FC_SWAP=12.7, FC2=13.7, WORD=22.0, WORD_OFF=24.4, QIN=27.8, Q1=29.4, QSWAP=30.3, Q2=31.9, QRES=32.8, QOUT=35.0;
+const SCREEN_IN=1.35, LAST=LINES[LINES.length-1].t, OUT=LAST+0.5+2.0, TOTAL=OUT+1.0, STATIC_T=LAST+1.2;
+
+/* ---- tiny keyframe engine: numeric channels per element, rendered with rAF (2D transform + opacity only) ---- */
+function bez(x1,y1,x2,y2){ const cx=3*x1,bx=3*(x2-x1)-cx,ax=1-cx-bx,cy=3*y1,by=3*(y2-y1)-cy,ay=1-cy-by;
+  const X=t=>((ax*t+bx)*t+cx)*t, Y=t=>((ay*t+by)*t+cy)*t, dX=t=>(3*ax*t+2*bx)*t+cx;
+  return p=>{ if(p<=0) return 0; if(p>=1) return 1; let t=p; for(let i=0;i<6;i++){ const e=X(t)-p, d=dX(t); if(Math.abs(e)<1e-5) break; if(Math.abs(d)<1e-6) break; t-=e/d; }
+    if(t<0||t>1){ let a=0,b=1; t=p; for(let i=0;i<30;i++){ const v=X(t); if(Math.abs(v-p)<1e-5) break; if(v<p) a=t; else b=t; t=(a+b)/2; } } return Y(t); }; }
+const EZ={}; function ease(s){ if(!s||s==='linear') return null; if(EZ[s]) return EZ[s];
+  const m=s.match(/cubic-bezier\(([^)]+)\)/); const v=m?m[1].split(',').map(Number):(s==='ease-in-out'?[.42,0,.58,1]:[.25,.1,.25,1]); return EZ[s]=bez(...v); }
+const EASE='cubic-bezier(.22,.8,.24,1)', SLIDE='cubic-bezier(.22,1,.36,1)', SOFT='cubic-bezier(.25,1,.5,1)', LIN='linear';
+let keys=new Map(), items=[], classes=[];
+function key(el,t,props,e){ if(!keys.has(el)) keys.set(el,[]); keys.get(el).push([t,props,e===undefined?EASE:e]); }
+function move(el,t0,t1,from,to,e){ key(el,t0,from,LIN); key(el,t1,to,e||EASE); }
+function cls(el,name,t0,t1){ classes.push({el,name,t0,t1,on:null}); }
+function commit(){
+  items=[];
+  for(const [el,ks] of keys){
+    ks.forEach((k,i)=>k.push(i)); ks.sort((a,b)=>a[0]-b[0]||a[3]-b[3]);
+    const ch={}; ks.forEach(k=>{ for(const n in k[1]){ (ch[n]=ch[n]||[]).push([k[0],k[1][n],ease(k[2])]); } });
+    items.push({el,ch,last:''});
+  }
+  keys=new Map();
+}
+function val(ks,t){ if(t<=ks[0][0]) return ks[0][1]; for(let i=1;i<ks.length;i++){ const b=ks[i]; if(t<b[0]){ const a=ks[i-1];
+      const p=(t-a[0])/(b[0]-a[0]||1), f=b[2]?b[2](p):p; return a[1]+(b[1]-a[1])*f; } } return ks[ks.length-1][1]; }
+const r2=v=>Math.round(v*100)/100;
+function render(t){
+  for(const it of items){ const c=it.ch, v={}; for(const n in c) v[n]=val(c[n],t);
+    let tr=''; if('x' in v||'y' in v) tr+='translate('+r2(v.x||0)+'px,'+r2(v.y||0)+'px) '; if('xp' in v) tr+='translateX('+r2(v.xp)+'%) ';
+    if('s' in v) tr+='scale('+(Math.round(v.s*1000)/1000)+') '; if('sx' in v) tr+='scaleX('+(Math.round(v.sx*1000)/1000)+')';
+    const st=(tr?'transform:'+tr.trim()+';':'')+('o' in v?'opacity:'+(Math.round(v.o*1000)/1000)+';':'');
+    if(st!==it.last){ it.last=st; it.el.style.cssText=it.el.dataset.base||''; if('x' in v||'y' in v||'xp' in v||'s' in v||'sx' in v) it.el.style.transform=tr.trim();
+      if('o' in v) it.el.style.opacity=Math.round(v.o*1000)/1000; } }
+  for(const c of classes){ const on=t>=c.t0&&t<c.t1; if(on!==c.on){ c.on=on; c.el.classList.toggle(c.name,on); } }
+}
+
+/* ---- scene ---- */
+function rel(el,anc){ let x=0,y=0; while(el&&el!==anc){ x+=el.offsetLeft; y+=el.offsetTop; el=el.offsetParent; } return {x,y}; }
+function bubble(it){ const d=document.createElement('div'); d.className='turn '+it.who+(it.cls?' '+it.cls:'');
+  d.innerHTML='<div class="spk">'+(it.who==='iris'?'Iris'+PLAY:'You')+'</div>'+(it.raw||('<div class="tx">'+it.html+'</div>')); return d; }
+function tap(el,t){ const d=Math.max(el.offsetWidth,el.offsetHeight)*1.1, r=document.createElement('span'); r.className='rip';
+  r.dataset.base='width:'+d+'px;height:'+d+'px;margin:'+(-d/2)+'px 0 0 '+(-d/2)+'px'; r.style.cssText=r.dataset.base; el.appendChild(r);
+  key(r,0,{o:0,s:.2},LIN); key(r,t-.01,{o:0,s:.2},LIN); key(r,t+.06,{o:1},LIN); key(r,t+.55,{o:0,s:1},'cubic-bezier(.2,.7,.3,1)');
+  key(el,0,{s:1},LIN); key(el,t-.03,{s:1},LIN); key(el,t+.08,{s:.97},'cubic-bezier(.4,0,.6,1)'); key(el,t+.34,{s:1},SOFT); }
+function correct(el,t){ const ok=$('.okl',el); key(ok,0,{o:0},LIN); key(ok,t+.02,{o:0},LIN); key(ok,t+.2,{o:1},LIN); }
+function fadeSwap(a,b,t){ key(b,0,{o:0},LIN); move(a,t,t+.3,{o:1},{o:0},LIN); move(b,t+.2,t+.5,{o:0},{o:1},LIN); }
+
+function build(){
+  classes.forEach(c=>c.el.classList.remove(c.name)); classes=[]; items.forEach(it=>{ it.el.style.cssText=it.el.dataset.base||''; }); items=[];
+  $$('.rip').forEach(r=>r.remove());
+  const root=$('#root'), screen=$('#screen'), vp=$('#vp'), turns=$('#turns'), W=root.clientWidth;
+  /* opening title, 2D only, then the app screen fades in with Iris's greeting */
+  const ti=$('#title'); key(ti,0,{o:1,y:0},LIN); move(ti,1.2,1.6,{o:1,y:0},{o:0,y:-W*.04},'cubic-bezier(.5,0,.7,1)');
+  $$('.w',ti).forEach((w,i)=>{ const s=.1+i*.12; key(w,0,{o:0,y:W*.06},LIN); move(w,s,s+.5,{o:0,y:W*.06},{o:1,y:0},SLIDE); });
+  key(screen,0,{o:0},LIN); move(screen,SCREEN_IN,SCREEN_IN+.5,{o:0},{o:1},LIN); move(screen,OUT,OUT+.6,{o:1},{o:0},LIN);
+  /* elapsed-time pill */
+  const TAGS=[[0.3,'Start'],[10.5,'3 min in'],[16.2,'5 min in'],[25.0,'9 min in'],[35.6,'13 min in']], tag=$('#tag');
+  tag.innerHTML=TAGS.map(x=>'<span>'+x[1]+'</span>').join('');
+  $$('span',tag).forEach((s,i)=>{ const t=TAGS[i][0], t2=i+1<TAGS.length?TAGS[i+1][0]:TOTAL+1;
+    key(s,0,{o:i?0:1,y:i?6:0},LIN); if(i){ move(s,t,t+.4,{o:0,y:6},{o:1,y:0}); } if(t2<TOTAL) move(s,t2-.3,t2,{o:1,y:0},{o:0,y:-6}); });
+
+  /* bubbles */
+  turns.innerHTML=''; const els=LINES.map(it=>{ const d=bubble(it); turns.appendChild(d); return d; });
+  /* word popover under "kennenzulernen" (data: client/DemoScreensA.tsx S6_DEFS.kennenzulernen) */
+  const wi=LINES.findIndex(l=>l.padT), wb=els[wi], wt=$('#wt',wb), pop=document.createElement('div'); pop.className='word-popover';
+  pop.innerHTML='<div class="wp-head"><span class="wp-lemma"><strong>kennenlernen</strong></span><span class="wp-cefr">A1</span>'+PLAY+'</div>'+
+    '<div class="wp-gloss">get to know, meet</div><div class="wp-ex"><div class="de">Ich möchte deine Eltern kennenlernen.</div><div class="en">I would like to meet your parents.</div></div>'+
+    '<div class="wp-foot"><span class="wp-more">Learn more</span><span class="wp-add"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></div>';
+  wb.appendChild(pop);
+  const cw=turns.clientWidth, wr=rel(wt,wb), pw=pop.offsetWidth, ph=pop.offsetHeight, mid=wr.x+wt.offsetWidth/2;
+  const pl=Math.max(-wb.offsetLeft+6,Math.min(cw-wb.offsetLeft-pw-6,mid-pw/2)), ptop=wr.y+wt.offsetHeight+9;
+  pop.dataset.base='left:'+pl+'px;top:'+ptop+'px;--arrow-left:'+Math.round(mid-pl)+'px'; pop.style.cssText=pop.dataset.base;
+  const pad=Math.max(0,ptop+ph+10-wb.offsetHeight);
+
+  /* entrance: from the centre of the column to its own side, ease-out, no overshoot; the transcript scrolls to keep the newest turn in view */
+  const vh=vp.clientHeight; let y=0;
+  key(turns,0,{y:0},LIN);
+  const scrollTo=(t,ny)=>{ if(ny!==y){ move(turns,t-.02,t+.55,{y},{y:ny}); y=ny; } };
+  els.forEach((d,i)=>{ const it=LINES[i], t=it.t;
+    if(it.pre){ key(d,0,{o:1},LIN); return; }
+    const dx=Math.min(120,Math.max(24,(cw-d.offsetWidth)/2))*(it.who==='you'?-1:1);
+    key(d,0,{o:0,x:dx},LIN); move(d,t,t+.5,{x:dx},{x:0},SLIDE); move(d,t,t+.35,{o:0},{o:1},LIN);
+    scrollTo(t,Math.min(0,vh-(d.offsetTop+d.offsetHeight+12)));
+    if(it.padT) scrollTo(it.padT,Math.min(y,vh-(d.offsetTop+d.offsetHeight+12+pad)));
+  });
+
+  /* flashcards: two cards, the right answer tapped on each */
+  const fc=els[LINES.findIndex(l=>l.kind==='fc')], c1=$('.c1',fc), c2=$('.c2',fc), o1=$('.c1 .right',fc), o2=$('.c2 .right',fc);
+  key(c1,0,{xp:0,o:1},LIN); key(c2,0,{xp:110,o:0},LIN);
+  move(c1,FC_SWAP,FC_SWAP+.5,{xp:0,o:1},{xp:-110,o:0},'cubic-bezier(.5,0,.6,1)');
+  move(c2,FC_SWAP+.1,FC_SWAP+.65,{xp:110,o:0},{xp:0,o:1},SLIDE);
+  fadeSwap($('.n1',fc),$('.n2',fc),FC_SWAP); correct(o1,FC1); correct(o2,FC2);
+  /* score card */
+  const sci=LINES.findIndex(l=>l.kind==='score'), sc=els[sci], st=LINES[sci].t;
+  $$('.row',sc).forEach((r,i)=>{ const s=st+.4+i*.2; key(r,0,{o:0,y:10,s:.94},LIN); move(r,s,s+.45,{o:0,y:10,s:.94},{o:1,y:0,s:1},SOFT); });
+  const big=$('.fc-score',sc); key(big,0,{o:0,s:1.8},LIN); move(big,st+.9,st+1.4,{o:0,s:1.8},{o:1,s:1},SOFT);
+  /* tapped word + popover */
+  const hl=$('.wth',wt); key(hl,0,{o:0},LIN); move(hl,WORD,WORD+.15,{o:0},{o:1},LIN); move(hl,WORD_OFF,WORD_OFF+.25,{o:1},{o:0},LIN);
+  key(pop,0,{o:0,y:-4,s:.94},LIN); move(pop,WORD+.05,WORD+.35,{o:0,y:-4,s:.94},{o:1,y:0,s:1},SOFT);
+  move(pop,WORD_OFF,WORD_OFF+.25,{o:1,y:0,s:1},{o:0,y:-3,s:.97},LIN);
+  /* quiz panel over the chat */
+  const qz=$('#qz'), q1=$('.q1',qz), q2=$('.q2',qz), qr=$('.qr',qz), qo1=$('.q1 .right',qz), qo2=$('.q2 .right',qz);
+  key(qz,0,{o:0,y:36,s:.94},LIN);
+  move(qz,QIN,QIN+.5,{o:0,y:36,s:.94},{o:1,y:0,s:1},SLIDE);
+  move(qz,QOUT,QOUT+.4,{o:1,y:0,s:1},{o:0,y:28,s:.96},'cubic-bezier(.5,0,.7,1)');
+  key(q1,0,{xp:0,o:1},LIN); key(q2,0,{o:0,xp:100},LIN); key(qr,0,{o:0},LIN);
+  move(q1,QSWAP,QSWAP+.45,{o:1,xp:0},{o:0,xp:-100},'cubic-bezier(.5,0,.6,1)');
+  move(q2,QSWAP+.1,QSWAP+.6,{o:0,xp:100},{o:1,xp:0},SLIDE); move(q2,QRES,QRES+.35,{o:1},{o:0},LIN);
+  move(qr,QRES+.2,QRES+.6,{o:0},{o:1},LIN);
+  const qsb=$('.qsb',qr); key(qsb,0,{s:1.8},LIN); move(qsb,QRES+.3,QRES+.85,{s:1.8},{s:1},SOFT);
+  $$('.qrow',qr).forEach((r,i)=>{ const s=QRES+.6+i*.2; key(r,0,{o:0,y:12},LIN); move(r,s,s+.45,{o:0,y:12},{o:1,y:0},SOFT); });
+  fadeSwap($('.k1',qz),$('.k2',qz),QSWAP);
+  const qf=$('#qfill'); key(qf,0,{sx:0},LIN); key(qf,QIN+.4,{sx:0},LIN); key(qf,QIN+.8,{sx:.5}); key(qf,QSWAP+.1,{sx:.5},LIN); key(qf,QSWAP+.5,{sx:1});
+  correct(qo1,Q1); correct(qo2,Q2);
+  /* press effect on each touched item (no pointer) */
+  [[o1,FC1],[o2,FC2],[wt,WORD],[qo1,Q1],[qo2,Q2]].forEach(x=>tap(x[0],x[1]));
+  /* hold to talk shown held ("listening…") during each learner turn */
+  const mic=$('#mic'); let prev=SCREEN_IN+.4;
+  LINES.forEach(l=>{ if(l.pre||l.who!=='you'){ prev=Math.max(prev,l.t+.35); return; }
+    const len=l.html.replace(/<[^>]+>/g,'').length, dur=Math.min(1.5,Math.max(.8,.6+.035*len)), s=Math.max(prev,l.t-dur);
+    cls(mic,'held',s+.02,l.t+.05); cls(mic,'mic-listening',s,l.t+.08); prev=l.t+.35; });
+  commit();
+}
+
+/* ---- clock: loops, runs only while visible, static frame for reduced motion ---- */
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let t=0, last=null, raf=0, inView=false;
+function frame(now){ raf=0; if(last!==null){ t+=(now-last)/1000; if(t>=TOTAL) t-=TOTAL; } last=now; render(t); if(running()) raf=requestAnimationFrame(frame); }
+function running(){ return inView && !document.hidden && !reduce.matches; }
+function sync(){ const root=$('#root'); root.classList.toggle('paused',!running());
+  if(reduce.matches){ if(raf) cancelAnimationFrame(raf); raf=0; render(STATIC_T); return; }
+  if(running()&&!raf){ last=null; raf=requestAnimationFrame(frame); }
+  if(!running()&&raf){ cancelAnimationFrame(raf); raf=0; } }
+build(); render(reduce.matches?STATIC_T:t);
+if('IntersectionObserver' in window){ new IntersectionObserver(es=>{ inView=es[es.length-1].isIntersecting; sync(); },{threshold:.15}).observe($('#root')); }
+else { inView=true; }
+document.addEventListener('visibilitychange',sync);
+if(reduce.addEventListener) reduce.addEventListener('change',sync);
+let rw=$('#root').clientWidth, rto=0;
+addEventListener('resize',()=>{ clearTimeout(rto); rto=setTimeout(()=>{ const w=$('#root').clientWidth; if(w!==rw){ rw=w; build(); render(reduce.matches?STATIC_T:t); } },120); });
+sync();
+window.__seek=s=>{ t=s; render(s); }; window.__total=TOTAL; window.__static=STATIC_T;
+})();
+</script>
+</body></html>

@@ -392,22 +392,27 @@ export default function HomePage() {
       </header>
 
       {/* Hero */}
-      <section className="homepage-hero">
-        <h1 className="homepage-h1">Learn German by talking with Iris.</h1>
-        <p className="homepage-tagline">
-          Speak to Iris in German or in English. She understands both, answers
-          out loud, corrects you gently, and helps with your pronunciation.
-        </p>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <a href="/sign-up" className="btn btn-primary btn-lg btn--full">Start talking</a>
-          <a href="/demo" className="btn btn-ghost btn-lg btn--full">See how it works</a>
+      <section className="homepage-hero homepage-hero--ad">
+        <div className="homepage-hero-copy">
+          <h1 className="homepage-h1">Learn German by talking with Iris.</h1>
+          <p className="homepage-tagline">
+            Speak to Iris in German or in English. She understands both, answers
+            out loud, corrects you gently, and helps with your pronunciation.
+          </p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <a href="/sign-up" className="btn btn-primary btn-lg btn--full">Start talking</a>
+            <a href="/demo" className="btn btn-ghost btn-lg btn--full">See how it works</a>
+          </div>
+        </div>
+        <div className="homepage-hero-ad">
+          <iframe
+            src="/home-ad.html"
+            title="Iris: a first lesson"
+            loading="lazy"
+            tabIndex={-1}
+          />
         </div>
       </section>
-
-      {/* Chat preview */}
-      <div className="homepage-preview-wrap">
-        <HomeChatPreview />
-      </div>
 
       {/* Feature sections */}
       <section className="homepage-feature">
@@ -417,6 +422,7 @@ export default function HomePage() {
           She understands both, answers in German at your level, and explains in
           English when it helps. Tap any word in her replies to see what it means.
         </p>
+        <HomeChatPreview />
       </section>
 
       <section className="homepage-feature">
