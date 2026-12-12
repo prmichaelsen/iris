@@ -92,11 +92,10 @@ for (const vp of VIEWPORTS) {
       expect(metrics, `${vp.label}: .demo-phone not found`).not.toBeNull()
       if (!metrics) { await browser.close(); return }
 
-      // 2. Aspect ratio 390:844 ±1%
-      // Screen = frame minus 10px padding each side
-      const screenW = metrics.width - 20
-      const screenH = metrics.height - 20
-      const ratio = screenW / screenH
+      // 2. Aspect ratio 390:844 ±1.5%
+      // CSS aspect-ratio: 390/844 is on the frame (outer box).
+      // Check frame width/height directly.
+      const ratio = metrics.width / metrics.height
       const target = 390 / 844
       const tolerance = target * 0.015  // 1.5% to allow sub-pixel rounding
       expect(
@@ -106,11 +105,13 @@ for (const vp of VIEWPORTS) {
       expect(ratio).toBeLessThan(target + tolerance)
 
       if (!vp.expectFloor) {
-        // 3. Phone bottom ≤ viewport height (phone visible, not cut off)
+        // 3. Phone height ≤ viewport height (phone fits when sticky — no cut-off)
+        // We check height, not bottom, because bottom reflects the natural-flow
+        // position before scrolling (sticky only affects the vertical offset).
         expect(
-          metrics.bottom,
-          `${vp.label}: phone bottom ${metrics.bottom} overflows innerHeight ${metrics.innerHeight}`
-        ).toBeLessThanOrEqual(metrics.innerHeight + 2)  // +2px rounding
+          metrics.height,
+          `${vp.label}: phone height ${metrics.height.toFixed(1)} > innerHeight ${metrics.innerHeight}`
+        ).toBeLessThanOrEqual(metrics.innerHeight + 2)  // +2px sub-pixel rounding
 
         // 4. Phone centered: left margin ≈ right margin ±12px
         const leftMargin = metrics.left
