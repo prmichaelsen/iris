@@ -2,6 +2,7 @@
  * DemoScreensB — phone screen content for demo steps 9–15.
  * Static only: no audio, no API calls.
  */
+import './IrisMyMemories.css'
 import {
   DemoAppHeader, DemoFooterIdle, DemoFooterLive,
   IrisTurn, IrisTurnNoPlay, UserTurn, Para, ToolBadge,
