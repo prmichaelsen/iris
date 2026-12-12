@@ -66,7 +66,7 @@ const STEPS: Step[] = [
     id: 's6',
     time: '4 min in',
     title: 'Tap a word',
-    caption: 'Tapping a German word opens a short definition with an example sentence.',
+    caption: 'Tap any German word to see what it means.',
     Screen: S6,
   },
   {
