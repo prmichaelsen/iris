@@ -88,6 +88,23 @@ export default function IrisAppShell({
   const [langSheetSelection, setLangSheetSelection] = useState<string | null>(null)
   const [lettersUnread, setLettersUnread] = useState(0)
   const [wordStudyDef, setWordStudyDef] = useState<WordDefinition | null>(null)
+  const [emailBanner, setEmailBanner] = useState<'confirmed' | 'error' | null>(null)
+
+  // Email confirmation URL param — worker redirects here with ?confirmed=1 or ?confirm_error=1
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('confirmed') === '1') {
+      setEmailBanner('confirmed')
+      const url = new URL(window.location.href)
+      url.searchParams.delete('confirmed')
+      window.history.replaceState({}, '', url.toString())
+    } else if (params.get('confirm_error') === '1') {
+      setEmailBanner('error')
+      const url = new URL(window.location.href)
+      url.searchParams.delete('confirm_error')
+      window.history.replaceState({}, '', url.toString())
+    }
+  }, [])
 
   useEffect(() => {
     fetch('/api/letters/unread-count')
@@ -316,6 +333,56 @@ export default function IrisAppShell({
           </div>
         )}
       </header>
+
+      {/* Email confirmation banner — shown when user arrives via ?confirmed=1 or ?confirm_error=1 */}
+      {emailBanner && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            display: 'flex', alignItems: 'center', gap: 10,
+            padding: '10px 16px',
+            background: emailBanner === 'confirmed'
+              ? 'rgba(72,160,96,.18)'
+              : 'rgba(200,100,80,.18)',
+            borderBottom: emailBanner === 'confirmed'
+              ? '1px solid rgba(72,160,96,.35)'
+              : '1px solid rgba(200,100,80,.35)',
+            color: emailBanner === 'confirmed' ? '#a4e0b4' : '#e8a898',
+            fontSize: 15,
+          }}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+            strokeLinejoin="round" aria-hidden="true">
+            {emailBanner === 'confirmed'
+              ? <><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></>
+              : <><circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></>
+            }
+          </svg>
+          <span>
+            {emailBanner === 'confirmed'
+              ? 'Email confirmed. Welcome to Iris!'
+              : 'That confirmation link has expired or is invalid.'}
+          </span>
+          <button
+            aria-label="Dismiss"
+            onClick={() => setEmailBanner(null)}
+            style={{
+              marginLeft: 'auto', background: 'none', border: 'none',
+              color: 'inherit', cursor: 'pointer', padding: 4,
+              display: 'flex', alignItems: 'center',
+            }}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+              strokeLinejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+      )}
 
       {/* Main content area */}
       {children}
