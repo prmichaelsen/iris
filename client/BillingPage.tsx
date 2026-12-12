@@ -26,10 +26,12 @@ interface ActivityCounts {
 }
 
 interface RollingStats {
-  credits_per_exchange: number
-  seconds_per_exchange: number
-  sample_size: number
-  is_fallback: boolean
+  credits_per_exchange:     number
+  seconds_per_exchange:     number
+  sample_size:              number
+  is_fallback:              boolean
+  minutes_per_1000_credits: number
+  session_sample_size:      number
 }
 
 // Returned by /api/billing (initial load)
@@ -65,15 +67,19 @@ const PACKS = [
 type PackId = 'pack_1000' | 'pack_2500' | 'pack_5000'
 type Filter = 'all' | 'use' | 'top'
 
-/** Compute ~turns label from raw credits and rolling-stats credits/turn rate. */
+/** Compute "~N turns · ~X min" label from credits and rolling-stats. */
 function creditsToLabel(
   credits: number,
   creditsPerExchange: number,
-  _secondsPerExchange: number,
+  minutesPer1000Credits: number,
 ): string {
   if (credits <= 0) return ''
   const exchanges = Math.round(credits / creditsPerExchange)
-  return `~${exchanges} turns`
+  const totalMins = Math.round(credits * minutesPer1000Credits / 1000)
+  const timePart  = totalMins < 60
+    ? `${totalMins} min`
+    : `${Math.floor(totalMins / 60)} hr${totalMins % 60 > 0 ? ` ${totalMins % 60} min` : ''}`
+  return `~${exchanges} turns · ~${timePart}`
 }
 
 // ---- Time helpers ----
@@ -527,7 +533,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
   const customInRange = customCents >= 500 && customCents <= 50000
   const stats = billingHeader?.stats
   const customTimeEstimate = (customInRange && stats)
-    ? creditsToLabel(customCents, stats.credits_per_exchange, stats.seconds_per_exchange)
+    ? creditsToLabel(customCents, stats.credits_per_exchange, stats.minutes_per_1000_credits)
     : ''
 
   // Success/cancel query param detection

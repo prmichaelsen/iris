@@ -53,6 +53,17 @@ const CREDITS_PER_EXCHANGE_FALLBACK = 7
 // that overshot by 4×. Raised to match reality.
 const SECONDS_PER_EXCHANGE_FALLBACK = 15
 
+// Fallback minutes per 1,000 credits — used when fewer than 1 qualifying
+// session exists. Grounded in production data (2026-12-11): originator's
+// drop 1 session logged 321 credits in 16 minutes of active conversation
+// → ~50 min per 1,000 credits.
+const MINUTES_PER_1000_CREDITS_FALLBACK = 50
+// Cap applied to each inter-turn gap when summing session elapsed time.
+// Prevents idle pauses (user steps away) from inflating the estimate.
+const SESSION_GAP_CAP_SECONDS = 180  // 3 minutes
+// Minimum turns per session for the session to qualify for the rate.
+const MIN_SESSION_TURNS = 5
+
 // ---- Pack definitions ----
 
 // Note: `time` strings are intentionally absent from PACKS — they are
@@ -65,25 +76,19 @@ export const PACKS = {
 } as const
 export type PackId = keyof typeof PACKS
 
-/**
- * Format credits as "~N turns".
- *
- * Note: a time component was removed (2026-12-12). The server measures
- * per-turn processing time (turn_wall + iris_speech + user_speech ≈ 12-15s),
- * but real user experience time is ~3-4× higher once think time and natural
- * conversation pauses are included. With only 1-2 reliable session samples,
- * a defensible population-level estimate cannot be derived. The exchanges
- * figure is reliable (median credits/turn is stable across users); minutes
- * were understating the value by ~10× and have been removed.
- */
+/** Format credits as "~N turns · ~X min". */
 export function creditsToLabel(
   credits: number,
   creditsPerExchange: number,
-  _secondsPerExchange: number,
+  minutesPer1000Credits: number,
 ): string {
   if (credits <= 0) return '0 turns'
   const exchanges = Math.round(credits / creditsPerExchange)
-  return `~${exchanges} turns`
+  const totalMins = Math.round(credits * minutesPer1000Credits / 1000)
+  const timePart  = totalMins < 60
+    ? `${totalMins} min`
+    : `${Math.floor(totalMins / 60)} hr${totalMins % 60 > 0 ? ` ${totalMins % 60} min` : ''}`
+  return `~${exchanges} turns · ~${timePart}`
 }
 
 // ---- Turn usage type ----
@@ -742,13 +747,19 @@ export interface ActivityCounts {
 /** Rolling-median stats derived from real T1 usage. */
 export interface RollingStats {
   /** Median credits charged per T1 turn over the last 30 days. */
-  credits_per_exchange: number
+  credits_per_exchange:     number
   /** Median wall-clock seconds per T1 turn over the last 30 days. */
-  seconds_per_exchange: number
+  seconds_per_exchange:     number
   /** Number of T1 turns used to compute the medians. */
-  sample_size: number
+  sample_size:              number
   /** True when fewer than 100 T1 turns existed and fallback constants apply. */
-  is_fallback: boolean
+  is_fallback:              boolean
+  /** Minutes of real conversation time per 1,000 credits. Derived from
+   *  session-level gap-capped elapsed time (inter-turn timestamps). Falls
+   *  back to MINUTES_PER_1000_CREDITS_FALLBACK (50) with no data. */
+  minutes_per_1000_credits: number
+  /** Number of qualifying sessions used to compute minutes_per_1000_credits. */
+  session_sample_size:      number
 }
 
 export interface BillingPageData {
@@ -791,8 +802,17 @@ const MIN_ROLLING_SAMPLE = 100
 export async function getRollingStats(db: D1Database, nowOverride?: number): Promise<RollingStats> {
   const cutoff = (nowOverride ?? nowSec()) - 30 * 86400
 
-  // Two counts: credits uses all rows; seconds excludes rows with no timing.
-  const [credCountRow, secCountRow] = await Promise.all([
+  // Three parallel queries:
+  //   credCountRow — T1 turn count for credits median (all T1 rows)
+  //   secCountRow  — T1 turn count for seconds median (rows with timing data)
+  //   sesRow       — session-level gap-capped minutes rate (combined median)
+  //
+  // The session query uses a window function to find the median in one pass:
+  // sessions are grouped by conversation_id; consecutive-turn gaps are capped
+  // at SESSION_GAP_CAP_SECONDS to exclude idle pauses; the resulting
+  // minutes-per-1000-credits rates are ranked and the median is returned
+  // alongside the session count.
+  const [credCountRow, secCountRow, sesRow] = await Promise.all([
     db
       .prepare(
         `SELECT COUNT(*) AS n FROM turn_usage
@@ -808,17 +828,54 @@ export async function getRollingStats(db: D1Database, nowOverride?: number): Pro
       )
       .bind(cutoff)
       .first<{ n: number | null }>(),
+    db
+      .prepare(
+        `WITH turns AS (
+           SELECT conversation_id, created_at, credits_charged,
+             LAG(created_at) OVER (
+               PARTITION BY conversation_id ORDER BY created_at
+             ) AS prev_at
+           FROM turn_usage
+           WHERE created_at >= ? AND conversation_id IS NOT NULL
+         ),
+         sessions AS (
+           SELECT
+             SUM(CASE WHEN prev_at IS NOT NULL
+                      THEN MIN(created_at - prev_at, ?)
+                      ELSE 0 END) AS elapsed_sec,
+             SUM(credits_charged) AS total_credits,
+             COUNT(*) AS turns
+           FROM turns
+           GROUP BY conversation_id
+           HAVING turns >= ? AND total_credits > 0 AND elapsed_sec > 0
+         ),
+         ranked AS (
+           SELECT elapsed_sec * 1000.0 / total_credits / 60.0 AS rate,
+             ROW_NUMBER() OVER (ORDER BY elapsed_sec * 1000.0 / total_credits / 60.0) AS rn,
+             COUNT(*) OVER () AS n
+           FROM sessions
+         )
+         SELECT rate, n FROM ranked WHERE rn = (n + 1) / 2`,
+      )
+      .bind(cutoff, SESSION_GAP_CAP_SECONDS, MIN_SESSION_TURNS)
+      .first<{ rate: number | null; n: number | null }>(),
   ])
 
   const nCred = credCountRow?.n ?? 0
   const nSec  = secCountRow?.n  ?? 0
+  const minutesPer1000Credits = sesRow?.rate != null
+    ? Math.round(sesRow.rate)
+    : MINUTES_PER_1000_CREDITS_FALLBACK
+  const sessionSampleSize = sesRow?.n ?? 0
 
   if (nCred < MIN_ROLLING_SAMPLE) {
     return {
-      credits_per_exchange: CREDITS_PER_EXCHANGE_FALLBACK,
-      seconds_per_exchange: SECONDS_PER_EXCHANGE_FALLBACK,
-      sample_size:          nCred,
-      is_fallback:          true,
+      credits_per_exchange:     CREDITS_PER_EXCHANGE_FALLBACK,
+      seconds_per_exchange:     SECONDS_PER_EXCHANGE_FALLBACK,
+      sample_size:              nCred,
+      is_fallback:              true,
+      minutes_per_1000_credits: minutesPer1000Credits,
+      session_sample_size:      sessionSampleSize,
     }
   }
 
@@ -852,10 +909,12 @@ export async function getRollingStats(db: D1Database, nowOverride?: number): Pro
   ])
 
   return {
-    credits_per_exchange: credRow?.v ?? CREDITS_PER_EXCHANGE_FALLBACK,
-    seconds_per_exchange: secRow?.v  ?? SECONDS_PER_EXCHANGE_FALLBACK,
-    sample_size:          nCred,
-    is_fallback:          false,
+    credits_per_exchange:     credRow?.v ?? CREDITS_PER_EXCHANGE_FALLBACK,
+    seconds_per_exchange:     secRow?.v  ?? SECONDS_PER_EXCHANGE_FALLBACK,
+    sample_size:              nCred,
+    is_fallback:              false,
+    minutes_per_1000_credits: minutesPer1000Credits,
+    session_sample_size:      sessionSampleSize,
   }
 }
 
@@ -944,18 +1003,18 @@ export async function getBillingPageData(
     getActivityPage(db, userId, opts.cursor, opts.filter),
   ])
 
-  const { credits_per_exchange, seconds_per_exchange } = stats
+  const { credits_per_exchange, minutes_per_1000_credits } = stats
 
-  // Balance label: "~N turns of conversation"
+  // Balance label: "~N turns · ~X min of conversation"
   const approxLabel = balance > 0
-    ? `${creditsToLabel(balance, credits_per_exchange, seconds_per_exchange)} of conversation`
+    ? `${creditsToLabel(balance, credits_per_exchange, minutes_per_1000_credits)} of conversation`
     : 'No conversation credits remaining'
 
   // Per-pack labels (dynamic)
   const packLabels = Object.fromEntries(
     Object.entries(PACKS).map(([k, v]) => [
       k,
-      creditsToLabel(v.credits, credits_per_exchange, seconds_per_exchange),
+      creditsToLabel(v.credits, credits_per_exchange, minutes_per_1000_credits),
     ]),
   ) as Record<PackId, string>
 
