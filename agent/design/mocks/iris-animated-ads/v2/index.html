@@ -22,7 +22,7 @@ iframe{flex:1;width:100%;border:0;display:block;background:#0f0e0c}
 const ads=[['01','open-up','Open up',30],['01s','open-up-reflow','Open up, sliding test',30,'01-open-up-reflow.html'],['02','hallo-big','Hallo, big',15],['03','orbit','Orbit',30],
  ['04','six-cards','Six cards',15],['05','tap-any-word','Tap any word',15],['06','rally','Rally',30],
  ['07','fifteen-minutes','Fifteen minutes',45],['08','constellation','Constellation',30],
- ['09','postcard','Postcard',30],['10','windows-at-dusk','Windows at dusk',45]];
+ ['09','postcard','Postcard',30],['10','windows-at-dusk','Windows at dusk',45],['11','first-lesson','First lesson',46]];
 const nav=document.getElementById('nav'),f=document.getElementById('f');
 nav.innerHTML=ads.map(a=>`<a href="#ad-${a[0]}" id="n${a[0]}"><b>${a[0]}</b> ${a[2]} <span>${a[3]}s</span></a>`).join('');
 function show(){
