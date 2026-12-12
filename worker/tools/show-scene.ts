@@ -1,20 +1,21 @@
-/// show_scene — delivers a character-scene widget to the client.
+/// show_scene — delivers a character scene as transcript-native turn rows.
 ///
-/// Gated by the iris-character-scenes weblab (enabled by FEATURE_GATED_TOOLS
-/// in tools/index.ts). With the weblab off, this tool is never registered
-/// in the tool list so Claude never calls it.
+/// New architecture (iris-character-scenes weblab):
+///   Each scene line is an ordinary D1 messages row (role='assistant',
+///   character='lena'|'max'|'sophie') with a SceneLineBlock content block.
+///   The scene is bracketed by __scene_start__ and __scene_end__ sentinel rows.
+///   A hidden user-side __scene_note__ row gives the model the German lines
+///   for follow-up commentary (revised K, 2026-12-12).
 ///
-/// Pipeline:
-///   1. Pick a pre-authored script matching the learner's level (or the
-///      originator-specified script_id if provided).
-///   2. Generate/fetch TTS audio for each line in the script.
-///   3. Send a CharacterSceneWidget to the client via ctx.send().
-///   4. Push a WidgetContentBlock so the turn persists on reload.
-///   5. Return a short string for Claude to use in its follow-up comment.
+/// WS delivery: a single {type:'scene', ...} event (Q-A: single event).
+/// clip_duration_ms: stored server-side at TTS time from Content-Length (Q-B).
+///
+/// Gated by iris-character-scenes weblab.
 
 import type {
-  CharacterSceneWidget,
-  WidgetContentBlock,
+  SceneStartBlock,
+  SceneLineBlock,
+  SceneEndBlock,
 } from '../../shared/types/widgets'
 import {
   newId,
@@ -25,8 +26,9 @@ import {
 import {
   selectSceneForLevel,
   getSceneScript,
-  buildSceneLines,
+  buildSceneTurnsForInsert,
 } from '../character-scenes'
+import { nowSec } from '../auth'
 
 export const showSceneTool: ToolRegistration = {
   tool: {
@@ -72,8 +74,6 @@ async function _runShowScene(
   const cefrLevel = (input.cefr_level as string) || 'A1'
   const requestedScriptId = input.script_id as string | undefined
 
-  // Scripts are seeded by migration 0082. No seeding at tool-call time.
-
   // Pick the scene script.
   const script = requestedScriptId
     ? await getSceneScript(env.DB, requestedScriptId)
@@ -83,36 +83,96 @@ async function _runShowScene(
     return 'No scene available right now. Please describe the vocabulary or grammar point you want to illustrate instead.'
   }
 
-  // Worker base URL for audio endpoint (same origin as the DO).
-  // We pass '' and the client will prefix with the page's origin.
-  const workerBaseUrl = ''
+  const sceneId = newId()
 
-  // Generate/fetch TTS audio for each line.
-  const lines = await buildSceneLines(env.DB, script, env.ELEVENLABS_API_KEY, workerBaseUrl)
+  // Build all scene turns: TTS audio, clip_duration_ms, model note text.
+  const { lineRows, modelNoteText } = await buildSceneTurnsForInsert(
+    env.DB, script, env.ELEVENLABS_API_KEY, sceneId,
+  )
 
-  const widgetId = newId()
-  const widget: CharacterSceneWidget = {
-    type: 'character-scene',
-    widget_id: widgetId,
+  // Abandon any in-progress exercises (widget_sessions) the same way the old
+  // widget approach did.
+  await abandonOtherSessions(env.DB, conversationId, sceneId, send)
+
+  const t = nowSec()
+
+  // Build the rows to insert atomically.
+  const startMsgId = newId()
+  const endMsgId   = newId()
+  const noteMsgId  = newId()
+
+  const startBlock: SceneStartBlock = {
+    type: 'scene_start',
+    scene_id: sceneId,
     script_id: script.script_id,
     title_de: script.title_de,
     title_en: script.title_en,
-    cefr_level: script.cefr_level,
     where_de: script.where_de,
-    lines,
+    cefr_level: script.cefr_level,
   }
 
-  await abandonOtherSessions(env.DB, conversationId, widgetId, send)
-  send({ type: 'widget', widget })
+  const lineInserts = lineRows.map((lr) => {
+    const block: SceneLineBlock = {
+      type: 'scene_line',
+      line_id: lr.lineId,
+      scene_id: sceneId,
+      text_de: lr.textDe,
+      text_en: lr.textEn,
+      audio_url: lr.audioUrl,
+      clip_duration_ms: lr.clipDurationMs,
+    }
+    return env.DB.prepare(
+      `INSERT INTO messages (id, conversation_id, role, content, character, scene_id, status, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'complete', ?7, ?7)`,
+    ).bind(newId(), conversationId, 'assistant', JSON.stringify([block]), lr.speakerId, sceneId, t)
+  })
 
-  const widgetBlock: WidgetContentBlock = {
-    type: 'widget',
-    widget_type: 'character-scene',
-    widget_id: widgetId,
-    payload: widget,
-    status: 'active',
-  }
-  ctx.turnWidgetBlocks.push(widgetBlock)
+  const endBlock: SceneEndBlock = { type: 'scene_end', scene_id: sceneId }
 
-  return `Scene delivered: "${script.title_de}" (${script.cefr_level}, ${lines.length} lines). The scene will play automatically. Comment on the vocabulary or grammar used after it plays, as your normal assistant turn.`
+  await env.DB.batch([
+    // __scene_start__ row
+    env.DB.prepare(
+      `INSERT INTO messages (id, conversation_id, role, content, character, scene_id, status, created_at, updated_at)
+       VALUES (?1, ?2, 'assistant', ?3, '__scene_start__', ?4, 'complete', ?5, ?5)`,
+    ).bind(startMsgId, conversationId, JSON.stringify([startBlock]), sceneId, t),
+
+    // Per-line character rows
+    ...lineInserts,
+
+    // __scene_end__ row
+    env.DB.prepare(
+      `INSERT INTO messages (id, conversation_id, role, content, character, scene_id, status, created_at, updated_at)
+       VALUES (?1, ?2, 'assistant', ?3, '__scene_end__', ?4, 'complete', ?5, ?5)`,
+    ).bind(endMsgId, conversationId, JSON.stringify([endBlock]), sceneId, t),
+
+    // __scene_note__ — user-role model history note (not shown to client)
+    env.DB.prepare(
+      `INSERT INTO messages (id, conversation_id, role, content, character, scene_id, status, created_at, updated_at)
+       VALUES (?1, ?2, 'user', ?3, '__scene_note__', ?4, 'complete', ?5, ?5)`,
+    ).bind(noteMsgId, conversationId, modelNoteText, sceneId, t),
+
+    // Update conversation timestamp
+    env.DB.prepare('UPDATE conversations SET updated_at = ? WHERE id = ?').bind(t, conversationId),
+  ])
+
+  // Send a single WS scene event to the client (Q-A: single event).
+  send({
+    type: 'scene',
+    scene_id: sceneId,
+    script_id: script.script_id,
+    title_de: script.title_de,
+    title_en: script.title_en,
+    where_de: script.where_de,
+    cefr_level: script.cefr_level,
+    lines: lineRows.map((lr) => ({
+      line_id: lr.lineId,
+      speaker_id: lr.speakerId,
+      text_de: lr.textDe,
+      text_en: lr.textEn,
+      audio_url: lr.audioUrl,
+      clip_duration_ms: lr.clipDurationMs,
+    })),
+  })
+
+  return `Scene delivered: "${script.title_de}" (${script.cefr_level}, ${lineRows.length} lines). The scene will play automatically. Comment on the vocabulary or grammar used after it plays, as your normal assistant turn.`
 }

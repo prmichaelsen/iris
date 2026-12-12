@@ -2,7 +2,7 @@
 // Used by: client/store/conversation.ts, TurnBubble.tsx (Phase 2),
 //          IrisConversationDO.ts (Phase 2).
 
-import type { Widget } from './types/widgets'
+import type { Widget, ContentBlock } from './types/widgets'
 
 // ---- TurnSegment ----
 
@@ -60,6 +60,13 @@ export interface TurnRecord {
   createdAt: string
   /** Romanized (Latin-script) transliteration, present for romanization languages. */
   romanization?: string
+  /**
+   * Raw content_blocks from D1, carried through for scene turns.
+   * scene_start, scene_line, scene_end blocks live here — the segments
+   * array holds a text placeholder for search/a11y; renderers that need
+   * audio_url or clip_duration_ms read rawBlocks instead.
+   */
+  rawBlocks?: ContentBlock[]
 }
 
 // ---- ExerciseState ----

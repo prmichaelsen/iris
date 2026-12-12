@@ -677,7 +677,53 @@ export interface LessonCardContentBlock {
   examples: Array<{ de: string; en: string }>
 }
 
-export type ContentBlock = TextContentBlock | WidgetContentBlock | ToolBadgeContentBlock | LessonCardContentBlock
+// ---- Scene transcript content blocks (iris-character-scenes weblab) ----
+//
+// A scene in D1 is three kinds of rows sharing one scene_id.  Every row is
+// character='__scene_start__' | 'lena'|'max'|'sophie' | '__scene_end__'.
+// A hidden user-side model note (character='__scene_note__') is also inserted
+// but excluded from loadHistoryForClient — the model sees it, the client does not.
+
+/** Stored in the __scene_start__ row.  Carries scene bar payload. */
+export interface SceneStartBlock {
+  type: 'scene_start'
+  scene_id: string
+  script_id: string
+  title_de: string
+  title_en: string
+  where_de: string
+  cefr_level: string
+}
+
+/** Stored in each scene character-line row. */
+export interface SceneLineBlock {
+  type: 'scene_line'
+  line_id: string
+  scene_id: string
+  text_de: string
+  text_en: string
+  audio_url?: string
+  /** Real clip duration in ms, computed from Content-Length at TTS time.
+   *  mp3_44100_128 → bytes / (128_000/8) * 1000.
+   *  Missing when TTS failed or for very old rows; client falls back to
+   *  text-length estimate (900 + text_de.length * 75). */
+  clip_duration_ms?: number
+}
+
+/** Stored in the __scene_end__ row.  No DOM output; marks group boundary. */
+export interface SceneEndBlock {
+  type: 'scene_end'
+  scene_id: string
+}
+
+export type ContentBlock =
+  | TextContentBlock
+  | WidgetContentBlock
+  | ToolBadgeContentBlock
+  | LessonCardContentBlock
+  | SceneStartBlock
+  | SceneLineBlock
+  | SceneEndBlock
 
 // ---- WS Protocol ----
 

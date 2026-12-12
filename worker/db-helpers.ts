@@ -115,6 +115,7 @@ export async function persistMessage(
   characterId = 'iris',
   status: 'complete' | 'streaming' | 'abandoned' = 'complete',
   clientMsgId: string | null = null,
+  sceneId: string | null = null,
 ): Promise<string> {
   const id = newId()
   const t = nowSec()
@@ -122,9 +123,9 @@ export async function persistMessage(
   await db.batch([
     db
       .prepare(
-        'INSERT INTO messages (id, conversation_id, role, content, character, status, client_msg_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO messages (id, conversation_id, role, content, character, scene_id, status, client_msg_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       )
-      .bind(id, conversationId, role, serialized, characterId, status, clientMsgId, t, t),
+      .bind(id, conversationId, role, serialized, characterId, sceneId, status, clientMsgId, t, t),
     db.prepare('UPDATE conversations SET updated_at = ? WHERE id = ?').bind(t, conversationId),
   ])
   return id
@@ -231,6 +232,25 @@ export async function loadHistory(
       continue
     }
 
+    // Scene rows: __scene_start__, __scene_end__, and scene character lines
+    // (lena/max/sophie) are pre-authored content, not model output.  They are
+    // excluded from model history to avoid context pollution and authorship
+    // confusion.  The __scene_note__ row (user role, plain text) carries the
+    // actual German lines and is included as a plain user message below.
+    const isSceneInternalRow =
+      r.character === '__scene_start__' ||
+      r.character === '__scene_end__' ||
+      r.character === 'lena' ||
+      r.character === 'max' ||
+      r.character === 'sophie'
+    if (isSceneInternalRow) continue
+
+    // __scene_note__: user-role plain text — pass through as a user message.
+    if (r.character === '__scene_note__') {
+      params.push({ role: 'user', content: r.content })
+      continue
+    }
+
     let content = r.content
     if (r.content.startsWith('[')) {
       try {
@@ -266,12 +286,17 @@ export function loadHistoryForClient(
   db: D1Database,
   conversationId: string,
 ): Promise<HistoryMessageWithCharacter[]> {
+  // Excluded characters:
+  //   __tool_use__, __tool_result__, __widget_finish__ — existing internals
+  //   __scene_note__ — user-role model history note (model sees it; client does not)
+  // __scene_start__, __scene_end__, and scene character rows (lena/max/sophie)
+  // pass through so the client can render the scene bar and per-line bubbles.
   return db
     .prepare(
       `SELECT id, role, content, character, status
        FROM messages
        WHERE conversation_id = ?
-         AND character NOT IN ('__tool_use__', '__tool_result__', '__widget_finish__')
+         AND character NOT IN ('__tool_use__', '__tool_result__', '__widget_finish__', '__scene_note__')
          AND status = 'complete'
        ORDER BY created_at DESC
        LIMIT ?`,

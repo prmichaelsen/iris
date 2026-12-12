@@ -15,9 +15,31 @@ import { appendEvent, ClientEventLog } from '../client-event-log'
 import type { AudioQueueHandle } from './useAudioQueue'
 import type {
   ContentBlock, WidgetContentBlock, ToolBadgeContentBlock, LessonCardContentBlock,
+  SceneLineBlock,
   PronunciationAttempt,
 } from '../../shared/types/widgets'
 import type { TurnSegment, WidgetRecord } from '../../shared/iris-types'
+
+// ---- Scene event types ----
+
+export interface SceneLinePayload {
+  line_id: string
+  speaker_id: 'lena' | 'max' | 'sophie'
+  text_de: string
+  text_en: string
+  audio_url?: string
+  clip_duration_ms?: number
+}
+
+export interface SceneEventPayload {
+  scene_id: string
+  script_id: string
+  title_de: string
+  title_en: string
+  where_de: string
+  cefr_level: string
+  lines: SceneLinePayload[]
+}
 
 /**
  * Convert content_blocks from the history message to TurnSegment[].
@@ -206,6 +228,12 @@ interface UseWebSocketOpts {
   onPronunciationSkipped?: (widgetId: string) => void
   /** Called when a pronunciation-check widget arrives (check is now active). */
   onPronunciationStarted?: (widgetId: string) => void
+  /**
+   * Called when a {type:'scene'} event arrives (new transcript-native scene).
+   * IrisAppV2 creates turn records and starts the preload→schedule→CSS fill
+   * playback sequence.  Gated by iris-character-scenes weblab.
+   */
+  onScene?: (scene: SceneEventPayload) => void
 }
 
 export function useWebSocket({
@@ -216,6 +244,7 @@ export function useWebSocket({
   onWidgetSessions, onWidgetAbandoned, onBlobFallback, onPttCaptionStarted,
   onConnected, onBalanceUpdate,
   onPronunciationResult, onPronunciationComplete, onPronunciationSkipped, onPronunciationStarted,
+  onScene,
 }: UseWebSocketOpts) {
   const onLiveStartedRef = useRef(onLiveStarted)
   const onLiveClosedRef = useRef(onLiveClosed)
@@ -237,6 +266,7 @@ export function useWebSocket({
   const onConnectedRef = useRef(onConnected)
   const onBalanceUpdateRef = useRef(onBalanceUpdate)
   const onPronunciationResultRef = useRef(onPronunciationResult)
+  const onSceneRef = useRef(onScene)
   const onPronunciationCompleteRef = useRef(onPronunciationComplete)
   const onPronunciationSkippedRef = useRef(onPronunciationSkipped)
   const onPronunciationStartedRef = useRef(onPronunciationStarted)
@@ -263,6 +293,7 @@ export function useWebSocket({
   onPronunciationCompleteRef.current = onPronunciationComplete
   onPronunciationSkippedRef.current = onPronunciationSkipped
   onPronunciationStartedRef.current = onPronunciationStarted
+  onSceneRef.current = onScene
   const wsRef = useRef<WebSocket | null>(null)
   // Tracks the pending reconnect timer so we can cancel it before creating a
   // new connection. Without this, multiple rapid close events each schedule a
@@ -491,10 +522,19 @@ export function useWebSocket({
           break
         }
 
+        case 'scene': {
+          // New transcript-native scene event (iris-character-scenes weblab).
+          // IrisAppV2 handles injecting turns and starting playback.
+          onSceneRef.current?.(msg as unknown as SceneEventPayload)
+          break
+        }
+
         case 'history': {
           // Server sent historical turns on connect. Map to TurnRecord[].
           // content_blocks carries text, tool_badge, and widget blocks —
           // process them to get segments[] and widgets[].
+          // scene_start / scene_line / scene_end blocks are passed through as
+          // rawBlocks so scene turns render correctly on reload.
           const turns = (msg.turns as Array<{
             role: string
             text?: string
@@ -506,13 +546,33 @@ export function useWebSocket({
           }> | undefined) ?? []
           const rawMapped = turns.map((t) => {
             const blocks = t.content_blocks ?? null
-            const segments: TurnSegment[] = blocks
-              ? segmentsFromContentBlocks(blocks)
-              : [{ type: 'text', text: t.text ?? '' }]
+            // For scene turns (start/line/end), skip segment extraction — the
+            // renderer reads rawBlocks directly and skips the .text div.
+            const isSceneTurn =
+              t.characterId === '__scene_start__' ||
+              t.characterId === '__scene_end__' ||
+              t.characterId === 'lena' ||
+              t.characterId === 'max' ||
+              t.characterId === 'sophie'
+            const segments: TurnSegment[] = isSceneTurn
+              ? []
+              : blocks
+                ? segmentsFromContentBlocks(blocks)
+                : [{ type: 'text', text: t.text ?? '' }]
             const widgets: WidgetRecord[] = blocks
               ? widgetsFromContentBlocks(blocks)
               : []
-            return {
+            const turn: {
+              id: string
+              role: 'user' | 'assistant'
+              speakerName: string
+              characterId: string
+              segments: TurnSegment[]
+              widgets: WidgetRecord[]
+              status: 'complete'
+              createdAt: string
+              rawBlocks?: ContentBlock[]
+            } = {
               id: t.messageId ?? Math.random().toString(36).slice(2),
               role: (t.role as 'user' | 'assistant'),
               speakerName: t.speakerName ?? (t.role === 'assistant' ? 'Iris' : 'You'),
@@ -522,6 +582,10 @@ export function useWebSocket({
               status: 'complete' as const,
               createdAt: new Date().toISOString(),
             }
+            if (blocks && isSceneTurn) {
+              turn.rawBlocks = blocks
+            }
+            return turn
           })
           // Split turns that have both text segments AND widget records into
           // two turns: text-only first, then widget-only stubs. Matches C's

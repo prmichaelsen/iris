@@ -34,10 +34,12 @@ import type { AuthUser } from './AuthGate'
 import { useConversationStore } from './store/conversation'
 import { useAudioQueue } from './hooks/useAudioQueue'
 import { useWebSocket } from './hooks/useWebSocket'
-import type { ScriptPreferencePrompt, WidgetItemGradedMsg } from './hooks/useWebSocket'
+import type { ScriptPreferencePrompt, WidgetItemGradedMsg, SceneEventPayload } from './hooks/useWebSocket'
+import { useScenePlayback } from './hooks/useScenePlayback'
+import { SceneBar, SceneLineTurnBubble } from './SceneTranscriptTurns'
 import { Recorder, LiveRecorder, unlockAudioPlayback, playBlob, stopActivePlayback, type PlaybackHandle } from './audio'
 import { appendEvent } from './client-event-log'
-import { isBargeinEnabled } from './barge-in'
+import { isBargeinEnabled, type FeatureBundle } from './barge-in'
 import { isMultiLanguageEnabled } from './multi-lang'
 import { InlineSpinner } from './InlineSpinner'
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
@@ -83,6 +85,17 @@ import type {
 
 function newClientAnswerId() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36)
+}
+
+function isCharacterScenesEnabled(features?: FeatureBundle): boolean {
+  return features?.['iris-character-scenes']?.treatment === 'T1'
+}
+
+/** Display name for a scene speaker ID. */
+const SCENE_SPEAKER_NAMES: Record<string, string> = {
+  lena: 'Lena',
+  max: 'Max',
+  sophie: 'Sophie',
 }
 
 /** Mirrors v1's AbandonedExercise — shown when a widget was abandoned without completion. */
@@ -1102,6 +1115,48 @@ export default function IrisAppV2({ user, signOut }: Props) {
     return () => cancelAnimationFrame(sceneRafRef.current)
   }, [isScenePlaying])
 
+  // New transcript-native scene playback (iris-character-scenes weblab).
+  // The cancel button uses CSS animation (Addendum C): --cs-total-ms + .cs-cancel--filling.
+  // The rAF loop above is for the legacy CharacterSceneWidget only.
+  const transcriptSceneCancelBtnRef = useRef<HTMLButtonElement | null>(null)
+  const { startScene, cancelScene, speakingLineId, isSlowMode, toggleSlow, isLoading: sceneLoading } =
+    useScenePlayback({
+      onPlayStart: (totalMs, _cancel) => {
+        setIsScenePlaying(true)
+        const btn = transcriptSceneCancelBtnRef.current
+        if (btn) {
+          btn.style.setProperty('--cs-total-ms', `${totalMs}ms`)
+          btn.classList.add('cs-cancel--filling')
+        }
+      },
+      onPlayEnd: () => {
+        setIsScenePlaying(false)
+        const btn = transcriptSceneCancelBtnRef.current
+        if (btn) {
+          btn.classList.remove('cs-cancel--filling')
+          btn.style.removeProperty('--cs-total-ms')
+        }
+      },
+    })
+
+  // handleScene — wired to onScene from useWebSocket.
+  // Creates transcript turns from the scene event and starts playback.
+  // The turns are already in D1 (server wrote them before sending the event);
+  // we reflect them into the client store here.
+  const handleScene = useCallback((scene: SceneEventPayload) => {
+    if (!isCharacterScenesEnabled(user.features)) return
+    // Build SceneLineData[] for the playback hook.
+    const lines = scene.lines.map((l) => ({
+      line_id: l.line_id,
+      speaker_id: l.speaker_id,
+      text_de: l.text_de,
+      text_en: l.text_en,
+      audio_url: l.audio_url,
+      clip_duration_ms: l.clip_duration_ms,
+    }))
+    startScene(lines)
+  }, [user.features, startScene])
+
   // Timer state (Karl timer — from DO timer_config/timer_start/timer_stop).
   const [timerEnabled, setTimerEnabled] = useState(false)
   const [timerDuration, setTimerDuration] = useState(5000)
@@ -1369,6 +1424,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
     onPronunciationSkipped: (widgetId) => {
       setActivePronunciationId((cur) => (cur === widgetId ? null : cur))
     },
+    onScene: handleScene,
   })
 
   // PTT recording state.
@@ -1764,12 +1820,17 @@ export default function IrisAppV2({ user, signOut }: Props) {
       {/* Left button */}
       {isScenePlaying ? (
         <button
-          ref={sceneCancelBtnRef}
+          ref={(el) => {
+            sceneCancelBtnRef.current = el
+            transcriptSceneCancelBtnRef.current = el
+          }}
           className="mic cs-cancel"
           onClick={() => {
+            // Cancel legacy CharacterSceneWidget scene if active.
             sceneCancelRef.current?.()
-            setIsScenePlaying(false)
             cancelAnimationFrame(sceneRafRef.current)
+            // Cancel new transcript-native scene if active.
+            cancelScene()
           }}
           aria-label="Cancel the scene"
         >
@@ -1999,6 +2060,74 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
               // item.type === 'turn'
               const turn = item.turn
+
+              // --- Transcript-native scene turns (iris-character-scenes weblab) ---
+              // __scene_start__ → SceneBar with slow toggle + replay
+              // lena/max/sophie  → SceneLineTurnBubble per character
+              // __scene_end__   → no DOM output (gap only)
+              if (turn.characterId === '__scene_end__') {
+                return <div style={{ paddingBottom: pb }} />
+              }
+              if (turn.characterId === '__scene_start__') {
+                const startBlock = turn.rawBlocks?.find((b) => b.type === 'scene_start')
+                if (startBlock && startBlock.type === 'scene_start') {
+                  return (
+                    <div style={{ paddingBottom: pb }}>
+                      <SceneBar
+                        block={startBlock}
+                        isSlowMode={isSlowMode}
+                        onToggleSlow={toggleSlow}
+                        onReplayAll={() => {
+                          // Collect all scene lines from sibling turns in the store.
+                          // The store already has them as rawBlocks on the per-line turns.
+                          const allTurns = useConversationStore.getState().turns
+                          const sceneId = startBlock.scene_id
+                          const lines = allTurns
+                            .filter((t) =>
+                              ['lena', 'max', 'sophie'].includes(t.characterId ?? '') &&
+                              (t.rawBlocks?.some((b) => b.type === 'scene_line' && b.scene_id === sceneId))
+                            )
+                            .flatMap((t) =>
+                              (t.rawBlocks ?? [])
+                                .filter((b): b is import('../shared/types/widgets').SceneLineBlock => b.type === 'scene_line')
+                                .map((b) => ({
+                                  line_id: b.line_id,
+                                  speaker_id: (t.characterId ?? b.scene_id) as 'lena' | 'max' | 'sophie',
+                                  text_de: b.text_de,
+                                  text_en: b.text_en,
+                                  audio_url: b.audio_url,
+                                  clip_duration_ms: b.clip_duration_ms,
+                                }))
+                            )
+                          if (lines.length > 0) startScene(lines)
+                        }}
+                        isLoading={sceneLoading}
+                      />
+                    </div>
+                  )
+                }
+              }
+              if (
+                turn.characterId === 'lena' ||
+                turn.characterId === 'max' ||
+                turn.characterId === 'sophie'
+              ) {
+                const lineBlock = turn.rawBlocks?.find((b) => b.type === 'scene_line')
+                if (lineBlock && lineBlock.type === 'scene_line') {
+                  const speakerId = turn.characterId as 'lena' | 'max' | 'sophie'
+                  return (
+                    <div style={{ paddingBottom: pb }}>
+                      <SceneLineTurnBubble
+                        block={lineBlock}
+                        speakerId={speakerId}
+                        speakerName={SCENE_SPEAKER_NAMES[speakerId] ?? speakerId}
+                        isSpeaking={speakingLineId === lineBlock.line_id}
+                      />
+                    </div>
+                  )
+                }
+              }
+
               // Separate lesson-card segments from regular text/badge segments.
               // Lesson cards render as full-width bubbles outside the .text div
               // (same pattern as fc-widget), so the outer turn container is

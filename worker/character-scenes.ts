@@ -18,7 +18,7 @@
  */
 
 import type { D1Database } from '@cloudflare/workers-types'
-import type { CharacterSceneLine, SceneSpeakerId } from '../shared/types/widgets'
+import type { CharacterSceneLine, SceneSpeakerId, SceneLineBlock } from '../shared/types/widgets'
 
 // ---------------------------------------------------------------------------
 // Cast configuration
@@ -489,6 +489,187 @@ async function generateLineTTS(
   if (!res.ok) return null
   const buf = await res.arrayBuffer()
   return arrayBufferToBase64(buf)
+}
+
+// ---------------------------------------------------------------------------
+// Transcript-native scene turn builder (new architecture)
+// ---------------------------------------------------------------------------
+
+export interface SceneTurnInsertRow {
+  character: string
+  role: 'user' | 'assistant'
+  content: SceneLineBlock | { type: 'scene_start'; scene_id: string; script_id: string; title_de: string; title_en: string; where_de: string; cefr_level: string } | { type: 'scene_end'; scene_id: string }
+  scene_id: string
+}
+
+/**
+ * Build all per-line turn rows for the new transcript-native scene architecture.
+ *
+ * Returns:
+ *   - lineRows: one row per scene character line, with clip_duration_ms populated.
+ *   - sceneStartContent / sceneEndContent: marker row payloads.
+ *   - modelNoteText: the hidden user note to include in model history (revised K).
+ *
+ * clip_duration_ms is computed from Content-Length header when available.
+ * mp3_44100_128 = 128 kbps = 16 000 bytes/second → dur_ms = bytes / 16.
+ */
+export interface SceneTurnBuildResult {
+  sceneId: string
+  script: SceneScript
+  lineRows: Array<{
+    lineId: string
+    speakerId: SceneSpeakerId
+    textDe: string
+    textEn: string
+    audioUrl: string | undefined
+    clipDurationMs: number | undefined
+  }>
+  modelNoteText: string
+}
+
+export async function buildSceneTurnsForInsert(
+  db: D1Database,
+  script: SceneScript,
+  elevenLabsApiKey: string,
+  sceneId: string,
+): Promise<SceneTurnBuildResult> {
+  const lineRows: SceneTurnBuildResult['lineRows'] = []
+
+  for (const rawLine of script.lines) {
+    const cast = SCENE_CAST[rawLine.speaker_id]
+    if (!cast) {
+      lineRows.push({
+        lineId: rawLine.line_id,
+        speakerId: rawLine.speaker_id,
+        textDe: rawLine.text_de,
+        textEn: rawLine.text_en,
+        audioUrl: undefined,
+        clipDurationMs: undefined,
+      })
+      continue
+    }
+
+    // Try cache first (audio_b64 stored from previous generation)
+    let audioB64 = await getCachedLineAudio(db, cast.voice_id, rawLine.text_de)
+    let clipDurationMs: number | undefined
+
+    if (!audioB64) {
+      // Generate TTS — capture Content-Length for duration
+      const { b64, durationMs } = await generateLineTTSWithDuration(
+        elevenLabsApiKey, cast.voice_id, rawLine.text_de,
+      )
+      audioB64 = b64
+      clipDurationMs = durationMs
+      if (audioB64) {
+        const expires = script.cefr_level === 'A1' || script.cefr_level === 'A2' ? null : 7 * 86400
+        await cacheLineAudio(db, cast.voice_id, rawLine.text_de, audioB64, expires).catch(() => {})
+        // Also cache the duration alongside the audio
+        if (clipDurationMs !== undefined) {
+          await cacheLineDuration(db, cast.voice_id, rawLine.text_de, clipDurationMs).catch(() => {})
+        }
+      }
+    } else {
+      // Audio was cached — try to retrieve cached duration too
+      clipDurationMs = await getCachedLineDuration(db, cast.voice_id, rawLine.text_de)
+    }
+
+    const audioUrl = audioB64
+      ? `/api/character-scene/audio?script_id=${encodeURIComponent(script.script_id)}&line_id=${encodeURIComponent(rawLine.line_id)}`
+      : undefined
+
+    lineRows.push({
+      lineId: rawLine.line_id,
+      speakerId: rawLine.speaker_id,
+      textDe: rawLine.text_de,
+      textEn: rawLine.text_en,
+      audioUrl,
+      clipDurationMs,
+    })
+  }
+
+  // Build model note text (revised K) — includes German lines inline
+  const linesText = lineRows
+    .map((r) => `${SCENE_CAST[r.speakerId]?.name ?? r.speakerId}: "${r.textDe}"`)
+    .join('\n')
+  const modelNoteText =
+    `[A scene was shown: "${script.title_de}" (${script.cefr_level}) at ${script.where_de}.\n` +
+    `Lines:\n${linesText}\n` +
+    `In your follow-up, comment on one vocabulary item or grammar pattern from these lines.]`
+
+  return { sceneId, script, lineRows, modelNoteText }
+}
+
+/** Call ElevenLabs TTS and return base64 MP3 plus duration derived from Content-Length. */
+async function generateLineTTSWithDuration(
+  apiKey: string,
+  voiceId: string,
+  textDe: string,
+): Promise<{ b64: string | null; durationMs: number | undefined }> {
+  const url = `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'xi-api-key': apiKey,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      text: textDe,
+      model_id: 'eleven_v4_turbo',
+      language_code: 'de',
+      voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 1.0 },
+    }),
+  })
+  if (!res.ok) return { b64: null, durationMs: undefined }
+
+  const buf = await res.arrayBuffer()
+  const b64 = arrayBufferToBase64(buf)
+
+  // mp3_44100_128 = 128 kbps = 128000 / 8 = 16000 bytes/second
+  // Content-Length is the most reliable source when available
+  const contentLength = res.headers.get('Content-Length')
+  let durationMs: number | undefined
+  if (contentLength) {
+    const bytes = parseInt(contentLength, 10)
+    if (!isNaN(bytes) && bytes > 0) {
+      durationMs = Math.round((bytes / 16000) * 1000)
+    }
+  }
+  // If Content-Length absent (chunked), derive from actual buffer size
+  if (durationMs === undefined && buf.byteLength > 0) {
+    durationMs = Math.round((buf.byteLength / 16000) * 1000)
+  }
+
+  return { b64, durationMs }
+}
+
+/** Retrieve cached clip duration for a line (nullable). */
+async function getCachedLineDuration(
+  db: D1Database,
+  voiceId: string,
+  textDe: string,
+): Promise<number | undefined> {
+  const key = await cacheKey(voiceId, textDe)
+  const row = await db
+    .prepare('SELECT clip_duration_ms FROM character_scene_tts_cache WHERE cache_key = ?1')
+    .bind(key)
+    .first<{ clip_duration_ms: number | null }>()
+  return row?.clip_duration_ms ?? undefined
+}
+
+/** Store clip duration in the TTS cache. */
+async function cacheLineDuration(
+  db: D1Database,
+  voiceId: string,
+  textDe: string,
+  durationMs: number,
+): Promise<void> {
+  const key = await cacheKey(voiceId, textDe)
+  await db
+    .prepare(
+      'UPDATE character_scene_tts_cache SET clip_duration_ms = ?1 WHERE cache_key = ?2',
+    )
+    .bind(durationMs, key)
+    .run()
 }
 
 function arrayBufferToBase64(buf: ArrayBuffer): string {
