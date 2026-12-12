@@ -4344,68 +4344,18 @@ footer {
   border-radius: 3px;
 }
 
-.demo-word-popover {
+/* Inline-positioned word popover for homepage demo.
+   Visual styling comes from .word-popover (the same class as the real app popover).
+   This class adds only the absolute positioning so the popover floats above the word
+   without a React portal or position-calculation hook. */
+.demo-word-popover-inline {
   position: absolute;
+  bottom: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%);
-  bottom: calc(100% + 6px);
-  z-index: 10;
-  min-width: 200px;
-  max-width: 300px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--assistant-bg);
-  border: 1px solid var(--border);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  white-space: normal;
-  cursor: default;
+  z-index: 1000;
   pointer-events: auto;
-}
-
-.demo-word-popover-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.demo-word-popover-lemma {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.demo-word-popover-kind {
-  font-size: 12px;
-  color: var(--muted);
-  font-style: normal;
-}
-
-.demo-word-popover-gloss {
-  font-size: 14px;
-  color: var(--fg);
-  line-height: 1.4;
-}
-
-.demo-word-popover-example {
-  font-size: 13px;
-  font-style: italic;
-  color: var(--muted);
-}
-
-.demo-word-signup-cta {
-  font-style: normal;
-}
-
-.demo-signup-hint {
-  font-size: 13px;
-  color: var(--accent);
-  text-decoration: none;
-}
-.demo-signup-hint:hover {
-  text-decoration: underline;
+  cursor: default;
 }
 
 /* Feature sections */

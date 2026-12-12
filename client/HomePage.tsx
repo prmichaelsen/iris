@@ -2,76 +2,113 @@ import { useState, useRef } from 'react'
 import { PlayButton } from './PlayButton'
 
 // ---- Demo word definitions (no auth required) ----
+// Keyed by lowercase form of the word as it appears in the Iris message.
+// Shape mirrors WordDefinition from word-lookup.ts (pre-generated, no network request).
 
 interface DemoWordDef {
   lemma: string
-  cefr: string
-  kind: string
+  article: string | null
+  cefr_level: string | null
   gloss: string
-  example: string
+  example_de: string | null
+  example_en: string | null
 }
 
 const DEMO_DEFS: Record<string, DemoWordDef> = {
   gehen: {
     lemma: 'gehen',
-    cefr: 'A1',
-    kind: 'verb',
-    gloss: 'to go (on foot). Perfect tense uses sein: ich bin gegangen.',
-    example: 'Wir gehen heute ins Kino.',
+    article: null,
+    cefr_level: 'A1',
+    gloss: 'to go',
+    example_de: 'Wir gehen heute ins Kino.',
+    example_en: 'We are going to the cinema today.',
   },
-  Kino: {
-    lemma: 'das Kino',
-    cefr: 'A1',
-    kind: 'noun',
+  kino: {
+    lemma: 'Kino',
+    article: 'das',
+    cefr_level: 'A1',
     gloss: 'cinema, movie theater',
-    example: 'Ins Kino gehen: to go to the movies.',
+    example_de: 'Das Kino ist um die Ecke.',
+    example_en: 'The cinema is around the corner.',
   },
   gegangen: {
     lemma: 'gehen',
-    cefr: 'A1',
-    kind: 'verb (Perfekt)',
+    article: null,
+    cefr_level: 'A1',
     gloss: 'gone (past participle of gehen)',
-    example: 'Ich bin gestern ins Kino gegangen.',
+    example_de: 'Ich bin gestern ins Kino gegangen.',
+    example_en: 'I went to the cinema yesterday.',
   },
   großartig: {
     lemma: 'großartig',
-    cefr: 'B1',
-    kind: 'adjective',
-    gloss: 'great, wonderful, magnificent',
-    example: 'Das Konzert war großartig!',
+    article: null,
+    cefr_level: 'B1',
+    gloss: 'great, wonderful',
+    example_de: 'Das Konzert war großartig!',
+    example_en: 'The concert was great!',
   },
   bin: {
     lemma: 'sein',
-    cefr: 'A1',
-    kind: 'verb',
-    gloss: 'to be (am). Also the Perfekt auxiliary for movement/state verbs.',
-    example: 'Ich bin zu Hause.',
+    article: null,
+    cefr_level: 'A1',
+    gloss: 'am (I-form of sein; also Perfekt auxiliary)',
+    example_de: 'Ich bin zu Hause.',
+    example_en: 'I am at home.',
   },
   gestern: {
     lemma: 'gestern',
-    cefr: 'A1',
-    kind: 'adverb',
+    article: null,
+    cefr_level: 'A1',
     gloss: 'yesterday',
-    example: 'Gestern war ich müde.',
+    example_de: 'Gestern war ich müde.',
+    example_en: 'Yesterday I was tired.',
   },
   ins: {
-    lemma: 'in + das (contraction)',
-    cefr: 'A1',
-    kind: 'preposition',
-    gloss: 'into the (contraction of "in das")',
-    example: 'Ich gehe ins Bett.',
+    lemma: 'in das',
+    article: null,
+    cefr_level: 'A1',
+    gloss: 'into the (contraction of in + das)',
+    example_de: 'Sie geht ins Bett.',
+    example_en: 'She is going to bed.',
   },
   war: {
     lemma: 'sein',
-    cefr: 'A1',
-    kind: 'verb (Präteritum)',
+    article: null,
+    cefr_level: 'A1',
     gloss: 'was (past tense of sein)',
-    example: 'Das war super!',
+    example_de: 'Das Essen war lecker.',
+    example_en: 'The food was delicious.',
+  },
+  ich: {
+    lemma: 'ich',
+    article: null,
+    cefr_level: 'A1',
+    gloss: 'I (first-person singular)',
+    example_de: 'Ich lerne Deutsch.',
+    example_en: 'I am learning German.',
+  },
+  es: {
+    lemma: 'es',
+    article: null,
+    cefr_level: 'A1',
+    gloss: 'it; es (neuter pronoun / dummy subject)',
+    example_de: 'Es ist kalt heute.',
+    example_en: 'It is cold today.',
+  },
+  'groß': {
+    lemma: 'groß',
+    article: null,
+    cefr_level: 'A1',
+    gloss: 'big, large, tall',
+    example_de: 'Der Baum ist sehr groß.',
+    example_en: 'The tree is very big.',
   },
 }
 
 // ---- Demo word token component ----
 
+// DemoWord renders only German words that have a pre-generated definition.
+// English words are rendered as plain text in IrisMessageText instead.
 function DemoWord({
   word,
   activeDef,
@@ -81,7 +118,7 @@ function DemoWord({
   activeDef: string | null
   onToggle: (w: string | null) => void
 }) {
-  const def = DEMO_DEFS[word]
+  const def = DEMO_DEFS[word.toLowerCase()]
   const isActive = activeDef === word
 
   return (
@@ -102,29 +139,32 @@ function DemoWord({
     >
       {word}
       {isActive && def && (
-        <span className="demo-word-popover">
-          <span className="demo-word-popover-header">
-            <strong className="demo-word-popover-lemma">{def.lemma}</strong>
-            <span className={`word-popover-cefr cefr-${def.cefr.toLowerCase()}`}>{def.cefr}</span>
-            <span className="demo-word-popover-kind">{def.kind}</span>
-          </span>
-          <span className="demo-word-popover-gloss">{def.gloss}</span>
-          <span className="demo-word-popover-example">{def.example}</span>
-        </span>
-      )}
-      {isActive && !def && (
-        <span className="demo-word-popover demo-word-signup-cta">
-          <a href="/sign-up" className="demo-signup-hint">
-            Create a free account to see word definitions
-          </a>
+        <span className="word-popover word-popover-above demo-word-popover-inline">
+          <div className="word-popover-header">
+            <span className="word-popover-lemma">
+              {def.article && <>{def.article} </>}
+              <strong>{def.lemma}</strong>
+            </span>
+            {def.cefr_level && (
+              <span className={`word-popover-cefr cefr-${def.cefr_level.toLowerCase()}`}>
+                {def.cefr_level}
+              </span>
+            )}
+          </div>
+          <div className="word-popover-gloss">{def.gloss}</div>
+          {def.example_de && (
+            <div className="word-popover-example">
+              <div className="example-de">{def.example_de}</div>
+              {def.example_en && <div className="example-en">{def.example_en}</div>}
+            </div>
+          )}
         </span>
       )}
     </span>
   )
 }
 
-// ---- Plain words in the Iris message that should be tappable ----
-// Every word becomes a DemoWord token.
+// ---- Iris message text: German words tappable, English words plain ----
 
 function IrisMessageText({
   activeDef,
@@ -133,7 +173,6 @@ function IrisMessageText({
   activeDef: string | null
   onToggle: (w: string | null) => void
 }) {
-  // Tokenize and render each word as a DemoWord
   const segments: Array<{ kind: 'word' | 'punct' | 'space'; text: string }> = []
   const raw =
     'Almost! With gehen we use bin: Ich bin gestern ins Kino gegangen. And "it was great" is "Es war großartig!" Try saying it, and keep the o in groß long.'
@@ -149,17 +188,20 @@ function IrisMessageText({
     <>
       {segments.map((seg, i) => {
         if (seg.kind === 'word') {
-          return (
-            <DemoWord
-              key={i}
-              word={seg.text}
-              activeDef={activeDef}
-              onToggle={onToggle}
-            />
-          )
+          // Only German words (those with a pre-generated definition) are tappable.
+          // English words render as plain text.
+          if (DEMO_DEFS[seg.text.toLowerCase()]) {
+            return (
+              <DemoWord
+                key={i}
+                word={seg.text}
+                activeDef={activeDef}
+                onToggle={onToggle}
+              />
+            )
+          }
+          return <span key={i}>{seg.text}</span>
         }
-        // Highlight the correction keyword "bin"
-        if (seg.kind === 'space') return <span key={i}>{seg.text}</span>
         return <span key={i}>{seg.text}</span>
       })}
     </>
