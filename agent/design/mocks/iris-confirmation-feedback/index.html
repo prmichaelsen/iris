@@ -8,8 +8,10 @@
   :root{color-scheme:dark;--bg:#1a1816;--fg:#f0ebe1;--muted:#a39b8e;--accent:#c75d3a;
     --user-bg:#2a2622;--assistant-bg:#221f1c;--border:#3a352f;
     --serif:Georgia,'Iowan Old Style',Palatino,serif;--sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
-    --ok-bg:rgba(72,160,96,.18);--ok-bd:rgba(72,160,96,.4);--ok-fg:#a4e0b4;
-    --err-bg:rgba(200,90,70,.18);--err-bd:rgba(200,90,70,.42);--err-fg:#e8a898}
+    --accent-alt:#b94a3a;--btn-ghost-border:#6b6b6b;
+    /* proposed status tokens: app's existing green + --accent-alt family */
+    --status-ok:#7fa86a;--status-ok-bg:rgba(127,168,106,.15);--status-ok-bd:rgba(127,168,106,.45);
+    --status-err:#fca5a5;--status-err-bg:rgba(185,74,58,.15);--status-err-bd:rgba(185,74,58,.5)}
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:#121110;color:var(--fg);font-family:var(--serif)}
   .page{min-height:100%;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 12px 24px}
@@ -64,8 +66,8 @@
   .fine{font-size:13px;color:var(--muted);text-align:center;margin:-4px 0 0}
   /* messages */
   .msg{display:flex;align-items:center;gap:10px;font:15px/1.35 var(--serif);border:1px solid}
-  .msg.ok{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok-fg)}
-  .msg.err{background:var(--err-bg);border-color:var(--err-bd);color:var(--err-fg)}
+  .msg.ok{background:var(--status-ok-bg);border-color:var(--status-ok-bd);color:var(--status-ok)}
+  .msg.err{background:var(--status-err-bg);border-color:var(--status-err-bd);color:var(--status-err)}
   .msg svg{flex:0 0 auto}
   .msg .x{margin-left:auto;flex:0 0 auto;width:36px;height:36px;margin-right:-8px;display:inline-flex;align-items:center;justify-content:center;background:none;border:none;color:inherit;cursor:pointer}
   /* 1 toast */
@@ -77,6 +79,18 @@
   /* 2 notice row */
   .notice{border-width:0 0 1px 0;padding:6px 12px 6px 14px;overflow:hidden;max-height:0;opacity:0;transition:max-height .3s ease,opacity .2s}
   .notice.show{max-height:90px;opacity:1}
+  /* 4 bottom sheet: .bs-scrim/.bs-sheet + .btn-md primary/ghost from the app */
+  .bs-scrim{position:absolute;inset:0;background:rgba(0,0,0,.65);z-index:60;display:flex;align-items:flex-end;opacity:0;transition:opacity .22s}
+  .bs-scrim.show{opacity:1}
+  .bs-sheet{width:100%;background:var(--bg);border-radius:1rem 1rem 0 0;padding:10px 20px 28px;display:flex;flex-direction:column;gap:10px;
+    transform:translateY(100%);transition:transform .22s ease-out}
+  .bs-scrim.show .bs-sheet{transform:none}
+  .bs-handle{width:36px;height:4px;border-radius:2px;background:var(--border);margin:0 auto 6px}
+  .bs-title{margin:0;font:italic 400 20px var(--serif);color:var(--fg)}
+  .bs-actions{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;font:italic 16px var(--serif);cursor:pointer;border:1px solid transparent;padding:0 1.5rem;min-height:46px;width:100%}
+  .btn-primary{background:var(--accent);border-color:var(--accent);color:#fbf6ee}
+  .btn-ghost{background:transparent;border-color:var(--btn-ghost-border);color:var(--fg)}
   /* 3 inline banner */
   .inline{border-radius:10px;padding:10px 12px}
 </style>
@@ -84,9 +98,10 @@
 <body>
 <div class="page">
   <div class="tabs" role="tablist" aria-label="Option">
-    <button class="tab" role="tab" data-opt="toast" aria-selected="true">1 Toast</button>
+    <button class="tab" role="tab" data-opt="toast" aria-selected="false">1 Toast</button>
     <button class="tab" role="tab" data-opt="notice" aria-selected="false">2 Notice</button>
     <button class="tab" role="tab" data-opt="inline" aria-selected="false">3 Inline</button>
+    <button class="tab" role="tab" data-opt="sheet" aria-selected="true">4 Sheet</button>
   </div>
   <div class="acts">
     <button class="act" data-arrive="confirmed">Open confirmation link</button>
@@ -155,9 +170,23 @@ const ICON={
   err:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>'
 };
 const X='<button class="x" aria-label="Dismiss"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>';
-let opt='toast', balance=9250, pack={c:2500,p:25}, toastTimer=null;
+let opt='sheet', balance=9250, pack={c:2500,p:25}, toastTimer=null;
 
-function clearMsgs(){ $$('.msg').forEach(m=>m.remove()); clearTimeout(toastTimer); }
+function clearMsgs(){ $$('.msg,.bs-scrim').forEach(m=>m.remove()); clearTimeout(toastTimer); }
+const SHEET={
+  confirmed:{title:'Email confirmed!',btns:[['primary','Ok, let’s go!']]},
+  error:{title:'Link expired',btns:[['primary','Resend'],['ghost','Later']]}
+};
+function sheet(key){
+  const c=SHEET[key], s=document.createElement('div'); s.className='bs-scrim';
+  s.innerHTML='<div class="bs-sheet" role="dialog" aria-modal="true" aria-labelledby="bst"><div class="bs-handle" aria-hidden="true"></div>'+
+    '<h2 class="bs-title" id="bst">'+c.title+'</h2><div class="bs-actions">'+
+    c.btns.map(b=>'<button class="btn btn-'+b[0]+'">'+b[1]+'</button>').join('')+'</div></div>';
+  $('#screen').appendChild(s);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>s.classList.add('show')));
+  const close=()=>{ s.classList.remove('show'); setTimeout(()=>s.remove(),240); };
+  s.addEventListener('click',e=>{ if(e.target===s||e.target.closest('.btn')) close(); });
+}
 function make(cls,key){
   const c=COPY[key], el=document.createElement('div');
   el.className='msg '+c.kind+' '+cls; el.setAttribute('role',c.kind==='err'?'alert':'status');
@@ -165,6 +194,8 @@ function make(cls,key){
 }
 function show(key, where){ /* where: 'app' | 'bill' */
   clearMsgs();
+  if(opt==='sheet'&&SHEET[key]){ sheet(key); return; }
+  if(opt==='sheet'){ const el=make('inline',key); $(where==='bill'?'#billInlineSlot':'#chatInlineSlot').appendChild(el); el.querySelector('.x').onclick=()=>el.remove(); return; }
   if(opt==='toast'){
     const el=make('toast',key); $('#screen').appendChild(el);
     requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('show')));
