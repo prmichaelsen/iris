@@ -124,10 +124,12 @@
   animation-range-end: var(--scroll-end);
 }
 
-/* Phone frame — iPhone 12 screen (390×844) + 10px padding each side = 410×864 frame */
+/* Phone frame — fills available width up to 410px; height from 390:844 aspect ratio.
+ * The min() third term caps width so the phone never taller than the viewport.
+ * No transform scaling: content reflows at the actual rendered width. */
 .demo-phone {
-  width: 410px;
-  height: 864px;
+  width: min(100%, 410px, calc((100svh - 2rem) * 390 / 844));
+  aspect-ratio: 390 / 844;
   border-radius: 41px;
   padding: 10px;
   background: #0e0d0c;
@@ -249,14 +251,10 @@
   }
 
   .demo-phone {
-    width: 410px;
+    /* width set by parent rule; top uses .5rem floor since phone fits viewport */
     top: max(.5rem, calc((100svh - 864px) / 2));
   }
 }
-
-/* Very narrow viewports: useScrollLinkedPhones.ts applies a zoom inline style
- * to .demo-phone when the track is narrower than 410px. This scales the whole
- * frame (content + phone) uniformly so it fits without cropping. */
 
 /* Demo-specific word states */
 .demo-tapped {
