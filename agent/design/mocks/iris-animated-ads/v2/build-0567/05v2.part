@@ -1,0 +1,85 @@
+<<<FILE>>>
+05-tap-any-word.html
+<<<TITLE>>>
+Iris ad 05: Tap any word
+<<<SEARCH>>>
+Version 2 of a 15-second animated Instagram ad mock for Iris, the German tutor you talk to out loud. A real-shaped phone rises under "Learn with Iris" with Iris's hello already on screen, the camera pushes in until the frame is the app, and a tap on "kennenzulernen" raises a word card sheet that flips to "Added to your study list" before the end card. Square and 4:5 frames, replay control.
+<<<TOTAL>>>
+15
+<<<CSS>>>
+.full{perspective:1400px}
+.wd{position:relative;display:inline-block}
+.wd>span{position:relative}
+.hl{position:absolute;left:-.12em;right:-.12em;top:.14em;bottom:.08em;background:rgba(199,93,58,.32);border-bottom:.08em solid var(--accent);border-radius:.16em}
+.scrim{position:absolute;inset:0;background:rgba(10,9,8,.62);z-index:5;pointer-events:none}
+.sheetw{position:absolute;left:0;right:0;bottom:0;z-index:6;perspective:2400px}
+.flipper{position:relative;transform-style:preserve-3d}
+.face{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.sheet{background:#2b2824;border-top:2px solid rgba(255,255,255,.1);border-radius:44px 44px 0 0;padding:26px 64px 60px;color:var(--fg);font-family:var(--serif);box-shadow:0 -30px 90px rgba(0,0,0,.55)}
+.handle{width:120px;height:10px;border-radius:5px;background:rgba(240,235,225,.25);margin:0 auto 34px}
+.sh-h{display:flex;align-items:center;gap:22px;margin-bottom:12px}
+.sh-h strong{font-size:68px;font-weight:600}
+.cefr2{background:rgba(34,197,94,.18);color:#4ade80;font:600 34px/1 var(--serif);border-radius:20px;padding:8px 16px}
+.sh-h .pb{margin-left:auto;width:66px;height:66px;border-width:3px}
+.sh-h .pb svg{width:24px;height:24px}
+.sh-g{font-size:46px;color:#d7d0c5;margin-bottom:30px}
+.sh-ex{border-top:2px solid rgba(255,255,255,.08);padding-top:26px;font-size:40px;line-height:1.35}
+.sh-ex .de{font-style:italic}
+.sh-ex .en{color:#a8a099;margin-top:8px}
+.sh-f{display:flex;align-items:center;justify-content:space-between;border-top:2px solid rgba(255,255,255,.08);margin-top:30px;padding-top:26px}
+.sh-f .lm{color:var(--accent);font-style:italic;font-size:42px}
+.sh-f svg{width:66px;height:66px;color:var(--accent)}
+.sheet.back{position:absolute;inset:0;transform:rotateY(180deg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.back svg{width:130px;height:130px;color:#7fa86a;margin-bottom:30px}
+.back .bt{font-size:62px}
+.back .bw{font-style:italic;color:#a8a099;margin-top:16px;font-size:46px}
+<<<STAGE>>>
+<div class="full" id="full">
+  <div class="fh"><span class="ttl">Iris</span><span class="dots"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></span></div>
+  <div class="fvp" id="fvp"><div class="turns" id="turns"></div></div>
+  <div class="ff"><span class="mic2">hold to talk</span><span class="live2">go live</span></div>
+  <div class="scrim" id="scrim"></div>
+  <div class="sheetw" id="sheetw"><div class="flipper" id="flipper">
+    <div class="face sheet front"><div class="handle"></div>
+      <div class="sh-h"><strong>kennenlernen</strong><span class="cefr2">A1</span><span class="pb"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,3 20,12 6,21"/></svg></span></div>
+      <div class="sh-g">to get to know, meet</div>
+      <div class="sh-ex"><div class="de">Ich möchte deine Freunde kennenlernen.</div><div class="en">I would like to get to know your friends.</div></div>
+      <div class="sh-f"><span class="lm">Learn more</span><svg id="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></div>
+    </div>
+    <div class="face sheet back">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+      <div class="bt">Added to your study list</div><div class="bw">kennenlernen</div>
+    </div>
+  </div></div>
+  <div class="ring" id="ring1"></div><div class="dot" id="dot1"></div><div class="ring" id="ring2"></div><div class="dot" id="dot2"></div>
+</div>
+<div class="end" id="end"><div class="wm">Iris</div><div class="line">Speak to Iris and Iris speaks back.</div><div class="sub">The new way to learn a language: with a real conversation partner.</div><div class="url">askiris.site</div><div class="cta">Start talking</div></div>
+<<<JS>>>
+const CUES=[
+  {t:0.3, who:'iris', text:"Hi, I'm Iris! I'll help you learn Deutsch. What do you know so far?"},
+  {t:2.4, who:'you',  text:"I'm completely new to it."},
+  {t:3.7, who:'iris', text:"Schön, dich kennenzulernen, Patrick!"}
+];
+const ITEMS=[
+  {t:0.3, who:'iris', html:"Hi, I’m Iris! I’ll help you learn Deutsch. What do you know so far?"},
+  {t:2.4, who:'you',  html:"I’m completely new to it."},
+  {t:3.7, who:'iris', html:'Schön, dich <span class="wd" id="word"><i class="hl" id="hl"></i><span>kennenzulernen</span></span>, Patrick!'}
+];
+mkTurns(ITEMS);mkMini();
+FULL_OUT=[[11.3,{opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg) scale(1)'}],[12.0,{opacity:0,transform:'translate3d(0px,-40px,-700px) rotateX(16deg) scale(1)'},EIN]];
+function buildAd(){
+  intro();chatRun(ITEMS);
+  const w=pos($('#word>span'));const wx=w.cx,wy=w.cy+ITEMS[2].scroll;
+  $('#full').style.perspectiveOrigin=wx+'px '+wy+'px';
+  tapAt($('#ring1'),$('#dot1'),wx,wy,5.0);
+  K($('#hl'),[[4.95,{opacity:0}],[5.1,{opacity:1}]]);
+  K($('#fvp'),[[5.25,{transform:'translate3d(0px,0px,0px)'}],[6.1,{transform:'translate3d(0px,0px,240px)'},EASE]]);
+  K($('#scrim'),[[5.3,{opacity:0}],[6.0,{opacity:1}]]);
+  K($('#sheetw'),[[5.6,{transform:'translateY(110%)'}],[6.3,{transform:'translateY(0%)'},'cubic-bezier(.2,.9,.3,1.04)']]);
+  const pl=pos($('#plus'));
+  tapAt($('#ring2'),$('#dot2'),pl.cx,pl.cy,8.3);
+  K($('#plus'),[[8.25,{transform:'scale(1)'}],[8.4,{transform:'scale(1.35)'}],[8.6,{transform:'scale(1)'}]]);
+  K($('#flipper'),[[8.65,{transform:'rotateY(0deg)'}],[9.4,{transform:'rotateY(180deg)'},SNAP]]);
+  const ef={opacity:0,transform:'translate3d(0px,50px,-260px) rotateX(28deg)'},er={opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'};
+  $$('#end>*').forEach((el,i)=>inout(el,11.9+i*.22,.8,ef,er));
+}

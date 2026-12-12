@@ -1,0 +1,63 @@
+/* v2: Iris app screen laid out for the full 1080-wide ad frame (dark tokens from iris client/styles.css) */
+.band{--bg:#1a1816;--fg:#f0ebe1;--muted:#a59d90;--user-bg:#2a2622;--assistant-bg:#221f1c;--border:#3a352f;
+  --hairline:rgba(240,235,225,0.10);--accent:#c75d3a;
+  position:absolute;left:0;top:0;width:1080px;height:1080px;display:flex;flex-direction:column;color:var(--fg);font-family:var(--serif)}
+.band .fh{height:140px;flex:none;display:flex;align-items:center;padding:0 52px;background:var(--bg);
+  border-bottom:1.5px solid var(--hairline);position:relative;z-index:2}
+.band .app-title{font:italic 700 66px/1 var(--serif);letter-spacing:.02em}
+.band .dots{margin-left:auto;color:var(--muted);display:flex}
+.band .scroll{flex:1;min-height:0;overflow:hidden;position:relative}
+.band .turns{padding:36px 48px;will-change:transform}
+.band .turns>*+*{margin-top:24px}
+.band .turn{padding:26px 34px 30px;border-radius:18px;border:2px solid var(--border);max-width:82%;opacity:0}
+.band .turn-user{margin-left:auto;background:var(--user-bg)}
+.band .turn-assistant{margin-right:auto;background:var(--assistant-bg)}
+.band .turn-speaker{display:flex;align-items:center;gap:14px;font:500 22px/1 var(--sans);text-transform:uppercase;
+  letter-spacing:.1em;color:var(--muted);margin-bottom:14px}
+.band .pb{width:40px;height:40px;border-radius:50%;border:2px solid var(--accent);color:var(--accent);
+  display:inline-flex;align-items:center;justify-content:center}
+.band .text{font-size:42px;line-height:1.36}
+.band .text i{color:#f3d9c9}
+.band .ff{height:184px;flex:none;display:flex;gap:22px;align-items:center;justify-content:center;background:var(--bg);
+  border-top:1.5px solid var(--hairline);padding:0 48px;position:relative;z-index:2}
+.band .mic{flex:1;max-width:480px;text-align:center;padding:34px 40px;font:italic 42px/1 var(--serif);background:var(--accent);
+  border:2px solid var(--accent);color:#fff;border-radius:999px;white-space:nowrap}
+.band .live{padding:28px 36px;font:36px/1 var(--serif);border:2px solid var(--border);border-radius:999px;white-space:nowrap}
+.band .turn.wide{max-width:100%;width:100%}
+.band .fc-widget{background:var(--assistant-bg);border:2px solid var(--border);border-radius:18px;padding:28px;width:100%}
+.band .turn.wide{padding:0;border:none;background:transparent}
+.band .turn.wide>.turn-speaker{padding:0 4px}
+.band .fc-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font:500 22px/1 var(--sans);
+  color:var(--muted);letter-spacing:.1em}
+.band .fc-option{display:block;width:100%;padding:20px 26px;font-size:36px;text-align:left;border:2px solid var(--border);
+  border-radius:14px;background:var(--bg);color:var(--fg)}
+.band .fc-options{display:flex;flex-direction:column;gap:12px}
+.band .fc-option-correct{border-color:#7fa86a;background:rgba(127,168,106,.15);color:#7fa86a}
+.band .fc-score-wrap{text-align:center;padding:0 0 16px}
+.band .fc-score-big{display:block;font:italic 80px/1.05 var(--serif)}
+.band .fc-score-sub{display:block;font:500 24px/1.2 var(--sans);color:var(--muted);letter-spacing:.06em}
+.band .fc-result-rows{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.band .fc-result-row{display:flex;gap:16px;padding:16px 20px;border-radius:14px;background:rgba(127,168,106,.1);align-items:center}
+.band .fc-ic-wrap{flex-shrink:0;display:flex;color:#7fa86a}
+.band .fc-row-line{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.band .fc-result-word{font:italic 36px/1 var(--serif)}
+.band .fc-result-meaning{color:var(--muted);font:26px/1 var(--sans)}
+.band .w{border-radius:3px}
+.band .w.lit{color:#ef8f66}
+/* real-shaped phone (iPhone 12, 390:844) whose screen, at full size, is 5% wider than the frame */
+.phone{position:absolute;left:0;top:0;width:1214px;height:2534px;border-radius:168px;background:transparent;border:40px solid #0d0c0b;
+  box-shadow:0 0 0 5px #4a443c,0 0 0 13px #0d0c0b,0 80px 240px rgba(0,0,0,.65);transform-origin:50% 50%;will-change:transform}
+.pscr{position:relative;width:1134px;height:2454px;border-radius:128px;overflow:hidden}
+.pbg{position:absolute;inset:0;background:#1a1816}
+.island{position:absolute;left:50%;top:34px;width:340px;height:90px;margin-left:-170px;border-radius:45px;background:#000;z-index:3}
+.phead{position:absolute;left:0;right:0;top:0;height:300px;display:flex;align-items:flex-end;padding:0 80px 50px;
+  border-bottom:3px solid rgba(240,235,225,.10);color:#f0ebe1}
+.phead .app-title{font:italic 700 92px/1 var(--serif)}
+.phead .dots{margin-left:auto;color:#a59d90;display:flex}
+.pfoot{position:absolute;left:0;right:0;bottom:0;height:320px;display:flex;gap:30px;align-items:center;justify-content:center;
+  border-top:3px solid rgba(240,235,225,.10);padding:0 56px 40px}
+.pfoot .mic{flex:1;max-width:660px;text-align:center;padding:52px 40px;font:italic 64px/1 var(--serif);background:#c75d3a;color:#fff;border-radius:999px}
+.pfoot .live{padding:42px 46px;font:54px/1 var(--serif);border:3px solid #3a352f;border-radius:999px;color:#f0ebe1}
+.chip{position:absolute;left:50%;top:520px;transform:translateX(-50%);font:500 44px/1 var(--sans);color:#a59d90;
+  border:3px solid #3a352f;border-radius:999px;padding:18px 40px;letter-spacing:.06em}
+.phone .band{left:27px}

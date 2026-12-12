@@ -1,0 +1,152 @@
+<<<FILE>>>
+06-rally.html
+<<<TITLE>>>
+Iris ad 06: Rally
+<<<SEARCH>>>
+A 30-second animated Instagram ad mock for Iris, the German tutor you talk to out loud. After a "Learn with Iris" title rises over a 3D court, the conversation plays as a rally: Iris's bubbles fly in from the left and the learner's from the right on arcing, depth-tilted volleys while a rally counter ticks up, ending on "Bis bald, Patrick — gute Nacht!" and the end card. Square and 4:5 frames, replay control.
+<<<TOTAL>>>
+30
+<<<CSS>>>
+.court-wrap{position:absolute;inset:0;perspective:900px;perspective-origin:50% 25%}
+.court{position:absolute;left:-260px;width:1600px;top:calc(var(--H) * .5);height:1600px;transform-origin:50% 0;
+  border:5px solid rgba(233,227,216,.13);background:linear-gradient(180deg,rgba(199,93,58,.12),rgba(21,19,17,0) 60%)}
+.court i{position:absolute;background:rgba(233,227,216,.13)}
+.court .c{left:50%;top:0;bottom:0;width:8px;margin-left:-4px;background:rgba(199,93,58,.6)}
+.court .s1{left:0;right:0;top:520px;height:5px}
+.court .s2{left:22%;top:0;width:5px;height:520px}
+.court .s3{left:78%;top:0;width:5px;height:520px}
+.tw{position:absolute;inset:0;perspective:1200px;display:flex;align-items:center;justify-content:center;padding-bottom:12%}
+.title{text-align:center}
+.t-eye{font:600 46px/1 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
+.t-wm{font:italic 700 300px/1 var(--serif);margin-top:20px}
+.board{position:absolute;left:70px;right:70px;top:44px;height:130px;display:flex;align-items:center;justify-content:space-between}
+.side{position:relative;font:600 34px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);width:200px}
+.side.r{text-align:right}
+.pip{position:absolute;left:0;top:52px;width:90px;height:7px;border-radius:4px;background:var(--accent)}
+.side.r .pip{left:auto;right:0}
+.cnt{display:flex;flex-direction:column;align-items:center}
+.cl{font:600 24px/1 var(--sans);letter-spacing:.3em;text-transform:uppercase;color:var(--muted);padding-left:.3em}
+.digits{position:relative;width:200px;height:100px;margin-top:8px;perspective:500px}
+.digits span{position:absolute;inset:0;text-align:center;font:italic 400 92px/100px var(--serif);color:var(--fg);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.arena{position:absolute;inset:0;perspective:1500px;perspective-origin:50% 45%}
+.bx{position:absolute;left:0;top:0;transform-style:preserve-3d}
+.by{transform-style:preserve-3d}
+.arena .ui{font-size:46px}
+.arena .turn{max-width:780px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.arena .turn-user{margin-left:0}
+.arena .fc-wrap{font-size:38px}
+.arena .fc{padding:0;background:transparent}
+.arena .fc-grid{display:grid;grid-template-columns:1fr 1fr;gap:.45em}
+.trail{position:absolute;left:0;top:0;width:260px;height:70px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(199,93,58,.55),rgba(199,93,58,0))}
+<<<STAGE>>>
+<div class="glow" id="glow"></div>
+<div class="court-wrap"><div class="court" id="court"><i class="c"></i><i class="s1"></i><i class="s2"></i><i class="s3"></i></div></div>
+<div class="tw"><div class="title" id="title"><div class="t-eye" id="tEye">Learn with</div><div class="t-wm" id="tWm">Iris</div></div></div>
+<div class="board" id="board">
+  <div class="side">Iris<i class="pip" id="pipI"></i></div>
+  <div class="cnt"><span class="cl">Rally</span><div class="digits" id="digits"></div></div>
+  <div class="side r">You<i class="pip" id="pipY"></i></div>
+</div>
+<div class="arena" id="arena"></div>
+<div class="end" id="end"><div class="wm">Iris</div><div class="line">Speak to Iris and Iris speaks back.</div><div class="sub">The new way to learn a language: with a real conversation partner.</div><div class="url">askiris.site</div><div class="cta">Start talking</div></div>
+<<<JS>>>
+const PLAY='<span class="play"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span>';
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const WORDS=[['hallo','hello'],['tschüss','bye'],['danke','thanks'],['bitte','please'],['ja','yes'],['nein','no']];
+const SHOTS=[
+  ['I',"Hi, I'm Iris! I'll help you learn Deutsch. What do you know so far?"],
+  ['Y',"I'm completely new to it."],
+  ['I',"No problem — let's start with ‘hallo’ and ‘tschüss’."],
+  ['Y',"Hallo and Tschüss."],
+  ['I',null],
+  ['Y',"Ich heiße Patrick."],
+  ['I',"Schön, dich kennenzulernen, Patrick!"],
+  ['Y',"Let's call it a day. How do I say that in German?"],
+  ['I',"Machen wir Schluss für heute!"],
+  ['Y',"Machen wir Schluss für heute!"],
+  ['I',"Perfekt ausgesprochen! Bis bald, Patrick — gute Nacht!"]
+];
+const GAPS=[3.2,2.0,2.6,1.9,1.9,1.9,2.3,2.6,2.1,1.9];
+const T1=2.5,D=.72,ENDT=27.1;
+(function make(){
+  const arena=$('#arena');
+  SHOTS.forEach((s,i)=>{
+    const tr=document.createElement('div');tr.className='trail';tr.id='tr'+i;arena.appendChild(tr);
+    const bx=document.createElement('div');bx.className='bx';bx.id='bx'+i;
+    let inner;
+    if(s[1]===null){
+      inner='<div class="turn turn-assistant"><div class="spk">Iris'+PLAY+'</div><div class="fc-wrap"><div class="fc"><div class="fc-big">6 / 6</div><div class="fc-sub">correct</div><div class="fc-grid">'+
+        WORDS.map(w=>'<div class="fc-row">'+CHECK+'<span class="w">'+w[0]+'</span><span class="m">'+w[1]+'</span></div>').join('')+'</div></div></div></div>';
+    }else if(s[0]==='I'){inner='<div class="turn turn-assistant"><div class="spk">Iris'+PLAY+'</div><div class="txt">'+s[1]+'</div></div>'}
+    else{inner='<div class="turn turn-user"><div class="spk">You</div><div class="txt">'+s[1]+'</div></div>'}
+    bx.innerHTML='<div class="by ui">'+inner+'</div>';arena.appendChild(bx);
+  });
+  const dg=$('#digits');for(let n=0;n<=SHOTS.length;n++){const sp=document.createElement('span');sp.id='dg'+n;sp.textContent=n;dg.appendChild(sp)}
+})();
+function buildAd(){
+  const N=SHOTS.length;
+  const T=[T1];for(let i=1;i<N;i++)T.push(T[i-1]+GAPS[i-1]);const L=T.map(t=>t+D);
+  const box=SHOTS.map((s,i)=>{const el=$('#bx'+i);return{el,w:el.offsetWidth,h:el.offsetHeight}});
+  const top0=200;
+  const yF=box.map(b=>Math.min(H*.6,H-90-b.h/2));
+  // place each bubble at its front (landing) slot
+  box.forEach((b,i)=>{
+    const iris=SHOTS[i][0]==='I';
+    let cx=iris?470:610;cx=iris?Math.max(60+b.w/2,cx):Math.min(1020-b.w/2,cx);
+    b.cx=cx;b.el.style.left=(cx-b.w/2)+'px';b.el.style.top=(yF[i]-b.h/2)+'px';
+  });
+  const b1c=(i)=>yF[i+1]-box[i+1].h/2-36-box[i].h*.8/2;               // centre of i in back slot 1
+  const b2c=(i)=>b1c(i+1)-box[i+1].h*.8/2-28-box[i].h*.62/2;          // centre of i in back slot 2
+  const tf=(x,y,s)=>'translate3d('+x+'px,'+y+'px,0px) scale('+s+')';
+  box.forEach((b,i)=>{
+    const iris=SHOTS[i][0]==='I';
+    const dx0=iris?-(b.cx+b.w/2+80):(1080-b.cx+b.w/2+80);
+    const f=[[0,{opacity:0,transform:tf(dx0,0,1)}],[T[i],{opacity:0,transform:tf(dx0,0,1)}],[T[i]+.01,{opacity:1}],
+      [L[i],{transform:tf(0,0,1)},'cubic-bezier(.25,.15,.45,1)']];
+    if(i+1<N){const y1=b1c(i)-yF[i];const o1=(b1c(i)-box[i].h*.4<top0)?.25:.5;
+      f.push([T[i+1]+.1,{opacity:1,transform:tf(0,0,1)}]);f.push([L[i+1]-.02,{opacity:o1,transform:tf(0,y1,.8)},EASE]);}
+    if(i+2<N){const y2=b2c(i)-yF[i];
+      f.push([T[i+2]+.1,{}]);f.push([L[i+2],{opacity:0,transform:tf(0,y2,.62)},EASE]);}
+    f.push([ENDT,{}]);f.push([ENDT+.6,{opacity:0}]);
+    K(b.el,f);
+    // the arc: launch low, peak high and close to camera, drop onto the slot, squash on landing
+    const by=$('.by',b.el);b.el.querySelector('.by').style.transformOrigin=iris?'0% 100%':'100% 100%';
+    const rz=iris?-16:16;
+    const at=(y,z,r,sx,sy)=>'translate3d(0px,'+y+'px,'+z+'px) rotate('+r+'deg) scale('+sx+','+sy+')';
+    K(by,[[T[i],{transform:at(200,0,rz,1,1)}],[T[i]+D*.5,{transform:at(-250,380,rz*.3,1,1)},'cubic-bezier(.15,.55,.4,1)'],
+      [L[i],{transform:at(0,0,0,1,1)},'cubic-bezier(.6,0,.85,.45)'],[L[i]+.09,{transform:at(0,0,0,1.04,.93)}],
+      [L[i]+.32,{transform:at(0,0,0,1,1)},BACK],
+      [ENDT,{transform:at(0,0,0,1,1)}],[ENDT+.6,{transform:at(-60,-700,0,1,1)},EIN]]);
+    // glow trail along the floor
+    const tr=$('#tr'+i);const fy=Math.min(H-110,yF[i]+b.h/2+70);
+    tr.style.left=(b.cx-130)+'px';tr.style.top=(fy-35)+'px';
+    K(tr,[[T[i],{opacity:0,transform:'translateX('+dx0+'px) scale(1)'}],[T[i]+.08,{opacity:.9}],
+      [T[i]+D*.5,{opacity:.35,transform:'translateX('+dx0*.45+'px) scale(.55)'},LIN],
+      [L[i],{opacity:.9,transform:'translateX(0px) scale(1.1)'},'cubic-bezier(.25,.15,.45,1)'],[L[i]+.5,{opacity:0,transform:'translateX(0px) scale(1.6)'}]]);
+  });
+  // rally counter
+  for(let n=0;n<=N;n++){
+    const el=$('#dg'+n);const tin=n===0?2.3:L[n-1],tout=n<N?L[n]:null;
+    const hid='translateY(50px) rotateX(-85deg)',on='translateY(0px) rotateX(0deg)',gone='translateY(-50px) rotateX(85deg)';
+    const f=[[0,{opacity:0,transform:hid}],[tin,{opacity:0,transform:hid}],[tin+.3,{opacity:1,transform:on},BACK]];
+    if(tout!=null){f.push([tout,{}]);f.push([tout+.25,{opacity:0,transform:gone},EIN])}
+    K(el,f);
+  }
+  // side pips flash on each hit
+  ['I','Y'].forEach(side=>{
+    const f=[[0,{opacity:.15,transform:'scaleX(.4)'}]];
+    T.forEach((t,i)=>{if(SHOTS[i][0]===side){f.push([t-.02,{opacity:.15,transform:'scaleX(.4)'}]);f.push([t+.1,{opacity:1,transform:'scaleX(1)'}]);f.push([t+.9,{opacity:.15,transform:'scaleX(.4)'}])}});
+    K($('#pip'+side),f);
+  });
+  // open: the court tips up, the title rises out of depth, then recedes as play starts
+  K($('#court'),[[0,{opacity:0,transform:'rotateX(20deg)'}],[1.3,{opacity:1,transform:'rotateX(74deg)'}],[ENDT,{opacity:1}],[ENDT+.8,{opacity:0}]]);
+  K($('#title'),[[0,{opacity:0,transform:'translate3d(0px,80px,-900px) rotateX(35deg)'}],[.15,{opacity:1}],
+    [1.15,{transform:'translate3d(0px,0px,0px) rotateX(0deg)'}],[2.0,{opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'}],
+    [2.6,{opacity:0,transform:'translate3d(0px,-260px,-1100px) rotateX(-20deg)'},EIN]]);
+  inout($('#tEye'),.35,.6,{opacity:0},{opacity:1});
+  K($('#board'),[[2.1,{opacity:0,transform:'translateY(-180px)'}],[2.7,{opacity:1,transform:'translateY(0px)'},BACK],[ENDT,{}],[ENDT+.5,{opacity:0,transform:'translateY(-120px)'},EIN]]);
+  K($('#glow'),[[0,{opacity:.6}],[2,{opacity:1}],[ENDT,{opacity:.7}],[29,{opacity:1}]]);
+  const ef={opacity:0,transform:'translate3d(0px,50px,-260px) rotateX(28deg)'},er={opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'};
+  $$('#end>*').forEach((el,i)=>inout(el,ENDT+.45+i*.25,.8,ef,er));
+}

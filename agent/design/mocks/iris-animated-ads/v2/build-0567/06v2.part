@@ -1,0 +1,77 @@
+<<<FILE>>>
+06-rally.html
+<<<TITLE>>>
+Iris ad 06: Rally
+<<<SEARCH>>>
+Version 2 of a 30-second animated Instagram ad mock for Iris, the German tutor you talk to out loud. A real-shaped phone rises under "Learn with Iris" with Iris's hello already on screen and the camera pushes in to a full-frame chat, where every reply volleys in from the left or right edge on a depth arc while a rally counter in the header ticks up, ending on "Bis bald, Patrick — gute Nacht!" and the end card. Square and 4:5 frames, replay control.
+<<<TOTAL>>>
+30
+<<<CSS>>>
+.rc{margin-left:auto;display:flex;align-items:center;gap:18px}
+.rc + .dots{margin-left:0}
+.rl{font:600 24px/1 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
+.dg{position:relative;width:96px;height:80px;perspective:400px;border:2px solid var(--line);border-radius:16px;background:#221f1c}
+.dg span{position:absolute;inset:0;text-align:center;font:italic 54px/76px var(--serif);color:var(--fg);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.court{position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;background:linear-gradient(180deg,rgba(199,93,58,0),rgba(199,93,58,.28) 30%,rgba(199,93,58,.28) 70%,rgba(199,93,58,0))}
+.trail{position:absolute;left:0;top:0;width:240px;height:60px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(199,93,58,.5),rgba(199,93,58,0))}
+<<<STAGE>>>
+<div class="full" id="full">
+  <div class="fh"><span class="ttl">Iris</span><div class="rc"><span class="rl">Rally</span><div class="dg" id="dg"></div></div><span class="dots"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></span></div>
+  <div class="fvp" id="fvp"><div class="court" id="court"></div><div class="turns" id="turns"></div><div id="trails"></div></div>
+  <div class="ff"><span class="mic2">hold to talk</span><span class="live2">go live</span></div>
+</div>
+<div class="end" id="end"><div class="wm">Iris</div><div class="line">Speak to Iris and Iris speaks back.</div><div class="sub">The new way to learn a language: with a real conversation partner.</div><div class="url">askiris.site</div><div class="cta">Start talking</div></div>
+<<<JS>>>
+const ITEMS=[
+  {t:0.3, who:'iris', html:"Hi, I’m Iris! I’ll help you learn Deutsch. What do you know so far?"},
+  {t:2.3, who:'you',  html:"I’m completely new to it."},
+  {t:3.6, who:'iris', html:"Let’s start with <i>hallo</i> and <i>tschüss</i>. They mean ‘hello’ and ‘bye’. Can you try saying <i>hallo</i>?"},
+  {t:7.3, who:'you',  html:"Hallo!"},
+  {t:8.5, who:'iris', html:"Yes, there you go! Now <i>tschüss</i>?"},
+  {t:10.6,who:'you',  html:"Tschüss!"},
+  {t:11.8,who:'iris', html:"<span class=\"ok\">Perfect!</span> Now try <i>Ich heiße</i> with your name."},
+  {t:14.4,who:'you',  html:"Ich heiße Patrick."},
+  {t:15.8,who:'iris', html:"Schön, dich kennenzulernen, Patrick!"},
+  {t:17.7,who:'you',  html:"Let’s call it a day. How do I say that in German?"},
+  {t:20.0,who:'iris', html:"Machen wir Schluss für heute!"},
+  {t:21.6,who:'you',  html:"Machen wir Schluss für heute!"},
+  {t:23.1,who:'iris', html:"Perfekt ausgesprochen! Bis bald, Patrick — gute Nacht!"}
+];
+const CUES=ITEMS.map(it=>({t:it.t,who:it.who,text:it.html.replace(/<[^>]+>/g,'').replace(/[‘’]/g,"'")}));
+const FLY=.7,ENDT=26.6;
+mkTurns(ITEMS);
+(function(){const dg=$('#dg');ITEMS.forEach((_,i)=>{const s=document.createElement('span');s.id='dg'+(i+1);s.textContent=i+1;dg.appendChild(s)});
+  const tr=$('#trails');ITEMS.forEach((_,i)=>{const d=document.createElement('div');d.className='trail';d.id='tr'+i;tr.appendChild(d)});})();
+mkMini(fh=>{fh.querySelectorAll('.dg span').forEach((s,i)=>{if(i>0)s.remove()})});
+FULL_OUT=[[ENDT,{opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg) scale(1)'}],[ENDT+.7,{opacity:0,transform:'translate3d(0px,-40px,-700px) rotateX(16deg) scale(1)'},EIN]];
+/* a volley: the bubble leaves its side's edge low, peaks high and close to camera, drops into its chat slot, squashes */
+function volley(d,t,it){
+  const iris=it.who==='iris',L=d.offsetLeft,W=d.offsetWidth,x0=iris?-(L+W+60):(1080-L+60),r0=iris?-16:16;
+  d.style.transformOrigin=iris?'0% 100%':'100% 100%';
+  const tf=(x,y,z,r,sx,sy)=>'translate3d('+x+'px,'+y+'px,'+z+'px) rotate('+r+'deg) scale('+sx+','+sy+')';
+  const f=[[0,{opacity:0,transform:tf(x0,160,0,r0,1,1)}],[t,{opacity:0,transform:tf(x0,160,0,r0,1,1)}],[t+.01,{opacity:1}]];
+  const n=10;for(let i=1;i<=n;i++){const u=i/n,ux=1-Math.pow(1-u,1.35);
+    f.push([t+u*FLY,{transform:tf(x0*(1-ux),160*(1-u)*(1-u)-1000*u*(1-u),1500*u*(1-u),r0*(1-u),1,1)},LIN]);}
+  f.push([t+FLY+.09,{transform:tf(0,0,0,0,1.04,.93)}]);f.push([t+FLY+.32,{transform:tf(0,0,0,0,1,1)},BACK]);
+  K(d,f);
+  const tr=$('#tr'+ITEMS.indexOf(it));const fy=Math.min($('#fvp').clientHeight-40,d.offsetTop+d.offsetHeight+it.scrollAfter+24);
+  tr.style.left=(L+W/2-120)+'px';tr.style.top=(fy-30)+'px';
+  K(tr,[[t,{opacity:0,transform:'translateX('+x0+'px) scale(1)'}],[t+.08,{opacity:.9}],[t+FLY*.5,{opacity:.3,transform:'translateX('+(x0*.4)+'px) scale(.5)'},LIN],
+    [t+FLY,{opacity:.9,transform:'translateX(0px) scale(1.1)'},LIN],[t+FLY+.5,{opacity:0,transform:'translateX(0px) scale(1.7)'}]]);
+}
+function buildAd(){
+  intro();
+  // scroll offsets after each arrival (needed to place trails), then run the chat with volleys
+  const vh=$('#fvp').clientHeight;let y=0;ITEMS.forEach(it=>{y=Math.min(y,Math.min(0,vh-(it.el.offsetTop+it.el.offsetHeight+30)));it.scrollAfter=y});
+  chatRun(ITEMS,volley);
+  ITEMS.forEach((it,i)=>{const el=$('#dg'+(i+1)),tin=i===0?0:it.t+FLY,tout=i+1<ITEMS.length?ITEMS[i+1].t+FLY:null;
+    const hid='translateY(40px) rotateX(-85deg)',on='translateY(0px) rotateX(0deg)',gone='translateY(-40px) rotateX(85deg)';
+    const f=i===0?[[0,{opacity:1,transform:on}]]:[[0,{opacity:0,transform:hid}],[tin,{opacity:0,transform:hid}],[tin+.3,{opacity:1,transform:on},BACK]];
+    if(tout!=null){f.push([tout,{opacity:1,transform:on}]);f.push([tout+.25,{opacity:0,transform:gone},EIN])}
+    K(el,f);});
+  K($('#tr0'),[[0,{opacity:0}]]);
+  K($('#court'),[[0,{opacity:0}],[2.1,{opacity:0}],[2.8,{opacity:1}]]);
+  const ef={opacity:0,transform:'translate3d(0px,50px,-260px) rotateX(28deg)'},er={opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'};
+  $$('#end>*').forEach((el,i)=>inout(el,ENDT+.6+i*.22,.8,ef,er));
+}

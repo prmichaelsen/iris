@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Iris ad 01: Open up</title>
-<meta name="claude:search" content="Version 2 of a 30-second animated Instagram ad mock for Iris, the German tutor at askiris.site. A real-shaped phone flies in under the title Learn with Iris, the title folds back like a lid, and the camera pushes into the phone until the whole ad frame is the app screen, where the first session plays as live chat before the end card.">
+<meta name="claude:search" content="Version 2 of a 30-second animated Instagram ad mock for Iris, the German tutor at askiris.site. A real-shaped phone flies in under the title Learn with Iris with Iris already greeting on screen, the title folds back like a lid, and the camera pushes in until the whole ad frame is the app screen, where the first session plays as live chat before the end card.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
 *{box-sizing:border-box}
@@ -79,8 +79,8 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 /* --- Title + end card --- */
 .title{position:absolute;left:0;right:0;text-align:center;perspective:1200px;
   font-family:Georgia,'Iowan Old Style',serif;color:#f0ebe1}
-.title .l1{display:block;font-size:118px;line-height:1.05;letter-spacing:-.01em}
-.title .l2{display:block;font-size:270px;line-height:1;font-style:italic;font-weight:700;letter-spacing:.01em}
+.title .l1{display:block;font-size:96px;line-height:1.05;letter-spacing:-.01em}
+.title .l2{display:block;font-size:210px;line-height:1;font-style:italic;font-weight:700;letter-spacing:.01em}
 .title .w,.title .c{display:inline-block}
 .glow{position:absolute;left:50%;top:50%;width:1100px;height:1100px;margin:-550px 0 0 -550px;
   border-radius:50%;background:radial-gradient(closest-side,rgba(199,93,58,.30),rgba(199,93,58,.08) 55%,rgba(199,93,58,0));
@@ -95,23 +95,19 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .ec .pill{margin-top:44px;font:italic 40px/1 Georgia,serif;color:#fff;background:#c75d3a;
   border-radius:999px;padding:26px 60px;box-shadow:0 18px 60px rgba(199,93,58,.35)}
 
-/* --- v2: real-shaped phone (iPhone 12, 390:844) for the opening --- */
-#stage{--pw:420px}
-#stage.r45{--pw:480px}
+/* --- v2: real-shaped phone (iPhone 12, 390:844); its screen holds the full-frame app at 1/S --- */
 .mini{position:absolute;width:var(--pw);height:calc(var(--pw) * 844 / 390);
   left:calc(50% - var(--pw) / 2);top:calc(50% - var(--pw) * 422 / 390);
   border-radius:calc(var(--pw) * 0.135);background:#0d0c0b;padding:14px;
   box-shadow:0 0 0 2px #4a443c,0 0 0 5px #0d0c0b,0 40px 120px rgba(0,0,0,.65)}
 .mini .scr{border-radius:calc(var(--pw) * 0.135 - 14px)}
-.mini .island{position:absolute;left:50%;top:12px;width:30%;height:30px;margin-left:-15%;border-radius:15px;background:#000;z-index:3}
-.mini .ph-head{height:104px;padding:40px 26px 0}
-.mini .ph-title{font-size:32px}
-.mini .dots{margin-left:auto;color:#a59d90;display:flex}
-.mini .chatvp{flex:1}
-.mini .ph-foot{height:110px;gap:10px;padding:0 18px 14px}
-.mini .mic{font-size:22px;padding:18px 16px;max-width:230px}
-.mini .live{font-size:19px;padding:14px 16px}
-
+.mini .island{position:absolute;left:50%;top:12px;width:30%;height:30px;margin-left:-15%;border-radius:15px;background:#000;z-index:5}
+.mini .full{opacity:1;inset:auto;left:50%;top:50%;width:1080px;height:var(--H);
+  margin:calc(var(--H) / -2) 0 0 -540px;background:transparent;transform-origin:50% 50%}
+.mini .full .fh,.mini .full .ff{margin:0 -60px;padding-left:112px;padding-right:112px;background:#1a1816;z-index:2}
+.mini .full .ff{position:relative}
+.full .turn.first{max-width:600px}
+.full .quizchip{font-size:22px;padding:9px 16px;margin-bottom:6px}
 /* --- v2: the ad frame IS the app screen after the push-in --- */
 .full{position:absolute;inset:0;background:#1a1816;display:flex;flex-direction:column;opacity:0}
 .full .fh{height:140px;flex:none;display:flex;align-items:center;padding:0 52px;gap:24px;
@@ -141,8 +137,8 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .full .ff .live{font-size:36px;padding:28px 36px;border-width:2px}
 
 
-#title{top:110px}
-.r45 #title{top:200px}
+#title{top:56px}
+.r45 #title{top:86px}
 </style></head>
 <body>
 <div id="frame"><div id="stage" aria-label="Animated ad: Open up">
@@ -150,14 +146,11 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 <div class="glow" id="glow"></div>
 <div class="title" id="title"><span class="l1"><span class="w">Learn</span> <span class="w">with</span></span><span class="l2"><span class="w">Iris</span></span></div>
 <div class="mini" id="phone"><div class="scr"><span class="island"></span>
-<div class="ph-head"><span class="ph-title">Iris</span><span class="dots"><svg width="26" height="26" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></span></div>
-<div class="chatvp"></div>
-<div class="ph-foot"><span class="mic">hold to talk</span><span class="live">go live</span></div>
-<div class="scr-off" id="scroff"></div></div></div>
 <div class="full" id="full">
-<div class="fh"><span class="ph-title">Iris</span><span class="ph-tag" id="tag"></span><span class="dots"><svg width="40" height="40" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></span></div>
+<div class="fh" id="fh"><span class="ph-title">Iris</span><span class="ph-tag" id="tag"></span><span class="dots"><svg width="40" height="40" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></span></div>
 <div class="chatvp" id="fvp"><div class="turns" id="turns"></div></div>
-<div class="ff"><span class="mic">hold to talk</span><span class="live">go live</span></div></div>
+<div class="ff" id="ff"><span class="mic">hold to talk</span><span class="live">go live</span></div></div>
+</div></div>
 <div class="ec"><div class="wm">Iris</div>
 <div class="ln">Speak to Iris and Iris speaks back.</div>
 <div class="sl">The new way to learn a language: with a real conversation partner.</div>
@@ -179,63 +172,107 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 
 <script>
 const TOTAL=30;
+const LINES=[{"t": 0.3, "who": "iris", "text": "Hi, I’m Iris! I’ll help you learn Deutsch. What do you know so far?", "html": "Hi, I’m Iris! I’ll help you learn Deutsch. What do you know so far?", "pre": true}, {"t": 2.5, "who": "you", "text": "I’m completely new to it.", "html": "I’m completely new to it."}, {"t": 3.7, "who": "iris", "text": "Let’s start with hallo and tschüss. They mean ‘hello’ and ‘bye’. Can you try saying hallo?", "html": "Let’s start with <i class=\"hw\">hallo</i> and <i>tschüss</i>. They mean ‘hello’ and ‘bye’. Can you try saying <i>hallo</i>?"}, {"t": 6.6, "who": "you", "text": "Hallo!", "html": "Hallo!"}, {"t": 7.5, "who": "iris", "text": "Yes, there you go!", "html": "Yes, there you go!"}, {"t": 8.6, "who": "iris", "text": "Now tschüss?", "html": "Now <i>tschüss</i>?"}, {"t": 9.6, "who": "you", "text": "Tschüss!", "html": "Tschüss!"}, {"t": 10.5, "who": "iris", "text": "Perfect!", "html": "<span class=\"ok\">Perfect!</span>"}, {"t": 11.6, "who": "iris", "kind": "fc", "raw": "<div class=\"fc-score\"><div class=\"big\">6 / 6</div><div class=\"sub\">correct</div></div><div class=\"rows\"><div class=\"row\"><span class=\"ic\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg></span><span class=\"w\">hallo</span><span class=\"m\">hello</span></div><div class=\"row\"><span class=\"ic\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg></span><span class=\"w\">tschüss</span><span class=\"m\">bye</span></div><div class=\"row\"><span class=\"ic\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg></span><span class=\"w\">danke</span><span class=\"m\">thanks</span></div><div class=\"row\"><span class=\"ic\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg></span><span class=\"w\">bitte</span><span class=\"m\">please</span></div><div class=\"row\"><span class=\"ic\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg></span><span class=\"w\">ja</span><span class=\"m\">yes</span></div><div class=\"row\"><span class=\"ic\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg></span><span class=\"w\">nein</span><span class=\"m\">no</span></div></div>"}, {"t": 15.0, "who": "you", "text": "Ich heiße Patrick.", "html": "Ich heiße Patrick."}, {"t": 16.3, "who": "iris", "text": "Schön, dich kennenzulernen, Patrick!", "html": "Schön, dich kennenzulernen, Patrick!"}, {"t": 18.0, "who": "iris", "text": "How would you respond if someone says ‘Freut mich’?", "html": "<div class=\"quizchip\">QUIZ</div><br>How would you respond if someone says <i>Freut mich</i>?"}, {"t": 19.9, "who": "you", "text": "Freut mich auch!", "html": "Freut mich auch!"}, {"t": 21.0, "who": "iris", "text": "Richtig!", "html": "<span class=\"ok\">Richtig!</span>"}, {"t": 22.2, "who": "you", "text": "Let’s call it a day. How do I say that in German?", "html": "Let’s call it a day. How do I say that in German?"}, {"t": 23.8, "who": "iris", "text": "Machen wir Schluss für heute!", "html": "Machen wir Schluss für heute!"}, {"t": 24.9, "who": "you", "text": "Machen wir Schluss für heute!", "html": "Machen wir Schluss für heute!"}, {"t": 25.9, "who": "iris", "text": "Perfekt ausgesprochen! Bis bald, Patrick — gute Nacht!", "html": "Perfekt ausgesprochen! Bis bald, Patrick — gute Nacht!"}];
+/* CUES: one entry per spoken line; t = seconds when that bubble appears (for voice timing). */
+const CUES=[
+ {
+  "t": 0.3,
+  "who": "iris",
+  "text": "Hi, I’m Iris! I’ll help you learn Deutsch. What do you know so far?"
+ },
+ {
+  "t": 2.5,
+  "who": "you",
+  "text": "I’m completely new to it."
+ },
+ {
+  "t": 3.7,
+  "who": "iris",
+  "text": "Let’s start with hallo and tschüss. They mean ‘hello’ and ‘bye’. Can you try saying hallo?"
+ },
+ {
+  "t": 6.6,
+  "who": "you",
+  "text": "Hallo!"
+ },
+ {
+  "t": 7.5,
+  "who": "iris",
+  "text": "Yes, there you go!"
+ },
+ {
+  "t": 8.6,
+  "who": "iris",
+  "text": "Now tschüss?"
+ },
+ {
+  "t": 9.6,
+  "who": "you",
+  "text": "Tschüss!"
+ },
+ {
+  "t": 10.5,
+  "who": "iris",
+  "text": "Perfect!"
+ },
+ {
+  "t": 15.0,
+  "who": "you",
+  "text": "Ich heiße Patrick."
+ },
+ {
+  "t": 16.3,
+  "who": "iris",
+  "text": "Schön, dich kennenzulernen, Patrick!"
+ },
+ {
+  "t": 18.0,
+  "who": "iris",
+  "text": "How would you respond if someone says ‘Freut mich’?"
+ },
+ {
+  "t": 19.9,
+  "who": "you",
+  "text": "Freut mich auch!"
+ },
+ {
+  "t": 21.0,
+  "who": "iris",
+  "text": "Richtig!"
+ },
+ {
+  "t": 22.2,
+  "who": "you",
+  "text": "Let’s call it a day. How do I say that in German?"
+ },
+ {
+  "t": 23.8,
+  "who": "iris",
+  "text": "Machen wir Schluss für heute!"
+ },
+ {
+  "t": 24.9,
+  "who": "you",
+  "text": "Machen wir Schluss für heute!"
+ },
+ {
+  "t": 25.9,
+  "who": "iris",
+  "text": "Perfekt ausgesprochen! Bis bald, Patrick — gute Nacht!"
+ }
+];
 
 function BUILD(H){
-  const pw=H>1080?480:420, S=(1080/(pw-28)*1.05).toFixed(4);
-  const pt=(x,y,z,a,b,c,s)=>'translate3d('+x+'px,'+y+'px,'+z+'px) rotateX('+a+'deg) rotateY('+b+'deg) rotateZ('+c+'deg) scale('+(s||1)+')';
-  const ph=$('#phone'), dy=H>1080?560:440;
-  /* 1. title sets in while the phone arcs in from back-right */
-  titleIn(.25,.22);
-  key(ph,.35,{opacity:0,transform:pt(1100,900,-2200,40,-80,30)});
-  key(ph,.7,{opacity:1},LIN);
-  key(ph,1.5,{transform:pt(520,560,-900,55,-40,14)},'cubic-bezier(.3,0,.7,1)');
-  key(ph,2.45,{transform:pt(0,dy,-260,64,0,0)},'cubic-bezier(.3,.4,.3,1)');
-  key(ph,2.85,{transform:pt(0,dy-20,-240,62,0,0)},INOUT);
-  /* 2. title folds back like a lid; phone rotates face-on */
-  const ti=$('#title'); ti.style.transformOrigin='50% 100%';
-  move(ti,2.8,3.7,{opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'},
-                  {opacity:0,transform:'translate3d(0px,-140px,-200px) rotateX(96deg)'},'cubic-bezier(.55,0,.6,1)');
-  key(ph,3.95,{transform:pt(0,0,0,0,0,0)},'cubic-bezier(.2,.8,.25,1.04)');
-  move('#scroff',3.55,4.1,{opacity:1},{opacity:0},LIN);
-  move('#glow',3.6,4.6,{opacity:0,transform:'scale(.6)'},{opacity:1,transform:'scale(1)'});
-  /* 3. camera push-in: phone edges pass the frame edges, then the frame becomes the screen */
-  key(ph,4.25,{transform:pt(0,0,0,0,0,0)});
-  key(ph,5.25,{transform:pt(0,0,0,0,0,0,S)},INOUT);
-  key(ph,5.2,{opacity:1}); key(ph,5.45,{opacity:0},LIN);
-  const full=$('#full');
-  key(full,0,{opacity:0}); key(full,5.15,{opacity:0}); key(full,5.4,{opacity:1},LIN);
-  /* 4. live chat, full frame */
-  const IT=[
-    {t:5.5, who:'iris', html:"Hi, I’m Iris! I’ll help you learn Deutsch. What do you know so far?"},
-    {t:7.4, who:'you',  html:"I’m completely new to it."},
-    {t:8.7, who:'iris', html:"Let’s start with <i>hallo</i> and <i>tschüss</i>. They mean ‘hello’ and ‘bye’. Can you try saying <i>hallo</i>?"},
-    {t:11.6,who:'you',  html:"Hallo!"},
-    {t:12.5,who:'iris', html:"Yes, there you go!"},
-    {t:13.6,who:'iris', html:"Now <i>tschüss</i>?"},
-    {t:14.6,who:'you',  html:"Tschüss!"},
-    {t:15.5,who:'iris', html:'<span class="ok">Perfect!</span>'},
-    {t:16.6,who:'iris', raw:'<div class="fc-score"><div class="big">6 / 6</div><div class="sub">correct</div></div><div class="rows">'+
-       [['hallo','hello'],['tschüss','bye'],['danke','thanks'],['bitte','please'],['ja','yes'],['nein','no']]
-       .map(r=>'<div class="row"><span class="ic">'+CHECK(30)+'</span><span class="w">'+r[0]+'</span><span class="m">'+r[1]+'</span></div>').join('')+'</div>'},
-    {t:19.6,who:'you',  html:"Ich heiße Patrick."},
-    {t:20.8,who:'iris', html:"Schön, dich kennenzulernen, Patrick!"},
-    {t:22.3,who:'you',  html:"Let’s call it a day. How do I say that in German?"},
-    {t:23.8,who:'iris', html:"Machen wir Schluss für heute!"},
-    {t:24.9,who:'you',  html:"Machen wir Schluss für heute!"},
-    {t:25.8,who:'iris', html:"Perfekt ausgesprochen! Bis bald, Patrick — gute Nacht!"},
-  ];
-  const els=chat($('#turns'),IT);
-  $$('.row',els[8]).forEach((r,i)=>{ const s=17.0+i*.2;
+  intro(H,'lid');
+  const els=chat($('#turns'),LINES);
+  const fc=els[LINES.findIndex(l=>l.kind==='fc')];
+  $$('.row',fc).forEach((r,i)=>{ const s=12.0+i*.2;
     move(r,s,s+.45,{opacity:0,transform:'translate3d(0px,24px,-120px) scale(.9)'},
                    {opacity:1,transform:'translate3d(0px,0px,0px) scale(1)'},BACK); });
-  move($('.fc-score',els[8]),18.2,18.7,{opacity:0,transform:'scale(1.8)'},{opacity:1,transform:'scale(1)'},BACK);
-  tags($('#tag'),[[5.5,'Start'],[16.6,'3 min in'],[19.6,'4 min in'],[22.3,'13 min in']],27.2);
-  /* 5. the screen recedes, end card */
-  key(full,27.0,{opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg) scale(1)'});
-  key(full,27.8,{opacity:0,transform:'translate3d(0px,-40px,-900px) rotateX(18deg) scale(1)'},'cubic-bezier(.5,0,.7,1)');
-  key(full,0,{transform:'translate3d(0px,0px,0px) rotateX(0deg) scale(1)'});
-  move('#glow',27.0,28.2,{opacity:1,transform:'scale(1)'},{opacity:.7,transform:'scale(1.25)'});
-  endcard(27.5);
+  move($('.fc-score',fc),13.2,13.7,{opacity:0,transform:'scale(1.8)'},{opacity:1,transform:'scale(1)'},BACK);
+  tags($('#tag'),[[0.3,'Start'],[11.6,'3 min in'],[15.0,'4 min in'],[18.0,'11 min in'],[22.2,'13 min in']],27.4);
+  outro(27.3);
+  endcard(27.6);
 }
 
 
@@ -285,17 +322,58 @@ function rebuild(keepT){
   commit();
   if(keepT){ running?play(t):seek(t); }
 }
+
+/* v2 intro: title + real phone entrance with Iris's first bubble already on screen, then the push-in.
+   The phone's screen holds the full-frame app scaled by 1/S, so at phone scale S it is exactly the frame. */
+function phonePT(x,y,z,a,b,c,s){ return 'translate3d('+x+'px,'+y+'px,'+z+'px) rotateX('+a+'deg) rotateY('+b+'deg) rotateZ('+c+'deg) scale('+(s||1)+')'; }
+function intro(H,mode){
+  const pw=H>1080?560:460, ph=pw*844/390, S=1080/(pw-28)*1.05, dy=380;
+  SS=S; K0=(1080-96)/600; P0=1.3; P1=2.0;
+  stage.style.setProperty('--pw',pw+'px');
+  $('#full').style.transform='scale('+(1/S)+')';
+  const p=$('#phone');
+  key(p,0.1,{opacity:0,transform:phonePT(560,dy+620,-500,0,-28,10,1)});
+  key(p,0.3,{opacity:1},LIN);
+  key(p,0.85,{transform:phonePT(0,dy,0,0,0,0,1)},'cubic-bezier(.2,.8,.3,1)');
+  key(p,0.9,{transform:phonePT(0,dy,0,0,0,0,1)});
+  key(p,P0,{transform:phonePT(0,0,0,0,0,0,1)},'cubic-bezier(.4,0,.6,1)');
+  key(p,P1,{transform:phonePT(0,0,0,0,0,0,S)},INOUT);
+  const scrH=(ph-28)*S, top=Math.round((H-scrH)/2+46*S), bot=Math.round((scrH-H)/2-18*S);
+  [['#fh',top],['#fvp',top],['#ff',bot]].forEach(x=>{ key(x[0],0,{transform:'translateY('+x[1]+'px)'});
+    move(x[0],P0,P1,{transform:'translateY('+x[1]+'px)'},{transform:'translateY(0px)'},INOUT); });
+  /* title */
+  const ti=$('#title');
+  $$('.title .w').forEach((w,i)=>{ const s=i*.12;
+    move(w,s,s+.5,{opacity:0,transform:'translate3d(0px,80px,-380px) rotateX(-70deg)'},
+                  {opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'},'cubic-bezier(.2,.85,.3,1.06)'); });
+  if(mode==='lid'){ ti.style.transformOrigin='50% 100%';
+    move(ti,0.9,1.35,{opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'},
+                     {opacity:0,transform:'translate3d(0px,-120px,-200px) rotateX(96deg)'},'cubic-bezier(.55,0,.6,1)'); }
+  else if(mode==='flip'){ ti.style.transformOrigin='50% 0%';
+    move(ti,0.9,1.3,{opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'},
+                    {opacity:0,transform:'translate3d(0px,-120px,-300px) rotateX(-85deg)'},'cubic-bezier(.5,0,.7,1)'); }
+  move('#glow',0.1,1.0,{opacity:0,transform:'scale(.6)'},{opacity:1,transform:'scale(1)'});
+  return {S,P0,P1};
+}
+function outro(t){ const p=$('#phone');
+  key(p,t,{opacity:1,transform:phonePT(0,0,0,0,0,0,SS)});
+  key(p,t+.8,{transform:phonePT(0,-40,-1500,18,0,0,SS)},'cubic-bezier(.5,0,.7,1)');
+  key(p,t+.15,{opacity:1}); key(p,t+.55,{opacity:0},LIN);
+  move('#glow',t,t+1.2,{opacity:1,transform:'scale(1)'},{opacity:.75,transform:'scale(1.25)'}); }
 /* chat helpers */
 const PLAY='<span class="pb"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,3 20,12 6,21"/></svg></span>';
 const CHECK=(s)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-function bubble(it){ const d=document.createElement('div'); d.className='turn '+it.who;
+function bubble(it){ const d=document.createElement('div'); d.className='turn '+it.who+(it.pre?' first':'');
   d.innerHTML='<div class="spk">'+(it.who==='iris'?'Iris'+PLAY:'You')+'</div>'+(it.raw||('<div class="tx">'+it.html+'</div>'));
   return d; }
+let K0=1, P0=1.35, P1=2.0, SS=1;
 function chat(turns,items){
   turns.innerHTML=''; const els=items.map(it=>{ const d=bubble(it); turns.appendChild(d); return d; });
   const vh=turns.parentElement.clientHeight; let y=0;
   key(turns,0,{transform:'translateY(0px)'});
   els.forEach((d,i)=>{ const t=items[i].t;
+    if(items[i].pre){ d.style.transformOrigin='0 0'; key(d,0,{transform:'scale('+K0+')'}); key(d,P0,{transform:'scale('+K0+')'});
+      key(d,P1,{transform:'scale(1)'},INOUT); return; }
     move(d,t,t+.6,{opacity:0,transform:'translate3d(0px,80px,-260px) rotateX(28deg)'},
                   {opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'},'cubic-bezier(.2,.85,.3,1.1)');
     const ny=Math.min(0,vh-(d.offsetTop+d.offsetHeight+26));

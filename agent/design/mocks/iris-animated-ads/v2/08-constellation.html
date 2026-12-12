@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Iris ad 08: Constellation</title>
+<meta name="claude:search" content="Version 2 of a 30-second animated Instagram ad mock for Iris, the German tutor you talk to, in square and 4:5 frames. A phone already showing Iris's greeting flies out of a starfield and pushes in until the ad frame is the app screen; each German word learned flies out of its bubble and becomes a labelled star behind the chat, and the constellation forms a ring around the end card.">
+<style>:root{--ink:#e9e3d8;--muted:#a59d90;--accent:#c75d3a;--ground:#151311;--surface:#1c1a17;
+  --serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;
+  --sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0a0908;color:var(--ink);font-family:var(--sans);-webkit-text-size-adjust:100%;overflow:hidden}
+.wrap{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px}
+.frame{position:relative;overflow:hidden;border-radius:6px;box-shadow:0 0 0 1px rgba(233,227,216,.06),0 20px 60px rgba(0,0,0,.6);flex:none}
+#stage{position:absolute;left:0;top:0;width:1080px;height:1080px;transform-origin:0 0;overflow:hidden;background:var(--ground);
+  font-family:var(--serif);color:var(--ink);contain:strict}
+#stage.r45{height:1350px}
+#stage *{-webkit-user-select:none;user-select:none}
+.controls{width:100%;max-width:640px;display:flex;flex-direction:column;gap:6px;flex:none}
+.prog{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bar{flex:1;height:3px;border-radius:2px;background:rgba(233,227,216,.12);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:0 50%;transform:scaleX(0)}
+.btns{display:flex;gap:8px;justify-content:center}
+.btns button{min-width:44px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #4a453e;background:transparent;
+  color:var(--ink);font:15px var(--sans);display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.btns button[aria-pressed="true"]{border-color:var(--accent);color:#fff;background:rgba(199,93,58,.22)}
+.btns button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns svg{width:18px;height:18px}
+/* end card */
+.endcard{position:absolute;left:0;right:0;top:50%;display:flex;flex-direction:column;align-items:center;text-align:center;
+  transform:translateY(-50%);opacity:0;z-index:50;pointer-events:none}
+.endcard .wm{font-family:var(--serif);font-style:italic;font-weight:bold;font-size:168px;line-height:1;letter-spacing:.01em;color:var(--ink)}
+.endcard .hl{font-family:var(--serif);font-size:54px;line-height:1.15;margin-top:30px;color:var(--ink);max-width:880px}
+.endcard .sub{font-family:var(--serif);font-size:32px;line-height:1.3;margin-top:18px;color:var(--muted);max-width:760px}
+.endcard .url{font-family:var(--sans);font-size:36px;letter-spacing:.04em;color:#e07a52;margin-top:26px}
+.endcard .pill{margin-top:40px;font-family:var(--serif);font-style:italic;font-size:36px;color:#fff;background:var(--accent);
+  border-radius:999px;padding:22px 64px;box-shadow:0 10px 40px rgba(199,93,58,.35)}
+.endcard>*{will-change:transform,opacity}
+.endcard .hl,.endcard .sub,.ec2 .hl,.ec2 .sub{text-wrap:balance}
+</style>
+<style>/* v2: Iris app screen laid out for the full 1080-wide ad frame (dark tokens from iris client/styles.css) */
+.band{--bg:#1a1816;--fg:#f0ebe1;--muted:#a59d90;--user-bg:#2a2622;--assistant-bg:#221f1c;--border:#3a352f;
+  --hairline:rgba(240,235,225,0.10);--accent:#c75d3a;
+  position:absolute;left:0;top:0;width:1080px;height:1080px;display:flex;flex-direction:column;color:var(--fg);font-family:var(--serif)}
+.band .fh{height:140px;flex:none;display:flex;align-items:center;padding:0 52px;background:var(--bg);
+  border-bottom:1.5px solid var(--hairline);position:relative;z-index:2}
+.band .app-title{font:italic 700 66px/1 var(--serif);letter-spacing:.02em}
+.band .dots{margin-left:auto;color:var(--muted);display:flex}
+.band .scroll{flex:1;min-height:0;overflow:hidden;position:relative}
+.band .turns{padding:36px 48px;will-change:transform}
+.band .turns>*+*{margin-top:24px}
+.band .turn{padding:26px 34px 30px;border-radius:18px;border:2px solid var(--border);max-width:82%;opacity:0}
+.band .turn-user{margin-left:auto;background:var(--user-bg)}
+.band .turn-assistant{margin-right:auto;background:var(--assistant-bg)}
+.band .turn-speaker{display:flex;align-items:center;gap:14px;font:500 22px/1 var(--sans);text-transform:uppercase;
+  letter-spacing:.1em;color:var(--muted);margin-bottom:14px}
+.band .pb{width:40px;height:40px;border-radius:50%;border:2px solid var(--accent);color:var(--accent);
+  display:inline-flex;align-items:center;justify-content:center}
+.band .text{font-size:42px;line-height:1.36}
+.band .text i{color:#f3d9c9}
+.band .ff{height:184px;flex:none;display:flex;gap:22px;align-items:center;justify-content:center;background:var(--bg);
+  border-top:1.5px solid var(--hairline);padding:0 48px;position:relative;z-index:2}
+.band .mic{flex:1;max-width:480px;text-align:center;padding:34px 40px;font:italic 42px/1 var(--serif);background:var(--accent);
+  border:2px solid var(--accent);color:#fff;border-radius:999px;white-space:nowrap}
+.band .live{padding:28px 36px;font:36px/1 var(--serif);border:2px solid var(--border);border-radius:999px;white-space:nowrap}
+.band .turn.wide{max-width:100%;width:100%}
+.band .fc-widget{background:var(--assistant-bg);border:2px solid var(--border);border-radius:18px;padding:28px;width:100%}
+.band .turn.wide{padding:0;border:none;background:transparent}
+.band .turn.wide>.turn-speaker{padding:0 4px}
+.band .fc-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font:500 22px/1 var(--sans);
+  color:var(--muted);letter-spacing:.1em}
+.band .fc-option{display:block;width:100%;padding:20px 26px;font-size:36px;text-align:left;border:2px solid var(--border);
+  border-radius:14px;background:var(--bg);color:var(--fg)}
+.band .fc-options{display:flex;flex-direction:column;gap:12px}
+.band .fc-option-correct{border-color:#7fa86a;background:rgba(127,168,106,.15);color:#7fa86a}
+.band .fc-score-wrap{text-align:center;padding:0 0 16px}
+.band .fc-score-big{display:block;font:italic 80px/1.05 var(--serif)}
+.band .fc-score-sub{display:block;font:500 24px/1.2 var(--sans);color:var(--muted);letter-spacing:.06em}
+.band .fc-result-rows{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.band .fc-result-row{display:flex;gap:16px;padding:16px 20px;border-radius:14px;background:rgba(127,168,106,.1);align-items:center}
+.band .fc-ic-wrap{flex-shrink:0;display:flex;color:#7fa86a}
+.band .fc-row-line{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.band .fc-result-word{font:italic 36px/1 var(--serif)}
+.band .fc-result-meaning{color:var(--muted);font:26px/1 var(--sans)}
+.band .w{border-radius:3px}
+.band .w.lit{color:#ef8f66}
+/* real-shaped phone (iPhone 12, 390:844) whose screen, at full size, is 5% wider than the frame */
+.phone{position:absolute;left:0;top:0;width:1214px;height:2534px;border-radius:168px;background:transparent;border:40px solid #0d0c0b;
+  box-shadow:0 0 0 5px #4a443c,0 0 0 13px #0d0c0b,0 80px 240px rgba(0,0,0,.65);transform-origin:50% 50%;will-change:transform}
+.pscr{position:relative;width:1134px;height:2454px;border-radius:128px;overflow:hidden}
+.pbg{position:absolute;inset:0;background:#1a1816}
+.island{position:absolute;left:50%;top:34px;width:340px;height:90px;margin-left:-170px;border-radius:45px;background:#000;z-index:3}
+.phead{position:absolute;left:0;right:0;top:0;height:300px;display:flex;align-items:flex-end;padding:0 80px 50px;
+  border-bottom:3px solid rgba(240,235,225,.10);color:#f0ebe1}
+.phead .app-title{font:italic 700 92px/1 var(--serif)}
+.phead .dots{margin-left:auto;color:#a59d90;display:flex}
+.pfoot{position:absolute;left:0;right:0;bottom:0;height:320px;display:flex;gap:30px;align-items:center;justify-content:center;
+  border-top:3px solid rgba(240,235,225,.10);padding:0 56px 40px}
+.pfoot .mic{flex:1;max-width:660px;text-align:center;padding:52px 40px;font:italic 64px/1 var(--serif);background:#c75d3a;color:#fff;border-radius:999px}
+.pfoot .live{padding:42px 46px;font:54px/1 var(--serif);border:3px solid #3a352f;border-radius:999px;color:#f0ebe1}
+.chip{position:absolute;left:50%;top:520px;transform:translateX(-50%);font:500 44px/1 var(--sans);color:#a59d90;
+  border:3px solid #3a352f;border-radius:999px;padding:18px 40px;letter-spacing:.06em}
+.phone .band{left:27px}
+</style>
+<style>
+#stage{background:radial-gradient(120% 90% at 50% 30%,#1d1a17 0%,#141211 55%,#0c0b0a 100%)}
+#dust,#lines{position:absolute;left:0;top:0;z-index:1}
+#stars,#flies{position:absolute;inset:0}
+#stars{z-index:1}
+.scene{position:absolute;inset:0;perspective:1600px;perspective-origin:50% 45%;z-index:3}
+.star{position:absolute;left:0;top:0;width:0;height:0;will-change:transform,opacity}
+.star .dot{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border-radius:50%;
+  background:radial-gradient(circle,#fff6e8 0 12%,rgba(240,170,120,.85) 22%,rgba(199,93,58,.35) 45%,rgba(199,93,58,0) 70%)}
+.star .lab{position:absolute;left:-160px;width:320px;top:24px;text-align:center;line-height:1.1}
+.star.up .lab{top:auto;bottom:24px}
+.star .lab b{display:block;font-family:var(--serif);font-style:italic;font-weight:normal;font-size:44px;color:#f3ebdd;
+  text-shadow:0 0 18px rgba(232,135,95,.55),0 0 6px #0c0b0a}
+.star .lab span{display:block;font-family:var(--sans);font-size:24px;letter-spacing:.06em;color:var(--muted);margin-top:4px;text-shadow:0 0 6px #0c0b0a}
+.fly{position:absolute;left:0;top:0;font-family:var(--serif);font-style:italic;font-size:42px;color:#ffd9c2;white-space:nowrap;
+  text-shadow:0 0 14px rgba(232,135,95,.9),0 0 34px rgba(199,93,58,.6);opacity:0;will-change:transform,opacity}
+#flies{z-index:8;pointer-events:none}
+.title{position:absolute;left:0;right:0;top:36px;text-align:center;z-index:9;perspective:1000px;white-space:nowrap}
+#stage.r45 .title{top:90px}
+.title .lw{font-family:var(--serif);font-size:84px;color:var(--ink)}
+.title .iris{font-family:var(--serif);font-style:italic;font-weight:bold;font-size:120px;line-height:1.05;color:var(--ink);
+  text-shadow:0 0 50px rgba(199,93,58,.45)}
+.title .iris{margin-left:22px}
+.title .iris span,.title .lw{display:inline-block;will-change:transform,opacity}
+.endcard{z-index:20}
+.endcard .hl{max-width:600px}
+.endcard .sub{max-width:560px;font-size:28px}
+.endcard .wm{font-size:150px}
+.endcard .pill{margin-top:30px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="frame"><div id="stage" aria-label="Animated ad: Constellation"><canvas id="dust" width="1080" height="1350"></canvas><svg id="lines" width="1080" height="1350" viewBox="0 0 1080 1350"></svg><div id="stars"><div class="star" data-i="0"><i class="dot"></i><div class="lab"><b>hallo</b><span>hello</span></div></div><div class="star" data-i="1"><i class="dot"></i><div class="lab"><b>tschüss</b><span>bye</span></div></div><div class="star" data-i="2"><i class="dot"></i><div class="lab"><b>danke</b><span>thanks</span></div></div><div class="star" data-i="3"><i class="dot"></i><div class="lab"><b>bitte</b><span>please</span></div></div><div class="star" data-i="4"><i class="dot"></i><div class="lab"><b>ja</b><span>yes</span></div></div><div class="star" data-i="5"><i class="dot"></i><div class="lab"><b>nein</b><span>no</span></div></div><div class="star" data-i="6"><i class="dot"></i><div class="lab"><b>Freut mich</b><span>pleased to meet you</span></div></div></div><div class="scene"><div class="phone"><div class="pscr"><div class="pbg"></div><span class="island"></span><div class="phead"><span class="app-title">Iris</span><span class="dots"><svg width="60" height="60" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></span></div><span class="chip">Start</span><div class="pfoot"><span class="mic">hold to talk</span><span class="live">go live</span></div><div class="band"><div class="fh"><span class="app-title">Iris</span><span class="dots"><svg width="40" height="40" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></span></div><div class="scroll"><div class="turns"><div class="turn turn-assistant" data-at="-1"><span class="turn-speaker">Iris<span class="pb"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,3 20,12 6,21"/></svg></span></span><div class="text">Hi, I’m Iris! I’ll help you learn Deutsch. What do you know so far?</div></div><div class="turn turn-user" data-at="2.6"><span class="turn-speaker">You</span><div class="text">I’m completely new to it.</div></div><div class="turn turn-assistant" data-at="3.8"><span class="turn-speaker">Iris<span class="pb"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,3 20,12 6,21"/></svg></span></span><div class="text">Let’s start with “<span class="w" data-w="hallo">hallo</span>” and “<span class="w" data-w="tschüss">tschüss</span>.” They mean ‘hello’ and ‘bye’. Can you try saying hallo?</div></div><div class="turn turn-user" data-at="7.2"><span class="turn-speaker">You</span><div class="text">Hallo!</div></div><div class="turn turn-assistant" data-at="8.2"><span class="turn-speaker">Iris<span class="pb"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,3 20,12 6,21"/></svg></span></span><div class="text">Yes, there you go!</div></div><div class="turn turn-assistant" data-at="9.2"><span class="turn-speaker">Iris<span class="pb"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,3 20,12 6,21"/></svg></span></span><div class="text">Now tschüss?</div></div><div class="turn turn-user" data-at="10.1"><span class="turn-speaker">You</span><div class="text">Tschüss!</div></div><div class="turn turn-assistant" data-at="11.0"><span class="turn-speaker">Iris<span class="pb"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,3 20,12 6,21"/></svg></span></span><div class="text">Perfect! “<span class="w" data-w="danke">danke</span>” means thanks, and “<span class="w" data-w="bitte">bitte</span>” means please.</div></div><div class="turn turn-assistant" data-at="14.0"><span class="turn-speaker">Iris<span class="pb"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,3 20,12 6,21"/></svg></span></span><div class="text">And “<span class="w" data-w="ja">ja</span>” means yes, “<span class="w" data-w="nein">nein</span>” means no.</div></div><div class="turn turn-user" data-at="17.2"><span class="turn-speaker">You</span><div class="text">Ich heiße Patrick.</div></div><div class="turn turn-assistant" data-at="18.4"><span class="turn-speaker">Iris<span class="pb"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,3 20,12 6,21"/></svg></span></span><div class="text">Schön, dich kennenzulernen, Patrick! Reply with “<span class="w" data-w="freut">Freut mich</span>!” It means ‘pleased to meet you’.</div></div><div class="turn turn-user" data-at="21.4"><span class="turn-speaker">You</span><div class="text">Freut mich!</div></div></div></div><div class="ff"><span class="mic">hold to talk</span><span class="live">go live</span></div></div></div></div></div><div id="flies"><div class="fly">hallo</div><div class="fly">tschüss</div><div class="fly">danke</div><div class="fly">bitte</div><div class="fly">ja</div><div class="fly">nein</div><div class="fly">Freut mich</div></div><div class="title"><span class="lw">Learn with</span> <span class="iris"><span>I</span><span>r</span><span>i</span><span>s</span></span></div><div class="endcard"><div class="wm">Iris</div><div class="hl">Speak to Iris and Iris speaks back.</div><div class="sub">The new way to learn a language: with a real conversation partner.</div><div class="url">askiris.site</div><div class="pill">Start talking</div></div></div></div>
+<div class="controls">
+<div class="prog"><div class="bar"><i></i></div><span class="time">0.0 / 30s</span></div>
+<div class="btns"><button id="replay" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Replay</button>
+<button type="button" data-ratio="11" aria-pressed="true" aria-label="Square, 1:1">1:1</button>
+<button type="button" data-ratio="45" aria-pressed="false" aria-label="Portrait, 4:5">4:5</button></div>
+</div>
+</div>
+<script>window.AD={T:30};
+/* One entry per spoken line; t = when that bubble appears (used later for voice timing). */
+var CUES=[
+  {"t": 0.3, "who": "iris", "text": "Hi, I’m Iris! I’ll help you learn Deutsch. What do you know so far?"},
+  {"t": 2.6, "who": "you", "text": "I’m completely new to it."},
+  {"t": 3.8, "who": "iris", "text": "Let’s start with “hallo” and “tschüss.” They mean ‘hello’ and ‘bye’. Can you try saying hallo?"},
+  {"t": 7.2, "who": "you", "text": "Hallo!"},
+  {"t": 8.2, "who": "iris", "text": "Yes, there you go!"},
+  {"t": 9.2, "who": "iris", "text": "Now tschüss?"},
+  {"t": 10.1, "who": "you", "text": "Tschüss!"},
+  {"t": 11.0, "who": "iris", "text": "Perfect! “danke” means thanks, and “bitte” means please."},
+  {"t": 14.0, "who": "iris", "text": "And “ja” means yes, “nein” means no."},
+  {"t": 17.2, "who": "you", "text": "Ich heiße Patrick."},
+  {"t": 18.4, "who": "iris", "text": "Schön, dich kennenzulernen, Patrick! Reply with “Freut mich!” It means ‘pleased to meet you’."},
+  {"t": 21.4, "who": "you", "text": "Freut mich!"}
+];
+window.CUES=CUES;</script>
+<script>
+(function(){
+var N=7, LAND=[5.8,6.3,13.0,13.5,16.0,16.5,20.4], OM=3*Math.PI/180, END0=22.6, END1=28.6;
+var YL=[-300,-160,-30,100,230,330,-240];
+var stars,flies,lines,ctx,chat,ph,title,irisL,lw,dust=[],starts=[];
+function rnd(i){var x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)}
+for(var i=0;i<170;i++){var u=rnd(i)*2-1,a=rnd(i+500)*6.283,r=Math.sqrt(1-u*u);dust.push([r*Math.cos(a)*1500,u*1500,r*Math.sin(a)*1500,rnd(i+900)])}
+AD.init=function(){stars=$$('.star');flies=$$('.fly');lines=$('#lines');ctx=$('#dust').getContext('2d');
+  ph=new Phone($('.phone'));title=$('.title');irisL=$$('.title .iris span');lw=$('.title .lw');
+  var s='';for(var i=0;i<N;i++)s+='<line stroke="rgba(240,190,150,.55)" stroke-width="2.5" stroke-linecap="round"/>';
+  lines.innerHTML=s;lines=$$('line',lines);chat=new Chat(ph.band)};
+AD.layout=function(){ph.layout();chat.measure();
+  starts=LAND.map(function(L,i){render(L-1.0);var r=stageRect($$('.band .w')[i]);return [r.cx,r.cy]})};
+function theta(t){return OM*t+kf(t,[[END0-1,0],[END1,Math.PI*0.9]])}
+function phi(i,t){var land=Math.PI/2-OM*LAND[i],fin=Math.PI+Math.PI/N+i*2*Math.PI/N-theta(END1);
+  while(fin-land>Math.PI)fin-=2*Math.PI;while(land-fin>Math.PI)fin+=2*Math.PI;
+  return lerp(land,fin,E.io(seg(t,END0-1,END1)))}
+function cyAt(t){var H=AD.H;return kf(t,[[END0-1,H/2-20],[END1,H/2]])}
+function project(i,t){var cx=540,cy=cyAt(t);
+  var R=kf(t,[[END0-1,420],[END1,400]]),tau=kf(t,[[END0-1,0.12],[END1,1.0]]);
+  var a=phi(i,t)+theta(t),y=lerp(YL[i],(i%2?24:-24),E.io(seg(t,END0-1,END1)));
+  var x=R*Math.sin(a),z=R*Math.cos(a);var y2=y*Math.cos(tau)+z*Math.sin(tau),z2=-y*Math.sin(tau)+z*Math.cos(tau);
+  var k=1100/(1100-z2);return {x:cx+x*k,y:cy+y2*k,k:k,z:z2}}
+function render(t){var H=AD.H;
+  ctx.clearRect(0,0,1080,1350);var th=theta(t)*0.35,tau=kf(t,[[END0-1,0.12],[END1,0.6]]),dz=kf(t,[[0,-1400],[1.9,0]],E.out);
+  for(var i=0;i<dust.length;i++){var d=dust[i],x=d[0]*Math.cos(th)+d[2]*Math.sin(th),z=-d[0]*Math.sin(th)+d[2]*Math.cos(th);
+    var y=d[1]*Math.cos(tau)+z*Math.sin(tau);z=-d[1]*Math.sin(tau)+z*Math.cos(tau)-dz;if(z>1500)continue;
+    var k=1100/(1600-z);var sx=540+x*k,sy=H/2+y*k;if(sx<0||sx>1080||sy<0||sy>H)continue;
+    ctx.fillStyle='rgba(233,227,216,'+(0.15+0.55*d[3])*clamp(k,0,1)+')';var sz=1+1.6*d[3]*k;ctx.fillRect(sx,sy,sz,sz)}
+  // title sets in over the phone's entrance, then flies past the camera as the push starts
+  var out=E.in(seg(t,PUSH0-0.3,PUSH0+0.15));
+  lw.style.opacity=E.out(seg(t,0,0.5))*(1-out);
+  lw.style.transform='translateZ('+(-400*(1-E.out(seg(t,0,0.6)))+500*out)+'px)';
+  irisL.forEach(function(s,i){var p=E.out(seg(t,0.12+i*0.08,0.72+i*0.08));
+    s.style.opacity=p*(1-out);s.style.transform='translateZ('+(-1200*(1-p)+500*out)+'px) rotateY('+(-70*(1-p))+'deg)'});
+  // phone: Iris's greeting is on screen from the first frame; push-in completes at PUSH1
+  var m=AD.H===1080?{x:540,y:604,k:0.33}:{x:540,y:740,k:0.379};
+  var pose=introPose(t,m);pose.op=Math.min(pose.op,1-E.io(seg(t,END0,END0+0.8)));ph.pose(pose);ph.chrome(t);
+  ph.pbg.style.opacity=1-seg(t,PUSH1,PUSH1+0.4);
+  chat.render(t);
+  $$('.band .w').forEach(function(n,i){n.classList.toggle('lit',t>=LAND[i]-1.0)});
+  var cy0=cyAt(t),P=[];
+  for(var i=0;i<N;i++){var p=project(i,t);P.push(p);var s=stars[i];
+    var on=seg(t,LAND[i]-0.08,LAND[i]+0.35),pop=t>=LAND[i]?E.back(seg(t,LAND[i],LAND[i]+0.5)):0;
+    var depth=clamp((p.z+500)/700,0.25,1),endScale=lerp(1,0.74,E.io(seg(t,END0+0.4,END1)));
+    s.style.opacity=on*depth;
+    s.style.transform='translate('+p.x.toFixed(1)+'px,'+p.y.toFixed(1)+'px) scale('+(p.k*endScale*(0.6+0.4*pop)).toFixed(3)+')';
+    s.style.zIndex=p.z>0?3:2;s.classList.toggle('up',t>END0+0.5&&p.y<cy0-40)}
+  for(var i=0;i<N;i++){var a=P[i],b=P[(i+1)%N],q=i<N-1?seg(t,LAND[i+1]-0.1,LAND[i+1]+0.6):seg(t,END1-2.6,END1-1.4);
+    var l=lines[i];if(q<=0){l.setAttribute('stroke-opacity',0);continue}
+    l.setAttribute('stroke-opacity',(0.25+0.5*Math.min(a.k,b.k)).toFixed(2));
+    l.setAttribute('x1',a.x.toFixed(1));l.setAttribute('y1',a.y.toFixed(1));
+    l.setAttribute('x2',lerp(a.x,b.x,E.io(q)).toFixed(1));l.setAttribute('y2',lerp(a.y,b.y,E.io(q)).toFixed(1))}
+  for(var i=0;i<N;i++){var f=flies[i],st=starts[i]||[540,540],p=seg(t,LAND[i]-1.0,LAND[i]);
+    if(p<=0||p>=1){f.style.opacity=0;continue}var e=E.io(p),tg=P[i];
+    var x=lerp(st[0],tg.x,e),y=lerp(st[1],tg.y+48,e)-Math.sin(Math.PI*e)*160;
+    f.style.opacity=Math.min(1,p*6)*(1-seg(p,0.85,1));
+    f.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) translate(-50%,-50%) scale('+lerp(1,1.05,e).toFixed(3)+')'}
+  endcard(t,END1-1.8)}
+AD.render=render;
+})();
+</script>
+<script>/* Shared timeline, stage fitting, chat playback and end card. Every frame is a pure function of t, so Replay and seeking are exact. */
+var clamp=function(v,a,b){return v<a?a:v>b?b:v};
+var lerp=function(a,b,p){return a+(b-a)*p};
+var seg=function(t,a,b){return clamp((t-a)/(b-a),0,1)};
+var E={lin:function(p){return p},
+  out:function(p){return 1-Math.pow(1-p,3)},
+  in:function(p){return p*p*p},
+  io:function(p){return p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2},
+  back:function(p){var c=1.5;return 1+(c+1)*Math.pow(p-1,3)+c*Math.pow(p-1,2)}};
+/* keyframes: [[t,v],...] eased between keys */
+function kf(t,keys,ease){ease=ease||E.io;if(t<=keys[0][0])return keys[0][1];
+  for(var i=1;i<keys.length;i++){if(t<=keys[i][0]){var a=keys[i-1],b=keys[i];return lerp(a[1],b[1],ease((t-a[0])/(b[0]-a[0])))}}
+  return keys[keys.length-1][1]}
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+var AD=window.AD||{};AD.H=1080;AD.s=1;
+
+function Chat(el){this.el=el;this.scroll=$('.scroll',el);this.list=$('.turns',el);this.mic=$('.mic',el);
+  this.turns=$$('.turn',this.list).map(function(n){return {n:n,at:+n.dataset.at,user:n.classList.contains('turn-user')}});this.measure()}
+Chat.prototype.measure=function(){var vh=this.scroll.clientHeight;
+  this.targets=this.turns.map(function(o){return Math.max(0,o.n.offsetTop+o.n.offsetHeight+14-vh)})};
+Chat.prototype.render=function(t){var y=0,self=this,press=false;
+  this.turns.forEach(function(o,i){
+    if(t>=o.at)y=lerp(y,self.targets[i],E.io(seg(t,o.at,o.at+.6)));
+    var p=E.out(seg(t,o.at,o.at+.5));
+    o.n.style.opacity=p;
+    o.n.style.transform='translateY('+((1-p)*26).toFixed(1)+'px) scale('+(0.94+0.06*p).toFixed(3)+')';
+    o.n.style.transformOrigin=o.user?'100% 100%':'0 100%';
+    if(o.user&&t>o.at-1.3&&t<o.at-.05)press=true;});
+  this.list.style.transform='translateY('+(-y).toFixed(1)+'px)';
+  if(this.mic){this.mic.style.transform=press?'scale(.97)':'none';this.mic.style.background=press?'#b94a3a':'';this.mic.style.borderColor=press?'#b94a3a':''}};
+
+
+/* v2 phone: a real-shaped phone whose screen holds the full-frame app layout (.band). At k=1 the
+   screen is 5% wider than the frame, the band sits exactly on the stage and the bezel is off-frame. */
+var PUSH0=1.15,PUSH1=1.9;
+function Phone(el){this.el=el;this.band=$('.band',el);this.pbg=$('.pbg',el);this.fh=$('.fh',this.band);this.ff=$('.ff',this.band)}
+Phone.prototype.layout=function(){var H=AD.H;this.band.style.height=H+'px';this.band.style.top=((2454-H)/2)+'px'};
+Phone.prototype.pose=function(p){this.el.style.opacity=p.op==null?1:p.op;
+  this.el.style.transform='translate3d('+(p.x-607).toFixed(1)+'px,'+(p.y-1267).toFixed(1)+'px,'+(p.z||0).toFixed(1)+'px) rotateX('+(p.rx||0).toFixed(2)+'deg) rotateY('+(p.ry||0).toFixed(2)+'deg) rotateZ('+(p.rz||0).toFixed(2)+'deg) scale('+p.k.toFixed(4)+')'};
+Phone.prototype.chrome=function(t){var o=seg(t,PUSH1-0.24,PUSH1);this.fh.style.opacity=o;this.ff.style.opacity=o};
+/* entrance from below/back, settle at the mini pose m, then push in to full frame (complete at PUSH1) */
+function introPose(t,m){var H=AD.H,e=E.out(seg(t,0,0.95)),p=E.io(seg(t,PUSH0,PUSH1));
+  var x=lerp(m.x+(m.dx||200),m.x,e),y=lerp(m.y+620,m.y,e),z=lerp(-900,0,e),rx=lerp(46,0,e),ry=lerp(m.ry0||-24,0,e),rz=lerp(m.rz0||12,0,e);
+  return {x:lerp(x,540,p),y:lerp(y,H/2,p),z:z*(1-p),rx:rx*(1-p),ry:ry*(1-p),rz:rz*(1-p),k:m.k*Math.pow(1/m.k,p),op:1}}
+
+/* rect of el in stage coordinates */
+function stageRect(el){var s=$('#stage').getBoundingClientRect(),r=el.getBoundingClientRect(),k=AD.s;
+  return {x:(r.left-s.left)/k,y:(r.top-s.top)/k,w:r.width/k,h:r.height/k,cx:(r.left-s.left+r.width/2)/k,cy:(r.top-s.top+r.height/2)/k}}
+
+function endcard(t,t0){var ec=$('.endcard');if(!ec)return;ec.style.opacity=t>=t0?1:0;
+  $$('.endcard>*').forEach(function(n,i){var p=E.out(seg(t,t0+i*.32,t0+i*.32+.9));
+    n.style.opacity=p;n.style.transform='perspective(900px) translateY('+((1-p)*40).toFixed(1)+'px) rotateX('+((1-p)*-35).toFixed(1)+'deg)'})}
+
+(function(){
+  var stage=$('#stage'),frame=$('.frame'),ctrl=$('.controls'),bar=$('.bar i'),time=$('.time');
+  var cur=0,t0=0,playing=false,raf=0;
+  function fit(){var ah=innerHeight-24-ctrl.offsetHeight-10,aw=innerWidth-24;var s=Math.min(aw/1080,ah/AD.H);AD.s=s;
+    frame.style.width=(1080*s)+'px';frame.style.height=(AD.H*s)+'px';stage.style.transform='scale('+s+')';
+    ctrl.style.maxWidth=Math.max(320,1080*s)+'px'}
+  function show(t){cur=t;AD.render(t);bar.style.transform='scaleX('+(t/AD.T)+')';time.textContent=t.toFixed(1)+' / '+AD.T+'s'}
+  function loop(now){var t=(now-t0)/1000;if(t>=AD.T){t=AD.T;playing=false}show(t);if(playing)raf=requestAnimationFrame(loop)}
+  function play(){cancelAnimationFrame(raf);playing=true;t0=performance.now();show(0);raf=requestAnimationFrame(loop)}
+  function setRatio(r){AD.H=r==='45'?1350:1080;stage.classList.toggle('r45',r==='45');
+    $$('[data-ratio]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.ratio===r?'true':'false')});
+    fit();if(AD.layout)AD.layout();show(cur)}
+  $('#replay').addEventListener('click',play);
+  $$('[data-ratio]').forEach(function(b){b.addEventListener('click',function(){setRatio(b.dataset.ratio)})});
+  addEventListener('resize',function(){fit();if(AD.layout)AD.layout();show(cur)});
+  window.__seek=function(t){cancelAnimationFrame(raf);playing=false;show(t)};
+  window.__ratio=setRatio;
+  fit();if(AD.init)AD.init();if(AD.layout)AD.layout();
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)show(AD.T);else play();
+})();
+</script>
+</body>
+</html>

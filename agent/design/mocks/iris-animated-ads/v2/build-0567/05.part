@@ -1,0 +1,132 @@
+<<<FILE>>>
+05-tap-any-word.html
+<<<TITLE>>>
+Iris ad 05: Tap any word
+<<<SEARCH>>>
+A 15-second animated Instagram ad mock for Iris, the German tutor you talk to out loud. A "Learn with Iris" door swings open onto the chat, Iris says hello, and a tap on "kennenzulernen" pushes the camera into the word card, which flips to "Added to your study list" before the end card. Square and 4:5 frames, replay control.
+<<<TOTAL>>>
+15
+<<<CSS>>>
+.world{position:absolute;inset:0;perspective:1300px}
+.cam{position:absolute;inset:0}
+.panel,.door{position:absolute;left:110px;top:80px;width:860px;height:calc(var(--H) - 160px);border-radius:56px;border:2px solid var(--line)}
+.panel{background:#1a1816;display:flex;flex-direction:column;padding-bottom:44px;overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,.55)}
+.panel{font-size:46px}
+.panel .hdr{padding:0 36px;flex:none;height:3em}
+.panel .foot{font-size:40px}
+.region{flex:1;position:relative;overflow:hidden}
+.turns{position:absolute;left:36px;right:36px;top:30px;display:flex;flex-direction:column;gap:30px}
+.turns .turn{transform-origin:0 100%}
+.turns .turn-user{transform-origin:100% 100%}
+.panel .foot{padding:36px 40px 0;flex:none}
+.w{position:relative;display:inline-block}
+.w>span{position:relative}
+.hl{position:absolute;left:-.14em;right:-.14em;top:.16em;bottom:.1em;background:rgba(199,93,58,.32);border-bottom:.08em solid var(--accent);border-radius:.16em}
+.door{background:linear-gradient(160deg,#2c2722,#181513);transform-origin:0 50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 50px 140px rgba(0,0,0,.6)}
+.d-in{text-align:center}
+.d-eye{font:600 44px/1 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
+.d-wm{font:italic 700 300px/1 var(--serif);margin-top:24px;color:var(--fg)}
+.d-rule{width:120px;height:6px;border-radius:3px;background:var(--accent);margin:40px auto 0}
+.ring{position:absolute;width:140px;height:140px;border-radius:50%;border:7px solid var(--accent);pointer-events:none}
+.dot{position:absolute;width:60px;height:60px;border-radius:50%;background:rgba(240,235,225,.8);pointer-events:none}
+.popwrap{position:absolute;left:0;top:0;perspective:2400px}
+.flipper{position:relative;transform-style:preserve-3d}
+.face{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.ui .pop.back{position:absolute;inset:0;width:auto;transform:rotateY(180deg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.back svg{width:2.4em;height:2.4em;color:var(--ok);margin-bottom:.5em}
+.back .bt{font-size:1.3em}
+.back .bw{font-style:italic;color:#a8a099;margin-top:.35em;font-size:1.05em}
+<<<STAGE>>>
+<div class="glow" id="glow"></div>
+<div class="world" id="world">
+  <div class="cam" id="cam">
+    <div class="panel ui" id="panel">
+      <div class="hdr"><b>Iris</b><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></div>
+      <div class="region" id="region"><div class="turns" id="turns">
+        <div class="turn turn-assistant" id="b1"><div class="spk">Iris<span class="play"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></div><div class="txt">Hi, I'm Iris! I'll help you learn Deutsch. What do you know so far?</div></div>
+        <div class="turn turn-user" id="b2"><div class="spk">You</div><div class="txt">I'm completely new to it.</div></div>
+        <div class="turn turn-assistant" id="b3"><div class="spk">Iris<span class="play"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></div><div class="txt">Schön, dich <span class="w" id="word"><i class="hl" id="hl"></i><span>kennenzulernen</span></span>, Patrick!</div></div>
+      </div></div>
+      <div class="foot"><div class="mic">hold to talk</div><div class="live">go live</div></div>
+    </div>
+    <div class="ring" id="ring1"></div><div class="dot" id="dot1"></div>
+  </div>
+  <div class="door" id="door"><div class="d-in"><div class="d-eye" id="dEye">Learn with</div><div class="d-wm" id="dWm">Iris</div><div class="d-rule" id="dRule"></div></div></div>
+</div>
+<div class="popwrap ui" id="popwrap"><div class="flipper" id="flipper">
+  <div class="face pop front">
+    <div class="pop-h"><strong>kennenlernen</strong><span class="cefr">A1</span><span class="play"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span></div>
+    <div class="gloss">to get to know, meet</div>
+    <div class="ex"><div class="ex-de">Ich möchte deine Freunde kennenlernen.</div><div class="ex-en">I would like to get to know your friends.</div></div>
+    <div class="pop-f"><span class="lm">Learn more</span><svg id="plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></div>
+  </div>
+  <div class="face pop back">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+    <div class="bt">Added to your study list</div>
+    <div class="bw">kennenlernen</div>
+  </div>
+</div></div>
+<div class="ring" id="ring2"></div><div class="dot" id="dot2"></div>
+<div class="end" id="end"><div class="wm">Iris</div><div class="line">Speak to Iris and Iris speaks back.</div><div class="sub">The new way to learn a language: with a real conversation partner.</div><div class="url">askiris.site</div><div class="cta">Start talking</div></div>
+<<<JS>>>
+function tap(ring,dot,x,y,t){
+  ring.style.left=(x-70)+'px';ring.style.top=(y-70)+'px';dot.style.left=(x-30)+'px';dot.style.top=(y-30)+'px';
+  K(ring,[[t-.05,{opacity:0,transform:'scale(.3)'}],[t+.08,{opacity:1,transform:'scale(.55)'}],[t+.6,{opacity:0,transform:'scale(1.6)'},EOUT]]);
+  K(dot,[[t-.2,{opacity:0,transform:'scale(1.5)'}],[t,{opacity:.9,transform:'scale(.8)'},EIN],[t+.3,{opacity:.9,transform:'scale(1)'}],[t+.55,{opacity:0,transform:'scale(1)'}]]);
+}
+function buildAd(){
+  const world=$('#world'),cam=$('#cam'),panel=$('#panel'),door=$('#door'),turns=$('#turns'),region=$('#region');
+  const pw=$('#popwrap'),flip=$('#flipper');
+  // measure neutral layout
+  const R=pos(region),b3=pos($('#b3'));
+  const sh=Math.min(0,(R.y+R.h-36)-(b3.y+b3.h));
+  const w=pos($('#word>span'));const wx=w.cx,wy=w.cy+sh;
+  world.style.perspectiveOrigin=wx+'px '+wy+'px';cam.style.transformOrigin=wx+'px '+wy+'px';
+  pw.style.left='0px';pw.style.top='0px';
+  const P=pos(pw);const left=(1080-P.w)/2,top=(H-P.h)/2;pw.style.left=left+'px';pw.style.top=top+'px';
+  const F=Math.min(1.45,(1080-110)/P.w,(H-150)/P.h);
+  const cx=540,cy=H/2;
+  let sx=Math.min(Math.max(wx,P.w/2+50),1080-P.w/2-50);
+  let sy=wy+56+P.h/2;if(sy+P.h/2>H-30)sy=wy-56-P.h/2;
+  const dx=sx-cx,dy=sy-cy;
+  const pl=pos($('#plus'));const plx=cx+(pl.cx-cx)*F,ply=cy+(pl.cy-cy)*F;
+
+  // open: door flies in from depth, then swings open onto the chat
+  const dz='translate3d(0px,0px,-1500px) rotateY(40deg) rotateX(10deg)',d0='translate3d(0px,0px,0px) rotateY(0deg) rotateX(0deg)';
+  K(door,[[0,{opacity:0,transform:dz}],[.15,{opacity:1}],[1.35,{transform:d0}],[2.1,{transform:d0},LIN],
+    [2.95,{transform:'translate3d(0px,0px,0px) rotateY(-104deg) rotateX(0deg)'},EIN],[2.96,{opacity:1}],[3.0,{opacity:0}]]);
+  inout($('#dEye'),.45,.6,{opacity:0,transform:'translateY(30px)'},{opacity:1,transform:'translateY(0px)'});
+  inout($('#dWm'),.6,.8,{opacity:0,transform:'scale(.82)'},{opacity:1,transform:'scale(1)'},null,null,null,BACK);
+  inout($('#dRule'),1.0,.6,{opacity:0,transform:'scaleX(0)'},{opacity:1,transform:'scaleX(1)'});
+  K(panel,[[0,{opacity:0,transform:'scale(.93)'}],[2.05,{opacity:0,transform:'scale(.93)'}],[2.95,{opacity:1,transform:'scale(1)'}]]);
+  K($('#glow'),[[0,{opacity:.5}],[2.5,{opacity:1}],[8,{opacity:.7}],[12,{opacity:1}]]);
+
+  // chat
+  const fromB={opacity:0,transform:'translateY(46px) scale(.95)'},rest={opacity:1,transform:'translateY(0px) scale(1)'};
+  inout($('#b1'),3.15,.6,fromB,rest);
+  inout($('#b2'),4.75,.6,fromB,rest);
+  K(turns,[[5.95,{transform:'translateY(0px)'}],[6.55,{transform:'translateY('+sh+'px)'}]]);
+  inout($('#b3'),6.2,.6,fromB,rest);
+
+  // tap on the word
+  tap($('#ring1'),$('#dot1'),wx,wy,7.25);
+  K($('#hl'),[[7.2,{opacity:0}],[7.35,{opacity:1}]]);
+
+  // popover pops under the word, then the camera pushes in and the card comes forward
+  const s0='translate('+dx+'px,'+dy+'px) scale(';
+  K(pw,[[7.45,{opacity:0,transform:s0+'.8)'}],[7.8,{opacity:1,transform:s0+'1)'},BACK],[8.15,{transform:s0+'1)'}],
+    [9.35,{transform:'translate(0px,0px) scale('+F+')'},EASE],[12.35,{opacity:1,transform:'translate(0px,0px) scale('+F+')'}],
+    [12.95,{opacity:0,transform:'translate(0px,-60px) scale('+(F*1.1)+')'},EIN]]);
+  K(cam,[[8.15,{opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'}],
+    [9.35,{opacity:.2,transform:'translate3d(0px,0px,640px) rotateX(7deg)'},EASE],[12.35,{opacity:.2}],[12.9,{opacity:0}]]);
+
+  // add to study list, flip
+  tap($('#ring2'),$('#dot2'),plx,ply,10.15);
+  K($('#plus'),[[10.1,{transform:'scale(1)'}],[10.25,{transform:'scale(1.35)'}],[10.45,{transform:'scale(1)'}]]);
+  K(flip,[[10.55,{transform:'rotateY(0deg)'}],[11.35,{transform:'rotateY(180deg)'},SNAP]]);
+
+  // end card
+  const ef={opacity:0,transform:'translate3d(0px,50px,-260px) rotateX(28deg)'},er={opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'};
+  $$('#end>*').forEach((el,i)=>inout(el,12.85+i*.25,.8,ef,er));
+}
