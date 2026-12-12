@@ -106,6 +106,7 @@
   <div class="acts">
     <button class="act" data-arrive="confirmed">Open confirmation link</button>
     <button class="act" data-arrive="error">Open expired link</button>
+    <button class="act" data-arrive="already">Open used link</button>
   </div>
   <div class="phone" id="phone">
     <div class="screen" id="screen">
@@ -162,7 +163,8 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const COPY={
   confirmed:{kind:'ok',text:'Email confirmed. Welcome to Iris!'},
-  error:{kind:'err',text:'That confirmation link has expired or is invalid.'},
+  error:{kind:'err',text:'Email confirmation link expired or invalid'},
+  already:{kind:'ok',text:'Email already confirmed!'},
   purchase:{kind:'ok',text:'Top-up successful! Your new balance will appear below.'}
 };
 const ICON={
@@ -175,7 +177,8 @@ let opt='sheet', balance=9250, pack={c:2500,p:25}, toastTimer=null;
 function clearMsgs(){ $$('.msg,.bs-scrim').forEach(m=>m.remove()); clearTimeout(toastTimer); }
 const SHEET={
   confirmed:{title:'Email confirmed!',btns:[['primary','Ok, let’s go!']]},
-  error:{title:'Link expired',btns:[['primary','Resend'],['ghost','Later']]}
+  error:{title:'Email confirmation link expired or invalid',btns:[['primary','Resend'],['ghost','Later']]},
+  already:{title:'Email already confirmed!',btns:[['primary','Ok, let’s go!']]}
 };
 function sheet(key){
   const c=SHEET[key], s=document.createElement('div'); s.className='bs-scrim';
