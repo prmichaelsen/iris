@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Iris ad 11: First lesson</title>
+<meta name="claude:search" content="Version 2 of a 46-second animated Instagram ad mock for Iris, the German tutor at askiris.site, built from the agreed First lesson script. A real-shaped phone flies in under Learn German with Iris and pushes in to a full-frame app screen where a first session plays: hallo and tschuess, two tapped flashcards, introducing yourself, a tapped word popover, a two-question quiz, then the constellation end panel.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b0a09;color:#e9e3d8;
+  font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  -webkit-text-size-adjust:100%}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;overflow:hidden;padding:12px 0}
+#frame{position:relative;overflow:hidden;flex:none;border-radius:4px}
+#stage{position:absolute;left:0;top:0;width:1080px;height:var(--H,1080px);
+  transform-origin:0 0;overflow:hidden;color:#e9e3d8;
+  background:radial-gradient(110% 75% at 50% 38%,#26201b 0%,#1a1714 45%,#151311 75%)}
+.scene{position:absolute;inset:0;perspective:1600px;perspective-origin:50% 45%}
+#controls{display:flex;align-items:center;gap:8px;flex:none}
+.ctl{min-width:44px;height:44px;border-radius:999px;border:1px solid #3a352f;
+  background:transparent;color:#e9e3d8;font:500 14px/1 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ctl svg{flex:none}
+.ctl[aria-pressed="true"]{background:#2a2622;border-color:#c75d3a}
+.ctl:focus-visible{outline:2px solid #c75d3a;outline-offset:2px}
+.prog{flex:1;min-width:40px;height:4px;background:#2a2622;border-radius:2px;overflow:hidden}
+.prog i{display:block;height:100%;background:#c75d3a;transform-origin:0 0;transform:scaleX(0)}
+.time{font:500 13px/1 system-ui,-apple-system,sans-serif;color:#a59d90;
+  font-variant-numeric:tabular-nums;min-width:58px;text-align:right}
+
+/* --- Iris app pieces, scaled for a 1080 canvas --- */
+.serif{font-family:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif}
+.phone{position:absolute;width:var(--pw);height:var(--ph);
+  left:calc(50% - var(--pw) / 2);top:calc(50% - var(--ph) / 2);
+  border-radius:64px;background:#0d0c0b;padding:14px;
+  box-shadow:0 0 0 2px #3a352f,0 40px 120px rgba(0,0,0,.65)}
+.scr{position:relative;width:100%;height:100%;border-radius:50px;background:#1a1816;
+  overflow:hidden;display:flex;flex-direction:column}
+.ph-head{height:96px;flex:none;display:flex;align-items:center;padding:0 34px;
+  border-bottom:1px solid rgba(255,255,255,.09);position:relative}
+.ph-title{font:italic 700 44px/1 Georgia,'Iowan Old Style',serif;letter-spacing:.02em;color:#f0ebe1}
+.ph-tag{position:absolute;right:30px;top:50%;height:44px;margin-top:-22px;width:220px}
+.ph-tag span{position:absolute;right:0;top:0;height:44px;display:flex;align-items:center;
+  padding:0 18px;border:1px solid #3a352f;border-radius:999px;font:500 20px/1 system-ui,-apple-system,sans-serif;
+  color:#a59d90;white-space:nowrap;opacity:0}
+.chatvp{flex:1;position:relative;overflow:hidden}
+.turns{position:absolute;left:0;right:0;top:0;padding:26px 26px;display:flex;flex-direction:column;
+  gap:18px;perspective:900px;perspective-origin:50% 100%}
+.ph-foot{height:132px;flex:none;display:flex;gap:16px;align-items:center;justify-content:center;
+  border-top:1px solid rgba(255,255,255,.09);padding:0 28px}
+.mic{flex:1;max-width:330px;text-align:center;padding:24px 26px;font:italic 30px/1 Georgia,serif;
+  background:#c75d3a;color:#fff;border-radius:999px;white-space:nowrap}
+.live{padding:20px 26px;font:26px/1 Georgia,serif;border:1.5px solid #3a352f;border-radius:999px;
+  color:#f0ebe1;white-space:nowrap}
+.scr-off{position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(150deg,#34302b 0%,#121110 38%,#0b0a09 64%,#221f1b 100%)}
+.turn{padding:20px 26px 22px;border-radius:14px;border:1.5px solid #3a352f;max-width:86%;flex:none}
+.turn.iris{margin-right:auto;background:#221f1c}
+.turn.you{margin-left:auto;background:#2a2622}
+.spk{display:flex;align-items:center;gap:12px;font:500 18px/1 system-ui,-apple-system,sans-serif;
+  text-transform:uppercase;letter-spacing:.1em;color:#a59d90;margin-bottom:10px}
+.pb{width:32px;height:32px;border-radius:50%;border:1.5px solid #c75d3a;color:#c75d3a;
+  display:inline-flex;align-items:center;justify-content:center}
+.tx{font:31px/1.42 Georgia,'Iowan Old Style',serif;color:#f0ebe1}
+.tx i{color:#f3d9c9}
+.fc-score{text-align:center;padding:4px 0 14px}
+.fc-score .big{font:italic 58px/1.1 Georgia,serif;color:#f0ebe1}
+.fc-score .sub{font:500 20px/1.2 system-ui,sans-serif;color:#a59d90;letter-spacing:.06em}
+.rows{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;
+  background:rgba(127,168,106,.1)}
+.row .ic{color:#7fa86a;display:flex}
+.row .w{font:italic 27px/1 Georgia,serif;color:#f0ebe1}
+.row .m{font:20px/1 system-ui,sans-serif;color:#a59d90}
+.quizchip{display:inline-block;font:600 16px/1 system-ui,sans-serif;letter-spacing:.12em;
+  color:#c75d3a;border:1.5px solid rgba(199,93,58,.6);border-radius:999px;padding:7px 12px;margin-bottom:12px}
+.ok{color:#7fa86a}
+
+/* --- Title + end card --- */
+.title{position:absolute;left:0;right:0;text-align:center;perspective:1200px;
+  font-family:Georgia,'Iowan Old Style',serif;color:#f0ebe1}
+.title .l1{display:block;font-size:96px;line-height:1.05;letter-spacing:-.01em}
+.title .l2{display:block;font-size:210px;line-height:1;font-style:italic;font-weight:700;letter-spacing:.01em}
+.title .w,.title .c{display:inline-block}
+.glow{position:absolute;left:50%;top:50%;width:1100px;height:1100px;margin:-550px 0 0 -550px;
+  border-radius:50%;background:radial-gradient(closest-side,rgba(199,93,58,.30),rgba(199,93,58,.08) 55%,rgba(199,93,58,0));
+  opacity:0}
+.ec{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  perspective:1200px;text-align:center;pointer-events:none}
+.ec > *{opacity:0}
+.ec .wm{font:italic 700 220px/1 Georgia,'Iowan Old Style',serif;color:#f0ebe1;letter-spacing:.01em}
+.ec .ln{font:62px/1.2 Georgia,'Iowan Old Style',serif;color:#f0ebe1;margin-top:30px;max-width:940px}
+.ec .sl{font:34px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#a59d90;margin-top:24px;max-width:760px}
+.ec .url{font:500 38px/1 system-ui,-apple-system,sans-serif;color:#c9c1b4;margin-top:36px;letter-spacing:.02em}
+.ec .pill{margin-top:44px;font:italic 40px/1 Georgia,serif;color:#fff;background:#c75d3a;
+  border-radius:999px;padding:26px 60px;box-shadow:0 18px 60px rgba(199,93,58,.35)}
+
+/* --- v2: real-shaped phone (iPhone 12, 390:844); its screen holds the full-frame app at 1/S --- */
+.mini{position:absolute;width:var(--pw);height:calc(var(--pw) * 844 / 390);
+  left:calc(50% - var(--pw) / 2);top:calc(50% - var(--pw) * 422 / 390);
+  border-radius:calc(var(--pw) * 0.135);background:#0d0c0b;padding:14px;
+  box-shadow:0 0 0 2px #4a443c,0 0 0 5px #0d0c0b,0 40px 120px rgba(0,0,0,.65)}
+.mini .scr{border-radius:calc(var(--pw) * 0.135 - 14px)}
+.mini .island{position:absolute;left:50%;top:12px;width:30%;height:30px;margin-left:-15%;border-radius:15px;background:#000;z-index:5}
+.mini .full{opacity:1;inset:auto;left:50%;top:50%;width:1080px;height:var(--H);
+  margin:calc(var(--H) / -2) 0 0 -540px;background:transparent;transform-origin:50% 50%}
+.mini .full .fh,.mini .full .ff{margin:0 -60px;padding-left:112px;padding-right:112px;background:#1a1816;z-index:2}
+.mini .full .ff{position:relative}
+.full .turn.first{max-width:600px}
+.full .quizchip{font-size:22px;padding:9px 16px;margin-bottom:6px}
+/* --- v2: the ad frame IS the app screen after the push-in --- */
+.full{position:absolute;inset:0;background:#1a1816;display:flex;flex-direction:column;opacity:0}
+.full .fh{height:140px;flex:none;display:flex;align-items:center;padding:0 52px;gap:24px;
+  border-bottom:1.5px solid rgba(255,255,255,.09);position:relative}
+.full .fh .ph-title{font-size:66px}
+.full .fh .dots{margin-left:auto;color:#a59d90;display:flex;width:64px;height:64px;align-items:center;justify-content:center}
+.full .ph-tag{position:relative;right:auto;top:auto;margin:0 0 0 auto;width:260px;height:56px}
+.full .ph-tag span{height:56px;font-size:26px;padding:0 22px}
+.full .ph-tag + .dots{margin-left:0}
+.full .chatvp{flex:1;position:relative;overflow:hidden}
+.full .turns{padding:36px 48px;gap:24px;perspective:1200px}
+.full .turn{padding:26px 34px 30px;border-radius:18px;border-width:2px;max-width:82%}
+.full .spk{font-size:22px;gap:14px;margin-bottom:14px}
+.full .pb{width:40px;height:40px;border-width:2px}
+.full .pb svg{width:15px;height:15px}
+.full .tx{font-size:42px;line-height:1.36}
+.full .fc-score{padding:4px 0 18px}
+.full .fc-score .big{font-size:80px}
+.full .fc-score .sub{font-size:26px}
+.full .rows{gap:14px}
+.full .row{padding:16px 20px;gap:16px;border-radius:14px}
+.full .row .w{font-size:36px}
+.full .row .m{font-size:26px}
+.full .ff{height:184px;flex:none;display:flex;gap:22px;align-items:center;justify-content:center;
+  border-top:1.5px solid rgba(255,255,255,.09);padding:0 48px}
+.full .ff .mic{max-width:480px;font-size:42px;padding:34px 40px}
+.full .ff .live{font-size:36px;padding:28px 36px;border-width:2px}
+
+
+#title{top:56px}
+.r45 #title{top:86px}
+
+#title .l1{font-size:92px}
+:root{--serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;--sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --ink:#e9e3d8;--muted:#a59d90;--accent:#c75d3a}
+.full .turn{position:relative}
+/* flashcard widget (front card look from 04, options from the app's fc-option) */
+.full .turn.fcb{width:82%}
+.fcw .fch{display:flex;justify-content:space-between;align-items:center;font:500 22px/1 var(--sans);color:#a59d90;
+  letter-spacing:.1em;text-transform:uppercase;margin-bottom:16px}
+.fcw .fcn{position:relative;width:90px;height:22px}
+.fcw .fcn span{position:absolute;right:0;top:0}
+.fcw .fcstage{position:relative;height:420px;overflow:hidden;margin:0 -6px;padding:0 6px}
+.fcc{position:absolute;left:6px;right:6px;top:0;bottom:0;display:flex;flex-direction:column;gap:18px}
+.fcc .front{height:196px;flex:none;border-radius:20px;border:2px solid #3a352f;background:linear-gradient(160deg,#2a2622,#1c1a17);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.fcc .lab{font:600 18px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:#a59d90}
+.fcc .de{font:italic 64px/1.05 var(--serif);color:#f0ebe1}
+.fcc .bar{width:60px;height:4px;border-radius:2px;background:#c75d3a}
+.fcc .opts{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.opt{position:relative;height:89px;display:flex;align-items:center;justify-content:center;border:2px solid #3a352f;border-radius:14px;
+  background:#1a1816;font:34px/1 var(--sans);color:#f0ebe1}
+.opt .okl,.qo .okl{position:absolute;inset:-2px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:12px;
+  border:2px solid #7fa86a;background:#25291f;color:#8fb879;opacity:0}
+/* score card (01 look) */
+.full .rows{grid-template-columns:1fr 1fr}
+/* tap a word */
+.wt{position:relative;display:inline-block}
+.wt .wth{position:absolute;left:-6px;right:-6px;top:2px;bottom:0;border-radius:8px;background:rgba(240,235,225,.14);opacity:0}
+/* word popover: client/styles.css .word-popover* (dark tokens), scaled x2.5 (1rem = 40px on the 1080 screen) */
+.wpop{position:absolute;left:0;top:0;z-index:5;min-width:450px;max-width:800px;padding:25px 30px;background:#2b2824;color:#f0ebe1;
+  border-radius:20px;box-shadow:0 10px 45px rgba(0,0,0,.5);font:34px/1.35 var(--serif);white-space:normal;text-align:left;
+  border:2px solid rgba(255,255,255,.1);opacity:0;transform-origin:var(--arrow-left,50%) 0}
+.wpop::after{content:'';position:absolute;left:var(--arrow-left,50%);bottom:100%;margin-left:-15px;border:15px solid transparent;
+  border-bottom-color:#2b2824}
+.wpop .wp-head{display:flex;align-items:center;gap:20px;margin-bottom:8px}
+.wpop .wp-lemma{font-size:38px}
+.wpop .wp-lemma strong{font-weight:600}
+.wpop .wp-cefr{font:600 28px/1.35 var(--serif);padding:3px 15px;border-radius:25px;background:rgba(34,197,94,.18);color:#4ade80}
+.wpop .pb{margin-left:auto;width:56px;height:56px;border-width:2px}
+.wpop .pb svg{width:22px;height:22px}
+.wpop .wp-gloss{color:#d7d0c5;margin-bottom:15px}
+.wpop .wp-ex{margin-top:15px;padding-top:15px;border-top:2px solid rgba(255,255,255,.08);font-size:31px}
+.wpop .ex-de{color:#f0ebe1;font-style:italic}
+.wpop .ex-en{color:#a8a099;margin-top:5px}
+.wpop .wp-foot{display:flex;align-items:center;justify-content:space-between;margin-top:20px;padding-top:20px;
+  border-top:2px solid rgba(255,255,255,.08);gap:15px}
+.wpop .wp-more{font-size:33px;font-style:italic;color:#c75d3a}
+.wpop .wp-add{color:#c75d3a;display:flex;padding:5px}
+/* quiz overlay (the app's full-screen quiz panel) */
+.qz{position:absolute;inset:0;z-index:10;background:#1a1816;display:flex;flex-direction:column;opacity:0}
+.qtop{height:140px;flex:none;display:flex;align-items:center;gap:20px;padding:0 52px 0 34px;border-bottom:1.5px solid rgba(255,255,255,.09)}
+.qx{width:88px;height:88px;display:flex;align-items:center;justify-content:center;color:#f0ebe1}
+.qt{flex:1;font:500 40px/1 var(--sans);color:#f0ebe1}
+.qc{position:relative;width:110px;height:36px;font:34px/1 var(--sans);color:#a59d90}
+.qc span{position:absolute;right:0;top:0}
+.qprog{height:6px;flex:none;background:rgba(255,255,255,.09)}
+.qprog i{display:block;height:100%;background:#c75d3a;transform-origin:0 0;transform:scaleX(0)}
+.qbody{flex:1;position:relative;overflow:hidden}
+.qq{position:absolute;left:0;right:0;top:0;padding:60px 56px;display:flex;flex-direction:column;gap:46px}
+.qques{margin:0;font:50px/1.4 var(--serif);color:#f0ebe1}
+.qques i{color:#f3d9c9}
+.qopts{display:flex;flex-direction:column;gap:20px}
+.qo{position:relative;min-height:112px;display:flex;align-items:center;justify-content:center;border:2px solid #3a352f;
+  border-radius:20px;background:#221f1c;font:40px/1.2 var(--serif);color:#f0ebe1}
+.qo .okl{border-radius:20px;background:rgba(127,154,106,.18);border-color:#7f9a6a;color:#8fb879}
+.qsw{text-align:center;padding:10px 0 20px}
+.qsb{font:600 110px/1 var(--serif);color:#f0ebe1}
+.qss{font:36px/1.2 var(--sans);color:#a59d90;margin-top:16px}
+.qrows{display:flex;flex-direction:column;gap:20px}
+.qrow{display:flex;align-items:flex-start;gap:26px;padding:28px 34px;border-radius:24px;background:rgba(127,154,106,.1)}
+.qrow .ic{color:#7fa86a;display:flex;margin-top:6px}
+.qp{font:40px/1.35 var(--serif);color:#f0ebe1}
+.qp i{color:#f3d9c9}
+.qa{font:italic 34px/1.3 var(--serif);color:#a59d90;margin-top:6px}
+/* tap effect on the touched item: soft ripple from its centre */
+.rip{position:absolute;border-radius:50%;z-index:49;opacity:0;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(240,235,225,.34),rgba(240,235,225,.12) 60%,rgba(240,235,225,0))}
+/* hold to talk: the real app's pressed + .mic-listening state (#b94a3a, pulse) */
+.full .ff .mic{position:relative}
+.mic .mbg{position:absolute;inset:-2px;border-radius:999px;background:#b94a3a;opacity:0}
+.mic .ml{position:relative;display:block}
+.mic .ml2{position:absolute;left:0;right:0;top:50%;margin-top:-.5em;line-height:1;opacity:0}
+/* end panel, from 08 Constellation */
+#dust,#lines{position:absolute;left:0;top:0;z-index:4;opacity:0;pointer-events:none}
+#stars{position:absolute;inset:0;z-index:5;pointer-events:none}
+.star{position:absolute;left:0;top:0;width:0;height:0;opacity:0;will-change:transform,opacity}
+.star .dot{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border-radius:50%;
+  background:radial-gradient(circle,#fff6e8 0 12%,rgba(240,170,120,.85) 22%,rgba(199,93,58,.35) 45%,rgba(199,93,58,0) 70%)}
+.star .lab{position:absolute;left:-160px;width:320px;top:24px;text-align:center;line-height:1.1}
+.star.up .lab{top:auto;bottom:24px}
+.star .lab b{display:block;font-family:var(--serif);font-style:italic;font-weight:normal;font-size:44px;color:#f3ebdd;
+  text-shadow:0 0 18px rgba(232,135,95,.55),0 0 6px #0c0b0a}
+.star .lab span{display:block;font-family:var(--sans);font-size:24px;letter-spacing:.06em;color:var(--muted);margin-top:4px;text-shadow:0 0 6px #0c0b0a}
+.endcard{position:absolute;left:0;right:0;top:50%;display:flex;flex-direction:column;align-items:center;text-align:center;
+  transform:translateY(-50%);opacity:0;z-index:20;pointer-events:none}
+.endcard .wm{font-family:var(--serif);font-style:italic;font-weight:bold;font-size:230px;line-height:1;letter-spacing:.01em;color:var(--ink)}
+.endcard .hl{font-family:var(--serif);font-size:80px;line-height:1.12;margin-top:34px;color:var(--ink);max-width:900px}
+.endcard .sub{font-family:var(--serif);font-size:42px;line-height:1.3;margin-top:24px;color:var(--muted);max-width:860px}
+.endcard .url{font-family:var(--sans);font-size:50px;letter-spacing:.04em;color:#e07a52;margin-top:34px}
+.endcard .pill{margin-top:30px;font-family:var(--serif);font-style:italic;font-size:50px;color:#fff;background:var(--accent);
+  border-radius:999px;padding:30px 84px;box-shadow:0 10px 40px rgba(199,93,58,.35)}
+.endcard>*{will-change:transform,opacity}
+.endcard .hl,.endcard .sub{text-wrap:balance}
+</style></head>
+<body>
+<div id="frame"><div id="stage" aria-label="Animated ad: First lesson">
+<div class="scene" id="scene">
+<div class="glow" id="glow"></div>
+<div class="title" id="title"><span class="l1"><span class="w">Learn</span> <span class="w">German</span> <span class="w">with</span></span><span class="l2"><span class="w">Iris</span></span></div>
+<div class="mini" id="phone"><div class="scr"><span class="island"></span>
+<div class="full" id="full">
+<div class="fh" id="fh"><span class="ph-title">Iris</span><span class="ph-tag" id="tag"></span><span class="dots"><svg width="40" height="40" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></span></div>
+<div class="chatvp" id="fvp"><div class="turns" id="turns"></div></div>
+<div class="ff" id="ff"><span class="mic"><span class="mbg"></span><span class="ml ml1">hold to talk</span><span class="ml ml2">listening…</span></span><span class="live">go live</span></div><div class="qz" id="qz"><div class="qtop"><span class="qx"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span><span class="qt">Quiz</span><span class="qc"><span class="k1">1 / 2</span><span class="k2">2 / 2</span></span></div><div class="qprog"><i id="qfill"></i></div><div class="qbody"><div class="qq q1"><p class="qques">What does <i>hallo</i> mean?</p><div class="qopts"><div class="qo"><span class="ot">bye</span></div><div class="qo right"><span class="ot">hello</span><span class="okl">hello</span></div><div class="qo"><span class="ot">please</span></div><div class="qo"><span class="ot">thanks</span></div></div></div><div class="qq q2"><p class="qques">How do you say ‘my name is’?</p><div class="qopts"><div class="qo"><span class="ot">Tschüss</span></div><div class="qo"><span class="ot">Hallo</span></div><div class="qo right"><span class="ot">Ich heiße</span><span class="okl">Ich heiße</span></div><div class="qo"><span class="ot">Danke</span></div></div></div><div class="qq qr"><div class="qsw"><div class="qsb">2 / 2</div><div class="qss">correct</div></div><div class="qrows"><div class="qrow"><span class="ic"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="qp">What does <i>hallo</i> mean?</div><div class="qa">hello</div></div></div><div class="qrow"><span class="ic"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><div><div class="qp">How do you say ‘my name is’?</div><div class="qa">Ich heiße</div></div></div></div></div></div></div></div>
+</div></div>
+</div><canvas id="dust" width="1080" height="1350"></canvas><svg id="lines" width="1080" height="1350" viewBox="0 0 1080 1350"></svg><div id="stars"><div class="star"><i class="dot"></i><div class="lab"><b>hallo</b><span>hello</span></div></div><div class="star"><i class="dot"></i><div class="lab"><b>Ich heiße</b><span>my name is</span></div></div><div class="star"><i class="dot"></i><div class="lab"><b>tschüss</b><span>bye</span></div></div></div><div class="endcard"><div class="wm">Iris</div><div class="hl">Speak to Iris and Iris speaks back.</div><div class="sub">The new way to learn a language: with a real conversation partner.</div><div class="url">askiris.site</div><div class="pill">Start talking</div></div>
+</div></div>
+
+<div id="controls">
+  <button class="ctl" id="replay" type="button" aria-label="Replay">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+  </button>
+  <button class="ctl" id="r11" type="button" aria-pressed="true" aria-label="Square, 1:1">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>1:1</button>
+  <button class="ctl" id="r45" type="button" aria-pressed="false" aria-label="Portrait, 4:5">
+    <svg width="12" height="15" viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="2" width="16" height="20" rx="2"/></svg>4:5</button>
+  <div class="prog" aria-hidden="true"><i id="pfill"></i></div>
+  <span class="time" id="time">0 / 0s</span>
+</div>
+
+<script>
+const TOTAL=46;
+const LINES=[{"t": 0.3, "who": "iris", "text": "Hi, I’m Iris! I’ll help you learn Deutsch. What do you know so far?", "html": "Hi, I’m Iris! I’ll help you learn Deutsch. What do you know so far?", "pre": true}, {"t": 2.5, "who": "you", "text": "I’m completely new to it.", "html": "I’m completely new to it."}, {"t": 3.7, "who": "iris", "text": "Let’s start with “hallo” and “tschüss.” They mean ‘hello’ and ‘bye’. Can you try saying hallo?", "html": "Let’s start with “<i>hallo</i>” and “<i>tschüss</i>.” They mean ‘hello’ and ‘bye’. Can you try saying <i>hallo</i>?"}, {"t": 6.6, "who": "you", "text": "Hallo!", "html": "Hallo!"}, {"t": 7.5, "who": "iris", "text": "Yes, there you go! Now tschüss?", "html": "Yes, there you go! Now <i>tschüss</i>?"}, {"t": 8.7, "who": "you", "text": "Tschüss!", "html": "Tschüss!"}, {"t": 9.6, "who": "iris", "text": "Perfect!", "html": "Perfect!"}, {"t": 10.5, "who": "iris", "kind": "fc", "raw": "<div class=\"fcw\"><div class=\"fch\"><span>Flashcards</span><span class=\"fcn\"><span class=\"n1\">1 / 2</span><span class=\"n2\">2 / 2</span></span></div><div class=\"fcstage\"><div class=\"fcc c1\"><div class=\"front\"><span class=\"lab\">Deutsch</span><span class=\"de\">hallo</span><span class=\"bar\"></span></div><div class=\"opts\"><div class=\"opt\"><span class=\"ot\">thanks</span></div><div class=\"opt right\"><span class=\"ot\">hello</span><span class=\"okl\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg><span>hello</span></span></div><div class=\"opt\"><span class=\"ot\">bye</span></div><div class=\"opt\"><span class=\"ot\">please</span></div></div></div><div class=\"fcc c2\"><div class=\"front\"><span class=\"lab\">Deutsch</span><span class=\"de\">tschüss</span><span class=\"bar\"></span></div><div class=\"opts\"><div class=\"opt\"><span class=\"ot\">hello</span></div><div class=\"opt\"><span class=\"ot\">please</span></div><div class=\"opt\"><span class=\"ot\">yes</span></div><div class=\"opt right\"><span class=\"ot\">bye</span><span class=\"okl\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg><span>bye</span></span></div></div></div></div></div>", "cls": "fcb"}, {"t": 14.6, "who": "iris", "kind": "score", "raw": "<div class=\"fc-score\"><div class=\"big\">2 / 2</div><div class=\"sub\">correct</div></div><div class=\"rows\"><div class=\"row\"><span class=\"ic\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg></span><span class=\"w\">hallo</span><span class=\"m\">hello</span></div><div class=\"row\"><span class=\"ic\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg></span><span class=\"w\">tschüss</span><span class=\"m\">bye</span></div></div>"}, {"t": 16.2, "who": "you", "text": "How do I introduce myself?", "html": "How do I introduce myself?"}, {"t": 17.4, "who": "iris", "text": "Say “Ich heiße” and then your name.", "html": "Say “<i>Ich heiße</i>” and then your name."}, {"t": 19.0, "who": "you", "text": "Ich heiße Patrick.", "html": "Ich heiße Patrick."}, {"t": 20.2, "who": "iris", "text": "Schön, dich kennenzulernen, Patrick!", "html": "Schön, dich <span class=\"wt\" id=\"wt\">kennenzulernen<span class=\"wth\"></span></span>, Patrick!", "padT": 21.3}, {"t": 25.0, "who": "you", "text": "Can you quiz me?", "html": "Can you quiz me?"}, {"t": 26.2, "who": "iris", "text": "Sure, here’s a quick quiz on what we just practiced.", "html": "Sure, here’s a quick quiz on what we just practiced."}, {"t": 35.6, "who": "you", "text": "Let’s call it a day. How do I say that in German?", "html": "Let’s call it a day. How do I say that in German?"}, {"t": 37.2, "who": "iris", "text": "Machen wir Schluss für heute!", "html": "Machen wir Schluss für heute!"}, {"t": 38.5, "who": "you", "text": "Machen wir Schluss für heute!", "html": "Machen wir Schluss für heute!"}, {"t": 39.7, "who": "iris", "text": "Bis bald, Patrick!", "html": "Bis bald, Patrick!"}];
+/* CUES: one entry per spoken line; t = seconds when that bubble appears (for voice timing). */
+const CUES=[
+ {
+  "t": 0.3,
+  "who": "iris",
+  "text": "Hi, I’m Iris! I’ll help you learn Deutsch. What do you know so far?"
+ },
+ {
+  "t": 2.5,
+  "who": "you",
+  "text": "I’m completely new to it."
+ },
+ {
+  "t": 3.7,
+  "who": "iris",
+  "text": "Let’s start with “hallo” and “tschüss.” They mean ‘hello’ and ‘bye’. Can you try saying hallo?"
+ },
+ {
+  "t": 6.6,
+  "who": "you",
+  "text": "Hallo!"
+ },
+ {
+  "t": 7.5,
+  "who": "iris",
+  "text": "Yes, there you go! Now tschüss?"
+ },
+ {
+  "t": 8.7,
+  "who": "you",
+  "text": "Tschüss!"
+ },
+ {
+  "t": 9.6,
+  "who": "iris",
+  "text": "Perfect!"
+ },
+ {
+  "t": 16.2,
+  "who": "you",
+  "text": "How do I introduce myself?"
+ },
+ {
+  "t": 17.4,
+  "who": "iris",
+  "text": "Say “Ich heiße” and then your name."
+ },
+ {
+  "t": 19.0,
+  "who": "you",
+  "text": "Ich heiße Patrick."
+ },
+ {
+  "t": 20.2,
+  "who": "iris",
+  "text": "Schön, dich kennenzulernen, Patrick!"
+ },
+ {
+  "t": 25.0,
+  "who": "you",
+  "text": "Can you quiz me?"
+ },
+ {
+  "t": 26.2,
+  "who": "iris",
+  "text": "Sure, here’s a quick quiz on what we just practiced."
+ },
+ {
+  "t": 35.6,
+  "who": "you",
+  "text": "Let’s call it a day. How do I say that in German?"
+ },
+ {
+  "t": 37.2,
+  "who": "iris",
+  "text": "Machen wir Schluss für heute!"
+ },
+ {
+  "t": 38.5,
+  "who": "you",
+  "text": "Machen wir Schluss für heute!"
+ },
+ {
+  "t": 39.7,
+  "who": "iris",
+  "text": "Bis bald, Patrick!"
+ }
+];
+
+/* beat times (s) */
+const SLIDE='cubic-bezier(.22,1,.36,1)', SOFT='cubic-bezier(.25,1,.5,1)';
+const FC1=11.7, FC_SWAP=12.7, FC2=13.7, WORD=22.0, WORD_OFF=24.4, QIN=27.8, Q1=29.4, QSWAP=30.3, Q2=31.9, QRES=32.8, QOUT=35.0,
+      OUT=41.2, END0=41.5, END1=43.8;
+function rel(el,anc){ let x=0,y=0; while(el&&el!==anc){ x+=el.offsetLeft; y+=el.offsetTop; el=el.offsetParent; } return {x,y}; }
+/* bubbles are created first so the popover can be measured; chat11Keep then adds the 02/01 entrance + scroll */
+function chat11(turns,items){
+  turns.innerHTML=''; return items.map(it=>{ const d=bubble(it); if(it.cls) d.classList.add(it.cls); turns.appendChild(d); return d; });
+}
+const FT=(x,y,s)=>'translate('+Math.round(x)+'px,'+Math.round(y)+'px) scale('+s+')';
+/* tap effect without a pointer: the touched item presses to .97 and a soft ripple spreads from its centre */
+function tap(el,p){ const full=$('#full'), d=Math.max(el.offsetWidth,el.offsetHeight)*1.1;
+  const r=document.createElement('div'); r.className='rip';
+  r.style.width=r.style.height=d+'px'; r.style.left=(p.x-d/2)+'px'; r.style.top=(p.y-d/2)+'px'; full.appendChild(r);
+  key(r,0,{opacity:0,transform:'scale(.2)'}); key(r,p.t-.01,{opacity:0,transform:'scale(.2)'});
+  key(r,p.t+.06,{opacity:1},LIN); key(r,p.t+.55,{opacity:0,transform:'scale(1)'},'cubic-bezier(.2,.7,.3,1)');
+  key(el,0,{transform:'scale(1)'}); key(el,p.t-.03,{transform:'scale(1)'}); key(el,p.t+.08,{transform:'scale(.97)'},'cubic-bezier(.4,0,.6,1)');
+  key(el,p.t+.34,{transform:'scale(1)'},SOFT); }
+/* hold to talk looks held during each learner turn: scale .98, #b94a3a, label "listening…", pulse; released as the bubble lands */
+function micHold(){
+  const mic=$('#ff .mic'), bg=$('.mbg',mic), l1=$('.ml1',mic), l2=$('.ml2',mic);
+  const PU='0px 0px 0px 0px rgba(185,74,58,0.5)', PD='0px 0px 0px 30px rgba(185,74,58,0)';
+  key(mic,0,{transform:'scale(1)',boxShadow:PD}); key(bg,0,{opacity:0}); key(l1,0,{opacity:1}); key(l2,0,{opacity:0});
+  let prev=P1+.05;
+  LINES.forEach(l=>{ if(l.pre||l.who!=='you'){ prev=Math.max(prev,l.t+.35); return; }
+    const dur=Math.min(1.5,Math.max(.8,.6+.035*l.text.length)), s=Math.max(prev,l.t-dur), e=l.t;
+    key(mic,s,{transform:'scale(1)'}); key(mic,s+.08,{transform:'scale(.98)'}); key(mic,e,{transform:'scale(.98)'}); key(mic,e+.1,{transform:'scale(1)'});
+    key(bg,s,{opacity:0}); key(bg,s+.1,{opacity:1},LIN); key(bg,e,{opacity:1}); key(bg,e+.15,{opacity:0},LIN);
+    key(l1,s,{opacity:1}); key(l1,s+.1,{opacity:0},LIN); key(l1,e,{opacity:0}); key(l1,e+.15,{opacity:1},LIN);
+    key(l2,s,{opacity:0}); key(l2,s+.1,{opacity:1},LIN); key(l2,e,{opacity:1}); key(l2,e+.15,{opacity:0},LIN);
+    key(mic,s,{boxShadow:PD}); key(mic,s+.01,{boxShadow:PU},LIN);
+    for(let k=s+.01;k<e;k+=1.2){ key(mic,Math.min(e,k+.6),{boxShadow:PD},'ease-in-out'); if(k+1.2<e) key(mic,k+1.2,{boxShadow:PU},'ease-in-out'); }
+    key(mic,e+.01,{boxShadow:PD},LIN);
+    prev=l.t+.35; });
+}
+function correct(optEl,t){ const ok=$('.okl',optEl);
+  key(ok,0,{opacity:0}); key(ok,t+.02,{opacity:0}); key(ok,t+.2,{opacity:1},LIN);
+}
+function BUILD(H){
+  intro(H,'lid');
+  const full=$('#full'), vp=$('#fvp');
+  const els=chat11($('#turns'),LINES);
+  tags($('#tag'),[[0.3,'Start'],[10.5,'3 min in'],[16.2,'5 min in'],[25.0,'9 min in'],[35.6,'13 min in']],OUT);
+
+  /* rows 9-10: two flashcards, the right answer is tapped on each */
+  const fc=els[LINES.findIndex(l=>l.kind==='fc')];
+  const c1=$('.c1',fc), c2=$('.c2',fc), r1=$('.c1 .right',fc), r2=$('.c2 .right',fc);
+  key(c2,0,{transform:'translateX(110%)',opacity:0});
+  move(c1,FC_SWAP,FC_SWAP+.5,{transform:'translateX(0%)',opacity:1},{transform:'translateX(-110%)',opacity:0},'cubic-bezier(.5,0,.6,1)');
+  move(c2,FC_SWAP+.1,FC_SWAP+.65,{transform:'translateX(110%)',opacity:0},{transform:'translateX(0%)',opacity:1},SLIDE);
+  key($('.n2',fc),0,{opacity:0}); move($('.n1',fc),FC_SWAP,FC_SWAP+.3,{opacity:1},{opacity:0},LIN); move($('.n2',fc),FC_SWAP+.2,FC_SWAP+.5,{opacity:0},{opacity:1},LIN);
+  correct(r1,FC1); correct(r2,FC2);
+
+  /* row 11: score card 2 / 2 (01 look) */
+  const sc=els[LINES.findIndex(l=>l.kind==='score')], st=LINES.find(l=>l.kind==='score').t;
+  $$('.row',sc).forEach((r,i)=>{ const s=st+.4+i*.2;
+    move(r,s,s+.45,{opacity:0,transform:'translate3d(0px,24px,-120px) scale(.9)'},{opacity:1,transform:'translate3d(0px,0px,0px) scale(1)'},SOFT); });
+  move($('.fc-score',sc),st+.9,st+1.4,{opacity:0,transform:'scale(1.8)'},{opacity:1,transform:'scale(1)'},SOFT);
+
+  /* row 16: tap "kennenzulernen", the word popover opens under it */
+  const wi=LINES.findIndex(l=>l.padT), wb=els[wi], wt=$('#wt',wb);
+  const pop=document.createElement('div'); pop.className='wpop';
+  /* data from client/DemoScreensA.tsx S6_DEFS.kennenzulernen; structure from client/WordHoverText.tsx */
+  pop.innerHTML='<div class="wp-head"><span class="wp-lemma"><strong>kennenlernen</strong></span><span class="wp-cefr">A1</span>'+PLAY+'</div>'+
+    '<div class="wp-gloss">get to know, meet</div><div class="wp-ex"><div class="ex-de">Ich möchte deine Eltern kennenlernen.</div>'+
+    '<div class="ex-en">I would like to meet your parents.</div></div><div class="wp-foot"><span class="wp-more">Learn more</span>'+
+    '<span class="wp-add"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></div>';
+  wb.appendChild(pop);
+  const wr=rel(wt,wb), pw=pop.offsetWidth, ph=pop.offsetHeight;
+  const pl=Math.max(-10,Math.min(wb.offsetWidth-pw+10,wr.x+wt.offsetWidth/2-pw/2)), ptop=wr.y+wt.offsetHeight+18;
+  pop.style.left=pl+'px'; pop.style.top=ptop+'px'; pop.style.setProperty('--arrow-left',(wr.x+wt.offsetWidth/2-pl)+'px');
+  LINES[wi].pad=Math.max(0,ptop+ph+30-wb.offsetHeight);
+  const C2=chat11Keep($('#turns'),LINES,els); const yAt2=C2.yAt;
+  const at2=(el,t)=>{ const r=rel(el,full); return {x:r.x+el.offsetWidth/2, y:r.y+el.offsetHeight/2+(vp.contains(el)?yAt2(t):0), t}; };
+  const hl=$('.wth',wt);
+  key(hl,0,{opacity:0}); move(hl,WORD,WORD+.15,{opacity:0},{opacity:1},LIN); move(hl,WORD_OFF,WORD_OFF+.25,{opacity:1},{opacity:0},LIN);
+  key(pop,0,{opacity:0,transform:'translateY(-10px) scale(.94)'});
+  move(pop,WORD+.05,WORD+.35,{opacity:0,transform:'translateY(-10px) scale(.94)'},{opacity:1,transform:'translateY(0px) scale(1)'},SOFT);
+  move(pop,WORD_OFF,WORD_OFF+.25,{opacity:1,transform:'translateY(0px) scale(1)'},{opacity:0,transform:'translateY(-6px) scale(.97)'},LIN);
+
+  /* rows 19-20: the quiz panel pops up over the chat, two taps, then 2 / 2 */
+  const qz=$('#qz'), q1=$('.q1',qz), q2=$('.q2',qz), qr=$('.qr',qz);
+  key(qz,0,{opacity:0,transform:'translate3d(0px,90px,0px) scale(.94)'});
+  move(qz,QIN,QIN+.5,{opacity:0,transform:'translate3d(0px,90px,0px) scale(.94)'},{opacity:1,transform:'translate3d(0px,0px,0px) scale(1)'},SLIDE);
+  move(qz,QOUT,QOUT+.4,{opacity:1,transform:'translate3d(0px,0px,0px) scale(1)'},{opacity:0,transform:'translate3d(0px,70px,0px) scale(.96)'},'cubic-bezier(.5,0,.7,1)');
+  key(q2,0,{opacity:0,transform:'translateX(100%)'}); key(qr,0,{opacity:0,transform:'scale(1)'});
+  move(q1,QSWAP,QSWAP+.45,{opacity:1,transform:'translateX(0%)'},{opacity:0,transform:'translateX(-100%)'},'cubic-bezier(.5,0,.6,1)');
+  move(q2,QSWAP+.1,QSWAP+.6,{opacity:0,transform:'translateX(100%)'},{opacity:1,transform:'translateX(0%)'},SLIDE);
+  move(q2,QRES,QRES+.35,{opacity:1},{opacity:0},LIN);
+  move(qr,QRES+.2,QRES+.6,{opacity:0},{opacity:1},LIN);
+  const qsb=$('.qsb',qr); move(qsb,QRES+.3,QRES+.85,{transform:'scale(1.8)'},{transform:'scale(1)'},SOFT);
+  $$('.qrow',qr).forEach((r,i)=>{ const s=QRES+.6+i*.2;
+    move(r,s,s+.45,{transform:'translate3d(0px,30px,0px)',opacity:0},{transform:'translate3d(0px,0px,0px)',opacity:1},SOFT); });
+  key($('.k2',qz),0,{opacity:0}); move($('.k1',qz),QSWAP,QSWAP+.3,{opacity:1},{opacity:0},LIN);
+  move($('.k2',qz),QSWAP+.2,QSWAP+.5,{opacity:0},{opacity:1},LIN);
+  key('#qfill',0,{transform:'scaleX(0)'}); key('#qfill',QIN+.4,{transform:'scaleX(0)'}); key('#qfill',QIN+.8,{transform:'scaleX(.5)'});
+  key('#qfill',QSWAP+.1,{transform:'scaleX(.5)'}); key('#qfill',QSWAP+.5,{transform:'scaleX(1)'});
+  const o1=$('.q1 .right',qz), o2=$('.q2 .right',qz); correct(o1,Q1); correct(o2,Q2);
+
+  /* tap effect on each touched item */
+  $$('.rip',full).forEach(r=>r.remove());
+  [[r1,FC1],[r2,FC2],[wt,WORD],[o1,Q1],[o2,Q2]].forEach(x=>tap(x[0],at2(x[0],x[1])));
+  micHold();
+
+  outro(OUT);
+  endLayout(H);
+}
+/* entrance (as in 02 / 01) and scroll keys for the bubbles chat11 made; returns the scroll lookup */
+function chat11Keep(turns,items,els){
+  const vh=turns.parentElement.clientHeight; let y=0; const ys=[[0,0]];
+  key(turns,0,{transform:'translateY(0px)'});
+  const scrollTo=(t,ny)=>{ if(ny!==y){ move(turns,t-.02,t+.55,{transform:'translateY('+y+'px)'},{transform:'translateY('+ny+'px)'}); y=ny; ys.push([t+.55,y]); } };
+  els.forEach((d,i)=>{ const it=items[i], t=it.t;
+    if(it.pre){ d.style.transformOrigin='0 0'; key(d,0,{transform:'scale('+K0+')'}); key(d,P0,{transform:'scale('+K0+')'}); key(d,P1,{transform:'scale(1)'},INOUT); return; }
+    /* slide from the centre of the chat column to its own side (Iris left, learner right); ease-out, no overshoot */
+    const cw=turns.clientWidth, dx=Math.min(300,Math.max(60,(cw-d.offsetWidth)/2))*(it.who==='you'?-1:1);
+    key(d,0,{opacity:0,transform:'translateX('+Math.round(dx)+'px)'});
+    move(d,t,t+.5,{transform:'translateX('+Math.round(dx)+'px)'},{transform:'translateX(0px)'},SLIDE);
+    move(d,t,t+.35,{opacity:0},{opacity:1},LIN);
+    scrollTo(t,Math.min(0,vh-(d.offsetTop+d.offsetHeight+26)));
+    if(it.padT) scrollTo(it.padT,Math.min(y,vh-(d.offsetTop+d.offsetHeight+26+(it.pad||0))));
+  });
+  return {yAt:t=>{ let v=0; ys.forEach(k=>{ if(k[0]<=t) v=k[1]; }); return v; }};
+}
+
+/* ---- end panel, ported from 08 Constellation: three word stars on a tilted ring around the wordmark ---- */
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,p)=>a+(b-a)*p, seg=(t,a,b)=>clamp((t-a)/(b-a),0,1);
+const EE={out:p=>1-Math.pow(1-p,3), io:p=>p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2, back:p=>{const c=1.5;return 1+(c+1)*Math.pow(p-1,3)+c*Math.pow(p-1,2);}};
+const NS=3; let EH=1080, dust=[], stEls=[], lnEls=[], ctx=null;
+(function(){ const r=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x);};
+  for(let i=0;i<170;i++){ const u=r(i)*2-1,a=r(i+500)*6.283,q=Math.sqrt(1-u*u); dust.push([q*Math.cos(a)*1500,u*1500,q*Math.sin(a)*1500,r(i+900)]); } })();
+function endLayout(H){ EH=H; stEls=$$('.star'); ctx=$('#dust').getContext('2d');
+  const sv=$('#lines'); sv.innerHTML=Array.from({length:NS},()=>'<polyline fill="none" stroke="rgba(240,190,150,.55)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>').join('');
+  lnEls=$$('polyline',sv); }
+const TH=t=>lerp(-2.4,0,EE.io(seg(t,END0,END1)));
+const TAU=t=>lerp(0.12,1.0,EE.io(seg(t,END0,END1)));
+function ring(a,R,t){ const tau=TAU(t), x=R*Math.sin(a), z=R*Math.cos(a), y2=z*Math.sin(tau), z2=z*Math.cos(tau), k=1100/(1100-z2);
+  return {x:540+x*k, y:EH/2+y2*k*(EH>1200?1:0.8), k, z:z2}; }
+const ANG=i=>Math.PI+Math.PI/NS+i*2*Math.PI/NS;
+function endRender(t){
+  if(!ctx) return;
+  const vis=seg(t,OUT+.2,OUT+1.0);
+  $('#dust').style.opacity=vis; $('#lines').style.opacity=vis;
+  ctx.clearRect(0,0,1080,1350);
+  if(vis>0){ const th=TH(t)*0.35, tau=TAU(t)*0.6, dz=lerp(-1400,0,EE.out(seg(t,OUT,OUT+1.9)));
+    for(const d of dust){ let x=d[0]*Math.cos(th)+d[2]*Math.sin(th), z=-d[0]*Math.sin(th)+d[2]*Math.cos(th);
+      const y=d[1]*Math.cos(tau)+z*Math.sin(tau); z=-d[1]*Math.sin(tau)+z*Math.cos(tau)-dz; if(z>1500) continue;
+      const k=1100/(1600-z), sx=540+x*k, sy=EH/2+y*k; if(sx<0||sx>1080||sy<0||sy>EH) continue;
+      ctx.fillStyle='rgba(233,227,216,'+((0.15+0.55*d[3])*clamp(k,0,1))+')'; const sz=1+1.6*d[3]*k; ctx.fillRect(sx,sy,sz,sz); } }
+  const R=t=>(EH>1200?470:440)*EE.out(seg(t,END0,END0+1.4)), cy=EH/2;
+  const P=[];
+  for(let i=0;i<NS;i++){ const s0=END0+i*.22, a=ANG(i)+TH(t), p=ring(a,R(t),t); P.push(p);
+    const s=stEls[i], on=seg(t,s0,s0+.4), pop=t>=s0?EE.back(seg(t,s0,s0+.6)):0, depth=clamp((p.z+500)/700,.25,1);
+    s.style.opacity=on*depth;
+    s.style.transform='translate('+p.x.toFixed(1)+'px,'+p.y.toFixed(1)+'px) scale('+(p.k*0.95*(0.6+0.4*pop)).toFixed(3)+')';
+    s.style.zIndex=p.z>0?3:2; s.classList.toggle('up',p.y<cy-40); }
+  /* v3: no connecting ring between the stars */
+  for(let i=0;i<0;i++){ const q=seg(t,END0+1.3+i*.35,END0+1.9+i*.35), l=lnEls[i];
+    if(q<=0){ l.setAttribute('points',''); continue; }
+    const a0=ANG(i)+TH(t), span=2*Math.PI/NS*EE.io(q), pts=[];
+    for(let j=0;j<=24;j++){ const p=ring(a0+span*j/24,R(t),t); pts.push(p.x.toFixed(1)+','+p.y.toFixed(1)); }
+    l.setAttribute('points',pts.join(' ')); }
+  const ec=$('.endcard'), t0=END0+0.8; ec.style.opacity=t>=t0?1:0;
+  ec.style.transform=EH>1200?'translateY(-52%)':'translateY(-56%) scale(.86)';
+  $$('.endcard>*').forEach((n,i)=>{ const p=EE.out(seg(t,t0+i*.32,t0+i*.32+.9));
+    n.style.opacity=p; n.style.transform='perspective(900px) translateY('+((1-p)*40).toFixed(1)+'px) rotateX('+((1-p)*-35).toFixed(1)+'deg)'; });
+}
+
+
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const stage=$('#stage'), frame=$('#frame'), ctrls=$('#controls');
+const EASE='cubic-bezier(.22,.8,.24,1)', INOUT='cubic-bezier(.45,0,.55,1)',
+      BACK='cubic-bezier(.2,.9,.3,1.25)', LIN='linear';
+let H=1080, anims=[], clockA=null; const keys=new Map();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function key(el,t,props,ease){ if(typeof el==='string') el=$(el);
+  if(!keys.has(el)) keys.set(el,[]); keys.get(el).push([t,props,ease]); }
+function move(el,t0,t1,from,to,ease){ key(el,t0,from); key(el,t1,to,ease||EASE); }
+function commit(){
+  for(const [el,ks] of keys){
+    ks.forEach((k,i)=>k.push(i)); ks.sort((a,b)=>a[0]-b[0]||a[3]-b[3]);
+    const names=new Set(); ks.forEach(k=>Object.keys(k[1]).forEach(n=>names.add(n)));
+    for(const n of names){
+      const pk=ks.filter(k=>n in k[1]);
+      const fr=[{offset:0,[n]:pk[0][1][n],easing:LIN}];
+      for(const k of pk){ fr[fr.length-1].easing=k[2]||EASE;
+        fr.push({offset:Math.min(1,Math.max(0,k[0]/TOTAL)),[n]:k[1][n],easing:LIN}); }
+      fr.push({offset:1,[n]:pk[pk.length-1][1][n]});
+      const a=el.animate(fr,{duration:TOTAL*1000,fill:'both'});
+      if(el.id==='pfill') clockA=a; anims.push(a);
+    }
+  }
+  keys.clear();
+}
+function now(){ return clockA ? (clockA.currentTime||0)/1000 : 0; }
+function play(from){ anims.forEach(a=>{ a.currentTime=from*1000; a.play(); }); }
+function seek(t){ anims.forEach(a=>{ a.pause(); a.currentTime=Math.min(TOTAL,t)*1000; }); }
+function fit(){
+  const aw=window.innerWidth-16, ah=window.innerHeight-24-54;
+  const s=Math.max(.1,Math.min(aw/1080, ah/H));
+  frame.style.width=(1080*s)+'px'; frame.style.height=(H*s)+'px';
+  stage.style.transform='scale('+s+')';
+  ctrls.style.width=Math.max(1080*s,Math.min(window.innerWidth-16,340))+'px';
+}
+function setH(h){ H=h; stage.style.setProperty('--H',H+'px'); stage.classList.toggle('r45',H>1080);
+  $('#r11').setAttribute('aria-pressed',String(H===1080)); $('#r45').setAttribute('aria-pressed',String(H!==1080)); }
+function rebuild(keepT){
+  const t=keepT?now():0; const running=clockA&&clockA.playState==='running';
+  anims.forEach(a=>a.cancel()); anims=[]; clockA=null;
+  fit(); BUILD(H);
+  key('#pfill',0,{transform:'scaleX(0)'}); key('#pfill',TOTAL,{transform:'scaleX(1)'},LIN);
+  commit();
+  if(keepT){ running?play(t):seek(t); }
+}
+
+/* v2 intro: title + real phone entrance with Iris's first bubble already on screen, then the push-in.
+   The phone's screen holds the full-frame app scaled by 1/S, so at phone scale S it is exactly the frame. */
+function phonePT(x,y,z,a,b,c,s){ return 'translate3d('+x+'px,'+y+'px,'+z+'px) rotateX('+a+'deg) rotateY('+b+'deg) rotateZ('+c+'deg) scale('+(s||1)+')'; }
+function intro(H,mode){
+  const pw=H>1080?560:460, ph=pw*844/390, S=1080/(pw-28)*1.05, dy=380;
+  SS=S; K0=(1080-96)/600; P0=1.3; P1=2.0;
+  stage.style.setProperty('--pw',pw+'px');
+  $('#full').style.transform='scale('+(1/S)+')';
+  const p=$('#phone');
+  key(p,0.1,{opacity:0,transform:phonePT(560,dy+620,-500,0,-28,10,1)});
+  key(p,0.3,{opacity:1},LIN);
+  key(p,0.85,{transform:phonePT(0,dy,0,0,0,0,1)},'cubic-bezier(.2,.8,.3,1)');
+  key(p,0.9,{transform:phonePT(0,dy,0,0,0,0,1)});
+  key(p,P0,{transform:phonePT(0,0,0,0,0,0,1)},'cubic-bezier(.4,0,.6,1)');
+  key(p,P1,{transform:phonePT(0,0,0,0,0,0,S)},INOUT);
+  const scrH=(ph-28)*S, top=Math.round((H-scrH)/2+46*S), bot=Math.round((scrH-H)/2-18*S);
+  [['#fh',top],['#fvp',top],['#ff',bot]].forEach(x=>{ key(x[0],0,{transform:'translateY('+x[1]+'px)'});
+    move(x[0],P0,P1,{transform:'translateY('+x[1]+'px)'},{transform:'translateY(0px)'},INOUT); });
+  /* title */
+  const ti=$('#title');
+  $$('.title .w').forEach((w,i)=>{ const s=i*.12;
+    move(w,s,s+.5,{opacity:0,transform:'translate3d(0px,80px,-380px) rotateX(-70deg)'},
+                  {opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'},'cubic-bezier(.2,.85,.3,1.06)'); });
+  if(mode==='lid'){ ti.style.transformOrigin='50% 100%';
+    move(ti,0.9,1.35,{opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'},
+                     {opacity:0,transform:'translate3d(0px,-120px,-200px) rotateX(96deg)'},'cubic-bezier(.55,0,.6,1)'); }
+  else if(mode==='flip'){ ti.style.transformOrigin='50% 0%';
+    move(ti,0.9,1.3,{opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'},
+                    {opacity:0,transform:'translate3d(0px,-120px,-300px) rotateX(-85deg)'},'cubic-bezier(.5,0,.7,1)'); }
+  move('#glow',0.1,1.0,{opacity:0,transform:'scale(.6)'},{opacity:1,transform:'scale(1)'});
+  return {S,P0,P1};
+}
+function outro(t){ const p=$('#phone');
+  key(p,t,{opacity:1,transform:phonePT(0,0,0,0,0,0,SS)});
+  key(p,t+.8,{transform:phonePT(0,-40,-1500,18,0,0,SS)},'cubic-bezier(.5,0,.7,1)');
+  key(p,t+.15,{opacity:1}); key(p,t+.55,{opacity:0},LIN);
+  move('#glow',t,t+1.2,{opacity:1,transform:'scale(1)'},{opacity:.75,transform:'scale(1.25)'}); }
+/* chat helpers */
+const PLAY='<span class="pb"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,3 20,12 6,21"/></svg></span>';
+const CHECK=(s)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+function bubble(it){ const d=document.createElement('div'); d.className='turn '+it.who+(it.pre?' first':'');
+  d.innerHTML='<div class="spk">'+(it.who==='iris'?'Iris'+PLAY:'You')+'</div>'+(it.raw||('<div class="tx">'+it.html+'</div>'));
+  return d; }
+let K0=1, P0=1.35, P1=2.0, SS=1;
+function chat(turns,items){
+  turns.innerHTML=''; const els=items.map(it=>{ const d=bubble(it); turns.appendChild(d); return d; });
+  const vh=turns.parentElement.clientHeight; let y=0;
+  key(turns,0,{transform:'translateY(0px)'});
+  els.forEach((d,i)=>{ const t=items[i].t;
+    if(items[i].pre){ d.style.transformOrigin='0 0'; key(d,0,{transform:'scale('+K0+')'}); key(d,P0,{transform:'scale('+K0+')'});
+      key(d,P1,{transform:'scale(1)'},INOUT); return; }
+    move(d,t,t+.6,{opacity:0,transform:'translate3d(0px,80px,-260px) rotateX(28deg)'},
+                  {opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'},'cubic-bezier(.2,.85,.3,1.1)');
+    const ny=Math.min(0,vh-(d.offsetTop+d.offsetHeight+26));
+    if(ny!==y){ move(turns,t-.02,t+.55,{transform:'translateY('+y+'px)'},{transform:'translateY('+ny+'px)'}); y=ny; }
+  });
+  return els;
+}
+function tags(el,list,end){ el.innerHTML=list.map(x=>'<span>'+x[1]+'</span>').join('');
+  $$('span',el).forEach((s,i)=>{ const t=list[i][0], t2=i+1<list.length?list[i+1][0]:end;
+    key(s,0,{opacity:0,transform:'translateY(14px)'});
+    move(s,t,t+.4,{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'translateY(0px)'});
+    move(s,t2-.3,t2,{opacity:1,transform:'translateY(0px)'},{opacity:0,transform:'translateY(-14px)'});
+  }); }
+function endcard(t){ $$('.ec > *').forEach((c,i)=>{ const s=t+i*.22;
+  move(c,s,s+.8,{opacity:0,transform:'translate3d(0px,70px,-320px) rotateX(32deg)'},
+                {opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'},'cubic-bezier(.2,.85,.3,1.08)'); }); }
+function titleIn(t,gap){ $$('.title .w').forEach((w,i)=>{ const s=t+i*(gap||.2);
+  move(w,s,s+.75,{opacity:0,transform:'translate3d(0px,90px,-420px) rotateX(-75deg)'},
+                {opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'},'cubic-bezier(.2,.85,.3,1.06)'); }); }
+
+$('#replay').addEventListener('click',()=>{ play(0); });
+$('#r11').addEventListener('click',()=>{ if(H!==1080){ setH(1080); rebuild(true); } });
+$('#r45').addEventListener('click',()=>{ if(H!==1350){ setH(1350); rebuild(true); } });
+window.addEventListener('resize',fit);
+(function tick(){ const t=now(); $('#time').textContent=(Math.min(TOTAL,Math.floor(t)))+' / '+TOTAL+'s'; if(window.endRender) endRender(t); requestAnimationFrame(tick); })();
+window.__seek=(t)=>seek(t); window.__total=()=>TOTAL;
+setH(1080); rebuild(false);
+if(reduce) seek(TOTAL); else play(0);
+
+</script>
+</body></html>
