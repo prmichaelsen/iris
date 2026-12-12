@@ -528,3 +528,133 @@ l) Minimal: `[Scene completed: script_id=X, N lines shown]`
 q) Full scene transcript as character turns (like Karl). Claude can
    reference specific lines. Expensive; risks Claude echoing or
    mimicking pre-authored lines.
+
+---
+
+## Addendum (2026-12-12): Preload + one schedule + one CSS fill
+
+**Originator decision (2026-12-12):** The §4 "Progress tracking"
+approach (rAF + accumulated `elapsedWallMsRef`) is replaced by this
+addendum. No per-frame JS progress. One CSS animation for the fill.
+
+### Context: four measured bugs
+
+The cancel fill currently has four problems the addendum addresses:
+
+| Bug                     | Root cause in current impl.           |
+|-------------------------|---------------------------------------|
+| Per-line flicker        | rAF reads stepped elapsedWallMsRef    |
+| Finish ~2.5 s early     | Total estimated, not real durations   |
+| Stall gaps between lines| rAF stalls when no audio.currentTime  |
+| Empty flash at end      | 1-frame gap before 100% write         |
+
+### A. Preloading
+
+Before the first clip plays, create `HTMLAudioElement` for each line
+with `preload='metadata'`, listen for `loadedmetadata`, and wait for
+all to resolve. Timeout per clip: 5 000 ms. Failed clips fall back to
+text-length estimate:
+
+```
+fallback_ms = 900 + text_de.length * 75
+```
+
+If all clips fail, fall back to the existing playFrom behavior
+(no preload, estimate-based).
+
+**What the user sees during preload:**
+
+```
+● Scene · ein Café in Prenzlauer Berg   [loading…]
+```
+
+A single muted "Scene loading…" text in the scene bar row, with no
+slow/replay chips. If preload exceeds 3 s, add "Taking longer than
+usual" under it. Chips appear only after preloading completes.
+
+### B. One schedule
+
+After all durations are known, compute once before playback:
+
+```
+dur[i]    = (lineDurActualMsRef[i] ?? fallback_ms_i) / rate
+offset[i] = sum(dur[j] + 300ms_gap for j < i)
+total_ms  = offset[N-1] + dur[N-1]
+```
+
+Record `startT = performance.now()`. Schedule each line's audio
+start + reveal as:
+
+```
+setTimeout(action, offset[i] - (performance.now() - startT))
+```
+
+Clamp negative delays to 0. No line can stall or drift relative to
+`startT`. Store all handles in `scheduleHandlesRef` for cancel.
+
+Slow-mode toggle during playback: stop, recompute with new rate,
+restart from current line index. Same as today.
+
+### C. One CSS fill animation
+
+The `onScenePlayStart` signature changes:
+
+```ts
+// Old: (getProgress: () => number, cancel: () => void) => void
+// New: (total_ms: number, cancel: () => void) => void
+```
+
+The parent sets `--cs-total-ms: ${total_ms}ms` and adds
+`.cs-cancel--filling` to the pill at the same moment as the first
+line's audio fires.
+
+```css
+.cs-cancel--filling {
+  animation: cs-fill-progress var(--cs-total-ms, 10s) linear forwards;
+}
+
+@keyframes cs-fill-progress {
+  from { /* 0% — gradient at left edge */ }
+  to   { /* 100% — gradient full width */ }
+}
+```
+
+No `requestAnimationFrame` loop in the parent. No `--cs-progress`
+custom property updates. The CSS engine runs the fill independently
+of the JS audio state.
+
+How each bug is eliminated:
+
+- **Flicker**: CSS animation is continuous — no per-line stepped
+  JS updates.
+- **Early finish**: Durations come from preloaded real values, not
+  text-length estimates.
+- **Stall gaps**: CSS runs independently of `audio.currentTime`.
+- **Empty flash**: `animation-fill-mode: forwards` holds end state.
+
+### D. Cancel and Replay
+
+**Cancel** (user taps filling pill):
+
+1. Increment `runRef.current`.
+2. `clearTimeout` all `scheduleHandlesRef` entries.
+3. Pause current audio element.
+4. Remove `.cs-cancel--filling` class (animation stops at current
+   position, then fill resets on removal).
+5. Set `shownCount = N` — remaining lines appear as text only.
+6. Call `onScenePlayEnd?.()`.
+
+**Replay all:**
+
+1. Set `shownCount = 0` (re-reveal on schedule).
+2. Recompute `dur[]` / `offset[]` from cached durations (no
+   re-preload). Create new `Audio(url)` instances from same URLs.
+3. `startT = performance.now()`. Remove `.cs-cancel--filling`, then
+   re-add it (forces CSS animation restart).
+4. Fire setTimeout chain.
+
+**Single-line Play button:**
+
+Do not call `onScenePlayStart`. No footer fill animation for single
+lines. If a full scene play is in-flight, cancel it first (increment
+`runRef`, clear handles), then play the single line.
