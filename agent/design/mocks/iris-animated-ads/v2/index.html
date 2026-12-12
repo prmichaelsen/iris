@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris animated ads v2</title>
+<meta name="claude:search" content="Version 2 animated motion mocks for Iris Instagram ads, each playable in square and 4:5 portrait shapes. Pick an ad from the row of names to play it; each runs 15 to 45 seconds and ends on the Iris end card. Also: ad concepts, social video mocks, motion storyboards.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0f0e0c;color:#e9e3d8;font:15px/1.4 system-ui,-apple-system,sans-serif;overflow-x:clip}
+body{display:flex;flex-direction:column}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;scroll-snap-type:x mandatory;border-bottom:1px solid #2a2622;flex:none}
+nav a{flex:none;scroll-snap-align:start;color:#a59d90;text-decoration:none;padding:10px 14px;min-height:44px;display:flex;align-items:center;gap:8px;border:1px solid #2a2622;border-radius:999px;white-space:nowrap}
+nav a b{font-weight:600;color:#e9e3d8}
+nav a span{font-size:12px;color:#7d756a}
+nav a[aria-current=true]{border-color:#c8643c;color:#e9e3d8;background:#1f1a16}
+nav a:focus-visible{outline:2px solid #c8643c;outline-offset:2px}
+iframe{flex:1;width:100%;border:0;display:block;background:#0f0e0c}
+</style></head><body>
+<nav id="nav" aria-label="Ads"></nav>
+<iframe id="f" title="Ad"></iframe>
+<script>
+{
+const ads=[['01','open-up','Open up',30],['04','six-cards','Six cards',15]];
+const nav=document.getElementById('nav'),f=document.getElementById('f');
+nav.innerHTML=ads.map(a=>`<a href="#ad-${a[0]}" id="n${a[0]}"><b>${a[0]}</b> ${a[2]} <span>${a[3]}s</span></a>`).join('');
+function show(){
+ const h=(location.hash.match(/^#ad-(\d\d)$/)||[])[1]||'01';
+ const a=ads.find(x=>x[0]===h)||ads[0];
+ f.src=`${a[0]}-${a[1]}.html`;
+ for(const el of nav.children)el.setAttribute('aria-current',el.id==='n'+a[0]);
+ document.getElementById('n'+a[0]).scrollIntoView({inline:'center',block:'nearest'});
+}
+addEventListener('hashchange',show);show();
+}
+</script>
+</body></html>
