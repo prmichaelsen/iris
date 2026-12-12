@@ -210,6 +210,7 @@ def build_video(frames: list[Path], clips: list[dict], output: Path) -> None:
         "-vf", "scale=1080:1920:force_original_aspect_ratio=decrease,"
                "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=0x15130f",
         "-c:v", "libx264", "-preset", "fast", "-crf", "22",
+        "-profile:v", "high", "-pix_fmt", "yuv420p",
         "-r", "30", str(video_tmp),
     ], check=True, capture_output=True)
     print(f"  [video] raw frames encoded")
@@ -271,7 +272,8 @@ def probe(path: Path) -> None:
         ct = s["codec_type"]
         if ct == "video":
             print(f"  Video    : {s['codec_name']} "
-                  f"{s['width']}x{s['height']} @ {s.get('r_frame_rate', '?')} fps")
+                  f"{s['width']}x{s['height']} @ {s.get('r_frame_rate', '?')} fps "
+                  f"pix_fmt={s.get('pix_fmt', '?')}")
         elif ct == "audio":
             print(f"  Audio    : {s['codec_name']} {s.get('sample_rate','?')} Hz")
 
