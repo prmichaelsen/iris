@@ -326,6 +326,9 @@ export default {
     if (url.pathname === '/api/auth/confirm-email' && request.method === 'GET') {
       return handleConfirmEmail(request, env)
     }
+    if (url.pathname === '/api/auth/resend-confirmation' && request.method === 'POST') {
+      return handleResendEmail(request, env)
+    }
 
     // Public (unauthenticated) feature-flag bundle — used by SignUpPage before login.
     // Also includes billing stats so the homepage and sign-up page can display
@@ -931,9 +934,11 @@ async function handlePasswordResetRequest(request: Request, env: Env): Promise<R
 /**
  * Email confirmation — GET /api/auth/confirm-email?token=X
  *
- * Verifies the token, marks email_verified_at on the user, then
- * redirects to the home page with a ?confirmed=1 query param so the
- * UI can show a "Email confirmed" toast.
+ * Looks up the token without used_at/expires_at filters to distinguish:
+ *   - confirmed: marks email_verified_at, redirects /?confirmed=1
+ *   - already:   token used OR user already verified, redirects /?confirm_already=1
+ *   - error:     expired token, redirects /?confirm_error=1&ref=<token-id>
+ *   - unknown:   no token found, redirects /?confirm_error=1 (no ref)
  */
 async function handleConfirmEmail(request: Request, env: Env): Promise<Response> {
   // Rate limit: 15 per IP per hour (token guessing)
@@ -954,26 +959,124 @@ async function handleConfirmEmail(request: Request, env: Env): Promise<Response>
   ).map((b) => b.toString(16).padStart(2, '0')).join('')
 
   const now = Math.floor(Date.now() / 1000)
+
+  // Look up token without used_at/expires_at filters to distinguish outcomes
   const row = await env.DB
     .prepare(
-      `SELECT id, user_id FROM email_confirmation_tokens
-       WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?`,
+      `SELECT ect.id, ect.user_id, ect.used_at, ect.expires_at, u.email_verified_at
+       FROM email_confirmation_tokens ect
+       JOIN users u ON u.id = ect.user_id
+       WHERE ect.token_hash = ?`,
     )
-    .bind(tokenHash, now)
-    .first<{ id: string; user_id: string }>()
+    .bind(tokenHash)
+    .first<{ id: string; user_id: string; used_at: number | null; expires_at: number; email_verified_at: number | null }>()
 
   if (!row) {
-    // Token invalid, expired, or already used — redirect to home with error flag
+    // Token completely unknown — could be guessed, old, or from a different environment
     return Response.redirect('https://askiris.site/?confirm_error=1', 302)
   }
 
-  // Mark token used and confirm email atomically
+  // Already confirmed: token was used OR the user's email is already verified
+  if (row.used_at !== null || row.email_verified_at !== null) {
+    return Response.redirect('https://askiris.site/?confirm_already=1', 302)
+  }
+
+  // Expired (but not used)
+  if (row.expires_at <= now) {
+    // Include the token's ID as an opaque ref so resend can find the account signed-out
+    return Response.redirect(
+      `https://askiris.site/?confirm_error=1&ref=${encodeURIComponent(row.id)}`,
+      302,
+    )
+  }
+
+  // Valid — mark used and confirm email atomically
   await env.DB.batch([
     env.DB.prepare('UPDATE email_confirmation_tokens SET used_at = ? WHERE id = ?').bind(now, row.id),
     env.DB.prepare('UPDATE users SET email_verified_at = ? WHERE id = ?').bind(now, row.user_id),
   ])
 
   return Response.redirect('https://askiris.site/?confirmed=1', 302)
+}
+
+/**
+ * Resend confirmation email — POST /api/auth/resend-confirmation
+ *
+ * Works signed-in (uses session user) or signed-out (uses `ref` body param
+ * which is the expired token's opaque ID from ?ref= in the error redirect).
+ * Rate limits: 5/IP/hr and 3/account/hr.
+ * Always returns { ok: true } to avoid leaking whether an account was found.
+ */
+async function handleResendEmail(request: Request, env: Env): Promise<Response> {
+  const rawIp = request.headers.get('CF-Connecting-IP') ?? 'unknown'
+  const ipHash = await hashKey(rawIp)
+
+  // IP rate limit: 5 per hour
+  const ipCheck = await checkRateLimit(env.DB, `resend_ip:${ipHash}`, 5, 3600)
+  if (!ipCheck.allowed) {
+    logRateLimitHit('resend-confirmation', ipHash)
+    return rateLimitResponse(ipCheck.retryAfterSeconds)
+  }
+
+  // Identify the user: signed-in session first, then opaque ref
+  let userId: string | null = null
+  let userEmail: string | null = null
+  let userLocale = 'en'
+
+  const session = await getCurrentUser(env.DB, request)
+  if (session) {
+    userId = session.user.id
+    userEmail = session.user.email
+  } else {
+    // Try opaque ref from expired link (token ID, valid within 7 days of creation)
+    let ref: string | null = null
+    try {
+      const body = await request.json() as Record<string, unknown>
+      ref = typeof body.ref === 'string' ? body.ref : null
+    } catch { /* malformed JSON — treat as no ref */ }
+
+    if (ref) {
+      const sevenDaysAgo = Math.floor(Date.now() / 1000) - 7 * 24 * 3600
+      const tokenRow = await env.DB
+        .prepare(
+          `SELECT ect.user_id, u.email, u.ui_locale, u.email_verified_at
+           FROM email_confirmation_tokens ect
+           JOIN users u ON u.id = ect.user_id
+           WHERE ect.id = ? AND ect.created_at > ?`,
+        )
+        .bind(ref, sevenDaysAgo)
+        .first<{ user_id: string; email: string; ui_locale: string | null; email_verified_at: number | null }>()
+
+      if (tokenRow && !tokenRow.email_verified_at) {
+        userId = tokenRow.user_id
+        userEmail = tokenRow.email
+        userLocale = tokenRow.ui_locale ?? 'en'
+      }
+    }
+  }
+
+  // Always return ok to avoid leaking account existence
+  if (!userId || !userEmail) {
+    return Response.json({ ok: true })
+  }
+
+  // Per-account rate limit: 3 per hour
+  const accountHash = await hashKey(userId)
+  const accountCheck = await checkRateLimit(env.DB, `resend_account:${accountHash}`, 3, 3600)
+  if (!accountCheck.allowed) {
+    logRateLimitHit('resend-confirmation', accountHash)
+    return Response.json({ ok: true }) // still ok, just don't send
+  }
+
+  // Invalidate all older unused tokens for this user before minting a fresh one
+  await env.DB
+    .prepare('UPDATE email_confirmation_tokens SET expires_at = 0 WHERE user_id = ? AND used_at IS NULL')
+    .bind(userId)
+    .run()
+
+  await sendSignupConfirmationEmail(env, userId, userEmail, normalizeLocale(userLocale))
+
+  return Response.json({ ok: true })
 }
 
 async function handleMe(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -3993,3 +4096,10 @@ function handleGrammarReview(): Response {
     headers: { 'content-type': 'text/html; charset=utf-8' },
   })
 }
+
+// ---------------------------------------------------------------------------
+// Test-only exports — imported only by tests/email-confirmation.test.ts
+// These functions are already in the production bundle (called by the main
+// handler) so exporting them adds no bundle size.
+// ---------------------------------------------------------------------------
+export { handleConfirmEmail, handleResendEmail }
