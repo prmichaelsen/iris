@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Iris ad 06: Rally</title>
+<meta name="claude:search" content="A 30-second animated Instagram ad mock for Iris, the German tutor you talk to out loud. After a "Learn with Iris" title rises over a 3D court, the conversation plays as a rally: Iris's bubbles fly in from the left and the learner's from the right on arcing, depth-tilted volleys while a rally counter ticks up, ending on "Bis bald, Patrick — gute Nacht!" and the end card. Square and 4:5 frames, replay control.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--ground:#151311;--surf:#1c1a17;--cream:#e9e3d8;--fg:#f0ebe1;--muted:#a59d90;--accent:#c75d3a;
+  --line:#3a352f;--ok:#7fa86a;
+  --serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;
+  --sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0a0908;color:var(--fg);font-family:var(--sans);-webkit-text-size-adjust:100%}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px;overflow:hidden;min-height:100vh;min-height:100dvh}
+.fit{position:relative;flex:none;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px #24211d}
+.stage{position:absolute;left:0;top:0;width:1080px;height:var(--H,1080px);transform-origin:0 0;overflow:hidden;
+  background:var(--ground);color:var(--fg);font-family:var(--sans)}
+.stage *{box-sizing:border-box}
+.abs{position:absolute}
+.glow{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse 70% 55% at 50% 42%,rgba(199,93,58,.20),rgba(199,93,58,0) 70%),
+             radial-gradient(ellipse 90% 60% at 50% 110%,rgba(233,227,216,.06),rgba(0,0,0,0) 70%)}
+/* controls */
+.ctrl{display:flex;flex-direction:column;gap:6px;flex:none}
+.prog{display:flex;align-items:center;gap:12px;height:20px}
+.prog .bar{flex:1;height:3px;background:#2a2622;border-radius:2px;overflow:hidden}
+.prog .bar i{display:block;height:100%;background:var(--accent);transform-origin:0 50%;transform:scaleX(0)}
+.prog .time{font:13px/1 var(--sans);color:var(--muted);font-variant-numeric:tabular-nums;min-width:76px;text-align:right}
+.btns{display:flex;align-items:center;gap:8px}
+.btns .sp{flex:1}
+.cbtn{min-width:44px;height:44px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:999px;font:15px/1 var(--sans);cursor:pointer}
+.cbtn:hover{background:rgba(240,235,225,.06)}
+.cbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cbtn[aria-pressed="true"]{border-color:var(--accent);color:#fff;background:rgba(199,93,58,.22)}
+.cbtn svg{width:18px;height:18px;flex:none}
+/* Iris app pieces, scaled: everything in em off .ui font-size (app base 16px) */
+.ui{font-family:var(--serif);color:var(--fg);font-size:40px;line-height:normal}
+.ui .turn{border:.0625em solid var(--line);border-radius:.5em;padding:.75em 1em;max-width:88%;width:max-content}
+.ui .turn-assistant{background:#221f1c}
+.ui .turn-user{background:#2a2622;margin-left:auto}
+.ui .spk{display:flex;align-items:center;gap:.6em;font-size:.75em;letter-spacing:.1em;text-transform:uppercase;color:#999;margin-bottom:.35em;height:1.87em}
+.ui .play{width:1.87em;height:1.87em;border:.083em solid var(--accent);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--accent);flex:none}
+.ui .play svg{width:.85em;height:.85em;margin-left:.1em}
+.ui .txt{font-size:1.05em;line-height:1.5}
+.ui .hdr{display:flex;align-items:center;justify-content:space-between;height:3.5em;padding:0 .75em;border-bottom:.0625em solid #2a2622}
+.ui .hdr b{font-style:italic;font-weight:700;font-size:1.5em;letter-spacing:.02em}
+.ui .hdr svg{width:1.25em;height:1.25em;color:var(--fg)}
+.ui .foot{display:flex;align-items:center;gap:.75em;padding:1em .75em 0;border-top:.0625em solid #2a2622}
+.ui .mic{flex:1;background:var(--accent);color:#fff;font-style:italic;font-size:1.1em;border-radius:999px;padding:.9em 1.4em;text-align:center}
+.ui .live{border:.0625em solid var(--line);border-radius:999px;padding:.8em 1em;font-size:.9em;white-space:nowrap}
+.ui .pop{background:#2b2824;color:var(--fg);border:.0625em solid rgba(255,255,255,.1);border-radius:.5em;padding:.625em .75em;
+  font-size:.85em;line-height:1.35;box-shadow:0 .25em 1.1em rgba(0,0,0,.5);width:16em}
+.ui .pop-h{display:flex;align-items:center;gap:.5em;margin-bottom:.15em}
+.ui .pop-h strong{font-size:1.12em;font-weight:600}
+.ui .cefr{background:rgba(34,197,94,.18);color:#4ade80;font-size:.82em;font-weight:600;border-radius:.75em;padding:.05em .45em}
+.ui .pop-h .play{margin-left:auto;font-size:.8em}
+.ui .gloss{color:#d7d0c5;margin-bottom:.45em}
+.ui .ex{border-top:.0625em solid rgba(255,255,255,.08);padding-top:.45em;font-size:.92em}
+.ui .ex-de{font-style:italic}
+.ui .ex-en{color:#a8a099;margin-top:.15em}
+.ui .pop-f{display:flex;align-items:center;justify-content:space-between;border-top:.0625em solid rgba(255,255,255,.08);margin-top:.55em;padding-top:.5em}
+.ui .pop-f .lm{color:var(--accent);font-style:italic;font-size:.96em}
+.ui .pop-f svg{width:1.3em;height:1.3em;color:var(--accent)}
+.ui .fc{background:#221f1c;border-radius:.875em;padding:1.1em}
+.ui .fc-big{font-style:italic;font-size:2em;text-align:center}
+.ui .fc-sub{color:#999;font-size:.8em;letter-spacing:.06em;text-align:center;margin-bottom:.8em}
+.ui .fc-row{display:flex;align-items:center;gap:.6em;background:rgba(127,168,106,.1);border-radius:.625em;padding:.6em .85em}
+.ui .fc-row svg{width:.9em;height:.9em;color:var(--ok);flex:none}
+.ui .fc-row .w{font-style:italic;font-size:1.125em}
+.ui .fc-row .m{color:#999;font-size:.95em}
+/* end card */
+.end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;perspective:1400px}
+.end>*{flex:none}
+.end .wm{font-family:var(--serif);font-style:italic;font-weight:700;font-size:200px;line-height:1;letter-spacing:.01em;color:var(--fg)}
+.end .line{font-family:var(--serif);font-size:62px;line-height:1.18;margin-top:40px;color:var(--fg);max-width:960px}
+.end .sub{font-family:var(--serif);font-size:38px;line-height:1.35;margin-top:22px;color:var(--muted);max-width:820px}
+.end .url{font-family:var(--sans);font-size:38px;color:var(--cream);margin-top:34px;letter-spacing:.02em}
+.end .cta{margin-top:50px;background:var(--accent);color:#fff;font-family:var(--serif);font-style:italic;font-size:46px;padding:26px 70px;border-radius:999px}
+.court-wrap{position:absolute;inset:0;perspective:900px;perspective-origin:50% 25%}
+.court{position:absolute;left:-260px;width:1600px;top:calc(var(--H) * .5);height:1600px;transform-origin:50% 0;
+  border:5px solid rgba(233,227,216,.13);background:linear-gradient(180deg,rgba(199,93,58,.12),rgba(21,19,17,0) 60%)}
+.court i{position:absolute;background:rgba(233,227,216,.13)}
+.court .c{left:50%;top:0;bottom:0;width:8px;margin-left:-4px;background:rgba(199,93,58,.6)}
+.court .s1{left:0;right:0;top:520px;height:5px}
+.court .s2{left:22%;top:0;width:5px;height:520px}
+.court .s3{left:78%;top:0;width:5px;height:520px}
+.tw{position:absolute;inset:0;perspective:1200px;display:flex;align-items:center;justify-content:center;padding-bottom:12%}
+.title{text-align:center}
+.t-eye{font:600 46px/1 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
+.t-wm{font:italic 700 300px/1 var(--serif);margin-top:20px}
+.board{position:absolute;left:70px;right:70px;top:44px;height:130px;display:flex;align-items:center;justify-content:space-between}
+.side{position:relative;font:600 34px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--muted);width:200px}
+.side.r{text-align:right}
+.pip{position:absolute;left:0;top:52px;width:90px;height:7px;border-radius:4px;background:var(--accent)}
+.side.r .pip{left:auto;right:0}
+.cnt{display:flex;flex-direction:column;align-items:center}
+.cl{font:600 24px/1 var(--sans);letter-spacing:.3em;text-transform:uppercase;color:var(--muted);padding-left:.3em}
+.digits{position:relative;width:200px;height:100px;margin-top:8px;perspective:500px}
+.digits span{position:absolute;inset:0;text-align:center;font:italic 400 92px/100px var(--serif);color:var(--fg);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.arena{position:absolute;inset:0;perspective:1500px;perspective-origin:50% 45%}
+.bx{position:absolute;left:0;top:0;transform-style:preserve-3d}
+.by{transform-style:preserve-3d}
+.arena .ui{font-size:46px}
+.arena .turn{max-width:780px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.arena .turn-user{margin-left:0}
+.arena .fc-wrap{font-size:38px}
+.arena .fc{padding:0;background:transparent}
+.arena .fc-grid{display:grid;grid-template-columns:1fr 1fr;gap:.45em}
+.trail{position:absolute;left:0;top:0;width:260px;height:70px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(199,93,58,.55),rgba(199,93,58,0))}
+</style>
+</head>
+<body>
+<div class="fit" id="fit"><div class="stage r11" id="stage" aria-label="Animated ad">
+<div class="glow" id="glow"></div>
+<div class="court-wrap"><div class="court" id="court"><i class="c"></i><i class="s1"></i><i class="s2"></i><i class="s3"></i></div></div>
+<div class="tw"><div class="title" id="title"><div class="t-eye" id="tEye">Learn with</div><div class="t-wm" id="tWm">Iris</div></div></div>
+<div class="board" id="board">
+  <div class="side">Iris<i class="pip" id="pipI"></i></div>
+  <div class="cnt"><span class="cl">Rally</span><div class="digits" id="digits"></div></div>
+  <div class="side r">You<i class="pip" id="pipY"></i></div>
+</div>
+<div class="arena" id="arena"></div>
+<div class="end" id="end"><div class="wm">Iris</div><div class="line">Speak to Iris and Iris speaks back.</div><div class="sub">The new way to learn a language: with a real conversation partner.</div><div class="url">askiris.site</div><div class="cta">Start talking</div></div>
+</div></div>
+<div class="ctrl" id="ctrl">
+  <div class="prog"><div class="bar"><i id="pbar"></i></div><span class="time" id="ptime">0.0 / 30s</span></div>
+  <div class="btns">
+    <button class="cbtn" id="replay" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Replay</button>
+    <span class="sp"></span>
+    <button class="cbtn rbtn" type="button" data-r="1080" aria-pressed="true" aria-label="Square, 1 to 1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/></svg>1:1</button>
+    <button class="cbtn rbtn" type="button" data-r="1350" aria-pressed="false" aria-label="Portrait, 4 to 5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="18" x="5" y="3" rx="2"/></svg>4:5</button>
+  </div>
+</div>
+<script>
+'use strict';
+const TOTAL=30;
+const stage=document.getElementById('stage'),fitEl=document.getElementById('fit'),ctrl=document.getElementById('ctrl');
+const pbar=document.getElementById('pbar'),ptime=document.getElementById('ptime');
+const EASE='cubic-bezier(.22,.8,.24,1)',EIN='cubic-bezier(.55,0,.8,.3)',EOUT='cubic-bezier(.2,.75,.3,1)',LIN='linear',
+  BACK='cubic-bezier(.3,1.45,.5,1)',SNAP='cubic-bezier(.6,0,.4,1)';
+let H=1080,S=1,anims=[],st=null,raf=0,playing=false;
+const $=(s,r=stage)=>r.querySelector(s),$$=(s,r=stage)=>[...r.querySelectorAll(s)];
+/* One animation per element spanning the whole ad: frames are [t, props, easeInto]. */
+function K(el,frames){
+  if(!el)throw new Error('K: missing element');
+  frames=frames.slice().sort((a,b)=>a[0]-b[0]);
+  const keys=new Set();frames.forEach(f=>Object.keys(f[1]).forEach(k=>keys.add(k)));
+  let cur={};keys.forEach(k=>{for(const f of frames){if(k in f[1]){cur[k]=f[1][k];break}}});
+  const kf=[];
+  const push=(off,p,e)=>{if(kf.length)kf[kf.length-1].easing=e||LIN;cur=Object.assign({},cur,p);kf.push(Object.assign({},cur,{offset:off}))};
+  if(frames[0][0]>0)push(0,{});
+  for(const f of frames)push(Math.min(1,Math.max(0,f[0]/TOTAL)),f[1],f[2]||EASE);
+  if(kf[kf.length-1].offset<1)push(1,{});
+  const a=el.animate(kf,{duration:TOTAL*1000,fill:'both'});a.pause();anims.push(a);return a;
+}
+/* Fade/slide in at t1, optionally out at t2 */
+function inout(el,t1,d1,from,rest,t2,d2,to,e1,e2){
+  const f=[[0,from],[t1,from],[t1+d1,rest,e1||EASE]];
+  if(t2!=null){f.push([t2,rest]);f.push([t2+d2,to||from,e2||EIN])}
+  return K(el,f);
+}
+function pos(el){const r=el.getBoundingClientRect(),R=stage.getBoundingClientRect();
+  const x=(r.left-R.left)/S,y=(r.top-R.top)/S,w=r.width/S,h=r.height/S;return{x,y,w,h,cx:x+w/2,cy:y+h/2}}
+function fit(){
+  const ch=ctrl.offsetHeight;const vw=window.innerWidth-24,vh=window.innerHeight-24-ch-12;
+  S=Math.max(.1,Math.min(vw/1080,vh/H));
+  fitEl.style.width=(1080*S)+'px';fitEl.style.height=(H*S)+'px';
+  stage.style.transform='scale('+S+')';ctrl.style.width=Math.max(300,1080*S)+'px';
+}
+function build(){anims.forEach(a=>a.cancel());anims=[];
+  stage.style.setProperty('--H',H+'px');stage.classList.toggle('r11',H===1080);stage.classList.toggle('r45',H!==1080);
+  buildAd();K(pbar,[[0,{transform:'scaleX(0)'}],[TOTAL,{transform:'scaleX(1)'},LIN]]);}
+function elapsed(){if(!anims.length)return 0;return Math.min(TOTAL,(anims[0].currentTime||0)/1000)}
+function showTime(t){ptime.textContent=t.toFixed(1)+' / '+TOTAL+'s'}
+function tick(){const t=elapsed();showTime(t);if(t>=TOTAL){playing=false;return}raf=requestAnimationFrame(tick)}
+function startAt(t){cancelAnimationFrame(raf);const s0=document.timeline.currentTime-t*1000;
+  anims.forEach(a=>{a.startTime=s0});playing=true;raf=requestAnimationFrame(tick)}
+function seek(t){cancelAnimationFrame(raf);playing=false;anims.forEach(a=>{a.pause();a.currentTime=t*1000});showTime(t)}
+window.__seek=seek;
+document.getElementById('replay').addEventListener('click',()=>startAt(0));
+document.querySelectorAll('.rbtn').forEach(b=>b.addEventListener('click',()=>{
+  const nh=+b.dataset.r;if(nh===H)return;const t=elapsed(),was=playing;
+  document.querySelectorAll('.rbtn').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  H=nh;fit();build();if(was)startAt(t);else seek(t);}));
+window.addEventListener('resize',fit);
+const PLAY='<span class="play"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span>';
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const WORDS=[['hallo','hello'],['tschüss','bye'],['danke','thanks'],['bitte','please'],['ja','yes'],['nein','no']];
+const SHOTS=[
+  ['I',"Hi, I'm Iris! I'll help you learn Deutsch. What do you know so far?"],
+  ['Y',"I'm completely new to it."],
+  ['I',"No problem — let's start with ‘hallo’ and ‘tschüss’."],
+  ['Y',"Hallo and Tschüss."],
+  ['I',null],
+  ['Y',"Ich heiße Patrick."],
+  ['I',"Schön, dich kennenzulernen, Patrick!"],
+  ['Y',"Let's call it a day. How do I say that in German?"],
+  ['I',"Machen wir Schluss für heute!"],
+  ['Y',"Machen wir Schluss für heute!"],
+  ['I',"Perfekt ausgesprochen! Bis bald, Patrick — gute Nacht!"]
+];
+const GAPS=[3.2,2.0,2.6,1.9,1.9,1.9,2.3,2.6,2.1,1.9];
+const T1=2.5,D=.72,ENDT=27.1;
+(function make(){
+  const arena=$('#arena');
+  SHOTS.forEach((s,i)=>{
+    const tr=document.createElement('div');tr.className='trail';tr.id='tr'+i;arena.appendChild(tr);
+    const bx=document.createElement('div');bx.className='bx';bx.id='bx'+i;
+    let inner;
+    if(s[1]===null){
+      inner='<div class="turn turn-assistant"><div class="spk">Iris'+PLAY+'</div><div class="fc-wrap"><div class="fc"><div class="fc-big">6 / 6</div><div class="fc-sub">correct</div><div class="fc-grid">'+
+        WORDS.map(w=>'<div class="fc-row">'+CHECK+'<span class="w">'+w[0]+'</span><span class="m">'+w[1]+'</span></div>').join('')+'</div></div></div></div>';
+    }else if(s[0]==='I'){inner='<div class="turn turn-assistant"><div class="spk">Iris'+PLAY+'</div><div class="txt">'+s[1]+'</div></div>'}
+    else{inner='<div class="turn turn-user"><div class="spk">You</div><div class="txt">'+s[1]+'</div></div>'}
+    bx.innerHTML='<div class="by ui">'+inner+'</div>';arena.appendChild(bx);
+  });
+  const dg=$('#digits');for(let n=0;n<=SHOTS.length;n++){const sp=document.createElement('span');sp.id='dg'+n;sp.textContent=n;dg.appendChild(sp)}
+})();
+function buildAd(){
+  const N=SHOTS.length;
+  const T=[T1];for(let i=1;i<N;i++)T.push(T[i-1]+GAPS[i-1]);const L=T.map(t=>t+D);
+  const box=SHOTS.map((s,i)=>{const el=$('#bx'+i);return{el,w:el.offsetWidth,h:el.offsetHeight}});
+  const top0=200;
+  const yF=box.map(b=>Math.min(H*.6,H-90-b.h/2));
+  // place each bubble at its front (landing) slot
+  box.forEach((b,i)=>{
+    const iris=SHOTS[i][0]==='I';
+    let cx=iris?470:610;cx=iris?Math.max(60+b.w/2,cx):Math.min(1020-b.w/2,cx);
+    b.cx=cx;b.el.style.left=(cx-b.w/2)+'px';b.el.style.top=(yF[i]-b.h/2)+'px';
+  });
+  const b1c=(i)=>yF[i+1]-box[i+1].h/2-36-box[i].h*.8/2;               // centre of i in back slot 1
+  const b2c=(i)=>b1c(i+1)-box[i+1].h*.8/2-28-box[i].h*.62/2;          // centre of i in back slot 2
+  const tf=(x,y,s)=>'translate3d('+x+'px,'+y+'px,0px) scale('+s+')';
+  box.forEach((b,i)=>{
+    const iris=SHOTS[i][0]==='I';
+    const dx0=iris?-(b.cx+b.w/2+80):(1080-b.cx+b.w/2+80);
+    const f=[[0,{opacity:0,transform:tf(dx0,0,1)}],[T[i],{opacity:0,transform:tf(dx0,0,1)}],[T[i]+.01,{opacity:1}],
+      [L[i],{transform:tf(0,0,1)},'cubic-bezier(.25,.15,.45,1)']];
+    if(i+1<N){const y1=b1c(i)-yF[i];const o1=(b1c(i)-box[i].h*.4<top0)?.25:.5;
+      f.push([T[i+1]+.1,{opacity:1,transform:tf(0,0,1)}]);f.push([L[i+1]-.02,{opacity:o1,transform:tf(0,y1,.8)},EASE]);}
+    if(i+2<N){const y2=b2c(i)-yF[i];
+      f.push([T[i+2]+.1,{}]);f.push([L[i+2],{opacity:0,transform:tf(0,y2,.62)},EASE]);}
+    f.push([ENDT,{}]);f.push([ENDT+.6,{opacity:0}]);
+    K(b.el,f);
+    // the arc: launch low, peak high and close to camera, drop onto the slot, squash on landing
+    const by=$('.by',b.el);b.el.querySelector('.by').style.transformOrigin=iris?'0% 100%':'100% 100%';
+    const rz=iris?-16:16;
+    const at=(y,z,r,sx,sy)=>'translate3d(0px,'+y+'px,'+z+'px) rotate('+r+'deg) scale('+sx+','+sy+')';
+    K(by,[[T[i],{transform:at(200,0,rz,1,1)}],[T[i]+D*.5,{transform:at(-250,380,rz*.3,1,1)},'cubic-bezier(.15,.55,.4,1)'],
+      [L[i],{transform:at(0,0,0,1,1)},'cubic-bezier(.6,0,.85,.45)'],[L[i]+.09,{transform:at(0,0,0,1.04,.93)}],
+      [L[i]+.32,{transform:at(0,0,0,1,1)},BACK],
+      [ENDT,{transform:at(0,0,0,1,1)}],[ENDT+.6,{transform:at(-60,-700,0,1,1)},EIN]]);
+    // glow trail along the floor
+    const tr=$('#tr'+i);const fy=Math.min(H-110,yF[i]+b.h/2+70);
+    tr.style.left=(b.cx-130)+'px';tr.style.top=(fy-35)+'px';
+    K(tr,[[T[i],{opacity:0,transform:'translateX('+dx0+'px) scale(1)'}],[T[i]+.08,{opacity:.9}],
+      [T[i]+D*.5,{opacity:.35,transform:'translateX('+dx0*.45+'px) scale(.55)'},LIN],
+      [L[i],{opacity:.9,transform:'translateX(0px) scale(1.1)'},'cubic-bezier(.25,.15,.45,1)'],[L[i]+.5,{opacity:0,transform:'translateX(0px) scale(1.6)'}]]);
+  });
+  // rally counter
+  for(let n=0;n<=N;n++){
+    const el=$('#dg'+n);const tin=n===0?2.3:L[n-1],tout=n<N?L[n]:null;
+    const hid='translateY(50px) rotateX(-85deg)',on='translateY(0px) rotateX(0deg)',gone='translateY(-50px) rotateX(85deg)';
+    const f=[[0,{opacity:0,transform:hid}],[tin,{opacity:0,transform:hid}],[tin+.3,{opacity:1,transform:on},BACK]];
+    if(tout!=null){f.push([tout,{}]);f.push([tout+.25,{opacity:0,transform:gone},EIN])}
+    K(el,f);
+  }
+  // side pips flash on each hit
+  ['I','Y'].forEach(side=>{
+    const f=[[0,{opacity:.15,transform:'scaleX(.4)'}]];
+    T.forEach((t,i)=>{if(SHOTS[i][0]===side){f.push([t-.02,{opacity:.15,transform:'scaleX(.4)'}]);f.push([t+.1,{opacity:1,transform:'scaleX(1)'}]);f.push([t+.9,{opacity:.15,transform:'scaleX(.4)'}])}});
+    K($('#pip'+side),f);
+  });
+  // open: the court tips up, the title rises out of depth, then recedes as play starts
+  K($('#court'),[[0,{opacity:0,transform:'rotateX(20deg)'}],[1.3,{opacity:1,transform:'rotateX(74deg)'}],[ENDT,{opacity:1}],[ENDT+.8,{opacity:0}]]);
+  K($('#title'),[[0,{opacity:0,transform:'translate3d(0px,80px,-900px) rotateX(35deg)'}],[.15,{opacity:1}],
+    [1.15,{transform:'translate3d(0px,0px,0px) rotateX(0deg)'}],[2.0,{opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'}],
+    [2.6,{opacity:0,transform:'translate3d(0px,-260px,-1100px) rotateX(-20deg)'},EIN]]);
+  inout($('#tEye'),.35,.6,{opacity:0},{opacity:1});
+  K($('#board'),[[2.1,{opacity:0,transform:'translateY(-180px)'}],[2.7,{opacity:1,transform:'translateY(0px)'},BACK],[ENDT,{}],[ENDT+.5,{opacity:0,transform:'translateY(-120px)'},EIN]]);
+  K($('#glow'),[[0,{opacity:.6}],[2,{opacity:1}],[ENDT,{opacity:.7}],[29,{opacity:1}]]);
+  const ef={opacity:0,transform:'translate3d(0px,50px,-260px) rotateX(28deg)'},er={opacity:1,transform:'translate3d(0px,0px,0px) rotateX(0deg)'};
+  $$('#end>*').forEach((el,i)=>inout(el,ENDT+.45+i*.25,.8,ef,er));
+}
+fit();build();
+if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)seek(TOTAL);else startAt(0);
+</script>
+</body>
+</html>
