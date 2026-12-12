@@ -236,15 +236,16 @@
   }
 
   .demo-step {
-    grid-template-columns: 1fr;
+    /* minmax(0, 1fr) overrides the CSS grid auto-minimum so the 410px phone
+     * frame cannot force the grid track wider than the available container. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
   }
 
   /* Phone stays 864px tall on mobile; scroll-linking applies the same way.
-   * phone-track constrains width; phone is sticky with a reduced top offset. */
+   * phone-track width is constrained by the grid cell (minmax(0,1fr) above). */
   .demo-phone-track {
     width: 100%;
-    max-width: 410px;
   }
 
   .demo-phone {
