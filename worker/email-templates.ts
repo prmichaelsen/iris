@@ -267,6 +267,65 @@ export function renderSecretExpiry(
 }
 
 // ---------------------------------------------------------------------------
+// Feedback alert — single row, instant send (admin-only, en-only)
+// ---------------------------------------------------------------------------
+
+export interface FeedbackAlertRow {
+  id: string
+  kind: string
+  summary: string | null
+  user_quote: string | null
+  user_id: string
+  user_email?: string | null
+  conversation_id: string | null
+  created_at: number      // unix epoch seconds
+  source: string
+  site_version?: string | null
+  crash_error?: string | null
+  crash_route?: string | null
+}
+
+export function renderFeedbackAlert(row: FeedbackAlertRow): RenderedEmail {
+  const ts = new Date(row.created_at * 1000).toISOString()
+  const sourceLabel = row.source === 'crash' ? 'crash report' : row.source
+  const subject = `iris ${row.kind}: ${(row.summary ?? row.crash_error ?? '(no text)').slice(0, 60)}`
+
+  const metaLines: string[] = [
+    `kind: ${escHtml(row.kind)}`,
+    `source: ${escHtml(sourceLabel)}`,
+    `user: ${escHtml(row.user_id)}${row.user_email ? ` &lt;${escHtml(row.user_email)}&gt;` : ''}`,
+    `time: ${escHtml(ts)}`,
+  ]
+  if (row.conversation_id) metaLines.push(`conversation: ${escHtml(row.conversation_id)}`)
+  if (row.site_version) metaLines.push(`version: ${escHtml(row.site_version)}`)
+  if (row.crash_route) metaLines.push(`route: ${escHtml(row.crash_route)}`)
+
+  const bodyHtml = `
+    <h1 style="margin:0 0 12px;font-size:18px;font-weight:normal;">iris feedback</h1>
+    <p style="margin:0 0 12px;font-size:13px;color:#9a9088;line-height:1.6;">${metaLines.join(' &bull; ')}</p>
+    ${row.summary ? `<p style="margin:0 0 8px;font-weight:600;">${escHtml(row.summary)}</p>` : ''}
+    ${row.user_quote ? `<p style="margin:0 0 8px;font-style:italic;">"${escHtml(row.user_quote)}"</p>` : ''}
+    ${row.crash_error ? `<p style="margin:0;font-size:13px;font-family:monospace;color:#c0392b;word-break:break-all;">${escHtml(row.crash_error)}</p>` : ''}`
+
+  const html = layout(subject, bodyHtml, '')
+
+  const textLines: string[] = [
+    `iris feedback`,
+    `kind: ${row.kind} | source: ${sourceLabel} | user: ${row.user_id}${row.user_email ? ` <${row.user_email}>` : ''}`,
+    `time: ${ts}`,
+  ]
+  if (row.conversation_id) textLines.push(`conversation: ${row.conversation_id}`)
+  if (row.site_version) textLines.push(`version: ${row.site_version}`)
+  if (row.crash_route) textLines.push(`route: ${row.crash_route}`)
+  textLines.push('')
+  if (row.summary) textLines.push(row.summary)
+  if (row.user_quote) textLines.push(`"${row.user_quote}"`)
+  if (row.crash_error) textLines.push(`crash: ${row.crash_error}`)
+
+  return { subject, html, text: textLines.join('\n') }
+}
+
+// ---------------------------------------------------------------------------
 // Feedback digest (admin-only, en-only)
 // ---------------------------------------------------------------------------
 

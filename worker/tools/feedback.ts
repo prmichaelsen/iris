@@ -2,6 +2,7 @@
 /// requests to D1 only after explicit user consent.
 import type { ToolContext, ToolRegistration } from './shared'
 import { newId, nowSec } from './shared'
+import { maybeSendFeedbackAlert } from '../feedback-alert'
 
 const VALID_KINDS = ['feature_request', 'bug', 'content_gap', 'other'] as const
 type FeedbackKind = (typeof VALID_KINDS)[number]
@@ -87,6 +88,21 @@ export const recordFeedbackTool: ToolRegistration = {
           now,
         )
         .run()
+
+      // Fire-and-forget instant alert — does not wait on the tool result.
+      maybeSendFeedbackAlert(ctx.env, {
+        id,
+        user_id: ctx.userId,
+        user_email: ctx.email,
+        kind,
+        summary,
+        user_quote: userQuote,
+        conversation_id: ctx.conversationId,
+        source: 'iris',
+        created_at: now,
+      }).catch((err) =>
+        console.error('[iris/record_feedback] alert error:', err instanceof Error ? err.message : String(err)),
+      )
 
       return JSON.stringify({
         success: true,

@@ -21,8 +21,10 @@ import {
   renderProviderLowBalance,
   renderSecretExpiry,
   renderFeedbackDigest,
+  renderFeedbackAlert,
   type RenderedEmail,
   type FeedbackDigestRow,
+  type FeedbackAlertRow,
 } from './email-templates'
 
 // ---------------------------------------------------------------------------
@@ -229,9 +231,28 @@ export class EmailService {
       text: rendered.text,
     })
   }
+
+  /** Send a single-row instant feedback alert. */
+  async sendFeedbackAlert(to: string, row: FeedbackAlertRow): Promise<SendResult> {
+    const rendered = renderFeedbackAlert(row)
+
+    if (this.transport instanceof TestTransport) {
+      this.transport._pendingMeta = { template: 'feedback-alert', locale: 'en' }
+    }
+
+    return this.transport.send({
+      to,
+      fromEmail: FROM_EMAIL,
+      fromName: FROM_NAME,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    })
+  }
 }
 
 export type { FeedbackDigestRow }
+export type { FeedbackAlertRow }
 
 /** Build an EmailService from env, or null if MANDRILL_API_KEY is unset. */
 export function emailServiceFromEnv(env: { MANDRILL_API_KEY?: string }): EmailService | null {

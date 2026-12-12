@@ -51,7 +51,14 @@ export async function runFeedbackDigest(env: Env): Promise<void> {
   const svc = new EmailService(new MandrillTransport(env.MANDRILL_API_KEY))
 
   // Send the digest. If this throws, the rows remain undigested.
-  await svc.sendFeedbackDigest(adminEmail, date, rows)
+  let sendResult: { id: string; status: string }
+  try {
+    sendResult = await svc.sendFeedbackDigest(adminEmail, date, rows)
+    console.log(`[iris/feedback-digest] send accepted; mandrill_id=${sendResult.id} status=${sendResult.status}`)
+  } catch (err) {
+    console.error('[iris/feedback-digest] send failed:', err instanceof Error ? err.message : String(err))
+    throw err  // let rows remain undigested; re-throw so cron error is logged
+  }
 
   // Mark rows digested only after a successful send
   const digestedAt = nowSec()

@@ -96,6 +96,7 @@ import {
   handleAdminValidatorBackfill,
 } from './admin-validator'
 import { handleHelp } from './help'
+import { maybeSendFeedbackAlert } from './feedback-alert'
 
 const ELEVEN_API = 'https://api.elevenlabs.io/v1'
 const ELEVENLABS_TTS_MODEL = 'eleven_v4_turbo'
@@ -546,7 +547,7 @@ export default {
     }
 
     if (url.pathname === '/api/menu-feedback' && request.method === 'POST') {
-      return handleMenuFeedback(request, env)
+      return handleMenuFeedback(request, env, ctx)
     }
 
     if (url.pathname === '/healthz') {
@@ -3482,7 +3483,8 @@ interface MenuFeedbackBody {
 
 export async function handleMenuFeedback(
   request: Request,
-  env: Pick<Env, 'DB'>,
+  env: Env,
+  ctx: ExecutionContext,
 ): Promise<Response> {
   const session = await getCurrentUser(env.DB, request)
   if (!session) return jsonError('Unauthorized', 401)
@@ -3570,6 +3572,26 @@ export async function handleMenuFeedback(
       createdAt,
     )
     .run()
+
+  // Fire-and-forget instant alert — does not delay the response.
+  ctx.waitUntil(
+    maybeSendFeedbackAlert(env, {
+      id,
+      user_id: userId,
+      user_email: session.user.email,
+      kind,
+      summary: (text || crashError || '').slice(0, 200) || null,
+      user_quote: text || null,
+      conversation_id: null,
+      source,
+      site_version: siteVersion,
+      crash_error: crashError,
+      crash_route: crashRoute,
+      created_at: createdAt,
+    }).catch((err) =>
+      console.error('[iris] feedback alert error:', err instanceof Error ? err.message : String(err)),
+    ),
+  )
 
   return Response.json({ ok: true })
 }
