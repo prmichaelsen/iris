@@ -43,7 +43,7 @@ export function S10() {
           <IrisTurnNoPlay>
             <QuizEntry
               title="Quiz: Introductions and Greetings"
-              meta="5 Fragen · A1 · introducing yourself"
+              meta="5 questions · A1 · introducing yourself"
             />
           </IrisTurnNoPlay>
         </div>
@@ -209,7 +209,7 @@ export function S13() {
           <IrisTurnNoPlay>
             <QuizEntry
               title="Quiz: Introductions and Greetings"
-              meta="2/5 richtig · A1"
+              meta="2/5 correct · A1"
               actionLabel="Review"
             />
           </IrisTurnNoPlay>

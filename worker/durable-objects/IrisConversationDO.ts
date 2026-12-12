@@ -188,6 +188,17 @@ export class IrisConversationDO extends CoreChatDO {
    */
   private runTurnInProgress = false
   /**
+   * Promise that resolves when the most recently started runTurn() (from a PTT
+   * or live-mode turn) finishes — including its TTS phase and final `done`
+   * broadcast.  handleWidgetFinish awaits this before starting the debrief
+   * runTurn so the previous turn's `done` event doesn't fire mid-debrief and
+   * commit a partial-text fragment as a separate bubble (the "Per" fragment bug:
+   * user finishes flashcards quickly before Iris's launch-turn TTS ends, `done`
+   * fires after debrief has already streamed "Per" → client commits "Per" as
+   * its own turn).
+   */
+  private currentTurnPromise: Promise<void> = Promise.resolve()
+  /**
    * Live-mode committed transcript that arrived while runTurnInProgress.
    * Last-write-wins (a user rarely speaks twice during one Iris response;
    * taking the most recent utterance is the most useful behaviour).
@@ -677,7 +688,11 @@ export class IrisConversationDO extends CoreChatDO {
           return
         }
         if (/^\[.+\]$/.test(transcript.trim())) return
-        await this.runTurn(transcript, 'scribe_v3')
+        // Track the promise so handleWidgetFinish can await it before starting
+        // the debrief (prevents the "Per" fragment bug — see currentTurnPromise).
+        const turnP = this.runTurn(transcript, 'scribe_v3')
+        this.currentTurnPromise = turnP.catch(() => {})
+        await turnP
       } finally {
         this.runTurnInProgress = false
       }
@@ -1170,6 +1185,12 @@ export class IrisConversationDO extends CoreChatDO {
     }
 
     // Debrief turn.
+    // Await any in-progress PTT/live turn (including its TTS phase) before
+    // starting the debrief.  Without this, if the user finishes the widget
+    // quickly (while Iris's launch-turn TTS is still streaming), the launch
+    // turn's `done` event fires mid-debrief and the client commits the first
+    // partial text chunk ("Per" from "Perfect!") as a separate bubble.
+    await this.currentTurnPromise
     const debriefScore = (widgetResult as Record<string, unknown>).score as number ?? 0
     const debriefTotal = (widgetResult as Record<string, unknown>).total as number ?? 0
     const debriefText = `[widget_finished: ${JSON.stringify({ widget_id: widgetId, score: debriefScore, total: debriefTotal })}]`
@@ -1232,6 +1253,9 @@ export class IrisConversationDO extends CoreChatDO {
     }
     this.broadcastRaw(result)
 
+    // Same guard as handleWidgetFinish: wait for any in-progress PTT turn's
+    // TTS to finish so the previous done doesn't split the debrief.
+    await this.currentTurnPromise
     const debriefText = `[race_finished: ${JSON.stringify({ widget_id: widgetId, score, finished, time_ms })}]`
     await this.runTurn(debriefText, 'widget', { silent: true, msgCharacter: '__widget_finish__' })
   }

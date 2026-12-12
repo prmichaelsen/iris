@@ -5820,7 +5820,7 @@ footer {
   overflow: hidden;
 }
 
-/* Dim meta: "5 Fragen · A2 · Alltag" */
+/* Dim meta: "5 questions · A2 · Alltag" */
 .quiz-entry-meta {
   font-size: 0.8rem;
   color: var(--muted);

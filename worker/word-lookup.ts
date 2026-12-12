@@ -266,6 +266,12 @@ Return a JSON object with these exact fields (no other text, no markdown):
   "example_en_2": "<English translation of the second example>"
 }
 
+Grammar rules for German example sentences:
+- After modal verbs (möchten, können, wollen, müssen, dürfen, sollen), use the plain infinitive — NEVER "zu" + infinitive.
+  Correct: "Ich möchte das lernen." Wrong: "Ich möchte das zu lernen."
+- Separable verbs (kennenlernen, aufmachen, etc.) keep the base infinitive form after modals: "Ich möchte sie kennenlernen." (not "kennenzulernen").
+- Every example sentence must be grammatically correct standard German.
+
 If the word is not a real word or can't be identified, still return JSON with gloss set to "unknown word" and other fields null.`
 
   const anthropic = new Anthropic({ apiKey })

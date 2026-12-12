@@ -156,6 +156,7 @@ export function FillBlankActive({ widget, onSubmit }: ActiveProps) {
           ref={inputRef}
           type="text"
           className="fb-input"
+          name="quiz-answer"
           lang="de"
           autoCorrect="off"
           autoCapitalize="off"

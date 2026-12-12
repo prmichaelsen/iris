@@ -92,12 +92,15 @@ async function executeFlashcard(
       }
     }
 
-    // Fill up to 3 with fallbacks, deduplicating as well
+    // Fill up to 3 with fallbacks, deduplicating as well.
+    // Prefer same-level words to keep distractors learner-appropriate.
     let fallbackAttempts = 0
     while (distractors.length < 3 && fallbackAttempts < 10) {
       fallbackAttempts++
+      // First try same CEFR level; then any level if same-level runs out.
+      const levelFilter = fallbackAttempts <= 5 ? `AND cefr_level = '${vc.cefr_level}'` : ''
       const fallback = await env.DB
-        .prepare('SELECT gloss_en FROM vocab_items WHERE language = ? AND lemma != ? AND gloss_en IS NOT NULL ORDER BY RANDOM() LIMIT 1')
+        .prepare(`SELECT gloss_en FROM vocab_items WHERE language = ? AND lemma != ? AND gloss_en IS NOT NULL ${levelFilter} ORDER BY RANDOM() LIMIT 1`)
         .bind(targetLang.code, vc.lemma)
         .first<{ gloss_en: string }>()
       const fb = fallback?.gloss_en

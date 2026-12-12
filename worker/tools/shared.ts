@@ -106,12 +106,17 @@ export async function pickVocab(
     }
   }
 
+  // Use a subquery to pick one example sentence per vocab item so that
+  // vocab items with multiple examples don't appear as duplicates in the
+  // result (the original LEFT JOIN on vocab_examples multiplied rows).
   const result = await db
     .prepare(
       `SELECT v.lemma, v.display, v.article, v.cefr_level,
-              e.sentence_de, e.sentence_en
+              (SELECT e2.sentence_de FROM vocab_examples e2
+               WHERE e2.vocab_item_id = v.id LIMIT 1) AS sentence_de,
+              (SELECT e2.sentence_en FROM vocab_examples e2
+               WHERE e2.vocab_item_id = v.id LIMIT 1) AS sentence_en
        FROM vocab_items v
-       LEFT JOIN vocab_examples e ON e.vocab_item_id = v.id
        LEFT JOIN user_vocab_progress p ON p.vocab_item_id = v.id AND p.user_id = ?
        WHERE v.language = ? ${cefrFilter} ${seenFilter}
        ORDER BY

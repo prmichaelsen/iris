@@ -242,8 +242,14 @@ export async function runFactExtraction(
   const systemPrompt =
     `You extract and maintain a concise fact list about a language ` +
     `learner. Each fact is one specific, memorable personal detail ` +
-    `(≤120 characters, in English, present tense).\n\n` +
-    `Rules:\n` +
+    `(≤120 characters, in English, one grammatically consistent clause).\n\n` +
+    `Fact format rules:\n` +
+    `- Use simple declarative sentences with a clear subject: ` +
+    `"Studies German at A1 level." "Has a dog named Rex." "Works as a teacher."\n` +
+    `- Do NOT mix a gerund phrase with a finite verb in the same clause. ` +
+    `Wrong: "Learning German and practices greetings." ` +
+    `Right: "Learning German; has practised basic greetings."\n\n` +
+    `Selection rules:\n` +
     `- Extract only specific, stable personal facts (names, pets, ` +
     `hobbies, jobs, family, interests). Not preferences for the ` +
     `current lesson.\n` +

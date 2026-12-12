@@ -287,6 +287,14 @@ Rules:
   infinitive for verbs). Include it whenever an item tests a specific word.
 - Mix item kinds naturally — don't make all items the same shape unless the
   user explicitly asked for one kind.
+- TAUGHT MATERIAL RULE: Base quiz items on words, phrases, or grammar that
+  appear in the conversation or on the learner's study list. At most 1 out of
+  5 items (20%) may introduce genuinely new material at the same CEFR level.
+  Do NOT test grammar concepts or vocabulary that the learner has never seen.
+- For translate items with direction "to_target" (English → German), write
+  the prompt as an explicit instruction: start source with "Translate into
+  German: " so the learner knows what to do. Example: source =
+  "Translate into German: Where do you come from?"
 - QUALITY CHECK: Every question must be answerable from the conversation
   context or from general common knowledge. Never ask questions where the
   answer requires information not given (e.g. "What does it cost?" when no
