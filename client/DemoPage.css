@@ -128,7 +128,9 @@
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  /* No overscroll-behavior:contain — we want scroll-chaining: when the
+   * user reaches the top or bottom of the inner chat, the page continues
+   * scrolling.  Safari/Chrome default is 'auto' which chains correctly. */
   position: relative;
   padding: .75rem 0;
   scrollbar-width: none;
