@@ -2480,6 +2480,10 @@ footer{
   padding: 24px 0;
   text-align: center;
 }
+.phone-track{position:relative}
+.phone-track .phone{position:sticky;top:max(1rem,calc((100vh - 640px) / 2))}
+.screen .scroll,.screen .quiz-body,.screen .memories-body{overflow-y:hidden !important}
+@media (max-width:820px){.phone-track{width:100%;max-width:340px}.phone-track .phone{position:sticky;top:max(.5rem,calc((100vh - 640px) / 2))}}
 </style>
 </head>
 <body>
@@ -2495,7 +2499,30 @@ Anna: I'm from Hamburg.<span class="translate-swap-btn-anchor"><button class="tr
 </main>
 
 <script>
-document.querySelectorAll('.scroll-bottom').forEach(function(e){e.scrollTop=e.scrollHeight});
+/* Scroll-linked phone screens: while a phone is pinned, page scrolling drives
+   its inner content; once the content reaches its end the page moves on. */
+(function(){
+  var items=[];
+  document.querySelectorAll('.step > .phone').forEach(function(ph){
+    var track=document.createElement('div');track.className='phone-track';
+    ph.parentNode.insertBefore(track,ph);track.appendChild(ph);
+    var sc=null;
+    ph.querySelectorAll('.scroll,.quiz-body,.memories-body').forEach(function(e){
+      if(!sc||e.scrollHeight-e.clientHeight>sc.scrollHeight-sc.clientHeight)sc=e;});
+    items.push({track:track,ph:ph,sc:sc,over:0});
+  });
+  function layout(){items.forEach(function(it){
+    it.over=it.sc?Math.max(0,it.sc.scrollHeight-it.sc.clientHeight):0;
+    it.track.style.height=(it.ph.offsetHeight+it.over)+'px';});update();}
+  function update(){items.forEach(function(it){if(!it.sc)return;
+    var top=parseFloat(getComputedStyle(it.ph).top)||0;
+    var p=top-it.track.getBoundingClientRect().top;
+    it.sc.scrollTop=Math.max(0,Math.min(it.over,p));});}
+  window.addEventListener('scroll',update,{passive:true});
+  window.addEventListener('resize',layout);
+  window.addEventListener('load',layout);
+  layout();
+})();
 document.querySelectorAll('.demo-tapped').forEach(function(w){
   var sc=w.closest('.scroll'),pop=sc&&sc.querySelector('.word-popover');if(!pop)return;
   var place=function(){var a=w.getBoundingClientRect(),b=sc.getBoundingClientRect();
