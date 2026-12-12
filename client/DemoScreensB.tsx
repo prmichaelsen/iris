@@ -103,6 +103,8 @@ export function S12() {
     <div className="quiz-overlay">
       <QuizTopbar title="Introductions and Greetings" counter="Results" />
       <div className="quiz-body quiz-body-results">
+        {/* demo-scroll-wrap: single child target for CSS translateY animation */}
+        <div className="demo-scroll-wrap">
         <div className="quiz-score-wrap">
           <div className="quiz-score-big">2&thinsp;/&thinsp;5</div>
           <div className="quiz-score-sub">2 correct · 3 wrong</div>
@@ -194,6 +196,7 @@ export function S12() {
           </button>
           <button className="btn btn-md btn-primary" onClick={() => {}}>Back to chat</button>
         </div>
+        </div>{/* /demo-scroll-wrap */}
       </div>
     </div>
   )

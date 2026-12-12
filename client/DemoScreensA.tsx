@@ -225,60 +225,63 @@ export function S7() {
         </div>
       </div>
       <div className="quiz-body word-study-body">
-        <div className="word-study-title-row">
-          <PlayBtn label="Play" />
-          <h2 className="word-study-lemma">kennenlernen</h2>
-          <span className="word-popover-cefr cefr-a1">A1</span>
-        </div>
-        <div className="word-study-gloss">to get to know, meet</div>
-        <div className="word-study-tags">
-          <span className="word-study-tag">separable verb</span>
-          <span className="word-study-tag">regular weak verb</span>
-          <span className="word-study-tag">Perfect with haben</span>
-          <span className="word-study-tag">verb</span>
-        </div>
-        <div className="word-study-tabs">
-          <button className="word-study-tab word-study-tab-active" onClick={() => {}}>Present</button>
-          <button className="word-study-tab" onClick={() => {}}>Simple past</button>
-          <button className="word-study-tab" onClick={() => {}}>Perfect</button>
-        </div>
-        <table className="word-study-table">
-          <tbody>
-            {[
-              ['ich', 'lerne kennen'], ['du', 'lernst kennen'],
-              ['er / sie / es', 'lernt kennen'], ['wir', 'lernen kennen'],
-              ['ihr', 'lernt kennen'], ['sie / Sie', 'lernen kennen'],
-            ].map(([lbl, form]) => (
-              <tr key={lbl}>
-                <td className="word-study-label">{lbl}</td>
-                <td className="word-study-form">{form}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="word-study-tip">Separable verb: the prefix <em>kennen-</em> is separated in present tense and moves to the end of the clause.</div>
-        <div className="word-study-examples">
-          <div className="word-study-example-block">
-            <em>Ich möchte deine Freunde kennenlernen.</em>
-            <span className="word-study-example-en">I would like to get to know your friends.</span>
+        {/* demo-scroll-wrap: single child target for CSS translateY animation */}
+        <div className="demo-scroll-wrap">
+          <div className="word-study-title-row">
+            <PlayBtn label="Play" />
+            <h2 className="word-study-lemma">kennenlernen</h2>
+            <span className="word-popover-cefr cefr-a1">A1</span>
           </div>
-          <div className="word-study-example-block">
-            <em>Wir haben uns auf der Party kennengelernt.</em>
-            <span className="word-study-example-en">We met each other at the party.</span>
+          <div className="word-study-gloss">to get to know, meet</div>
+          <div className="word-study-tags">
+            <span className="word-study-tag">separable verb</span>
+            <span className="word-study-tag">regular weak verb</span>
+            <span className="word-study-tag">Perfect with haben</span>
+            <span className="word-study-tag">verb</span>
           </div>
+          <div className="word-study-tabs">
+            <button className="word-study-tab word-study-tab-active" onClick={() => {}}>Present</button>
+            <button className="word-study-tab" onClick={() => {}}>Simple past</button>
+            <button className="word-study-tab" onClick={() => {}}>Perfect</button>
+          </div>
+          <table className="word-study-table">
+            <tbody>
+              {[
+                ['ich', 'lerne kennen'], ['du', 'lernst kennen'],
+                ['er / sie / es', 'lernt kennen'], ['wir', 'lernen kennen'],
+                ['ihr', 'lernt kennen'], ['sie / Sie', 'lernen kennen'],
+              ].map(([lbl, form]) => (
+                <tr key={lbl}>
+                  <td className="word-study-label">{lbl}</td>
+                  <td className="word-study-form">{form}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="word-study-tip">Separable verb: the prefix <em>kennen-</em> is separated in present tense and moves to the end of the clause.</div>
+          <div className="word-study-examples">
+            <div className="word-study-example-block">
+              <em>Ich möchte deine Freunde kennenlernen.</em>
+              <span className="word-study-example-en">I would like to get to know your friends.</span>
+            </div>
+            <div className="word-study-example-block">
+              <em>Wir haben uns auf der Party kennengelernt.</em>
+              <span className="word-study-example-en">We met each other at the party.</span>
+            </div>
+          </div>
+          <div className="word-study-alert">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>
+            </svg>
+            Added "kennenlernen" to your study list. Iris will work it into your conversations.
+          </div>
+          <button className="word-study-add-btn word-study-add-btn-done" onClick={() => {}}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M20 6 9 17l-5-5"/>
+            </svg>
+            {' '}On your study list
+          </button>
         </div>
-        <div className="word-study-alert">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>
-          </svg>
-          Added "kennenlernen" to your study list. Iris will work it into your conversations.
-        </div>
-        <button className="word-study-add-btn word-study-add-btn-done" onClick={() => {}}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M20 6 9 17l-5-5"/>
-          </svg>
-          {' '}On your study list
-        </button>
       </div>
     </div>
   )
