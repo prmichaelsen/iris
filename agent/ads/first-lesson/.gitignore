@@ -1,0 +1,5 @@
+# Intermediate render artifacts — not tracked
+frames/
+video_only_*.mp4
+out/
+audio/silence.wav
