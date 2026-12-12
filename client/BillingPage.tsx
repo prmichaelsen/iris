@@ -547,12 +547,13 @@ export default function BillingPage({ onClose }: BillingPageProps) {
   }, [])
 
   // Initial load: fetch balance + month_usage + first page of activity.
-  // Re-runs when filter changes (clears accumulated items, starts fresh).
+  // Re-runs when filter changes (replaces items atomically when data arrives —
+  // do NOT clear items before the fetch completes; clearing mid-flight shrinks
+  // the page, which clamps .progress-main's scrollTop back to 0 on iOS).
   useEffect(() => {
     let cancelled = false
     setLoading(true)
     setError(null)
-    setItems([])
     setCursor(null)
     setHasMore(false)
 
@@ -675,6 +676,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
       <header className="progress-header" style={{ height: 56, borderBottom: '1px solid rgba(240,235,225,.14)' }}>
         <div className="progress-header-inner">
           <button
+            type="button"
             aria-label="Back"
             onClick={onClose}
             style={{
@@ -755,9 +757,15 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                   return (
                     <button
                       key={pack.id}
+                      type="button"
                       role="radio"
                       aria-checked={checked}
-                      onClick={() => setSelectedPack(pack.id as PackId)}
+                      onClick={(e) => {
+                        setSelectedPack(pack.id as PackId)
+                        // Blur immediately to prevent iOS from scroll-to-focused-element
+                        // inside the .progress-main overflow container.
+                        ;(e.currentTarget as HTMLButtonElement).blur()
+                      }}
                       style={{
                         minHeight: 64, padding: '10px 4px', boxSizing: 'border-box',
                         borderRadius: 10, cursor: 'pointer',
@@ -895,8 +903,14 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                     return (
                       <button
                         key={f}
+                        type="button"
                         className={`billing-filter-chip${on ? ' billing-filter-chip-on' : ''}`}
-                        onClick={() => setFilter(f)}
+                        onClick={(e) => {
+                          setFilter(f)
+                          // Blur to prevent iOS scroll-to-focused-element in
+                          // .progress-main when the chip is near the viewport edge.
+                          ;(e.currentTarget as HTMLButtonElement).blur()
+                        }}
                         aria-pressed={on}
                         disabled={loading}
                       >
