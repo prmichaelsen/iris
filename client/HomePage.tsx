@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useLayoutEffect } from 'react'
 import { PlayButton } from './PlayButton'
 
 // ---- Demo word definitions (no auth required) ----
@@ -109,17 +109,36 @@ const DEMO_DEFS: Record<string, DemoWordDef> = {
 
 // DemoWord renders only German words that have a pre-generated definition.
 // English words are rendered as plain text in IrisMessageText instead.
+// tokenIdx uniquely identifies each token by position, so two tokens with the
+// same word text (e.g. "bin" appearing twice) can be opened independently.
 function DemoWord({
   word,
+  tokenIdx,
   activeDef,
   onToggle,
 }: {
   word: string
-  activeDef: string | null
-  onToggle: (w: string | null) => void
+  tokenIdx: number
+  activeDef: number | null
+  onToggle: (idx: number | null) => void
 }) {
   const def = DEMO_DEFS[word.toLowerCase()]
-  const isActive = activeDef === word
+  const isActive = activeDef === tokenIdx
+  const popoverRef = useRef<HTMLSpanElement>(null)
+
+  // Keep the popover within the viewport horizontally after it appears.
+  useLayoutEffect(() => {
+    if (!isActive || !popoverRef.current) return
+    const el = popoverRef.current
+    el.style.marginLeft = '0'
+    const rect = el.getBoundingClientRect()
+    const margin = 8
+    if (rect.left < margin) {
+      el.style.marginLeft = `${margin - rect.left}px`
+    } else if (rect.right > window.innerWidth - margin) {
+      el.style.marginLeft = `${window.innerWidth - margin - rect.right}px`
+    }
+  }, [isActive])
 
   return (
     <span
@@ -128,18 +147,18 @@ function DemoWord({
       tabIndex={0}
       onClick={(e) => {
         e.stopPropagation()
-        onToggle(isActive ? null : word)
+        onToggle(isActive ? null : tokenIdx)
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
-          onToggle(isActive ? null : word)
+          onToggle(isActive ? null : tokenIdx)
         }
       }}
     >
       {word}
       {isActive && def && (
-        <span className="word-popover word-popover-above demo-word-popover-inline">
+        <span ref={popoverRef} className="word-popover word-popover-above demo-word-popover-inline">
           <div className="word-popover-header">
             <span className="word-popover-lemma">
               {def.article && <>{def.article} </>}
@@ -170,8 +189,8 @@ function IrisMessageText({
   activeDef,
   onToggle,
 }: {
-  activeDef: string | null
-  onToggle: (w: string | null) => void
+  activeDef: number | null
+  onToggle: (idx: number | null) => void
 }) {
   const segments: Array<{ kind: 'word' | 'punct' | 'space'; text: string }> = []
   const raw =
@@ -195,6 +214,7 @@ function IrisMessageText({
               <DemoWord
                 key={i}
                 word={seg.text}
+                tokenIdx={i}
                 activeDef={activeDef}
                 onToggle={onToggle}
               />
@@ -212,7 +232,7 @@ function IrisMessageText({
 
 function HomeChatPreview() {
   const [playing, setPlaying] = useState(false)
-  const [activeDef, setActiveDef] = useState<string | null>(null)
+  const [activeDef, setActiveDef] = useState<number | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
   const togglePlay = async () => {
