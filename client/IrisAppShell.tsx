@@ -99,6 +99,17 @@ export default function IrisAppShell({
       .catch(() => {/* silent */})
   }, [])
 
+  // Auto-open billing overlay when Stripe redirects to /billing (or /billing?success=1).
+  // Rewrites the URL to / (preserving any search params like ?success=1) so BillingPage
+  // can detect the success param normally, and so the address bar shows a clean URL.
+  useEffect(() => {
+    if (window.location.pathname === '/billing') {
+      const search = window.location.search
+      window.history.replaceState({}, '', '/' + search)
+      setBillingOpen(true)
+    }
+  }, [])
+
   useEffect(() => {
     registerWordStudyCallback((def) => setWordStudyDef(def))
   }, [])
