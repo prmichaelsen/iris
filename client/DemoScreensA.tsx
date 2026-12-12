@@ -225,8 +225,9 @@ export function S7() {
         </div>
       </div>
       <div className="quiz-body word-study-body">
-        {/* demo-scroll-wrap: single child target for CSS translateY animation */}
-        <div className="demo-scroll-wrap">
+        {/* demo-scroll-wrap: single child target for CSS translateY animation.
+            Replicates word-study-body flex layout so gap + margin-top:auto work. */}
+        <div className="demo-scroll-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}>
           <div className="word-study-title-row">
             <PlayBtn label="Play" />
             <h2 className="word-study-lemma">kennenlernen</h2>
