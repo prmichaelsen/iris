@@ -13,6 +13,7 @@ import {
   SITE,
   wsInitScript,
   getOrCreateSession,
+  getDrillSession,
   injectSession,
   waitForConnect,
   sendText,
@@ -21,9 +22,14 @@ import {
 } from './uat-helpers.js'
 
 let SESSION: string
+/** Dedicated drill session — fresh account pre-seeded with vocabulary.
+ *  Used for 8.1–8.3 (and other tool-call tests) to avoid LLM bias from
+ *  the primary account's accumulated conversation history. */
+let DRILL_SESSION: string
 
 test.beforeAll(async () => {
   SESSION = await getOrCreateSession()
+  DRILL_SESSION = await getDrillSession()
 })
 
 test.beforeEach(async ({ context }) => {
@@ -44,9 +50,9 @@ async function checkTool(page: import('@playwright/test').Page, toolName: string
   )
 }
 
-// 8.1 Flashcard matching
+// 8.1 Flashcard matching — uses DRILL_SESSION (pre-seeded vocab, no history bias)
 test('8.1 Flashcard matching', async ({ page, context }) => {
-  await injectSession(context, SESSION)
+  await injectSession(context, DRILL_SESSION)
   await waitForConnect(page)
   await clearDone(page)
   await sendText(page, 'Starte jetzt ein Vokabel-Flashcard-Quiz im Matching-Modus.')
@@ -57,9 +63,9 @@ test('8.1 Flashcard matching', async ({ page, context }) => {
   expect(called || widget, 'flashcard tool called or widget appeared').toBe(true)
 })
 
-// 8.2 Gender pick
+// 8.2 Gender pick — uses DRILL_SESSION
 test('8.2 Gender pick flashcard', async ({ page, context }) => {
-  await injectSession(context, SESSION)
+  await injectSession(context, DRILL_SESSION)
   await waitForConnect(page)
   await clearDone(page)
   await sendText(page, 'Quiz mich auf Nomingender — der, die oder das?')
@@ -69,9 +75,9 @@ test('8.2 Gender pick flashcard', async ({ page, context }) => {
   expect(called, 'flashcard tool called for gender-pick').toBe(true)
 })
 
-// 8.3 Fill-in-the-blank
+// 8.3 Fill-in-the-blank — uses DRILL_SESSION
 test('8.3 Fill-in-the-blank', async ({ page, context }) => {
-  await injectSession(context, SESSION)
+  await injectSession(context, DRILL_SESSION)
   await waitForConnect(page)
   await clearDone(page)
   await sendText(page, 'Starte eine Lückentext-Übung für mich.')
@@ -127,9 +133,9 @@ test('8.6 Freeform flashcard', async ({ page, context }) => {
   expect(true).toBe(true)
 })
 
-// 8.7 Conjugation drill
+// 8.7 Conjugation drill — uses DRILL_SESSION (no history bias)
 test('8.7 Conjugation drill', async ({ page, context }) => {
-  await injectSession(context, SESSION)
+  await injectSession(context, DRILL_SESSION)
   await waitForConnect(page)
   await clearDone(page)
   await sendText(page, 'Übe mit mir Verbkonjugation.')
@@ -142,9 +148,9 @@ test('8.7 Conjugation drill', async ({ page, context }) => {
   expect(true).toBe(true)
 })
 
-// 8.8 Generated quiz
+// 8.8 Generated quiz — uses DRILL_SESSION (no history bias)
 test('8.8 Generated quiz', async ({ page, context }) => {
-  await injectSession(context, SESSION)
+  await injectSession(context, DRILL_SESSION)
   await waitForConnect(page)
   await clearDone(page)
   await sendText(page, 'Starte jetzt ein Quiz mit Multiple-Choice-Fragen.')
@@ -155,9 +161,9 @@ test('8.8 Generated quiz', async ({ page, context }) => {
   expect(called || widget, 'generate_quiz called or quiz widget appeared').toBe(true)
 })
 
-// 8.9 Race mode
+// 8.9 Race mode — uses DRILL_SESSION (no history bias)
 test('8.9 Race mode', async ({ page, context }) => {
-  await injectSession(context, SESSION)
+  await injectSession(context, DRILL_SESSION)
   await waitForConnect(page)
   await clearDone(page)
   await sendText(page, 'Lass uns ein Rennen machen!')
@@ -174,11 +180,11 @@ test('8.10 Practice from Progress Words tab', async ({ page, context }) => {
   await page.goto(`${SITE}/progress`, { waitUntil: 'domcontentloaded', timeout: 20_000 }).catch(async () => {
     // /progress may not be a direct URL — navigate via menu
     await waitForConnect(page)
-    const menuBtn = page.locator('[class*="menu-btn"], button[aria-label*="menu"], [data-testid*="menu"]').first()
-    if (await menuBtn.isVisible().catch(() => false)) {
-      await menuBtn.click()
-      const progressLink = page.locator('a:has-text("Progress"), button:has-text("Progress")').first()
-      if (await progressLink.isVisible().catch(() => false)) await progressLink.click()
+    const moreBtn = page.locator('[data-testid="more-btn"]').first()
+    if (await moreBtn.isVisible().catch(() => false)) {
+      await moreBtn.click()
+      const progressBtn = page.locator('[data-testid="progress-btn"]').first()
+      if (await progressBtn.isVisible().catch(() => false)) await progressBtn.click()
     }
   })
 
@@ -204,9 +210,9 @@ test('8.10 Practice from Progress Words tab', async ({ page, context }) => {
   expect(true).toBe(true)
 })
 
-// 8.11 Activity cancel / escape
+// 8.11 Activity cancel / escape — uses DRILL_SESSION (no history bias)
 test('8.11 Activity cancel and escape', async ({ page, context }) => {
-  await injectSession(context, SESSION)
+  await injectSession(context, DRILL_SESSION)
   await waitForConnect(page)
   await clearDone(page)
 

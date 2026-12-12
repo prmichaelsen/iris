@@ -1,10 +1,16 @@
 /**
  * Playwright global setup — runs once before all test files.
  *
- * Establishes the UAT primary session and writes it to a shared JSON
- * file. All spec files read from this file in their beforeAll hooks
- * instead of calling the login API directly — avoids rate-limit 429s
- * when 15+ spec files each try to authenticate in sequence.
+ * Establishes:
+ *   1. UAT primary session → test-results/uat-suite/session.json
+ *   2. Pool of 5 fresh accounts (spaced 1s apart to stay under rate-limit)
+ *      → test-results/uat-suite/account-pool.json
+ *   3. Dedicated drill account with pre-seeded vocabulary
+ *      → test-results/uat-suite/drill-session.json
+ *
+ * All spec files read these files in their beforeAll hooks instead of
+ * calling the signup API at test time — avoids 429 rate-limit when
+ * multiple specs call createFreshAccount() in sequence.
  */
 import * as fs from 'fs'
 import * as path from 'path'
@@ -18,6 +24,11 @@ const UAT_PASSWORD = 'UatSuite2026!'
 const GERMAN = { code: 'deu', name: 'Deutsch', english: 'German' }
 
 export const SESSION_FILE = path.join(__dir, '../../test-results/uat-suite/session.json')
+export const POOL_FILE = path.join(__dir, '../../test-results/uat-suite/account-pool.json')
+export const DRILL_SESSION_FILE = path.join(
+  __dir,
+  '../../test-results/uat-suite/drill-session.json',
+)
 
 function extractSession(header: string | null): string | null {
   if (!header) return null
@@ -28,48 +39,114 @@ function extractSession(header: string | null): string | null {
   return null
 }
 
-export default async function globalSetup() {
-  // Try sign-in first
+/** Sign in or create an account; return session cookie value. */
+async function getOrCreateAccount(email: string, password: string): Promise<string> {
   const loginRes = await fetch(`${SITE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: SITE, Referer: `${SITE}/sign-in` },
+    body: JSON.stringify({ email, password }),
+  })
+  if (loginRes.ok) {
+    const s = extractSession(loginRes.headers.get('set-cookie'))
+    if (s) return s
+  }
+  const signupRes = await fetch(`${SITE}/api/auth/signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: SITE, Referer: `${SITE}/sign-up` },
+    body: JSON.stringify({ email, password, lang: GERMAN }),
+  })
+  if (!signupRes.ok) {
+    const body = await signupRes.text().catch(() => '')
+    throw new Error(`getOrCreateAccount(${email}) failed ${signupRes.status} ${body}`)
+  }
+  const s = extractSession(signupRes.headers.get('set-cookie'))
+  if (!s) throw new Error(`No iris_session cookie for ${email}`)
+  return s
+}
+
+/** Add a word to study list for the given session. */
+async function seedWord(session: string, lemma: string, gloss: string): Promise<void> {
+  await fetch(`${SITE}/api/study-list`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Origin: SITE,
-      Referer: `${SITE}/sign-in`,
+      Cookie: `iris_session=${session}`,
     },
-    body: JSON.stringify({ email: UAT_EMAIL, password: UAT_PASSWORD }),
+    body: JSON.stringify({ lemma, gloss }),
   })
+}
 
-  let session: string | null = null
+export default async function globalSetup() {
+  fs.mkdirSync(path.dirname(SESSION_FILE), { recursive: true })
 
-  if (loginRes.ok) {
-    session = extractSession(loginRes.headers.get('set-cookie'))
+  // ── 1. Primary session ──────────────────────────────────────────────
+  const session = await getOrCreateAccount(UAT_EMAIL, UAT_PASSWORD)
+  fs.writeFileSync(SESSION_FILE, JSON.stringify({ session, email: UAT_EMAIL }), 'utf-8')
+  console.log('[global-setup] primary session written')
+
+  // ── 2. Fresh account pool (5 accounts, 1s apart) ────────────────────
+  // Load existing pool to avoid re-creating accounts we already have.
+  let pool: Array<{ email: string; password: string; session: string }> = []
+  if (fs.existsSync(POOL_FILE)) {
+    try { pool = JSON.parse(fs.readFileSync(POOL_FILE, 'utf-8')) } catch { pool = [] }
   }
 
-  if (!session) {
-    // Create the account on first run
+  const POOL_SIZE = 5
+  const POOL_PASSWORD = 'UatPool2026!'
+  const needed = POOL_SIZE - pool.length
+  for (let i = 0; i < needed; i++) {
+    const email = `uat-pool-${Date.now()}@test.invalid`
     const signupRes = await fetch(`${SITE}/api/auth/signup`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Origin: SITE,
-        Referer: `${SITE}/sign-up`,
-      },
-      body: JSON.stringify({ email: UAT_EMAIL, password: UAT_PASSWORD, lang: GERMAN }),
+      headers: { 'Content-Type': 'application/json', Origin: SITE, Referer: `${SITE}/sign-up` },
+      body: JSON.stringify({ email, password: POOL_PASSWORD, lang: GERMAN }),
     })
-    if (!signupRes.ok) {
-      const body = await signupRes.text().catch(() => '')
-      throw new Error(`UAT global setup: account creation failed ${signupRes.status} ${body}`)
+    if (signupRes.ok) {
+      const s = extractSession(signupRes.headers.get('set-cookie'))
+      if (s) pool.push({ email, password: POOL_PASSWORD, session: s })
+    } else {
+      const txt = await signupRes.text().catch(() => '')
+      console.warn(`[global-setup] pool account ${i + 1}/${needed} failed: ${txt}`)
     }
-    session = extractSession(signupRes.headers.get('set-cookie'))
+    if (i < needed - 1) await new Promise((r) => setTimeout(r, 1_200))
   }
+  fs.writeFileSync(POOL_FILE, JSON.stringify(pool), 'utf-8')
+  console.log(`[global-setup] account pool: ${pool.length} accounts`)
 
-  if (!session) {
-    throw new Error('UAT global setup: could not obtain iris_session cookie')
+  // ── 3. Drill account with vocabulary ────────────────────────────────
+  const DRILL_EMAIL = 'uat-drills@test.invalid'
+  const DRILL_PASSWORD = 'UatDrill2026!'
+  const drillSession = await getOrCreateAccount(DRILL_EMAIL, DRILL_PASSWORD)
+
+  // Seed ~15 common German words so Iris has material for flashcard/
+  // gender-pick/fill-in-blank drills without relying on accumulated
+  // conversation history from the primary account.
+  const SEED_WORDS: Array<[string, string]> = [
+    ['Hund', 'dog'],
+    ['Katze', 'cat'],
+    ['Haus', 'house'],
+    ['Stadt', 'city'],
+    ['Wasser', 'water'],
+    ['Buch', 'book'],
+    ['Zeit', 'time'],
+    ['Mann', 'man'],
+    ['Frau', 'woman'],
+    ['Kind', 'child'],
+    ['Tag', 'day'],
+    ['Nacht', 'night'],
+    ['Schule', 'school'],
+    ['Arbeit', 'work'],
+    ['Auto', 'car'],
+  ]
+  for (const [lemma, gloss] of SEED_WORDS) {
+    await seedWord(drillSession, lemma, gloss)
+    await new Promise((r) => setTimeout(r, 300))
   }
-
-  // Write to shared file so all spec files can read it
-  fs.mkdirSync(path.dirname(SESSION_FILE), { recursive: true })
-  fs.writeFileSync(SESSION_FILE, JSON.stringify({ session, email: UAT_EMAIL }), 'utf-8')
-  console.log('[global-setup] session established, wrote to', SESSION_FILE)
+  fs.writeFileSync(
+    DRILL_SESSION_FILE,
+    JSON.stringify({ session: drillSession, email: DRILL_EMAIL }),
+    'utf-8',
+  )
+  console.log('[global-setup] drill account seeded with', SEED_WORDS.length, 'words')
 }

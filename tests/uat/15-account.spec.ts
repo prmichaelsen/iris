@@ -33,18 +33,17 @@ test('15.1 Sign out', async ({ page, context }) => {
   await injectSession(context, SESSION)
   await page.goto(SITE, { waitUntil: 'domcontentloaded', timeout: 30_000 })
 
-  // Open menu and click Sign out
-  const menuBtn = page.locator(
-    '[class*="menu-btn"], button[aria-label*="menu" i], [data-testid*="menu"]',
-  ).first()
-  if (await menuBtn.isVisible().catch(() => false)) {
-    await menuBtn.click()
-    await page.waitForTimeout(400)
-  }
+  // The three-dot menu button is data-testid="more-btn".
+  // Open it first so the sign-out item becomes visible.
+  const moreBtn = page.locator('[data-testid="more-btn"]').first()
+  await moreBtn.waitFor({ timeout: 15_000 })
+  await moreBtn.click()
+  await page.waitForTimeout(400)
 
-  const signOutLink = page.locator('button:has-text("Sign out"), a:has-text("Sign out")').first()
-  await signOutLink.waitFor({ timeout: 10_000 })
-  await signOutLink.click()
+  // Sign-out button is data-testid="sign-out-btn" inside the more-menu.
+  const signOutBtn = page.locator('[data-testid="sign-out-btn"]').first()
+  await signOutBtn.waitFor({ timeout: 10_000 })
+  await signOutBtn.click()
 
   // Should redirect to / (homepage, unauthenticated)
   await page.waitForURL(`${SITE}/`, { timeout: 15_000 })

@@ -5,8 +5,12 @@
  * -------------
  * UAT_EMAIL / UAT_PASSWORD  — established account used by most tests.
  *   Created on first run via /api/auth/signup; subsequent runs sign in.
- * createFreshAccount()       — timestamps-email account for flows that
- *   need a brand-new user (tutorial, duplicate-email check, etc.)
+ * createFreshAccount()       — dequeues from the pre-pooled accounts
+ *   written by global-setup.ts. Falls back to direct signup when the
+ *   pool file is absent (single-spec dev runs).
+ * getDrillSession()          — returns the session for the dedicated
+ *   drill account (uat-drills@test.invalid), which is pre-seeded with
+ *   15 vocabulary words so Iris reliably calls drill tools.
  *
  * Email tokens
  * ------------
@@ -27,6 +31,10 @@ export const SITE = 'https://askiris.site'
 
 /** Path to the session JSON written by global-setup.ts. */
 const SESSION_FILE = path.join(__dir, '../../test-results/uat-suite/session.json')
+/** Pre-pooled fresh accounts written by global-setup.ts. */
+const POOL_FILE = path.join(__dir, '../../test-results/uat-suite/account-pool.json')
+/** Drill account session written by global-setup.ts. */
+const DRILL_SESSION_FILE = path.join(__dir, '../../test-results/uat-suite/drill-session.json')
 
 // Established test account — used for all tests that need an authenticated user.
 export const UAT_EMAIL = 'uat-primary@test.invalid'
@@ -110,14 +118,39 @@ export async function getOrCreateSession(
 }
 
 /**
- * Create a fresh account with a unique timestamp-based email.
- * Used by tutorial and sign-up area tests that need a brand-new user.
+ * Return a fresh account for tests that need a brand-new user.
+ *
+ * Primary path: dequeue from the pool written by global-setup.ts (5
+ * pre-created accounts). Dequeuing is atomic-ish — the pool array is
+ * read, the first entry removed, and the file rewritten. With
+ * workers=1 (the UAT config) there is no concurrency, so this is safe.
+ *
+ * Fallback: direct signup — used when pool is absent (single-spec dev
+ * runs) or exhausted. Fallback calls may hit the 429 rate-limit if run
+ * in rapid sequence; use global-setup to avoid that.
  */
 export async function createFreshAccount(): Promise<{
   email: string
   password: string
   session: string
 }> {
+  // Pool dequeue
+  if (fs.existsSync(POOL_FILE)) {
+    try {
+      const pool: Array<{ email: string; password: string; session: string }> = JSON.parse(
+        fs.readFileSync(POOL_FILE, 'utf-8'),
+      )
+      if (pool.length > 0) {
+        const account = pool.shift()!
+        fs.writeFileSync(POOL_FILE, JSON.stringify(pool), 'utf-8')
+        return account
+      }
+    } catch {
+      // Corrupt pool — fall through to direct signup
+    }
+  }
+
+  // Fallback: direct signup
   const ts = Date.now()
   const email = `uat-fresh-${ts}@test.invalid`
   const password = 'UatFresh2026!'
@@ -138,6 +171,28 @@ export async function createFreshAccount(): Promise<{
   const session = extractSession(cookie)
   if (!session) throw new Error('No iris_session cookie after createFreshAccount')
   return { email, password, session }
+}
+
+/**
+ * Return the iris_session cookie for the dedicated drill account.
+ * The drill account is pre-seeded with vocabulary by global-setup.ts
+ * so Iris reliably calls drill tools (flashcard, gender-pick, etc.)
+ * without being biased by the primary account's conversation history.
+ *
+ * Fallback: direct login — used when running a single spec file without
+ * running global setup.
+ */
+export async function getDrillSession(): Promise<string> {
+  if (fs.existsSync(DRILL_SESSION_FILE)) {
+    try {
+      const { session } = JSON.parse(fs.readFileSync(DRILL_SESSION_FILE, 'utf-8'))
+      if (session) return session
+    } catch {
+      // Fall through
+    }
+  }
+  // Fallback: sign in or create
+  return getOrCreateSession('uat-drills@test.invalid', 'UatDrill2026!')
 }
 
 // ---------------------------------------------------------------------------

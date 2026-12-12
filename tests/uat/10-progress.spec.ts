@@ -22,25 +22,25 @@ test.beforeEach(async ({ context }) => {
   await context.addInitScript(wsInitScript)
 })
 
-/** Navigate to Progress via menu. Returns the progress page locator. */
+/** Navigate to Progress via the more-menu. */
 async function navigateToProgress(page: import('@playwright/test').Page): Promise<void> {
-  // Try direct URL first
   const url = page.url()
   if (!url.includes(SITE)) {
     await waitForConnect(page)
   }
 
-  const menuBtn = page.locator(
-    '[class*="menu-btn"], button[aria-label*="menu" i], [data-testid*="menu"]',
-  ).first()
-  if (await menuBtn.isVisible().catch(() => false)) {
-    await menuBtn.click()
+  // The three-dot menu button is data-testid="more-btn" (class "more-btn").
+  // Generic "menu" selectors don't match — use the testid directly.
+  const moreBtn = page.locator('[data-testid="more-btn"]').first()
+  if (await moreBtn.isVisible().catch(() => false)) {
+    await moreBtn.click()
     await page.waitForTimeout(500)
   }
 
-  const progressLink = page.locator('a:has-text("Progress"), button:has-text("Progress")').first()
-  if (await progressLink.isVisible().catch(() => false)) {
-    await progressLink.click()
+  // Progress link inside the more-menu is data-testid="progress-btn".
+  const progressBtn = page.locator('[data-testid="progress-btn"]').first()
+  if (await progressBtn.isVisible().catch(() => false)) {
+    await progressBtn.click()
     await page.waitForTimeout(1_500)
   }
 }

@@ -8,6 +8,7 @@ import {
   SITE,
   wsInitScript,
   getOrCreateSession,
+  getDrillSession,
   injectSession,
   waitForConnect,
   sendText,
@@ -17,9 +18,12 @@ import {
 } from './uat-helpers.js'
 
 let SESSION: string
+/** Drill session for tool-call tests (7.3, 7.4). */
+let DRILL_SESSION: string
 
 test.beforeAll(async () => {
   SESSION = await getOrCreateSession()
+  DRILL_SESSION = await getDrillSession()
 })
 
 test.beforeEach(async ({ context }) => {
@@ -107,9 +111,9 @@ test('7.2 Add word to study list', async ({ page, context }) => {
   }
 })
 
-// 7.3 Lesson card in conversation
+// 7.3 Lesson card in conversation — uses DRILL_SESSION (no history bias)
 test('7.3 Lesson card appears in chat', async ({ page, context }) => {
-  await injectSession(context, SESSION)
+  await injectSession(context, DRILL_SESSION)
   await waitForConnect(page)
 
   await clearDone(page)
@@ -136,9 +140,9 @@ test('7.3 Lesson card appears in chat', async ({ page, context }) => {
   expect(cardFound || toolBadge, 'Lesson started (card visible or tool called)').toBe(true)
 })
 
-// 7.4 XP award after activity
+// 7.4 XP award after activity — uses DRILL_SESSION (no history bias)
 test('7.4 XP award shown after activity', async ({ page, context }) => {
-  await injectSession(context, SESSION)
+  await injectSession(context, DRILL_SESSION)
   await waitForConnect(page)
 
   await clearDone(page)

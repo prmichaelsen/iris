@@ -8,6 +8,7 @@ import {
   SITE,
   wsInitScript,
   getOrCreateSession,
+  getDrillSession,
   injectSession,
   waitForConnect,
   sendText,
@@ -16,18 +17,21 @@ import {
 } from './uat-helpers.js'
 
 let SESSION: string
+/** Drill session for 9.1 (quests list) — avoids LLM bias. */
+let DRILL_SESSION: string
 
 test.beforeAll(async () => {
   SESSION = await getOrCreateSession()
+  DRILL_SESSION = await getDrillSession()
 })
 
 test.beforeEach(async ({ context }) => {
   await context.addInitScript(wsInitScript)
 })
 
-// 9.1 List available quests
+// 9.1 List available quests — uses DRILL_SESSION (no history bias)
 test('9.1 List available quests', async ({ page, context }) => {
-  await injectSession(context, SESSION)
+  await injectSession(context, DRILL_SESSION)
   await waitForConnect(page)
   await clearDone(page)
 
