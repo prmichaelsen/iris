@@ -20,12 +20,13 @@ import { runExpiredCreditRefunds } from './billing'
 import { runProviderAlerts } from './provider-checks'
 import { runFeedbackDigest } from './feedback-digest'
 import { runValidatorSeeder } from './content-validator'
+import { cleanupRateLimits } from './rate-limit'
 import type { Env } from './tools/shared'
 
 export type CronJob = (env: Env) => Promise<unknown>
 
 export const CRON_JOBS: Record<string, CronJob> = {
-  '0 2 * * *':  (e) => runExpiredCreditRefunds(e),
+  '0 2 * * *':  async (e) => { await runExpiredCreditRefunds(e); await cleanupRateLimits(e.DB) },
   '10 2 * * *': (e) => runProviderAlerts(e),
   '20 2 * * *': (e) => runFeedbackDigest(e),
   '0 3 * * *':  (e) => runValidatorSeeder(e),

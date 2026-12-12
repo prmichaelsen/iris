@@ -51,6 +51,10 @@ export default function SignInPage() {
         )
         return
       }
+      if (res.status === 429) {
+        setError(data.error || 'Too many attempts. Try again in a few minutes.')
+        return
+      }
       // Any other response (200 or error) → show generic "sent" message
       setView('forgot-sent')
     } catch {
