@@ -53,16 +53,12 @@ const CREDITS_PER_EXCHANGE_FALLBACK = 7
 // that overshot by 4×. Raised to match reality.
 const SECONDS_PER_EXCHANGE_FALLBACK = 15
 
-// Fallback minutes per 1,000 credits — used when fewer than 1 qualifying
-// session exists. Grounded in production data (2026-12-11): originator's
-// drop 1 session logged 321 credits in 16 minutes of active conversation
-// → ~50 min per 1,000 credits.
-const MINUTES_PER_1000_CREDITS_FALLBACK = 50
-// Cap applied to each inter-turn gap when summing session elapsed time.
-// Prevents idle pauses (user steps away) from inflating the estimate.
-const SESSION_GAP_CAP_SECONDS = 180  // 3 minutes
-// Minimum turns per session for the session to qualify for the rate.
-const MIN_SESSION_TURNS = 5
+// Fallback minutes per 1,000 credits — used when no turns with
+// iris_speech_seconds > 0 exist in the rolling window.
+// Grounded in production data (2026-12-11):
+//   avg iris_speech = 8.3 s/turn ÷ ~7 credits/turn × 1,000 / 60 ≈ 20 min
+// Prior value of 50 was elapsed session wall-time and overstated by ~2.5×.
+const MINUTES_PER_1000_CREDITS_FALLBACK = 20
 
 // ---- Pack definitions ----
 
@@ -754,11 +750,13 @@ export interface RollingStats {
   sample_size:              number
   /** True when fewer than 100 T1 turns existed and fallback constants apply. */
   is_fallback:              boolean
-  /** Minutes of real conversation time per 1,000 credits. Derived from
-   *  session-level gap-capped elapsed time (inter-turn timestamps). Falls
-   *  back to MINUTES_PER_1000_CREDITS_FALLBACK (50) with no data. */
+  /** Minutes of Iris TTS audio per 1,000 credits. Computed from
+   *  SUM(iris_speech_seconds) / SUM(credits_charged) over rolling 30-day
+   *  turns where iris_speech_seconds > 0. Does not include gaps, user
+   *  speech, or server processing time. Falls back to
+   *  MINUTES_PER_1000_CREDITS_FALLBACK (20) with no speech data. */
   minutes_per_1000_credits: number
-  /** Number of qualifying sessions used to compute minutes_per_1000_credits. */
+  /** Number of turns with iris_speech_seconds > 0 used for the rate. */
   session_sample_size:      number
 }
 
@@ -805,14 +803,13 @@ export async function getRollingStats(db: D1Database, nowOverride?: number): Pro
   // Three parallel queries:
   //   credCountRow — T1 turn count for credits median (all T1 rows)
   //   secCountRow  — T1 turn count for seconds median (rows with timing data)
-  //   sesRow       — session-level gap-capped minutes rate (combined median)
+  //   speechRow    — SUM(iris_speech_seconds) / SUM(credits_charged) minutes rate
   //
-  // The session query uses a window function to find the median in one pass:
-  // sessions are grouped by conversation_id; consecutive-turn gaps are capped
-  // at SESSION_GAP_CAP_SECONDS to exclude idle pauses; the resulting
-  // minutes-per-1000-credits rates are ranked and the median is returned
-  // alongside the session count.
-  const [credCountRow, secCountRow, sesRow] = await Promise.all([
+  // The speech rate query uses only Iris's TTS audio duration — not elapsed
+  // session time, not user speech, not server processing time. This matches
+  // the originator's definition: "1 minute of conversation = 1 minute of
+  // generated Iris recordings" (2026-12-12).
+  const [credCountRow, secCountRow, speechRow] = await Promise.all([
     db
       .prepare(
         `SELECT COUNT(*) AS n FROM turn_usage
@@ -830,43 +827,22 @@ export async function getRollingStats(db: D1Database, nowOverride?: number): Pro
       .first<{ n: number | null }>(),
     db
       .prepare(
-        `WITH turns AS (
-           SELECT conversation_id, created_at, credits_charged,
-             LAG(created_at) OVER (
-               PARTITION BY conversation_id ORDER BY created_at
-             ) AS prev_at
-           FROM turn_usage
-           WHERE created_at >= ? AND conversation_id IS NOT NULL
-         ),
-         sessions AS (
-           SELECT
-             SUM(CASE WHEN prev_at IS NOT NULL
-                      THEN MIN(created_at - prev_at, ?)
-                      ELSE 0 END) AS elapsed_sec,
-             SUM(credits_charged) AS total_credits,
-             COUNT(*) AS turns
-           FROM turns
-           GROUP BY conversation_id
-           HAVING turns >= ? AND total_credits > 0 AND elapsed_sec > 0
-         ),
-         ranked AS (
-           SELECT elapsed_sec * 1000.0 / total_credits / 60.0 AS rate,
-             ROW_NUMBER() OVER (ORDER BY elapsed_sec * 1000.0 / total_credits / 60.0) AS rn,
-             COUNT(*) OVER () AS n
-           FROM sessions
-         )
-         SELECT rate, n FROM ranked WHERE rn = (n + 1) / 2`,
+        `SELECT
+           SUM(iris_speech_seconds) * 1000.0 / SUM(credits_charged) / 60.0 AS rate,
+           COUNT(*) AS n
+         FROM turn_usage
+         WHERE treatment = 'T1' AND created_at >= ? AND iris_speech_seconds > 0`,
       )
-      .bind(cutoff, SESSION_GAP_CAP_SECONDS, MIN_SESSION_TURNS)
+      .bind(cutoff)
       .first<{ rate: number | null; n: number | null }>(),
   ])
 
   const nCred = credCountRow?.n ?? 0
   const nSec  = secCountRow?.n  ?? 0
-  const minutesPer1000Credits = sesRow?.rate != null
-    ? Math.round(sesRow.rate)
+  const minutesPer1000Credits = speechRow?.rate != null
+    ? Math.round(speechRow.rate)
     : MINUTES_PER_1000_CREDITS_FALLBACK
-  const sessionSampleSize = sesRow?.n ?? 0
+  const sessionSampleSize = speechRow?.n ?? 0
 
   if (nCred < MIN_ROLLING_SAMPLE) {
     return {

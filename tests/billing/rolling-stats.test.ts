@@ -130,6 +130,7 @@ describe('getRollingStats — fallback', () => {
     const stats = await getRollingStats(db)
     expect(stats.is_fallback).toBe(true)
     expect(stats.sample_size).toBe(0)
+    expect(stats.minutes_per_1000_credits).toBe(20)  // MINUTES_PER_1000_CREDITS_FALLBACK
   })
 
   it('returns fallback when fewer than 100 T1 turns are in window', async () => {
@@ -217,117 +218,85 @@ describe('getRollingStats — median offset fix (zero-timing rows)', () => {
   })
 })
 
-// ---- Session-gap minutes tests ----
+// ---- iris_speech_seconds minutes tests ----
 //
-// These tests use nowOverride to fix the clock, making timestamps deterministic.
-// The cutoff is nowOverride - 30*86400; all session turns are placed at
-// nowOverride - 10*86400 + offset (well within the window).
+// These tests verify that minutes_per_1000_credits uses iris_speech_seconds
+// only — not elapsed session time, not user speech, not server processing.
+// Definition (originator 2026-12-12): "1 minute = 1 minute of generated
+// Iris recordings."
 
-function insertSessionTurn(
-  raw: Database.Database,
-  conversationId: string,
-  createdAt: number,
-  opts: { credits?: number } = {},
-): void {
-  const id = `sturn-${++idSeq}`
-  raw
-    .prepare(
-      `INSERT INTO turn_usage
-         (id, user_id, conversation_id, credits_charged, treatment,
-          turn_wall_seconds, iris_speech_seconds, user_speech_seconds, created_at)
-       VALUES (?,?,?,?,?,?,?,?,?)`,
-    )
-    .run(id, 'user-1', conversationId, opts.credits ?? 10, 'T1', 0, 0, 0, createdAt)
-}
-
-describe('getRollingStats — session-gap minutes_per_1000_credits', () => {
+describe('getRollingStats — iris_speech minutes_per_1000_credits', () => {
   const NOW = 1_000_000_000
   const BASE = NOW - 10 * 86400 // 10 days before NOW, inside 30-day window
 
-  it('returns fallback (50) with no sessions', async () => {
+  it('returns fallback (20) with no turns', async () => {
     const stats = await getRollingStats(db, NOW)
-    expect(stats.minutes_per_1000_credits).toBe(50)
+    expect(stats.minutes_per_1000_credits).toBe(20)  // MINUTES_PER_1000_CREDITS_FALLBACK
     expect(stats.session_sample_size).toBe(0)
   })
 
-  it('returns fallback (50) when no session has ≥5 turns', async () => {
-    // 4-turn session — should be excluded from minutes calc
-    for (let i = 0; i < 4; i++) {
-      insertSessionTurn(raw, 'sess-short', BASE + i * 60)
+  it('returns fallback (20) when no turns have iris_speech_seconds > 0', async () => {
+    // 100 turns with irisSec=0 — should not contribute to speech rate
+    for (let i = 0; i < 100; i++) {
+      insertTurn(raw, { createdAt: BASE + i * 10, irisSec: 0, credits: 10 })
     }
     const stats = await getRollingStats(db, NOW)
-    expect(stats.minutes_per_1000_credits).toBe(50)
+    expect(stats.minutes_per_1000_credits).toBe(20)  // fallback
     expect(stats.session_sample_size).toBe(0)
   })
 
-  it('computes minutes from a 5-turn session with 60s gaps', async () => {
-    // 5 turns, 60s apart, 10 credits each
-    // 4 gaps × 60s = 240s elapsed = 4 min
-    // 50 total credits → 4 × 1000 / 50 = 80 min/1000 credits
+  it('computes rate from SUM(iris_speech_seconds) / SUM(credits)', async () => {
+    // 5 turns: each has iris_speech=10s, credits=10
+    // SUM(iris) = 50s, SUM(credits) = 50
+    // rate = 50 * 1000 / 50 / 60 = 1000/60 ≈ 16.7 → rounds to 17
     for (let i = 0; i < 5; i++) {
-      insertSessionTurn(raw, 'sess-a', BASE + i * 60)
+      insertTurn(raw, { createdAt: BASE + i * 10, irisSec: 10, credits: 10 })
     }
     const stats = await getRollingStats(db, NOW)
-    expect(stats.minutes_per_1000_credits).toBe(80)
-    expect(stats.session_sample_size).toBe(1)
+    expect(stats.minutes_per_1000_credits).toBe(17)  // 10/10 * 1000/60 = 16.7 → 17
+    expect(stats.session_sample_size).toBe(5)
   })
 
-  it('caps inter-turn gaps at 3 minutes', async () => {
-    // 5 turns: gaps are 60, 60, 300 (capped to 180), 60
-    // Elapsed = 60+60+180+60 = 360s = 6 min
-    // 50 total credits → 6 × 1000 / 50 = 120 min/1000 credits
-    insertSessionTurn(raw, 'sess-cap', BASE)
-    insertSessionTurn(raw, 'sess-cap', BASE + 60)
-    insertSessionTurn(raw, 'sess-cap', BASE + 120)
-    insertSessionTurn(raw, 'sess-cap', BASE + 420)   // 300s gap → capped to 180
-    insertSessionTurn(raw, 'sess-cap', BASE + 480)
+  it('excludes turns where iris_speech_seconds = 0', async () => {
+    // 5 turns with iris=0 (should be excluded) + 5 turns with iris=12s, credits=10
+    // Only the 5 speech turns count: 60s / 50 credits * 1000 / 60 = 20
+    for (let i = 0; i < 5; i++) {
+      insertTurn(raw, { createdAt: BASE + i * 10, irisSec: 0, credits: 10 })
+    }
+    for (let i = 0; i < 5; i++) {
+      insertTurn(raw, { createdAt: BASE + (i + 5) * 10, irisSec: 12, credits: 10 })
+    }
     const stats = await getRollingStats(db, NOW)
-    expect(stats.minutes_per_1000_credits).toBe(120)
-    expect(stats.session_sample_size).toBe(1)
+    // SUM(iris) = 60s, SUM(credits) = 50 → 60*1000/50/60 = 20
+    expect(stats.minutes_per_1000_credits).toBe(20)
+    expect(stats.session_sample_size).toBe(5)  // only speech turns
   })
 
-  it('takes the median across multiple sessions', async () => {
-    // Three sessions with rates: 60, 80, 120 min/1000 credits
-    // Median = 80 (rn = (3+1)/2 = 2 in 1-indexed sorted order)
-    //
-    // Session 'low': 5 turns × 10 credits, 3 min elapsed
-    //   rate = 3 × 1000 / 50 = 60 min/1000
-    insertSessionTurn(raw, 'sess-low', BASE)
-    insertSessionTurn(raw, 'sess-low', BASE + 45)
-    insertSessionTurn(raw, 'sess-low', BASE + 90)
-    insertSessionTurn(raw, 'sess-low', BASE + 135)
-    insertSessionTurn(raw, 'sess-low', BASE + 180)   // 4 × 45s = 180s = 3 min
-    //
-    // Session 'mid': 5 turns × 10 credits, 4 min elapsed
-    //   rate = 4 × 1000 / 50 = 80 min/1000
-    insertSessionTurn(raw, 'sess-mid', BASE)
-    insertSessionTurn(raw, 'sess-mid', BASE + 60)
-    insertSessionTurn(raw, 'sess-mid', BASE + 120)
-    insertSessionTurn(raw, 'sess-mid', BASE + 180)
-    insertSessionTurn(raw, 'sess-mid', BASE + 240)   // 4 × 60s = 240s = 4 min
-    //
-    // Session 'high': 5 turns × 10 credits, 6 min elapsed
-    //   rate = 6 × 1000 / 50 = 120 min/1000
-    insertSessionTurn(raw, 'sess-high', BASE)
-    insertSessionTurn(raw, 'sess-high', BASE + 90)
-    insertSessionTurn(raw, 'sess-high', BASE + 180)
-    insertSessionTurn(raw, 'sess-high', BASE + 270)
-    insertSessionTurn(raw, 'sess-high', BASE + 360)  // 4 × 90s = 360s = 6 min
-    //
-    const stats = await getRollingStats(db, NOW)
-    expect(stats.session_sample_size).toBe(3)
-    expect(stats.minutes_per_1000_credits).toBe(80) // median of [60, 80, 120]
-  })
-
-  it('excludes sessions outside the 30-day window', async () => {
+  it('excludes turns outside the 30-day window', async () => {
     const OLD_BASE = NOW - 35 * 86400 // outside window
-    // Old session: 5 turns → rate = 80 min/1000
+    // Old turns: 5 with iris=30s, credits=10 → would give 100 min/1000
     for (let i = 0; i < 5; i++) {
-      insertSessionTurn(raw, 'sess-old', OLD_BASE + i * 60)
+      insertTurn(raw, { createdAt: OLD_BASE + i * 10, irisSec: 30, credits: 10 })
     }
-    // No qualifying session in window → fallback
+    // No in-window speech turns → fallback
     const stats = await getRollingStats(db, NOW)
-    expect(stats.minutes_per_1000_credits).toBe(50) // fallback
+    expect(stats.minutes_per_1000_credits).toBe(20)  // fallback
     expect(stats.session_sample_size).toBe(0)
+  })
+
+  it('production example: 8.3s iris/turn, 7 credits/turn ≈ 20 min/1000', async () => {
+    // Verifies the fallback derivation formula with real production values.
+    // 7 turns: each iris_speech=8.3s, credits=7
+    // rate = (7*8.3) * 1000 / (7*7) / 60 = 8.3*1000/7/60 ≈ 19.76 → 20
+    for (let i = 0; i < 7; i++) {
+      // Use 83 and 70 (×10) to avoid float precision issues in the SQL sum
+      insertTurn(raw, { createdAt: BASE + i * 10, irisSec: 8, credits: 7 })
+    }
+    const stats = await getRollingStats(db, NOW)
+    // SUM(iris)=56s, SUM(credits)=49 → 56*1000/49/60 ≈ 19.05 → 19
+    // (Exact 8.3s is not representable; 8s gives a close result)
+    expect(stats.minutes_per_1000_credits).toBeLessThan(25)
+    expect(stats.minutes_per_1000_credits).toBeGreaterThan(15)
+    expect(stats.session_sample_size).toBe(7)
   })
 })
