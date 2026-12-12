@@ -6090,17 +6090,15 @@ footer {
 
 /* Status feedback tokens — confirmation banners */
 :root {
-  --status-ok:        #7fa86a;              /* green: success/confirmed text   */
+  --status-ok:        var(--word-ok);       /* alias: inherits --word-ok       */
   --status-ok-bg:     rgba(127,168,106,.15);/* success banner background       */
   --status-ok-border: rgba(127,168,106,.45);/* success banner border           */
-  --status-err:       #fca5a5;              /* red: error text (dark mode)     */
+  --status-err:       var(--accent-alt);    /* alias: inherits --accent-alt    */
   --status-err-bg:    rgba(185,74,58,.15);  /* error banner background         */
   --status-err-border:rgba(185,74,58,.5);   /* error banner border             */
 }
 @media (prefers-color-scheme: light) {
   :root {
-    --status-ok:     #3d7a2e;              /* darker green for light bg       */
-    --status-err:    #b94a3a;              /* accent-alt red for light mode   */
     --status-err-bg: rgba(185,74,58,.08);  /* lighter tint on #fafaf7         */
   }
 }
