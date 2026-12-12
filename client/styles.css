@@ -4298,6 +4298,21 @@ footer {
   opacity: 0.8;
 }
 
+/* Demo link — below the primary CTA in the hero */
+.homepage-demo-link {
+  display: inline-block;
+  margin-top: 0.75rem;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.15s;
+}
+.homepage-demo-link:hover {
+  border-bottom-color: var(--accent);
+}
+
 /* Chat preview */
 .homepage-preview-wrap {
   padding: 0 16px;

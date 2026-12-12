@@ -288,6 +288,7 @@ export default function HomePage() {
           out loud, corrects you gently, and helps with your pronunciation.
         </p>
         <a href="/sign-up" className="homepage-cta">Start talking</a>
+        <a href="/demo" className="homepage-demo-link">See a first session</a>
       </section>
 
       {/* Chat preview */}

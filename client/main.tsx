@@ -6,6 +6,7 @@ import TermsPage from './TermsPage'
 import PrivacyPage from './PrivacyPage'
 import SignUpPage from './SignUpPage'
 import SignInPage from './SignInPage'
+import DemoPage from './DemoPage'
 import { AppErrorBoundary } from './ErrorBoundary'
 import './styles.css'
 
@@ -19,6 +20,7 @@ function Root() {
   if (path === '/privacy') return <PrivacyPage />
   if (path === '/sign-up') return <SignUpPage />
   if (path === '/sign-in') return <SignInPage />
+  if (path === '/demo') return <DemoPage />
   if (path.startsWith('/admin/')) {
     return (
       <Suspense fallback={null}>
