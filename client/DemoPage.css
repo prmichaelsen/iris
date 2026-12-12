@@ -210,3 +210,14 @@
     min-height: 480px;
   }
 }
+
+/* Demo-specific word states */
+.demo-tapped {
+  background: var(--token-hover-bg);
+  border-radius: 2px;
+}
+
+/* Suppress the arrow on the absolute-positioned demo popover */
+.demo-pop::after {
+  display: none;
+}
