@@ -295,6 +295,7 @@ export function QuizChatEntry({
   // Strip any accidental "Quiz:" prefix from the model title.
   const cleanTitle = widget.title.replace(/^quiz\s*[:—-]\s*/i, '').trim()
 
+
   // Build dim meta line: "5 questions · A2 · Alltag"
   const questionWord = total === 1 ? 'question' : 'questions'
   const topicPart = widget.topic_hint ? shortTitle(widget.topic_hint, 20) : undefined
@@ -1412,7 +1413,7 @@ function renderItem(item: GeneratedQuizItem, args: ItemArgs) {
     const gpPicked = answered ? (args.picked as Extract<GeneratedQuizItemAnswer, { kind: 'gender-pick' }>) : null
     return (
       <div className="quiz-mc">
-        <p ref={args.questionHeadingRef} className="quiz-question" tabIndex={-1}>Welcher Artikel?</p>
+        <p ref={args.questionHeadingRef} className="quiz-question" tabIndex={-1}>Which article?</p>
         <p className="quiz-noun-big">{item.noun}</p>
         <div className="quiz-options quiz-options-grid">
           {(['der', 'die', 'das'] as const).map((article) => {

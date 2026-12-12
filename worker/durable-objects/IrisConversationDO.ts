@@ -1086,7 +1086,7 @@ export class IrisConversationDO extends CoreChatDO {
     // This calls Claude Haiku and can be slow.  Cap at 10 s so the client's
     // 12-second save-timer doesn't fire before broadcastRaw is reached.
     if (session.type === 'generated-quiz' && widgetResult.items) {
-      type ItemLike = { kind: string; correct: boolean; almost?: boolean; typed_answer?: string; expected?: string; reason?: string; replacement?: string; feedback?: string }
+      type ItemLike = { kind: string; correct: boolean; almost?: boolean; typed_answer?: string; expected?: string; sentence?: string; prompt?: string; reason?: string; replacement?: string; feedback?: string }
       const items = widgetResult.items as ItemLike[]
       const imperfect = items.filter((it) =>
         (it.kind === 'fill-blank' || it.kind === 'freeform') && (!it.correct || it.almost)
@@ -1097,13 +1097,18 @@ export class IrisConversationDO extends CoreChatDO {
             try {
               const mistakeLines = imperfect.map((it) => {
                 const verdict = it.almost ? 'almost' : 'wrong'
+                // Include the full question context so the note generator can
+                // identify the actual grammar point without guessing.
+                const context = it.sentence
+                  ? `sentence: "${it.sentence}"`
+                  : it.prompt ? `question: "${it.prompt}"` : ''
                 const detail = it.reason
                   ? `reason: "${it.reason}"`
                   : it.feedback ? `feedback: "${it.feedback}"` : ''
                 const correction = it.replacement
                   ? `typed "${it.typed_answer}", correct "${it.replacement}"`
                   : `typed "${it.typed_answer}", expected "${it.expected}"`
-                return `- ${verdict}: ${correction}${detail ? '; ' + detail : ''}`
+                return `- ${verdict}: ${correction}${context ? '; ' + context : ''}${detail ? '; ' + detail : ''}`
               }).join('\n')
               const workOnPrompt = `A German learner just finished a quiz with these mistakes:\n\n${mistakeLines}\n\nWrite a short "to work on" note for the learner.\nRules:\n- If there are 2+ distinct error types: use a bulleted list (max 3 bullets, start each with "- ").\n- If only one error type or one item: write a single plain sentence (no bullet).\n- Each point is concrete with the corrected example in quotes.\n- Write in English.\n- Be brief and actionable. No praise. No "you should".\n- GRAMMAR RULE ACCURACY: Only name a grammatical rule if it is directly and clearly demonstrated by the given sentence and answer pair. Do not invent rules. If a sentence contains no preposition, do not say the error is about "prepositions". If you are not sure which rule applies, describe the correction concretely (e.g. "Use \\"dir\\" not \\"du\\" in \\"Wie geht\\'s dir?\\"") without naming a rule.\n- For vocabulary substitution errors, focus on what the correct word is, not on a grammar rule.\n\nReturn JSON only: {"work_on": "..."}\nNo prose, no markdown fences.`
               const workOnResp = await this.anthropic.messages.create({
@@ -1708,6 +1713,11 @@ export class IrisConversationDO extends CoreChatDO {
       await persistMessage(env.DB, conversationId, 'assistant',
         JSON.stringify(finalMsg.content) as unknown as ContentBlock[], '__tool_use__')
 
+      // Save character ID before the char-switch handler so we can tell
+      // whether a NEW bubble was opened (different char) or the same one
+      // continued (same char, only voice/quest changed).
+      const prevCharacterId = this.activeCharacterId
+
       // Intercept character_state events emitted by tools so local state
       // updates immediately without a stale D1 re-read.
       let interceptedCharSwitch: { characterId: string; voiceId: string; questId: string | null; region: string } | null = null
@@ -1882,15 +1892,19 @@ export class IrisConversationDO extends CoreChatDO {
       // with..." or "...practice them.Great! Let's do some flashcards". Inject
       // '\n\n' so each iteration's text begins on its own paragraph.
       //
-      // Skip on character switch: the char-switch path finalises the current
-      // bubble and opens a new one, so no separator is needed.
+      // Skip when a DIFFERENT-character switch opens a new bubble (the
+      // new-bubble path already provides visual separation). A SAME-character
+      // switch (voice or quest change only) stays in the same bubble and needs
+      // the '\'\\n\\n\'' separator so text from the previous iteration doesn't
+      // glue onto the next, e.g. "start.Super!".
       //
-      // We no longer skip when a badge was produced. The separator applies to
-      // the TEXT accumulated in this iteration (iterText). The badge is a
-      // separate block-level element in contentBlocks; the separator only
-      // affects the text stream, not the badge. Badges produce their own
-      // visual separation in the UI.
-      if (!interceptedCharSwitch && iterText.trim()) {
+      // No longer skip when a badge was produced: the badge is a separate
+      // block-level element; the '\n\n' goes into the text stream and
+      // creates a visual paragraph break before the next text segment.
+      const charSwitchOpenedNewBubble =
+        interceptedCharSwitch != null &&
+        interceptedCharSwitch.characterId !== prevCharacterId
+      if (!charSwitchOpenedNewBubble && iterText.trim()) {
         const sep = '\n\n'
         fullAssistantText += sep
         contentBlockText += sep

@@ -253,6 +253,10 @@ export async function runFactExtraction(
     `- Extract only specific, stable personal facts (names, pets, ` +
     `hobbies, jobs, family, interests). Not preferences for the ` +
     `current lesson.\n` +
+    `- Use gerund phrase form for every fact: "Learning German.", ` +
+    `"Interested in hiking.", "Has a dog named Max." — never mix ` +
+    `verb forms in a single fact (e.g. NOT "Learning German and ` +
+    `practices greetings.").\n` +
     `- For each candidate: check existing facts. If a matching fact ` +
     `exists, update it; if not, add it; if redundant, ignore.\n` +
     `- Return JSON: { "add": ["..."], "update": [{"id":"...", ` +
