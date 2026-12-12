@@ -728,7 +728,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                     display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                     minWidth: 44, minHeight: 44, width: 44, height: 44,
                     background: 'none', border: 'none', cursor: 'pointer',
-                    color: '#6a6560', borderRadius: 8, flexShrink: 0,
+                    color: 'var(--accent)', borderRadius: 8, flexShrink: 0,
                     marginLeft: billingHeader.approx_label ? -6 : 0,
                   }}
                 >
