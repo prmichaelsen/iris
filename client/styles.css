@@ -6265,7 +6265,7 @@ footer {
   gap: 8px;
   font-size: 14px;
   color: var(--word-ok);
-  padding: 10px 12px;
+  padding: 14px 16px;
   border-radius: 8px;
   border: 1px solid var(--word-ok);
   background: rgba(127, 168, 106, 0.08);
