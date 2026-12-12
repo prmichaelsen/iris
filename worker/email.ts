@@ -232,7 +232,11 @@ export class EmailService {
     })
   }
 
-  /** Send a single-row instant feedback alert. */
+  /** Send a single-row instant feedback alert.
+   *
+   * Uses noreply@reflecttech.ai as the sender (reflecttech.ai is a Mandrill-verified
+   * signing domain) to ensure delivery until askiris.site ownership verification
+   * is completed in the Mandrill dashboard. */
   async sendFeedbackAlert(to: string, row: FeedbackAlertRow): Promise<SendResult> {
     const rendered = renderFeedbackAlert(row)
 
@@ -242,8 +246,8 @@ export class EmailService {
 
     return this.transport.send({
       to,
-      fromEmail: FROM_EMAIL,
-      fromName: FROM_NAME,
+      fromEmail: 'noreply@reflecttech.ai',
+      fromName: 'Iris Alerts',
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
