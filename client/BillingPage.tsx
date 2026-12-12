@@ -32,6 +32,7 @@ interface RollingStats {
   is_fallback:              boolean
   minutes_per_1000_credits: number
   session_sample_size:      number
+  real_conversation_ratio:  number
 }
 
 // Returned by /api/billing (initial load)
@@ -182,6 +183,30 @@ export const MINUTES_EXPLAINER_BODY =
   "longer than the minutes shown. Credits pay for Iris's replies, her " +
   "voice, and understanding what you say."
 
+/** Format a minute count as "N min" or "N hr M min". */
+function fmtConvMins(mins: number): string {
+  if (mins < 60) return `${mins} min`
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return m > 0 ? `${h} hr ${m} min` : `${h} hr`
+}
+
+/**
+ * Round real-conversation minutes for display:
+ *   < 60 min → round to nearest 5 min
+ *   >= 60 min → round to nearest 15 min
+ */
+function roundConvMins(mins: number): string {
+  if (mins < 60) {
+    const r = Math.round(mins / 5) * 5
+    return `${r} min`
+  }
+  const r = Math.round(mins / 15) * 15
+  const h = Math.floor(r / 60)
+  const m = r % 60
+  return m > 0 ? `${h} hr ${m} min` : `${h} hr`
+}
+
 /** Lucide circle-help path (inline — client/ does not use lucide-react). */
 function CircleHelpIcon() {
   return (
@@ -204,6 +229,8 @@ interface MinutesExplainerSheetProps {
   open: boolean
   onClose: () => void
   triggerRef: RefObject<HTMLButtonElement | null>
+  /** Optional sentence appended after the main body when present. */
+  convSentence?: string
 }
 
 /**
@@ -212,7 +239,7 @@ interface MinutesExplainerSheetProps {
  * Desktop: centred modal (the bs CSS promotes to centered at ≥768px).
  * Escape closes; focus is returned to the trigger button.
  */
-export function MinutesExplainerSheet({ open, onClose, triggerRef }: MinutesExplainerSheetProps) {
+export function MinutesExplainerSheet({ open, onClose, triggerRef, convSentence }: MinutesExplainerSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null)
 
   // Focus trap + Escape
@@ -266,6 +293,7 @@ export function MinutesExplainerSheet({ open, onClose, triggerRef }: MinutesExpl
         <div className="bs-handle" aria-hidden="true" />
         <h2 className="bs-title" id="me-sheet-title">{MINUTES_EXPLAINER_TITLE}</h2>
         <p className="bs-body">{MINUTES_EXPLAINER_BODY}</p>
+        {convSentence && <p className="bs-body">{convSentence}</p>}
         <div className="bs-actions">
           <button className="btn btn-md btn-ghost btn--full" onClick={onClose}>
             Got it
@@ -539,6 +567,20 @@ export default function BillingPage({ onClose }: BillingPageProps) {
     ? creditsToLabel(customCents, stats.credits_per_exchange, stats.minutes_per_1000_credits)
     : ''
 
+  // Sentence appended in the minutes explainer sheet:
+  // "Your ~N hr M min of Iris voice is about ~X hr Y min of real conversation,
+  //  counting your turns and pauses."
+  // Hidden when balance is 0 or stats not yet loaded.
+  const convSentence = (() => {
+    if (!billingHeader || billingHeader.balance <= 0 || !stats) return undefined
+    const irisMins = Math.round(billingHeader.balance * stats.minutes_per_1000_credits / 1000)
+    if (irisMins <= 0) return undefined
+    const realMins = irisMins * stats.real_conversation_ratio
+    const irisTime = fmtConvMins(irisMins)
+    const realTime = roundConvMins(realMins)
+    return `Your ~${irisTime} of Iris voice is about ~${realTime} of real conversation, counting your turns and pauses.`
+  })()
+
   // Success/cancel query param detection
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -780,6 +822,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                 open={explainerOpen}
                 onClose={() => setExplainerOpen(false)}
                 triggerRef={helpBtnRef}
+                convSentence={convSentence}
               />
             </section>
 

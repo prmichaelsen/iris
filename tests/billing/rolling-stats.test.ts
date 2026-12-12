@@ -86,6 +86,7 @@ function insertTurn(
     wallSec?: number
     irisSec?: number
     userSec?: number
+    convId?: string
   } = {},
 ): void {
   // Default createdAt deferred to call-time so it uses the real clock
@@ -94,13 +95,14 @@ function insertTurn(
   raw
     .prepare(
       `INSERT INTO turn_usage
-         (id, user_id, credits_charged, treatment,
+         (id, user_id, conversation_id, credits_charged, treatment,
           turn_wall_seconds, iris_speech_seconds, user_speech_seconds, created_at)
-       VALUES (?,?,?,?,?,?,?,?)`,
+       VALUES (?,?,?,?,?,?,?,?,?)`,
     )
     .run(
       id,
       'user-1',
+      opts.convId    ?? null,
       opts.credits   ?? 14,
       opts.treatment ?? 'T1',
       opts.wallSec   ?? 4,
@@ -298,5 +300,95 @@ describe('getRollingStats — iris_speech minutes_per_1000_credits', () => {
     expect(stats.minutes_per_1000_credits).toBeLessThan(25)
     expect(stats.minutes_per_1000_credits).toBeGreaterThan(15)
     expect(stats.session_sample_size).toBe(7)
+  })
+})
+
+// ---- real_conversation_ratio tests ----
+//
+// The ratio = total inter-turn gaps < 5 min / total iris_speech_seconds.
+// A gap is computed as LAG(created_at) OVER (PARTITION BY conversation_id ORDER BY created_at).
+// Cross-conversation LAG produces NULL (no prior row in the partition) → not counted.
+// Gaps ≥ 300 s are excluded (break between sessions).
+// Fallback = REAL_CONV_RATIO_FALLBACK (3) when no iris speech data.
+
+describe('getRollingStats — real_conversation_ratio', () => {
+  const NOW = 2_000_000_000
+  const BASE = NOW - 10 * 86400  // 10 days before NOW, inside 30-day window
+
+  it('returns fallback (3) with no turns', async () => {
+    const stats = await getRollingStats(db, NOW)
+    expect(stats.real_conversation_ratio).toBe(3)
+  })
+
+  it('returns fallback (3) when below MIN_ROLLING_SAMPLE', async () => {
+    // 50 turns with valid iris_speech but below 100 → fallback branch
+    for (let i = 0; i < 50; i++) {
+      insertTurn(raw, {
+        createdAt: BASE + i * 60,
+        irisSec: 10,
+        convId: 'conv-a',
+      })
+    }
+    const stats = await getRollingStats(db, NOW)
+    expect(stats.is_fallback).toBe(true)
+    expect(stats.real_conversation_ratio).toBe(3)  // hard fallback in fallback branch
+  })
+
+  it('computes correct ratio with known conversation gaps', async () => {
+    // 100 T1 turns in one conversation, 60 s apart each.
+    // 99 inter-turn gaps of 60 s each → total_real_secs = 99 * 60 = 5940 s
+    // SUM(iris_speech_seconds) = 100 * 10 = 1000 s
+    // ratio = 5940 / 1000 = 5.94
+    for (let i = 0; i < 100; i++) {
+      insertTurn(raw, {
+        createdAt: BASE + i * 60,
+        irisSec: 10,
+        convId: 'conv-a',
+      })
+    }
+    const stats = await getRollingStats(db, NOW)
+    expect(stats.is_fallback).toBe(false)
+    expect(stats.real_conversation_ratio).toBeCloseTo(5.94, 1)
+  })
+
+  it('excludes inter-turn gaps >= 300 s (session breaks)', async () => {
+    // 100 T1 turns in one conversation.
+    // First 50: 60 s apart → 49 gaps × 60 = 2940 s
+    // Gap between turn 50 and 51: 600 s (break — excluded)
+    // Last 50: 60 s apart → 49 gaps × 60 = 2940 s
+    // total_real_secs = 2940 + 2940 = 5880 s (gap 50→51 excluded)
+    // SUM(iris) = 100 * 10 = 1000 s
+    // ratio = 5880 / 1000 = 5.88
+    for (let i = 0; i < 50; i++) {
+      insertTurn(raw, { createdAt: BASE + i * 60, irisSec: 10, convId: 'conv-a' })
+    }
+    // 600 s gap between turns 50 and 51
+    insertTurn(raw, { createdAt: BASE + 50 * 60 + 600, irisSec: 10, convId: 'conv-a' })
+    for (let i = 51; i < 100; i++) {
+      insertTurn(raw, { createdAt: BASE + 50 * 60 + 600 + (i - 51 + 1) * 60, irisSec: 10, convId: 'conv-a' })
+    }
+    const stats = await getRollingStats(db, NOW)
+    expect(stats.is_fallback).toBe(false)
+    expect(stats.real_conversation_ratio).toBeCloseTo(5.88, 1)
+  })
+
+  it('cross-conversation LAG gaps are not counted (NULL from partition boundary)', async () => {
+    // 50 turns in conv-a, 50 turns in conv-b, interleaved so LAG would
+    // compute cross-conversation gaps if the partition were absent.
+    // Each conversation's turns are 60 s apart.
+    // Per partition: 49 gaps × 60 = 2940 s each → total_real_secs = 5880 s
+    // SUM(iris) = 100 * 10 = 1000 s → ratio = 5.88
+    // Without the PARTITION BY: the gap between the last row of one conv
+    // and the first row of the next would be huge and excluded (>= 300 s),
+    // but the first row of each conv still has NULL from LAG → 0 contribution.
+    for (let i = 0; i < 50; i++) {
+      insertTurn(raw, { createdAt: BASE + i * 60, irisSec: 10, convId: 'conv-a' })
+      insertTurn(raw, { createdAt: BASE + i * 60 + 30, irisSec: 10, convId: 'conv-b' })
+    }
+    const stats = await getRollingStats(db, NOW)
+    expect(stats.is_fallback).toBe(false)
+    // Each conversation: 49 gaps × 60 s = 2940 s; total = 5880 s
+    // SUM(iris) = 100 * 10 = 1000 s
+    expect(stats.real_conversation_ratio).toBeCloseTo(5.88, 1)
   })
 })

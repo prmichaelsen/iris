@@ -60,6 +60,12 @@ const SECONDS_PER_EXCHANGE_FALLBACK = 15
 // Prior value of 50 was elapsed session wall-time and overstated by ~2.5×.
 const MINUTES_PER_1000_CREDITS_FALLBACK = 20
 
+// Fallback real-conversation-to-iris-speech ratio.
+// Grounded in production data (2026-12-12):
+//   62.8 min real conversation / 19.3 min Iris speech ≈ 3.3 over 139 turns.
+// Using 3 as the round conservative floor (matches directive spec).
+const REAL_CONV_RATIO_FALLBACK = 3
+
 // ---- Pack definitions ----
 
 // Note: `time` strings are intentionally absent from PACKS — they are
@@ -758,6 +764,11 @@ export interface RollingStats {
   minutes_per_1000_credits: number
   /** Number of turns with iris_speech_seconds > 0 used for the rate. */
   session_sample_size:      number
+  /** Ratio of real conversation time to Iris speech time.
+   *  real_time = sum of inter-turn gaps < 5 min within each conversation;
+   *  ratio = total_real_secs / total_iris_speech_secs over rolling 30-day
+   *  T1 turns. Falls back to REAL_CONV_RATIO_FALLBACK (3) with no data. */
+  real_conversation_ratio:  number
 }
 
 export interface BillingPageData {
@@ -800,16 +811,22 @@ const MIN_ROLLING_SAMPLE = 100
 export async function getRollingStats(db: D1Database, nowOverride?: number): Promise<RollingStats> {
   const cutoff = (nowOverride ?? nowSec()) - 30 * 86400
 
-  // Three parallel queries:
+  // Four parallel queries:
   //   credCountRow — T1 turn count for credits median (all T1 rows)
   //   secCountRow  — T1 turn count for seconds median (rows with timing data)
   //   speechRow    — SUM(iris_speech_seconds) / SUM(credits_charged) minutes rate
+  //   ratioRow     — real conversation time ÷ Iris speech time (via LAG window fn)
   //
   // The speech rate query uses only Iris's TTS audio duration — not elapsed
   // session time, not user speech, not server processing time. This matches
   // the originator's definition: "1 minute of conversation = 1 minute of
   // generated Iris recordings" (2026-12-12).
-  const [credCountRow, secCountRow, speechRow] = await Promise.all([
+  //
+  // The ratio query computes: for each consecutive pair of turns in the same
+  // conversation, the gap = created_at diff. Gaps < 5 min (300 s) count as
+  // conversation time; gaps >= 5 min are breaks and are excluded. The ratio
+  // is total_real_secs / total_iris_speech_secs (production 2026-12-12: ~3.3).
+  const [credCountRow, secCountRow, speechRow, ratioRow] = await Promise.all([
     db
       .prepare(
         `SELECT COUNT(*) AS n FROM turn_usage
@@ -835,6 +852,29 @@ export async function getRollingStats(db: D1Database, nowOverride?: number): Pro
       )
       .bind(cutoff)
       .first<{ rate: number | null; n: number | null }>(),
+    db
+      .prepare(
+        `WITH ordered AS (
+           SELECT conversation_id, created_at, iris_speech_seconds
+           FROM turn_usage
+           WHERE treatment = 'T1' AND created_at >= ?
+         ),
+         gaps AS (
+           SELECT
+             created_at - LAG(created_at) OVER (
+               PARTITION BY conversation_id ORDER BY created_at
+             ) AS gap_sec,
+             iris_speech_seconds
+           FROM ordered
+         )
+         SELECT
+           SUM(CASE WHEN gap_sec > 0 AND gap_sec < 300 THEN gap_sec ELSE 0 END)
+             AS total_real_secs,
+           SUM(iris_speech_seconds) AS total_iris_speech_secs
+         FROM gaps`,
+      )
+      .bind(cutoff)
+      .first<{ total_real_secs: number | null; total_iris_speech_secs: number | null }>(),
   ])
 
   const nCred = credCountRow?.n ?? 0
@@ -844,6 +884,14 @@ export async function getRollingStats(db: D1Database, nowOverride?: number): Pro
     : MINUTES_PER_1000_CREDITS_FALLBACK
   const sessionSampleSize = speechRow?.n ?? 0
 
+  // Compute real conversation ratio: total_real_secs / total_iris_speech_secs.
+  // Falls back to REAL_CONV_RATIO_FALLBACK when no iris speech data is available.
+  const totalRealSecs  = ratioRow?.total_real_secs        ?? 0
+  const totalIrisSecs  = ratioRow?.total_iris_speech_secs ?? 0
+  const realConvRatio  = totalIrisSecs > 0
+    ? totalRealSecs / totalIrisSecs
+    : REAL_CONV_RATIO_FALLBACK
+
   if (nCred < MIN_ROLLING_SAMPLE) {
     return {
       credits_per_exchange:     CREDITS_PER_EXCHANGE_FALLBACK,
@@ -852,6 +900,7 @@ export async function getRollingStats(db: D1Database, nowOverride?: number): Pro
       is_fallback:              true,
       minutes_per_1000_credits: minutesPer1000Credits,
       session_sample_size:      sessionSampleSize,
+      real_conversation_ratio:  REAL_CONV_RATIO_FALLBACK,
     }
   }
 
@@ -891,6 +940,7 @@ export async function getRollingStats(db: D1Database, nowOverride?: number): Pro
     is_fallback:              false,
     minutes_per_1000_credits: minutesPer1000Credits,
     session_sample_size:      sessionSampleSize,
+    real_conversation_ratio:  realConvRatio,
   }
 }
 
