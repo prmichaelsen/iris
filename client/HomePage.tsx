@@ -103,6 +103,14 @@ const DEMO_DEFS: Record<string, DemoWordDef> = {
     example_de: 'Der Baum ist sehr groß.',
     example_en: 'The tree is very big.',
   },
+  habe: {
+    lemma: 'haben',
+    article: null,
+    cefr_level: 'A1',
+    gloss: 'to have (ich habe = I have)',
+    example_de: 'Ich habe ein Buch.',
+    example_en: 'I have a book.',
+  },
 }
 
 // ---- Demo word token component ----
@@ -228,6 +236,47 @@ function IrisMessageText({
   )
 }
 
+// ---- YOU message text: German words tappable, English words plain ----
+// Token indices are offset by 500 so they never collide with IrisMessageText
+// indices (both share the same activeDef number).
+
+function YouMessageText({
+  activeDef,
+  onToggle,
+}: {
+  activeDef: number | null
+  onToggle: (idx: number | null) => void
+}) {
+  const raw = 'Ich habe gestern ins Kino gegangen. How do I say "it was great"?'
+  const re = /(\s+)|([A-Za-zÄÖÜäöüßÀ-ÿ]+(?:-[A-Za-zÄÖÜäöüßÀ-ÿ]+)*)|([^A-Za-zÄÖÜäöüßÀ-ÿ\s]+)/g
+  const segments: Array<{ kind: 'word' | 'punct' | 'space'; text: string }> = []
+  let match: RegExpExecArray | null
+  while ((match = re.exec(raw)) !== null) {
+    if (match[1]) segments.push({ kind: 'space', text: match[1] })
+    else if (match[2]) segments.push({ kind: 'word', text: match[2] })
+    else if (match[3]) segments.push({ kind: 'punct', text: match[3] })
+  }
+
+  return (
+    <>
+      {segments.map((seg, i) => {
+        if (seg.kind === 'word' && DEMO_DEFS[seg.text.toLowerCase()]) {
+          return (
+            <DemoWord
+              key={i}
+              word={seg.text}
+              tokenIdx={i + 500}
+              activeDef={activeDef}
+              onToggle={onToggle}
+            />
+          )
+        }
+        return <span key={i}>{seg.text}</span>
+      })}
+    </>
+  )
+}
+
 // ---- Chat preview ----
 
 function HomeChatPreview() {
@@ -258,8 +307,8 @@ function HomeChatPreview() {
       {/* User turn */}
       <div className="home-preview-turn home-preview-user">
         <div className="home-preview-label">YOU</div>
-        <div className="home-preview-text">
-          Ich habe gestern ins Kino gegangen. How do I say "it was great"?
+        <div className="home-preview-text" onClick={(e) => e.stopPropagation()}>
+          <YouMessageText activeDef={activeDef} onToggle={setActiveDef} />
         </div>
       </div>
 

@@ -96,3 +96,53 @@ describe('DemoWord popover — single-instance open (regression: string-keyed mu
     expect(binTokens[0].querySelectorAll('.word-popover').length).toBe(0)
   })
 })
+
+describe('YouMessageText — German words in YOU bubble are tappable', () => {
+  function getYouSection(container: HTMLElement) {
+    return container.querySelector('.home-preview-user') as HTMLElement
+  }
+  function getIrisSection(container: HTMLElement) {
+    return container.querySelector('.home-preview-iris') as HTMLElement
+  }
+
+  it('tapping "Ich" in the YOU bubble opens its popover', () => {
+    const { container } = render(<HomePage />)
+    const youSection = getYouSection(container)
+    const ichButton = Array.from(youSection.querySelectorAll('[role="button"]'))
+      .find((el) => el.textContent?.trim() === 'Ich')
+    expect(ichButton).toBeDefined()
+    fireEvent.click(ichButton!)
+    expect(getOpenPopovers(container).length).toBe(1)
+    expect(ichButton!.querySelectorAll('.word-popover').length).toBe(1)
+  })
+
+  it('English word "How" in the YOU bubble is NOT a tappable token', () => {
+    const { container } = render(<HomePage />)
+    const youSection = getYouSection(container)
+    const howButton = Array.from(youSection.querySelectorAll('[role="button"]'))
+      .find((el) => el.textContent?.trim() === 'How')
+    expect(howButton).toBeUndefined()
+  })
+
+  it('tapping a YOU bubble word closes any open IRIS popover (single open across both)', () => {
+    const { container } = render(<HomePage />)
+    // Open "gehen" in the IRIS bubble first
+    const irisSection = getIrisSection(container)
+    const gehenButton = Array.from(irisSection.querySelectorAll('[role="button"]'))
+      .find((el) => el.textContent?.trim() === 'gehen')
+    expect(gehenButton).toBeDefined()
+    fireEvent.click(gehenButton!)
+    expect(getOpenPopovers(container).length).toBe(1)
+
+    // Tap "Kino" in the YOU bubble
+    const youSection = getYouSection(container)
+    const kinoButton = Array.from(youSection.querySelectorAll('[role="button"]'))
+      .find((el) => el.textContent?.trim() === 'Kino')
+    expect(kinoButton).toBeDefined()
+    fireEvent.click(kinoButton!)
+
+    // Only one popover — the IRIS one is gone, the YOU one is open
+    expect(getOpenPopovers(container).length).toBe(1)
+    expect(kinoButton!.querySelectorAll('.word-popover').length).toBe(1)
+  })
+})
