@@ -558,6 +558,24 @@ export default {
       return handleGrammarReview()
     }
 
+    // /assets/* files that don't exist should return 404, not the SPA HTML
+    // fallback. With not_found_handling="single-page-application" in wrangler.toml,
+    // ASSETS returns index.html (Content-Type: text/html) for missing hashed chunks.
+    // A browser receiving HTML where it expected JS throws a MIME-type error that
+    // bypasses vite:preloadError and crashes the app. 404 fires preloadError, which
+    // triggers a one-shot reload to pick up the new build.
+    if (url.pathname.startsWith('/assets/')) {
+      const resp = await env.ASSETS.fetch(request)
+      const ct = resp.headers.get('content-type') ?? ''
+      if (ct.startsWith('text/html')) {
+        return new Response('Not Found', {
+          status: 404,
+          headers: { 'cache-control': 'no-store' },
+        })
+      }
+      return resp
+    }
+
     return env.ASSETS.fetch(request)
   },
 }

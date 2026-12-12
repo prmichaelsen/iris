@@ -8,7 +8,12 @@ import SignUpPage from './SignUpPage'
 import SignInPage from './SignInPage'
 import DemoPage from './DemoPage'
 import { AppErrorBoundary } from './ErrorBoundary'
+import { installPreloadReloadGuard } from './preloadReloadGuard'
 import './styles.css'
+
+// Reload once when a lazy chunk preload fails (stale build after a deploy).
+// Must run before createRoot so chunks loaded during render are covered.
+installPreloadReloadGuard()
 
 // Lazy-load admin shell so it adds nothing to the main bundle.
 // No link from any user-facing menu; session-gated server-side.
