@@ -46,6 +46,19 @@ const SIGNATURE_EXEMPT_PATHS = new Set<string>([
 ])
 
 /**
+ * GET paths that require Origin validation regardless of method.
+ * CF Workers may strip the `Upgrade: websocket` header before the Worker
+ * sees it (the upgrade is handled at the edge). These paths must be
+ * guarded by their pathname rather than by detecting the Upgrade header.
+ *
+ * /api/voice-v2: WebSocket that connects to IrisConversationDO and
+ * spends the user's live-mode credits.
+ */
+const ORIGIN_REQUIRED_GET_PATHS = new Set<string>([
+  '/api/voice-v2',
+])
+
+/**
  * Extract the effective origin from the request:
  *   1. `Origin` header (most reliable for POST/WS)
  *   2. Origin portion of `Referer` header (fallback for some browsers)
@@ -80,12 +93,18 @@ export function checkCsrfOrigin(request: Request, pathname: string): Response | 
   if (SIGNATURE_EXEMPT_PATHS.has(pathname)) return null
 
   const method = request.method.toUpperCase()
+  // CF Workers may strip the Upgrade: websocket header before the Worker
+  // sees it (CF handles the edge-level WebSocket upgrade). Guard known WS
+  // paths by pathname instead of relying on Upgrade-header detection.
+  const isWebSocketPath = ORIGIN_REQUIRED_GET_PATHS.has(pathname)
+  // Fallback: check Upgrade header in case it IS forwarded (local dev, non-CF).
   const isWebSocketUpgrade =
+    isWebSocketPath ||
     request.headers.get('Upgrade')?.toLowerCase() === 'websocket'
   const isStateChangingMethod =
     method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS'
 
-  // Skip GET/HEAD/OPTIONS that are not WebSocket upgrades
+  // Skip GET/HEAD/OPTIONS that are not WebSocket upgrade paths
   if (!isWebSocketUpgrade && !isStateChangingMethod) return null
 
   const origin = getRequestOrigin(request)
