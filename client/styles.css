@@ -6,11 +6,14 @@
   /* Layout tokens */
   --header-h: 56px; /* app header height — used by mic-gate-overlay top offset */
   /* Brand semantic tokens — see client/theme-tokens.ts for the role table.
-     --accent     #c75d3a  primary actions, selection, focus, progress
+     --accent     #b85230  primary actions, selection, focus, progress
+                           (4.68:1 on --bg light; dark-mode override below)
      --accent-alt #b94a3a  errors, wrong answers, pressed mic, quest failed
+     --err        #b04030  error/warning text; dark-mode override below
      --brand-mark #b8613f  logo/app icon only; billing usage bar data color */
-  --accent: #c75d3a;
+  --accent: #b85230;
   --accent-alt: #b94a3a;
+  --err: #b04030;
   --brand-mark: #b8613f;
   --user-bg: #efebe3;
   --assistant-bg: #f7f3ea;
@@ -61,8 +64,19 @@
     --cs-tint-4: #422e24;  /* warmer                     */
     --border: #3a352f;
     --hairline: rgba(240,235,225,0.14);
-  --btn-ghost-border: #6b6b6b;
-  --btn-ghost-border-disabled: #3e3e3e;
+    --btn-ghost-border: #6b6b6b;
+    --btn-ghost-border-disabled: #3e3e3e;
+    /* Accent and err darken on light; lighten on dark to maintain 4.5:1 */
+    --accent: #e06432;  /* 5.09:1 on #1a1816 dark bg */
+    --err: #c8784b;     /* 5.26:1 on #1a1816 dark bg */
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  /* btn-primary uses --accent as bg; dark-mode accent (#e06432) is lighter
+   * than #fbf6ee, so swap to dark text for 4.57:1 (WCAG AA). */
+  .btn-primary {
+    color: var(--bg);
   }
 }
 
@@ -6767,12 +6781,12 @@ footer {
 
 .fbs-textarea:focus:not(:focus-visible) {
   outline: none;
-  border-color: var(--accent, #c75d3a);
+  border-color: var(--accent);
 }
 .fbs-textarea:focus-visible {
-  outline: 2px solid var(--accent, #c75d3a);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-color: var(--accent, #c75d3a);
+  border-color: var(--accent);
 }
 
 .fbs-textarea:disabled {

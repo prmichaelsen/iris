@@ -53,7 +53,8 @@ export const THEME_TOKENS: ThemeToken[] = [
   // BRAND
   //
   // Role table (CSS shorthand tokens in styles.css :root):
-  //   --accent      #c75d3a  primary actions, selection, focus, progress
+  //   --accent      #b85230 (light) / #e06432 (dark)
+  //                          primary actions, selection, focus, progress
   //                          (talk button, Buy button, selected borders,
   //                           InlineSpinner arc, billing filter chip border)
   //   --accent-alt  #b94a3a  errors, wrong answers, pressed mic, quest failed
@@ -66,7 +67,7 @@ export const THEME_TOKENS: ThemeToken[] = [
     shortKey: 'brand-accent',
     label: 'Accent',
     group: 'brand',
-    default: { dark: '#c75d3a', light: '#c75d3a' },
+    default: { dark: '#e06432', light: '#b85230' },
     usedFor: 'Iris signature — primary actions (talk button, Buy button), selection borders, InlineSpinner arc, billing filter chip, focus outlines. CSS alias: --accent.',
   },
   {
