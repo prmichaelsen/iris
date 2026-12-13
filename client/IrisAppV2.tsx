@@ -123,22 +123,60 @@ function ScriptPreferenceModal({
   onSelect: (mode: 'native' | 'romanized' | 'both') => void
   onDismiss: () => void
 }) {
-  // Escape key dismisses on desktop.
+  const sheetRef = useRef<HTMLDivElement>(null)
+
+  // Focus trap + Escape dismissal + focus restoration.
   useEffect(() => {
+    const FOCUSABLE = 'button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled])'
+    const prevFocus = document.activeElement
+    const sheet = sheetRef.current
+    if (sheet) {
+      const first = sheet.querySelector<HTMLElement>(FOCUSABLE)
+      first?.focus()
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
         onDismiss()
+        return
+      }
+      if (e.key !== 'Tab') return
+      const s = sheetRef.current
+      if (!s) return
+      const focusable = Array.from(s.querySelectorAll<HTMLElement>(FOCUSABLE))
+      if (focusable.length === 0) return
+      const firstEl = focusable[0]
+      const lastEl = focusable[focusable.length - 1]
+      if (e.shiftKey) {
+        if (document.activeElement === firstEl) {
+          e.preventDefault()
+          lastEl.focus()
+        }
+      } else {
+        if (document.activeElement === lastEl) {
+          e.preventDefault()
+          firstEl.focus()
+        }
       }
     }
     document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true)
+      if (prevFocus instanceof HTMLElement) prevFocus.focus()
+    }
   }, [onDismiss])
 
   return (
-    <div className="script-pref-overlay" onClick={onDismiss} data-testid="script-pref-overlay">
-      <div className="script-pref-sheet" onClick={(e) => e.stopPropagation()} data-testid="script-pref-sheet">
-        <h2 className="script-pref-title">How would you like to see {prompt.lang_name} text?</h2>
+    <div
+      className="script-pref-overlay"
+      onClick={onDismiss}
+      data-testid="script-pref-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="script-pref-heading"
+    >
+      <div className="script-pref-sheet" onClick={(e) => e.stopPropagation()} data-testid="script-pref-sheet" ref={sheetRef}>
+        <h2 className="script-pref-title" id="script-pref-heading">How would you like to see {prompt.lang_name} text?</h2>
         <p className="script-pref-sub">{prompt.romanization_system}</p>
         <div className="script-pref-options">
           <button

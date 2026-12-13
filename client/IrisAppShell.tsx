@@ -87,6 +87,8 @@ export default function IrisAppShell({
   const [langSheetOpen, setLangSheetOpen] = useState(false)
   const [langSheetQuery, setLangSheetQuery] = useState('')
   const [langSheetSelection, setLangSheetSelection] = useState<string | null>(null)
+  const langSheetRef = useRef<HTMLDivElement>(null)
+  const langSheetPrevFocusRef = useRef<Element | null>(null)
   const [lettersUnread, setLettersUnread] = useState(0)
   const [wordStudyDef, setWordStudyDef] = useState<WordDefinition | null>(null)
   const [confirmOutcome, setConfirmOutcome] = useState<ConfirmOutcome | null>(null)
@@ -150,17 +152,48 @@ export default function IrisAppShell({
     return () => document.removeEventListener('mousedown', onDocClick)
   }, [menuOpen])
 
-  // Escape key dismisses the lang sheet on desktop.
+  // Focus trap + Escape dismissal + focus restoration for the lang sheet.
   useEffect(() => {
     if (!langSheetOpen) return
+    const FOCUSABLE = 'button:not([disabled]),a[href],input:not([disabled]),textarea:not([disabled])'
+    // Store current focus so we can restore it on close.
+    langSheetPrevFocusRef.current = document.activeElement
+    const sheet = langSheetRef.current
+    if (sheet) {
+      const first = sheet.querySelector<HTMLElement>(FOCUSABLE)
+      first?.focus()
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation()
         setLangSheetOpen(false)
+        return
+      }
+      if (e.key !== 'Tab') return
+      const s = langSheetRef.current
+      if (!s) return
+      const focusable = Array.from(s.querySelectorAll<HTMLElement>(FOCUSABLE))
+      if (focusable.length === 0) return
+      const firstEl = focusable[0]
+      const lastEl = focusable[focusable.length - 1]
+      if (e.shiftKey) {
+        if (document.activeElement === firstEl) {
+          e.preventDefault()
+          lastEl.focus()
+        }
+      } else {
+        if (document.activeElement === lastEl) {
+          e.preventDefault()
+          firstEl.focus()
+        }
       }
     }
     document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true)
+      const prev = langSheetPrevFocusRef.current
+      if (prev instanceof HTMLElement) prev.focus()
+    }
   }, [langSheetOpen])
 
   const openLangSheet = useCallback(() => {
@@ -368,10 +401,17 @@ export default function IrisAppShell({
 
       {/* Language change sheet — only shown when multi-language is enabled */}
       {multiLang && langSheetOpen && (
-        <div className="lang-sheet-overlay lang-sheet-overlay--t1" onClick={() => setLangSheetOpen(false)} data-testid="lang-sheet-overlay">
-          <div className="lang-sheet" onClick={(e) => e.stopPropagation()} data-testid="lang-sheet">
+        <div
+          className="lang-sheet-overlay lang-sheet-overlay--t1"
+          onClick={() => setLangSheetOpen(false)}
+          data-testid="lang-sheet-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="lang-sheet-heading"
+        >
+          <div className="lang-sheet" onClick={(e) => e.stopPropagation()} data-testid="lang-sheet" ref={langSheetRef}>
             <div className="lang-sheet-title-row">
-              <h2 className="lang-sheet-title">Change language</h2>
+              <h2 className="lang-sheet-title" id="lang-sheet-heading">Change language</h2>
             </div>
             <input
               type="text"
