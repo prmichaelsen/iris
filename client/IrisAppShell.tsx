@@ -374,6 +374,7 @@ export default function IrisAppShell({
             <input
               type="text"
               className="lang-sheet-search"
+              aria-label="Search languages"
               placeholder="Search 50+ languages"
               value={langSheetQuery}
               onChange={(e) => setLangSheetQuery(e.target.value)}
