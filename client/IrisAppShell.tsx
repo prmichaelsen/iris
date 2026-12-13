@@ -208,6 +208,8 @@ export default function IrisAppShell({
         <button
           className="more-btn"
           aria-label="More"
+          aria-expanded={menuOpen}
+          aria-haspopup="true"
           onClick={() => setMenuOpen((v) => !v)}
           data-testid="more-btn"
         >
@@ -218,12 +220,12 @@ export default function IrisAppShell({
           </svg>
         </button>
         {menuOpen && (
-          <div className="more-menu" data-testid="more-menu">
+          <div className="more-menu" role="menu" data-testid="more-menu">
             <div className="more-menu-email">
               <span className="more-menu-label">SIGNED IN AS</span>
               <span className="more-menu-user">{user.email}</span>
             </div>
-            <button className="more-menu-item"
+            <button className="more-menu-item" role="menuitem"
               onClick={() => { setMenuOpen(false); setProgressOpen(true) }}
               data-testid="progress-btn"
             >
@@ -232,7 +234,7 @@ export default function IrisAppShell({
               </svg>
               Progress
             </button>
-            <button className="more-menu-item"
+            <button className="more-menu-item" role="menuitem"
               onClick={() => { setMenuOpen(false); setLettersOpen(true) }}
               data-testid="letters-btn"
             >
@@ -244,7 +246,7 @@ export default function IrisAppShell({
                 <span className="more-menu-badge">{lettersUnread}</span>
               )}
             </button>
-            <button className="more-menu-item"
+            <button className="more-menu-item" role="menuitem"
               onClick={() => { setMenuOpen(false); setBillingOpen(true) }}
               data-testid="billing-btn"
             >
@@ -261,7 +263,7 @@ export default function IrisAppShell({
                 </span>
               )}
             </button>
-            <button className="more-menu-item"
+            <button className="more-menu-item" role="menuitem"
               onClick={() => { setMenuOpen(false); setMemoriesOpen(true) }}
               data-testid="memories-btn"
             >
@@ -272,7 +274,7 @@ export default function IrisAppShell({
               Memories
             </button>
             {isSettingsEnabled(user.features) && (
-              <button className="more-menu-item"
+              <button className="more-menu-item" role="menuitem"
                 onClick={() => { setMenuOpen(false); setSettingsOpen(true) }}
                 data-testid="settings-btn"
               >
@@ -284,7 +286,7 @@ export default function IrisAppShell({
               </button>
             )}
             <div className="more-menu-divider" />
-            <button className="more-menu-item"
+            <button className="more-menu-item" role="menuitem"
               onClick={() => { setMenuOpen(false); setFeedbackOpen(true) }}
               data-testid="send-feedback-btn"
             >
@@ -294,7 +296,7 @@ export default function IrisAppShell({
               </svg>
               Send feedback
             </button>
-            <button className="more-menu-item"
+            <button className="more-menu-item" role="menuitem"
               onClick={() => { setMenuOpen(false); setReportOpen(true) }}
               data-testid="report-problem-btn"
             >
@@ -306,7 +308,7 @@ export default function IrisAppShell({
               </svg>
               Report a problem
             </button>
-            <button className="more-menu-item"
+            <button className="more-menu-item" role="menuitem"
               onClick={() => { setMenuOpen(false); setHelpOpen(true) }}
               data-testid="help-btn"
             >
@@ -321,7 +323,7 @@ export default function IrisAppShell({
             {multiLang && (
               <>
                 <div className="more-menu-divider" />
-                <button className="more-menu-item" onClick={openLangSheet} data-testid="change-language-btn">
+                <button className="more-menu-item" role="menuitem" onClick={openLangSheet} data-testid="change-language-btn">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
                   </svg>
@@ -329,7 +331,7 @@ export default function IrisAppShell({
                 </button>
               </>
             )}
-            <button className="more-menu-item more-menu-signout" onClick={signOut} data-testid="sign-out-btn">
+            <button className="more-menu-item more-menu-signout" role="menuitem" onClick={signOut} data-testid="sign-out-btn">
               Sign out
             </button>
             <div className="more-menu-divider" />
