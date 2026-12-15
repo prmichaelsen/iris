@@ -53,6 +53,7 @@ import { EmojiStripBuffer, stripEmoji } from '../emoji-strip'
 import { openStreamingTTS, type StreamingTTSHandle } from '../streaming-tts'
 import { transcribe, streamTTSBatch, getQuestKeyterms } from '../transcribe'
 import { openRealtimeSTT, type RealtimeSTTHandle } from '../realtime-stt'
+import { openAiSseStream, LIVE_WEBRTC_DO_PATH } from '../live-webrtc'
 import {
   preflightCheck, debitTurn, grantWelcomeCredits, maybeGrantCompTopUp, getBalance,
 } from '../billing'
@@ -236,6 +237,11 @@ export class IrisConversationDO extends CoreChatDO {
   // ---- fetch() — WebSocket upgrade + auth ----
 
   async fetch(request: Request): Promise<Response> {
+    // iris-live-webrtc: custom-LLM turn forwarded by the Worker after it
+    // verified the ElevenLabs Bearer secret and the signed session token.
+    if (request.method === 'POST' && new URL(request.url).pathname === LIVE_WEBRTC_DO_PATH) {
+      return this.handleLiveWebrtcTurn(request)
+    }
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected WebSocket upgrade', { status: 426 })
     }
@@ -1334,6 +1340,55 @@ export class IrisConversationDO extends CoreChatDO {
     }
   }
 
+  // ---- iris-live-webrtc: custom-LLM turn (ElevenLabs owns audio) ----
+  //
+  // The Worker has already verified the ElevenLabs Bearer secret and the
+  // signed session token, and passes the verified user id in a header.
+  // Runs a normal Iris turn (history, tools, widgets, billing) with TTS
+  // off; spoken text streams back to ElevenLabs as OpenAI SSE. The open
+  // WebSocket (if any) still gets transcript / response_text / widgets,
+  // so the page shows captions and activities as usual.
+  private async handleLiveWebrtcTurn(request: Request): Promise<Response> {
+    const userId = request.headers.get('X-Iris-Live-User') ?? ''
+    if (!userId) return new Response('missing user', { status: 400 })
+    let text = ''
+    try {
+      const body = await request.json() as { text?: unknown }
+      text = typeof body.text === 'string' ? body.text.trim() : ''
+    } catch { /* fall through */ }
+    if (!text) return new Response('missing text', { status: 400 })
+
+    if (!this.initialized || this.userId !== userId) {
+      this.userId = userId
+      await ensureUserProgress(this.env.DB, userId)
+      await this.loadStateFromD1()
+      this.initialized = true
+    }
+
+    const sse = openAiSseStream('iris')
+    const run = async (): Promise<void> => {
+      // A barged-in turn keeps running in the DO after ElevenLabs drops the
+      // stream; wait (bounded) so turns never interleave.
+      const deadline = Date.now() + 30_000
+      while (this.runTurnInProgress && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 100))
+      }
+      this.runTurnInProgress = true
+      try {
+        await this.runTurn(text, 'elevenlabs_convai_webrtc', { textSink: (d) => sse.write(d) })
+      } catch (err) {
+        console.error('[iris DO] live-webrtc turn error:', err)
+      } finally {
+        this.runTurnInProgress = false
+        sse.close()
+      }
+    }
+    this.state.waitUntil(run())
+    return new Response(sse.readable, {
+      headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' },
+    })
+  }
+
   // ---- runTurn: LLM + TTS + tools pipeline ----
 
   private async runTurn(
@@ -1350,6 +1405,11 @@ export class IrisConversationDO extends CoreChatDO {
        * synthetic [welcome] trigger so it never appears in displayed history.
        */
       noPersistUser?: boolean
+      /**
+       * iris-live-webrtc: speech is produced by ElevenLabs, not here. Spoken
+       * text deltas go to this sink and the DO opens no TTS stream.
+       */
+      textSink?: (delta: string) => void
     } = {},
   ): Promise<void> {
     const { env, userId, conversationId, targetLang } = this
@@ -1670,7 +1730,9 @@ export class IrisConversationDO extends CoreChatDO {
         const stripped = stripInlineMarkdown(emojiStripped)
         iterText += stripped; fullAssistantText += stripped; contentBlockText += stripped; voiceSegmentText += stripped
         if (stripped) this.broadcastRaw({ type: 'response_text', delta: stripped })
-        if (stripped && !streamingTTSFailed && !stripped.trimStart().startsWith('[') && !stripped.trimStart().startsWith('{')) {
+        if (opts.textSink) {
+          if (stripped && !stripped.trimStart().startsWith('[') && !stripped.trimStart().startsWith('{')) opts.textSink(stripped)
+        } else if (stripped && !streamingTTSFailed && !stripped.trimStart().startsWith('[') && !stripped.trimStart().startsWith('{')) {
           if (streamingTTSHandle) { streamingTTSHandle.sendText(stripped) }
           else { streamingTTSBuffer += stripped; openSTTS(opts.msgCharacter === '__widget_finish__' ? DEFAULT_VOICE_ID : this.activeVoiceId) }
         }
@@ -1683,6 +1745,7 @@ export class IrisConversationDO extends CoreChatDO {
         if (tail) {
           iterText += tail; fullAssistantText += tail; contentBlockText += tail; voiceSegmentText += tail
           this.broadcastRaw({ type: 'response_text', delta: tail })
+          opts.textSink?.(tail)
         }
       }
       turnInputTokens  += finalMsg.usage?.input_tokens  ?? 0
@@ -1693,7 +1756,10 @@ export class IrisConversationDO extends CoreChatDO {
       turnCacheWrite += u?.cache_creation_input_tokens ?? 0
       console.log(`[iris DO] anthropic_done: turn_id=${turnId} in=${finalMsg.usage?.input_tokens ?? 0} out=${finalMsg.usage?.output_tokens ?? 0} stop=${finalMsg.stop_reason} iter=${iter}`)
       const textBlocks = stripEmoji(finalMsg.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join(''))
-      if (textBlocks && !iterText) { fullAssistantText += textBlocks; contentBlockText += textBlocks; voiceSegmentText += textBlocks }
+      if (textBlocks && !iterText) {
+        fullAssistantText += textBlocks; contentBlockText += textBlocks; voiceSegmentText += textBlocks
+        opts.textSink?.(textBlocks)
+      }
 
       const toolUseBlocks = finalMsg.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use')
       if (finalMsg.stop_reason !== 'tool_use' || toolUseBlocks.length === 0) break
@@ -1910,6 +1976,7 @@ export class IrisConversationDO extends CoreChatDO {
         contentBlockText += sep
         voiceSegmentText += sep
         this.broadcastRaw({ type: 'response_text', delta: sep })
+        opts.textSink?.(' ')
       }
     } // end tool loop
 

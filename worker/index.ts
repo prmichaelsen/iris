@@ -77,6 +77,12 @@ import {
   setMemoriesEnabled,
 } from './user-facts'
 import {
+  handleLiveWebrtcSession,
+  handleLiveWebrtcLLM,
+  LIVE_WEBRTC_SESSION_PATH,
+  LIVE_WEBRTC_LLM_PATH,
+} from './live-webrtc'
+import {
   handleAdminWeblabsList,
   handleAdminWeblabDetail,
   handleAdminWeblabOverride,
@@ -306,6 +312,15 @@ export default {
         doRequest = new Request(request, { headers: h })
       }
       return stub.fetch(doRequest)
+    }
+
+    // iris-live-webrtc spike (weblab-gated): ElevenLabs ConvAI over WebRTC
+    // with this Worker as the agent's custom LLM (worker/live-webrtc.ts).
+    if (url.pathname === LIVE_WEBRTC_SESSION_PATH) {
+      return handleLiveWebrtcSession(request, env)
+    }
+    if (url.pathname === LIVE_WEBRTC_LLM_PATH) {
+      return handleLiveWebrtcLLM(request, env, IRIS_BUILD_ID)
     }
 
     if (url.pathname === '/api/auth/signup' && request.method === 'POST') {

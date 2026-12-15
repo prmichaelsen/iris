@@ -43,6 +43,9 @@ const ALLOWED_ORIGINS = new Set<string>([
 const SIGNATURE_EXEMPT_PATHS = new Set<string>([
   '/api/billing/webhook',    // Stripe-signature verified (stripe-signature header)
   '/api/auth/confirm-email', // URL-token verified — no session cookie required
+  // ElevenLabs custom-LLM callback (server to server, no Origin). Verified
+  // by the Bearer secret plus the HMAC session token (worker/live-webrtc.ts).
+  '/api/live-webrtc/llm/chat/completions',
 ])
 
 /**

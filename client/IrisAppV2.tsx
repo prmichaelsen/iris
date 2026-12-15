@@ -40,6 +40,7 @@ import { SceneBar, SceneLineTurnBubble } from './SceneTranscriptTurns'
 import { Recorder, LiveRecorder, unlockAudioPlayback, playBlob, stopActivePlayback, type PlaybackHandle } from './audio'
 import { appendEvent } from './client-event-log'
 import { isBargeinEnabled, type FeatureBundle } from './barge-in'
+import { isLiveWebrtcEnabled, startLiveWebrtc, type LiveWebrtcHandle } from './live-webrtc'
 import { isMultiLanguageEnabled } from './multi-lang'
 import { InlineSpinner } from './InlineSpinner'
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
@@ -979,6 +980,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
   // Live mode state.
   const [liveActive, setLiveActive] = useState(false)
   const [liveStarting, setLiveStarting] = useState(false)
+  // iris-live-webrtc: the open ElevenLabs WebRTC session, if any.
+  const liveWebrtcRef = useRef<LiveWebrtcHandle | null>(null)
+  useEffect(() => () => { liveWebrtcRef.current?.end().catch(() => {}) }, [])
   const [liveCaption, setLiveCaption] = useState('')
   const liveRecorderRef = useRef<LiveRecorder | null>(null)
   // Set to true by the cancel-on-reconnect effect to signal an in-flight
@@ -1592,6 +1596,33 @@ export default function IrisAppV2({ user, signOut }: Props) {
     unlockAudioPlayback()
     setLiveStarting(true)
     setLiveCaption('')
+    // iris-live-webrtc T1: ElevenLabs owns mic, echo cancellation, turn-
+    // taking and Iris's voice over WebRTC. The DO still runs each turn, so
+    // transcript, reply text and widgets keep arriving on the WebSocket.
+    if (isLiveWebrtcEnabled(user.features)) {
+      try {
+        liveWebrtcRef.current = await startLiveWebrtc({
+          onConnect: () => {
+            appendEvent('live_active')
+            setLiveActive(true)
+            setLiveStarting(false)
+          },
+          onEnd: (reason) => {
+            appendEvent('live_closed', { reason, detail: 'webrtc' })
+            liveWebrtcRef.current = null
+            setLiveActive(false)
+            setLiveStarting(false)
+            setLiveCaption('')
+          },
+        })
+      } catch (err) {
+        appendEvent('live_closed', { reason: 'webrtc_start_error', detail: (err as Error)?.message ?? '' })
+        liveWebrtcRef.current = null
+        setLiveStarting(false)
+        throw err
+      }
+      return
+    }
     goLiveCancelledRef.current = false  // reset any stale cancellation from prior tap
     liveReadyRef.current = false
     pendingChunksRef.current = []
@@ -1651,10 +1682,19 @@ export default function IrisAppV2({ user, signOut }: Props) {
       // No live_stop needed here — live_start was not sent yet.
       throw err
     }
-  }, [liveActive, liveStarting, send])
+  }, [liveActive, liveStarting, send, user.features])
 
   const exitLive = useCallback(() => {
     appendEvent('live_exit')
+    if (liveWebrtcRef.current) {
+      const h = liveWebrtcRef.current
+      liveWebrtcRef.current = null
+      h.end().catch(() => { /* already closed */ })
+      setLiveActive(false)
+      setLiveStarting(false)
+      setLiveCaption('')
+      return
+    }
     send({ type: 'live_stop' })
     liveRecorderRef.current?.stop()
     liveRecorderRef.current = null
@@ -1693,6 +1733,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
   liveActiveRef.current = liveActive
   liveStartingRef.current = liveStarting
   useEffect(() => {
+    // A WebRTC live session (iris-live-webrtc) does not ride on the
+    // WebSocket, so a WS reconnect must not end it.
+    if (liveWebrtcRef.current) return
     if (status === 'Reconnecting' || status === 'Connecting') {
       if (liveActiveRef.current) {
         // Was in live mode — the STT session is gone; cancel completely.

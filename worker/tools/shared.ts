@@ -10,6 +10,22 @@ export interface Env {
   ANTHROPIC_API_KEY: string
   ELEVENLABS_API_KEY: string
   ELEVENLABS_VOICE_ID?: string
+  /**
+   * iris-live-webrtc spike: ElevenLabs ConvAI agent that calls back into
+   * /api/live-webrtc/llm/chat/completions as its custom LLM (wrangler var).
+   */
+  IRIS_LIVE_AGENT_ID?: string
+  /**
+   * iris-live-webrtc spike: shared secret. ElevenLabs sends it as the
+   * custom-LLM Bearer token; it also signs per-session tokens (secret).
+   */
+  IRIS_LIVE_LLM_SECRET?: string
+  /**
+   * iris-live-webrtc spike: key of the ElevenLabs account that owns the
+   * agent, used to mint conversation tokens (secret). Falls back to
+   * ELEVENLABS_API_KEY.
+   */
+  IRIS_LIVE_EL_API_KEY?: string
   STRIPE_SECRET_KEY?: string
   STRIPE_WEBHOOK_SECRET?: string
   MANDRILL_API_KEY?: string
