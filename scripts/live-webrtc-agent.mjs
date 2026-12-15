@@ -33,7 +33,9 @@ implements: ["design.iris-live-webrtc~dd89c0cf"]
 const BASE = 'https://api.elevenlabs.io'
 const AGENT_NAME = 'iris-live-webrtc'
 const SECRET_NAME = 'iris-live-llm-bearer'
-const LLM_URL = 'https://askiris.site/api/live-webrtc/llm/chat/completions'
+// ElevenLabs appends /chat/completions to this URL (verified 2026-12-15:
+// a full-path URL produced POST .../chat/completions/chat/completions).
+const LLM_URL = 'https://askiris.site/api/live-webrtc/llm'
 const VOICE_ID = 'XB0fDUnXU5powFXDhCwa' // Helen, same as wrangler.toml ELEVENLABS_VOICE_ID
 
 const key = process.env.EL_API_KEY
