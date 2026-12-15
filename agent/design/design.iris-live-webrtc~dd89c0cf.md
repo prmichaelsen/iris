@@ -21,7 +21,8 @@ summary: >
   Spike and design for running Iris's live voice mode on ElevenLabs
   Agents (Conversational AI) over WebRTC, with Iris's Worker as the
   agent's custom LLM. Spike is live behind weblab iris-live-webrtc
-  (originator + E2E account only) since 2026-12-15, build 79c23e5. Proven
+  (originator + E2E account only) since 2026-12-15, build 79c23e5. The
+  originator tried it 2026-12-15 and said it "worked like a charm". Proven
   end to end in headless Chromium: WebRTC to ElevenLabs, ElevenLabs calls
   POST /api/live-webrtc/llm/chat/completions, the user's Durable Object
   runs a normal Iris turn (persona, history, tools, per-turn billing),
@@ -52,7 +53,23 @@ seeded_questions:
 # Iris live voice over ElevenLabs WebRTC (spike)
 
 Status: spike live behind weblab `iris-live-webrtc`, 2026-12-15.
-Full build waits for the originator's decision.
+The originator tried it and it "worked like a charm" (below). The
+full build has no go-ahead yet; the weblab stays limited to the
+originator's account (plus the E2E account) until they say otherwise.
+
+## Originator feedback (2026-12-15)
+
+Relayed by the control session at 2026-12-15T23:56:23Z, after the
+originator tried the spike (build 79c23e5, deploy f0057eb6). Their
+words, verbatim: "worked like a charm."
+
+What this settles: the architecture works for the one real user, and
+the go-live flow, persona and voice held up in their hands. What it
+does not settle: the billing basis for the full build (call minutes
+plus Claude tokens, or the old per-turn estimate) and the go-ahead for
+the build units below. The relay did not say whether the test was on
+the iPhone loudspeaker, so echo (check 6) is not yet recorded as
+verified.
 
 ## Architecture (as built)
 
@@ -168,3 +185,9 @@ in reflection). Today's live mode is untouched and stays the default.
    originator.
 7. Move the agent to Iris's own ElevenLabs account when that key exists
    (rerun `scripts/live-webrtc-agent.mjs`).
+
+Proposed order (iris-worker, 2026-12-15, after the originator's
+feedback): unit 1 first, since it needs no decision and stops
+overbilling; unit 2 once the billing basis is chosen; then 5, 4, 3.
+Unit 6 ramps only after 1 and 2 land. Each unit goes out as its own
+directive.
