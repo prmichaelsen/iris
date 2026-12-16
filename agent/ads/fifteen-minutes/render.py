@@ -20,7 +20,7 @@ from playwright.sync_api import sync_playwright
 AD_DIR    = Path(__file__).parent.resolve()
 OUT_DIR   = AD_DIR / "out"
 AUDIO_DIR = AD_DIR / "audio"
-STORYBOARD = Path("/tmp/storyboards.html")
+STORYBOARD = Path(__file__).resolve().parents[2] / "design/mocks/iris-ad-storyboards/index.html"
 KEY_FILE  = Path("/mnt/ext/reflection/agent/secrets/elevenlabs.api_key")
 
 OUT_DIR.mkdir(exist_ok=True)
@@ -77,7 +77,7 @@ PANELS = [
     },
     {
         "sb_idx": 7, "duration": 3.0,
-        "caption": "Iris · Your first session starts with hallo. · askiris.site",
+        "caption": "Iris · Your first session starts with hallo. · askiris.chat",
         "audio": [],
     },
 ]
