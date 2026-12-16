@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { callBreakdownText } from './live-call-summary'
 
 // ---- Types (mirror server shapes) ----
 
@@ -10,6 +11,15 @@ interface BillingActivity {
   source: string
   conversation_id: string | null
   created_at: number  // unix seconds
+  /** iris-live-webrtc: a settled live call's breakdown (Q5). */
+  call?: {
+    call_seconds: number
+    voice_min: number
+    silence_min: number
+    iris_speaking_s: number
+    replies: number
+    reply_credits: number
+  }
 }
 
 interface MonthUsage {
@@ -136,6 +146,7 @@ function entryLabel(row: BillingActivity): string {
     if (row.source === 'translation') return 'Translation'
     if (row.source === 'stt' || row.source === 'listening') return 'Listening'
     if (row.source === 'tts' || row.source === 'voice') return 'Voice'
+    if (row.source === 'live_call') return 'Live call'
     return 'Conversation'
   }
   if (row.source === 'welcome') return 'Welcome credits'
@@ -424,6 +435,11 @@ function DayGroup({ dayTs, entries, total }: DayGroupProps) {
             <div key={row.id} className="billing-sub-row">
               <div className="billing-sub-info">
                 <span className="billing-sub-label">{entryLabel(row)}</span>
+                {row.call && (
+                  <span className="billing-day-sub" data-testid="live-call-breakdown">
+                    {callBreakdownText(row.call)}
+                  </span>
+                )}
                 <TimeChip ts={row.created_at} />
               </div>
               <span className="billing-sub-amt">{fmtCredits(row.credits)}</span>

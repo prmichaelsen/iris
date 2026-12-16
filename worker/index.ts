@@ -85,9 +85,11 @@ import {
 import {
   handleLiveCallStart,
   handleLiveCallEnd,
+  handleLiveCallSummary,
   sweepLiveCalls,
   LIVE_CALL_START_PATH,
   LIVE_CALL_END_PATH,
+  LIVE_CALL_SUMMARY_PATH,
 } from './live-call-billing'
 import {
   handleAdminWeblabsList,
@@ -340,6 +342,9 @@ export default {
     }
     if (url.pathname === LIVE_CALL_END_PATH) {
       return handleLiveCallEnd(request, env, ctx)
+    }
+    if (url.pathname === LIVE_CALL_SUMMARY_PATH) {
+      return handleLiveCallSummary(request, env)
     }
 
     if (url.pathname === '/api/auth/signup' && request.method === 'POST') {

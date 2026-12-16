@@ -10,8 +10,14 @@
 
 export type QuestNotice = {
   key: string
-  noticeType: 'completed' | 'failed'
+  /**
+   * 'call-ended': iris-live-webrtc "Call ended" notice (Q5), same style
+   * and anchoring as a quest notice; its numbers are fetched by callId.
+   */
+  noticeType: 'completed' | 'failed' | 'call-ended'
   text: string
+  /** live_calls id, for noticeType 'call-ended'. */
+  callId?: string
   /** Id of the last turn in the transcript when the notice fired; null = none. */
   afterTurnId: string | null
   /** True when read back from storage rather than fired in this page session. */

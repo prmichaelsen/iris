@@ -42,6 +42,7 @@ import { Recorder, LiveRecorder, unlockAudioPlayback, playBlob, stopActivePlayba
 import { appendEvent } from './client-event-log'
 import { isBargeinEnabled, type FeatureBundle } from './barge-in'
 import { isLiveWebrtcEnabled, startLiveWebrtc, type LiveWebrtcHandle } from './live-webrtc'
+import { CallEndedNotice } from './CallEndedNotice'
 import { isMultiLanguageEnabled } from './multi-lang'
 import { InlineSpinner } from './InlineSpinner'
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
@@ -1231,6 +1232,18 @@ export default function IrisAppV2({ user, signOut }: Props) {
       return next
     })
   }
+  // iris-live-webrtc Q5: "Call ended" notice, same style and anchoring as
+  // a quest notice; CallEndedNotice fetches its numbers by call id.
+  const addCallEndedNotice = (callId: string) => {
+    const turns = useConversationStore.getState().turns
+    const afterTurnId = turns.length > 0 ? turns[turns.length - 1].id : null
+    setQuestNotices((prev) => {
+      if (prev.some((n) => n.callId === callId)) return prev
+      const next = [...prev, { key: `call-ended-${callId}`, noticeType: 'call-ended' as const, text: '', callId, afterTurnId }]
+      saveQuestNotices(user.id, next)
+      return next
+    })
+  }
 
   // Wire AudioQueue → state machine.
   const queue = useAudioQueue({
@@ -1631,6 +1644,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
             appendEvent('live_reply_cut', { original_len: original.length, corrected_len: corrected.length })
             send({ type: 'live_webrtc_correction', original, corrected })
           },
+          onCallEnded: (callId) => addCallEndedNotice(callId),
         })
       } catch (err) {
         appendEvent('live_closed', { reason: 'webrtc_start_error', detail: (err as Error)?.message ?? '' })
@@ -2065,7 +2079,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
           | { type: 'turn'; key: string; turn: typeof store.turns[number] }
           | { type: 'live-caption'; key: string }
           | { type: 'streaming'; key: string }
-          | { type: 'quest-notice'; key: string; noticeType: 'completed' | 'failed'; text: string }
+          | { type: 'quest-notice'; key: string; noticeType: 'completed' | 'failed' | 'call-ended'; text: string; callId?: string }
 
         // C14: Quest notices sit directly after the turn they were anchored
         // to when they fired, so later turns land below them.
@@ -2076,7 +2090,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
         }).map((entry): DisplayItem =>
           entry.kind === 'turn'
             ? { type: 'turn' as const, key: entry.turn.id, turn: entry.turn }
-            : { type: 'quest-notice' as const, key: entry.notice.key, noticeType: entry.notice.noticeType, text: entry.notice.text },
+            : { type: 'quest-notice' as const, key: entry.notice.key, noticeType: entry.notice.noticeType, text: entry.notice.text, callId: entry.notice.callId },
         )
 
         if (liveCaption) {
@@ -2154,6 +2168,13 @@ export default function IrisAppV2({ user, signOut }: Props) {
               }
 
               // C14: Quest notices — inline after the conversation.
+              if (item.type === 'quest-notice' && item.noticeType === 'call-ended' && item.callId) {
+                return (
+                  <div style={{ paddingBottom: pb }}>
+                    <CallEndedNotice callId={item.callId} />
+                  </div>
+                )
+              }
               if (item.type === 'quest-notice') {
                 return (
                   <div style={{ paddingBottom: pb }}>

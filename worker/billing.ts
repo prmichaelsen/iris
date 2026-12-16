@@ -736,6 +736,23 @@ export interface BillingActivity {
   source: string
   conversation_id: string | null
   created_at: number
+  /**
+   * iris-live-webrtc: the call breakdown for a 'live_call' debit, from
+   * live_calls (design.iris-live-webrtc~dd89c0cf, Q5). Absent otherwise.
+   */
+  call?: LiveCallBreakdown
+}
+
+/** Minutes and seconds of one settled live call (live_calls row). */
+export interface LiveCallBreakdown {
+  call_seconds: number
+  /** Speaking and listening: ElevenLabs' "voice" (active) minutes. */
+  voice_min: number
+  /** Pauses over 10 s, charged at one twentieth of the rate. */
+  silence_min: number
+  iris_speaking_s: number
+  replies: number
+  reply_credits: number
 }
 
 export interface MonthUsage {
@@ -949,6 +966,31 @@ export async function getRollingStats(db: D1Database, nowOverride?: number): Pro
   }
 }
 
+type ActivityQueryRow = Omit<BillingActivity, 'call'> & {
+  lc_call_seconds: number | null
+  lc_voice_min: number | null
+  lc_silence_min: number | null
+  lc_iris_speaking_s: number | null
+  lc_replies: number | null
+  lc_reply_credits: number | null
+}
+
+export function activityFromRow(r: ActivityQueryRow): BillingActivity {
+  const { lc_call_seconds, lc_voice_min, lc_silence_min, lc_iris_speaking_s, lc_replies, lc_reply_credits, ...row } = r
+  if (row.source !== 'live_call' || lc_call_seconds == null) return row
+  return {
+    ...row,
+    call: {
+      call_seconds: lc_call_seconds,
+      voice_min: lc_voice_min ?? 0,
+      silence_min: lc_silence_min ?? 0,
+      iris_speaking_s: lc_iris_speaking_s ?? 0,
+      replies: lc_replies ?? 0,
+      reply_credits: lc_reply_credits ?? 0,
+    },
+  }
+}
+
 /** Fetch one page of activity rows.  cursor = last seen created_at (exclusive). */
 export async function getActivityPage(
   db: D1Database,
@@ -958,26 +1000,33 @@ export async function getActivityPage(
 ): Promise<{ rows: BillingActivity[]; next_cursor: number | null; has_more: boolean }> {
   const f = filter ?? 'all'
   const typeClause =
-    f === 'use' ? `AND type = 'debit'` :
-    f === 'top' ? `AND type != 'debit'` : ''
-  const cursorClause = cursor ? 'AND created_at < ?' : ''
+    f === 'use' ? `AND cl.type = 'debit'` :
+    f === 'top' ? `AND cl.type != 'debit'` : ''
+  const cursorClause = cursor ? 'AND cl.created_at < ?' : ''
 
   const bindings: (string | number)[] = [userId]
   if (cursor) bindings.push(cursor)
   bindings.push(ACTIVITY_PAGE_SIZE + 1)
 
+  // A live call's debit row is 'livecall_<conversation_id>' (live-call-
+  // billing.ts settleCall); join its live_calls row for the breakdown.
   const rows = await db
     .prepare(
-      `SELECT id, type, credits, source, conversation_id, created_at
-       FROM credit_ledger
-       WHERE user_id = ? ${typeClause} ${cursorClause}
-       ORDER BY created_at DESC
+      `SELECT cl.id, cl.type, cl.credits, cl.source, cl.conversation_id, cl.created_at,
+              lc.call_seconds AS lc_call_seconds, lc.voice_min AS lc_voice_min,
+              lc.silence_min AS lc_silence_min, lc.iris_speaking_s AS lc_iris_speaking_s,
+              lc.replies AS lc_replies, lc.reply_credits AS lc_reply_credits
+       FROM credit_ledger cl
+       LEFT JOIN live_calls lc
+         ON cl.source = 'live_call' AND lc.conversation_id = substr(cl.id, 10)
+       WHERE cl.user_id = ? ${typeClause} ${cursorClause}
+       ORDER BY cl.created_at DESC
        LIMIT ?`,
     )
     .bind(...bindings)
-    .all<BillingActivity>()
+    .all<ActivityQueryRow>()
 
-  const all = rows.results ?? []
+  const all = (rows.results ?? []).map(activityFromRow)
   const hasMore = all.length > ACTIVITY_PAGE_SIZE
   const page = all.slice(0, ACTIVITY_PAGE_SIZE)
   const nextCursor = hasMore ? page[page.length - 1].created_at : null

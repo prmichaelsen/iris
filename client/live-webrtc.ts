@@ -46,6 +46,11 @@ export interface LiveWebrtcCallbacks {
    * and the part actually spoken. Relayed to the DO (unit 1).
    */
   onCorrection?(original: string, corrected: string): void
+  /**
+   * A call that connected has ended (hang-up or disconnect), once. The
+   * page shows the "Call ended" notice for this live_calls id (Q5).
+   */
+  onCallEnded?(callId: string): void
 }
 
 /** Session start timeout: token fetch plus WebRTC connect. */
@@ -71,10 +76,12 @@ export async function startLiveWebrtc(cb: LiveWebrtcCallbacks): Promise<LiveWebr
   // ElevenLabs' own charge; tell it which conversation this is, and when
   // it ended. Best effort: a cron sweep settles anything missed.
   let endReported = false
+  let connected = false
   const reportEnd = (): void => {
     if (!call_id || endReported) return
     endReported = true
     postCall('/api/live-webrtc/call-end', { call_id })
+    if (connected) cb.onCallEnded?.(call_id)
   }
   // Loaded only for T1 users, so the default bundle does not grow.
   const { Conversation } = await import('@elevenlabs/client')
@@ -91,7 +98,7 @@ export async function startLiveWebrtc(cb: LiveWebrtcCallbacks): Promise<LiveWebr
     customLlmExtraBody: { iris_session: session_token },
     // Lets the Worker find this call at ElevenLabs if call-start is lost.
     ...(call_id ? { userId: call_id } : {}),
-    onConnect: () => cb.onConnect(),
+    onConnect: () => { connected = true; cb.onConnect() },
     onDisconnect: (d: unknown) => {
       const reason = (d as { reason?: string } | undefined)?.reason ?? 'disconnected'
       finish(reason)

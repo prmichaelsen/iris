@@ -39,6 +39,8 @@ import { PREFLIGHT_MIN_CREDITS } from '../shared/billing-constants'
 
 export const LIVE_CALL_START_PATH = '/api/live-webrtc/call-start'
 export const LIVE_CALL_END_PATH = '/api/live-webrtc/call-end'
+/** GET ?id=<call_id>: the settled breakdown for the "Call ended" notice. */
+export const LIVE_CALL_SUMMARY_PATH = '/api/live-webrtc/call'
 
 const EL_BASE = 'https://api.elevenlabs.io'
 const MARKUP_RATIO = 2.5
@@ -348,4 +350,57 @@ export async function handleLiveCallEnd(request: Request, env: Env, ctx: Executi
     }
   })())
   return json({ ok: true })
+}
+
+// ---- Call summary (Q5: "Call ended" notice) ----
+
+export interface CallSummaryRow {
+  settled_at: number | null
+  call_seconds: number | null
+  voice_min: number | null
+  silence_min: number | null
+  iris_speaking_s: number | null
+  credits: number | null
+  replies: number
+  reply_credits: number
+}
+
+/**
+ * The notice's numbers. `settled: false` until ElevenLabs' charge is in;
+ * a call settled with no conversation (never connected) has no times.
+ * total_credits = call credits + reply credits: everything the call cost.
+ */
+export function callSummary(row: CallSummaryRow): Record<string, unknown> {
+  if (row.settled_at === null) return { settled: false }
+  return {
+    settled: true,
+    call_seconds: row.call_seconds,
+    voice_min: row.voice_min,
+    silence_min: row.silence_min,
+    iris_speaking_s: row.iris_speaking_s,
+    call_credits: row.credits ?? 0,
+    replies: row.replies,
+    reply_credits: row.reply_credits,
+    total_credits: (row.credits ?? 0) + row.reply_credits,
+  }
+}
+
+/** GET /api/live-webrtc/call?id=<call_id> (own calls only). */
+export async function handleLiveCallSummary(request: Request, env: Env): Promise<Response> {
+  if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405)
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return json({ error: 'unauthorized' }, 401)
+  const callId = new URL(request.url).searchParams.get('id') ?? ''
+  const row = callId
+    ? await env.DB
+      .prepare(
+        `SELECT settled_at, call_seconds, voice_min, silence_min, iris_speaking_s, credits,
+                replies, reply_credits
+         FROM live_calls WHERE id = ? AND user_id = ?`,
+      )
+      .bind(callId, session.user.id)
+      .first<CallSummaryRow>()
+    : null
+  if (!row) return json({ error: 'unknown_call' }, 404)
+  return json(callSummary(row))
 }

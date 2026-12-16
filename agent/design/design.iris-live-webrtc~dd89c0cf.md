@@ -88,6 +88,45 @@ Echo (check 6) is verified for the originator's iPhone. The browser's
 own echo cancellation is enough; no echo-handling change is planned.
 Q4 is closed and is not re-posed.
 
+## Q5 decided: where the call breakdown shows (2026-12-16)
+
+Q5 asked where the breakdown shows: a) "Call ended" card in the chat,
+s) a row in Billing > Recent activity, f) a running meter on the call
+bar (mocks in `agent/design/mocks/iris-call-breakdown/`). The
+originator answered in free text, taking a and s together with a's look
+changed and f not wanted. Their answer, as relayed by a control
+session (not verbatim):
+
+> They want something like the quest completed badge currently looks
+> like, saying call ended and showing the call time, then showing the
+> speaking and listening time, which is the billed time. It should also
+> show up in the credit section where credits spent are shown.
+
+### As built (Q5)
+
+- **Chat notice** (`client/CallEndedNotice.tsx`): after a call that
+  connected ends, an inline notice with the Quest complete classes
+  (`quest-notice-inline quest-notice-inline-complete`), text only:
+  `Call ended · 4:51 call · 2:51 speaking and listening (billed) ·
+  143 credits`. It is stored and anchored like a quest notice
+  (`client/quest-notices.ts`, `noticeType: 'call-ended'`, `callId`), so
+  it survives a reload. Until the call settles it reads `Call ended ·
+  adding up the time` and polls `GET /api/live-webrtc/call?id=`.
+- **Billing:** the call's ledger row is labelled "Live call" and,
+  inside the day's expanded usage, carries `4:51 call · 2:51 speaking
+  and listening (billed) · 2:00 quiet at 1/20 rate`. The activity query
+  joins `live_calls` on `livecall_<conversation_id>`.
+- **Terms.** "Speaking and listening" is ElevenLabs' voice (active)
+  minutes: everything except pauses over 10 s. That is the time billed
+  at the full rate. Quiet time is also charged, at 1/20 of the rate,
+  and replies are charged separately per Claude reply. So the notice
+  stays truthful, it ends with the call's total credits (call + replies).
+  Billing shows quiet time on the call's row, because that row's amount
+  includes it. Reply debits stay their own rows, as before.
+- Both use `client/live-call-summary.ts`, so they format the same numbers.
+  Tests: `tests/live-call-breakdown.test.ts`,
+  `client/CallEndedNotice.test.tsx`.
+
 ## Q2 decided: billing basis (2026-12-16)
 
 Question 2 ("Billing basis for the full build") offered f (open-call
@@ -220,8 +259,8 @@ counts show waits on the originator's mock pick
   keep talking with Iris." (CreditNotice's words), the DO sends
   `live_webrtc_end`, and the page hangs up 6 s later.
 - Minutes explainer: learners in the weblab see one more sentence about
-  call time (`LIVE_CALL_EXPLAINER`). Ledger rows show as "Conversation"
-  until the breakdown display (mock pick) is built.
+  call time (`LIVE_CALL_EXPLAINER`). Ledger rows show as "Live call"
+  with the breakdown (Q5, above).
 - Normal live mode: `preflightCheck` and `debitTurn` unchanged; test
   `tests/live-webrtc-unit2.test.ts` checks the normal debit equals the
   pre-unit-2 formula.
