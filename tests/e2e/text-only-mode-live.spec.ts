@@ -166,3 +166,26 @@ test('mic denied offers "Type instead"', async () => {
   await setTextOnly(page, false)
   await ctx.close()
 })
+
+test('no Permissions API: a refused mic at hold-to-talk shows the gate with "Type instead"', async () => {
+  const { ctx, page } = await newCtx('denied')
+  // Like browsers without navigator.permissions: the gate starts hidden.
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'permissions', { value: undefined, configurable: true }) })
+  await page.goto(SITE, { waitUntil: 'domcontentloaded' })
+  await setTextOnly(page, false)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  const gate = page.getByRole('dialog', { name: 'Microphone access required' })
+  const talk = page.getByTestId('v2-talk-button')
+  await expect(page.getByTestId('v2-status')).toHaveText('Idle', { timeout: 30_000 })
+  await expect(gate).toBeHidden()
+  await talk.dispatchEvent('mousedown')
+  await expect(gate).toBeVisible({ timeout: 10_000 })
+  await expect(gate).toContainText('Microphone access was denied')
+  await expect(page.getByTestId('v2-status')).toHaveText('Idle')
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'POST')
+  await page.getByTestId('mic-gate-type-instead').click()
+  await saved
+  await expect(page.getByLabel('Message Iris')).toBeVisible()
+  await setTextOnly(page, false)
+  await ctx.close()
+})

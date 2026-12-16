@@ -1586,7 +1586,19 @@ export default function IrisAppV2({ user, signOut }: Props) {
     setRecording(true)
     setLiveCaption('')
     recorderRef.current = new Recorder()
-    await recorderRef.current.start()
+    try {
+      await recorderRef.current.start()
+    } catch (err) {
+      // Mic refused or unavailable (browsers without the Permissions API
+      // never showed the gate). Undo the turn and show the gate in its
+      // denied state, which offers "Type instead" (never a dead end).
+      recorderRef.current = null
+      setRecording(false)
+      store.send({ type: 'cancelTalk' })
+      setMicPermState('denied')
+      console.warn('[iris] mic start failed:', err)
+      return
+    }
     // PTT captions: start a LiveRecorder for realtime Scribe captions alongside
     // the batch Recorder. Reuse the stream already open by the Recorder to avoid
     // a second getUserMedia on iOS (which would trigger another audio-session
