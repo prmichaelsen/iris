@@ -119,6 +119,8 @@ test('gate "Type instead", typed round trip, persistence, Settings', async () =>
   const reply = page.locator('.turn-assistant').last()
   await expect(reply).toBeVisible()
   expect(((await reply.textContent()) ?? '').length).toBeGreaterThan(5)
+  await page.mouse.move(5, 300)  // no hover popover in the shot
+  await page.waitForTimeout(400)
   await page.screenshot({ path: path.join(SHOTS, '2-text-only-chat.png') })
 
   // 3. Persists: reload, no gate, text footer, typed turn in history.
@@ -155,7 +157,9 @@ test('mic denied offers "Type instead"', async () => {
   await expect(gate).toBeVisible({ timeout: 20_000 })
   await expect(gate).toContainText('Microphone access was denied')
   await page.screenshot({ path: path.join(SHOTS, '4-mic-denied-type-instead.png') })
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/settings') && r.request().method() === 'POST')
   await page.getByTestId('mic-gate-type-instead').click()
+  await saved
   await expect(gate).toBeHidden()
   await expect(page.getByLabel('Message Iris')).toBeVisible()
   // Leave the shared E2E account in voice mode for other specs.
