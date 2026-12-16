@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris call breakdown, option 3: running meter on the call bar, details in a sheet</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+.meter { display: flex; align-items: center; justify-content: center; gap: 14px;
+  width: 100%; min-height: 44px; border: 0; background: none; cursor: pointer;
+  font-family: var(--font-sans); font-size: 14px; color: var(--muted);
+  font-variant-numeric: tabular-nums; padding: 0; }
+.meter span { display: inline-flex; align-items: center; gap: 5px; }
+.foot { padding-top: 4px; }
+.foot .col { flex-wrap: wrap; }
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.32); display: flex;
+  z-index: 3; }
+.scrim[hidden] { display: none; }
+.phone .scrim { align-items: flex-end; }
+.desk .scrim { align-items: center; justify-content: center; }
+.sheet { background: var(--bg); width: 100%; padding: 8px 20px 24px; }
+.phone .sheet { border-radius: 16px 16px 0 0; }
+.desk .sheet { max-width: 480px; border-radius: 12px; }
+.sheet .h { display: flex; align-items: center; justify-content: space-between; }
+.sheet h2 { font-size: 20px; font-weight: 400; font-style: italic; margin: 0; }
+.grab { width: 36px; height: 4px; border-radius: 2px; background: var(--border);
+  margin: 0 auto 6px; }
+.desk .grab { display: none; }
+.note { font-family: var(--font-sans); font-size: 14px; color: var(--muted);
+  line-height: 1.5; margin: 10px 0 0; }
+</style></head>
+<body>
+<script type="module">
+import { both, header, CHAT, breakdown, ICON, CALL } from './mock.js'
+both('<b>Option 3</b>Running meter on the call bar; tap it for the breakdown', (f) => `
+${header()}
+<div class="chat"><div class="col">${CHAT}</div></div>
+<div class="foot"><div class="col">
+<button class="meter" aria-label="Call usage so far">
+  <span>${ICON.clock}${CALL.callTime}</span>
+  <span>${ICON.reply}${CALL.replies}</span>
+  <span>${ICON.audio}${CALL.irisSpeaking}</span>
+  <span>${CALL.total} credits</span>
+</button>
+<button class="pill end">end call</button><button class="pill live">live <span class="dot"></span></button>
+</div></div>
+<div class="scrim">
+<div class="sheet" role="dialog" aria-modal="true" aria-label="This call so far">
+  <div class="grab"></div>
+  <div class="h"><h2>This call so far</h2><button class="ib close" aria-label="Close">${ICON.x}</button></div>
+  ${breakdown()}
+  <p class="note">Talking time is billed in full. Pauses longer than 10 seconds count as quiet time, at one twentieth of the rate.</p>
+</div></div>`)
+document.querySelectorAll('.close').forEach((b) => b.addEventListener('click', () => {
+  b.closest('.scrim').hidden = true
+}))
+document.querySelectorAll('.meter').forEach((b) => b.addEventListener('click', () => {
+  b.closest('.phone, .desk').querySelector('.scrim').hidden = false
+}))
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') document.querySelectorAll('.scrim').forEach((s) => { s.hidden = true })
+})
+</script>
+</body></html>

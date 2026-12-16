@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris call breakdown, option 2: one row per call on the Billing page</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+.body { flex: 1; overflow: auto; padding: 16px; }
+.body .col { display: flex; flex-direction: column; gap: 14px; }
+.cap { font-family: var(--font-sans); font-size: 12px; letter-spacing: .14em;
+  color: var(--muted); }
+.balcard { border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+  display: flex; flex-direction: column; gap: 4px; }
+.bal { font-size: 36px; font-weight: 700; }
+.bal span { font-size: 18px; font-weight: 400; color: var(--muted); }
+.list { display: flex; flex-direction: column; }
+.row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px;
+  border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--fg);
+  font-family: inherit; text-align: left; padding: 10px 0; cursor: pointer; }
+.row .t { flex: 1; min-width: 0; }
+.row .t b { display: block; font-size: 17px; font-weight: 400; }
+.row .t small { font-family: var(--font-sans); font-size: 14px; color: var(--muted); }
+.row .amt { font-size: 17px; font-variant-numeric: tabular-nums; }
+.row .chev { color: var(--muted); display: inline-flex; }
+.row[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.detail { padding: 4px 0 8px 14px; border-left: 2px solid var(--border);
+  margin: 4px 0 8px 2px; }
+.detail[hidden] { display: none; }
+</style></head>
+<body>
+<script type="module">
+import { both, ICON, CALL, breakdown } from './mock.js'
+const rows = (open) => `
+<button class="row" aria-expanded="${open}"><span class="t"><b>Live call</b>
+<small>${CALL.callTime} call · ${CALL.replies} replies · ${CALL.irisSpeaking} Iris speaking</small></span>
+<span class="amt">-${CALL.total}</span><span class="chev">${ICON.chevDown}</span></button>
+<div class="detail"${open ? '' : ' hidden'}>${breakdown()}</div>
+<button class="row" aria-expanded="false"><span class="t"><b>Conversation</b>
+<small>12 replies</small></span><span class="amt">-151</span><span class="chev">${ICON.chevDown}</span></button>
+<button class="row" aria-expanded="false"><span class="t"><b>Live call</b>
+<small>0:30 call · 1 reply · 0:06 Iris speaking</small></span><span class="amt">-15</span><span class="chev">${ICON.chevDown}</span></button>`
+both('<b>Option 2</b>One row per call in Billing, Recent activity', (f) => `
+<div class="hdr"><div class="col" style="justify-content:flex-start;gap:4px">
+<button class="ib" aria-label="Back">${ICON.chevLeft}</button><b>Billing</b></div></div>
+<div class="body"><div class="col">
+<div class="balcard"><span class="cap">CREDIT BALANCE</span>
+<span class="bal">9,107 <span>credits</span></span></div>
+<span class="cap">RECENT ACTIVITY · TODAY</span>
+<div class="list">${rows(true)}</div>
+</div></div>`)
+document.querySelectorAll('.row').forEach((b) => b.addEventListener('click', () => {
+  const d = b.nextElementSibling
+  if (!d || !d.classList.contains('detail')) return
+  const open = b.getAttribute('aria-expanded') === 'true'
+  b.setAttribute('aria-expanded', String(!open)); d.hidden = open
+}))
+</script>
+</body></html>

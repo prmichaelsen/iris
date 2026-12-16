@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris call breakdown, option 1: call summary card in chat</title>
+<link rel="stylesheet" href="mock.css">
+<style>
+.card { align-self: stretch; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg); padding: 12px 16px 6px; }
+.card .t { display: flex; align-items: center; gap: 8px; font-size: 16px;
+  font-style: italic; margin-bottom: 4px; }
+.card .t svg { color: var(--accent); }
+.card .t .when { margin-left: auto; font-family: var(--font-sans); font-style: normal;
+  font-size: 13px; color: var(--muted); }
+.more { display: flex; align-items: center; gap: 4px; min-height: 44px; border: 0;
+  background: none; color: var(--accent); font-family: var(--font-sans);
+  font-size: 15px; padding: 0; cursor: pointer; }
+.short { font-family: var(--font-sans); font-size: 15px; color: var(--fg);
+  display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 0 2px; }
+.short span { display: inline-flex; align-items: center; gap: 6px; }
+.short svg { color: var(--muted); }
+.card[data-open="0"] .bd { display: none; }
+.card[data-open="1"] .short { display: none; }
+.card[data-open="1"] .more svg { transform: rotate(180deg); }
+</style></head>
+<body>
+<script type="module">
+import { both, header, CHAT, footerIdle, breakdown, ICON, CALL } from './mock.js'
+both('<b>Option 1</b>Call summary card in the chat, after you hang up', (f) => `
+${header()}
+<div class="chat"><div class="col">
+${CHAT}
+<div class="card" data-open="${f === 'desk' ? 1 : 0}">
+  <div class="t">${ICON.phoneOff}Call ended<span class="when">${CALL.total} credits</span></div>
+  <div class="short">
+    <span>${ICON.clock}${CALL.callTime} call</span>
+    <span>${ICON.reply}${CALL.replies} replies</span>
+    <span>${ICON.audio}${CALL.irisSpeaking} Iris speaking</span>
+  </div>
+  ${breakdown()}
+  <button class="more" aria-expanded="${f === 'desk'}">Details ${ICON.chevDown}</button>
+</div>
+</div></div>
+${footerIdle()}`)
+document.querySelectorAll('.chat').forEach((c) => { c.scrollTop = c.scrollHeight })
+document.querySelectorAll('.more').forEach((b) => b.addEventListener('click', () => {
+  const c = b.closest('.card'); const open = c.dataset.open === '1'
+  c.dataset.open = open ? '0' : '1'; b.setAttribute('aria-expanded', String(!open))
+}))
+</script>
+</body></html>

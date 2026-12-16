@@ -32,7 +32,9 @@ summary: >
   units for the full version. Also: iris live webrtc, ElevenLabs agents
   custom LLM, chat completions SSE, elevenlabs_extra_body, conversation
   token, speculative turns cancelled, barge-in, supported_voices,
-  $0.08 per minute, max_duration_seconds 7200, backup_llm_config disabled.
+  $0.08 per minute, max_duration_seconds 7200, backup_llm_config disabled,
+  Q2 decided weighted call minutes, silence 5 percent after 10 seconds,
+  call breakdown replies Iris speaking call time, platform_price.
 rationale: >
   Records what the spike proved and what it did not, so the originator
   can decide go / change / drop and a later wake can build the full
@@ -47,6 +49,8 @@ seeded_questions:
   - "What does ElevenLabs agent voice cost per minute for Iris?"
   - "Can Iris switch character voices in an ElevenLabs agent?"
   - "iris live webrtc spike findings"
+  - "How is an Iris WebRTC call billed?"
+  - "ElevenLabs silence billing 5 percent 10 seconds"
   - "ElevenLabs custom llm url appends chat/completions"
 @scry.entry.end -->
 
@@ -70,6 +74,109 @@ plus Claude tokens, or the old per-turn estimate) and the go-ahead for
 the build units below. The relay did not say whether the test was on
 the iPhone loudspeaker, so echo (check 6) is not yet recorded as
 verified.
+
+## Q2 decided: billing basis (2026-12-16)
+
+Question 2 ("Billing basis for the full build") offered f (open-call
+minutes at a flat ~20 credits per minute plus Claude per turn) and j
+(keep the per-turn estimate). The originator chose neither and gave a
+third basis, which **replaces f and j**. Their answer, relayed by the
+control session at 2026-12-16T00:12:36Z, verbatim:
+
+> ElevenLabs charges about 5 percent of their rate for silence and their
+> full rate for listening and hearing during a call. So the proposal is to
+> work that in and show a separate breakdown: how many turns, how many
+> Iris voice minutes, and how many live minutes.
+
+- f) flat open-call minutes plus Claude tokens: **replaced**
+- j) keep the per-turn estimate: **replaced**
+
+### Verified ElevenLabs rates (checked 2026-12-16)
+
+The "about 5 percent" figure is correct. Sources, read 2026-12-16:
+
+- elevenlabs.io/docs/help-center/product/eleven-agents/how-much-does-eleven-agents-cost:
+  "Voice only calls are charged based on the call duration, with a 95%
+  discount for periods of silence longer than 10 seconds." and "The
+  length of the call is measured based on the connection duration.
+  This includes the time from when you begin the call, to when you end
+  the call or the window is closed."
+- elevenlabs.io/docs/eleven-agents/customization/llm/optimizing-costs:
+  silent periods "are billed at 5% of the usual per minute rate."
+- elevenlabs.io/pricing/agents: "$0.08 per minute" on every plan,
+  burst calls $0.16 per minute, LLM billed separately (ours is a custom
+  LLM, so ElevenLabs charges $0 for it).
+
+So: **active minute $0.08, silent minute $0.004; a pause counts as
+silent only past 10 s; time is measured over the whole connection.**
+
+ElevenLabs also reports its exact charge per call, which settles the
+data-source question. `GET /v1/convai/conversations/{id}` returns
+`metadata.charging.platform_usage.category_usage` with a `voice` and a
+`silence` bucket (minutes, credits, USD), `platform_price` (USD), and
+`tts_usage.total_audio_output_seconds`. Spike call
+`conv_3701m9y1d6a3fffa2b0x1ndt9ryd` (291 s, 8 replies):
+
+| Bucket              | Minutes | USD     | Rate check              |
+|---------------------|---------|---------|-------------------------|
+| voice (active)      | 2.847   | 0.22778 | 2.847 x 0.08  = 0.2278  |
+| silence             | 2.005   | 0.00802 | 2.005 x 0.004 = 0.0080  |
+| total (connection)  | 4.852   | 0.23580 | 291 s                   |
+| Iris speaking (TTS) | 1.390   | in voice | 83.4 s audio out       |
+
+The 423 s spike call had no silence bucket (no pause over 10 s), and a
+30 s call billed 0.488 voice minutes. The rule and rates hold in our own
+data.
+
+### Billing formula (unit 2)
+
+Credits use Iris's existing constants: 1 credit = $0.01, markup 2.5x.
+
+```
+call credits = round(platform_price_usd x 2.5 x 100)
+               (= active min x 20 + silent min x 1 at today's rates)
+turn credits = Claude tokens only, per reply, priced as debitTurn
+               does today, without the STT and TTS estimate
+               (ElevenLabs' call minutes already cover listening
+               and speaking)
+```
+
+- **Source for call credits:** ElevenLabs' own per-call charge
+  (`charging.platform_price`, else the sum of the `category_usage`
+  buckets). We pass through what ElevenLabs bills, including the burst
+  rate if a call ever bursts.
+- **When:** the client reports the conversation ID when the call
+  connects and the Worker records it. When the call ends the client
+  asks the Worker to settle it; the Worker fetches the conversation
+  and, once ElevenLabs marks it `done`, writes one ledger debit for the
+  call. A cron sweep settles calls whose tab closed without reporting
+  the end. A call is debited at most once (unique on conversation ID).
+- **During a call:** each reply's preflight also counts the call's
+  unsettled time at the active rate (worst case), so a learner cannot
+  run up minutes past their balance. When that would go below the
+  preflight minimum, Iris gives the out-of-credits line and the client
+  ends the call.
+- **Normal live mode is unchanged.** Only turns and calls on the
+  `iris-live-webrtc` path use this formula, with a test that proves the
+  normal path's debit is identical.
+- **Sequenced after unit 1** (cancel-safe turns), which changes the same
+  turn-debit code.
+
+### The learner's breakdown (three counts)
+
+| Count              | Learner label | Meaning                            | Source                                 |
+|--------------------|---------------|------------------------------------|----------------------------------------|
+| turns              | Replies       | Iris's answers during the call     | Iris `turn_usage` rows for the call    |
+| Iris voice minutes | Iris speaking | Time Iris spent talking            | `tts_usage.total_audio_output_seconds` |
+| live minutes       | Call time     | Connected time, start to hang-up   | `call_duration_secs`                   |
+
+Call time is split for the charge into **talking time** (everything
+except pauses over 10 s: the learner speaking, Iris listening, Iris
+speaking) at the full rate, and **quiet time** (pauses over 10 s) at
+one twentieth of it. "Iris speaking" is shown for interest and is not
+charged on its own; it is part of talking time. Where and how the
+counts show waits on the originator's mock pick
+(`agent/design/mocks/iris-call-breakdown/`).
 
 ## Architecture (as built)
 
@@ -143,7 +250,8 @@ in reflection). Today's live mode is untouched and stays the default.
    open call, total roughly $0.22/min to $0.28/min at 4 turns/min. The
    spike still debits the old per-turn TTS+STT estimate, so it
    undercharges about $0.05-0.06 per minute and charges nothing for
-   silent open-call time.
+   silent open-call time. (Superseded by Q2 above: silent time over
+   10 s bills at 5%, not the flat $0.08.)
 5. **Pronunciation check.** Raw mic audio goes to ElevenLabs over
    WebRTC; the server never sees it. The widget can still record its own
    clip in the browser and send it over the WebSocket as today, but
@@ -174,9 +282,10 @@ in reflection). Today's live mode is untouched and stays the default.
 
 1. Cancel-safe turns: abort on disconnect, no persist or debit for
    cancelled speculative turns (with tests).
-2. Billing on call minutes: debit $0.08/min of open call (from
-   ElevenLabs conversation duration) plus Claude tokens; update the
-   minutes explainer.
+2. Billing on weighted call minutes (Q2 decided above): pass through
+   ElevenLabs' per-call charge (active $0.08/min, quiet $0.004/min) at
+   2.5x plus Claude tokens per reply; show turns, Iris speaking and
+   call time; update the minutes explainer.
 3. Character voices via `supported_voices` and tags from the DO.
 4. Pronunciation check under WebRTC: mute or skip turn while recording.
 5. Interim captions from ElevenLabs `user_transcript` events on the

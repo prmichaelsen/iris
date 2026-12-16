@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- @scry.entry
+id: design.iris-call-breakdown-mocks~16c22192
+kind: design
+status: draft
+weight: 0.6
+tags: ["scope:iris", "iris", "topic:billing", "billing", "topic:webrtc", "webrtc", "topic:ui", "ui", "mock", "weblab:iris-live-webrtc"]
+summary: >
+  Three mocks of where Iris shows the per-call usage breakdown for
+  live calls over ElevenLabs WebRTC (Q2 decided 2026-12-16: weighted
+  call minutes plus Claude per reply). Every option shows the same
+  rows: Call time (split into Talking time at the full rate and Quiet
+  time at 5%), Replies, Iris speaking (inside call time), Total
+  credits. Option 1: a "Call ended" summary card in the chat after
+  hang-up, with Details to expand. Option 2: one row per call in
+  Billing, Recent activity, expandable. Option 3: a running meter on
+  the live call bar that opens a bottom sheet on phone and a modal on
+  desktop. Phone 390x844 and desktop frames, light theme from
+  client/styles.css, Lucide icons. Numbers from real spike call
+  conv_3701m9y1d6a3fffa2b0x1ndt9ryd. Also: call breakdown, live
+  minutes, Iris voice minutes, turns, talking time, quiet time, call
+  summary card, usage meter, billing activity call row.
+rationale: >
+  The originator asked for a separate breakdown of turns, Iris voice
+  minutes and live minutes; a new visual needs a mock pick before it
+  ships (iris-worker charter, new UX goes through mocks first).
+applies: >
+  building the iris webrtc call breakdown display, picking where call
+  usage shows, updating iris billing activity for live calls
+seeded_questions:
+  - "Where does Iris show the call minutes breakdown?"
+  - "iris call breakdown mocks talking time quiet time"
+  - "How are live WebRTC calls shown on the Iris billing page?"
+depends_on: ["design.iris-live-webrtc~dd89c0cf"]
+@scry.entry.end -->
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Iris call breakdown mocks</title>
+<style>
+body { margin: 0; padding: 24px; background: #fafaf7; color: #1a1a1a;
+  font-family: Georgia, 'Iowan Old Style', Palatino, serif; }
+ul { list-style: none; padding: 0; max-width: 720px; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 8px; }
+a { display: block; padding: 14px 16px; border: 1px solid #e5e0d4;
+  border-radius: 10px; color: #b85230; font-size: 18px; text-decoration: none; }
+</style></head>
+<body>
+<ul>
+  <li><a href="1-call-summary-card.html">1. Call summary card in the chat</a></li>
+  <li><a href="2-billing-activity-row.html">2. One row per call in Billing</a></li>
+  <li><a href="3-live-meter-and-sheet.html">3. Running meter on the call bar</a></li>
+</ul>
+</body></html>
