@@ -744,6 +744,7 @@ export default function BillingPage({ onClose, liveCalls }: BillingPageProps) {
       style={{
         position: 'fixed', inset: 0, zIndex: 100,
         display: 'flex', flexDirection: 'column',
+        paddingTop: 'var(--safe-top, 0px)', // below the iOS status bar
         background: '#1b1a18', color: '#f0ebe1',
         fontFamily: "Georgia, 'Iowan Old Style', Palatino, serif",
       }}

@@ -5,6 +5,10 @@
   --muted: #666;
   /* Layout tokens */
   --header-h: 56px; /* app header height — used by mic-gate-overlay top offset */
+  /* iOS status bar / Dynamic Island height. Non-zero only with
+     viewport-fit=cover (index.html) on a notched device; 0 elsewhere.
+     Every surface that starts at the top of the screen pads by it. */
+  --safe-top: env(safe-area-inset-top, 0px);
   /* Brand semantic tokens — see client/theme-tokens.ts for the role table.
      --accent     #b85230  primary actions, selection, focus, progress
                            (4.68:1 on --bg light; dark-mode override below)
@@ -183,12 +187,16 @@ body {
   padding: 0 0.75rem 1rem;
   padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
   padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+  /* Composer clears the iOS home indicator: the larger of 1rem and the
+     inset, never the sum (no double padding). 1rem where the inset is 0. */
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
   overflow: hidden;
 }
 
 /* Compact 56px header */
 header.app-header {
-  height: var(--header-h);
+  height: calc(var(--header-h) + var(--safe-top));
+  padding-top: var(--safe-top);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -338,6 +346,7 @@ header.app-header {
   z-index: 200;
   display: flex;
   align-items: flex-end;
+  padding-top: var(--safe-top); /* below the iOS status bar */
 }
 
 .lang-sheet {
@@ -494,6 +503,7 @@ header.app-header {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  padding-top: var(--safe-top); /* below the iOS status bar */
 }
 
 .report-problem-sheet {
@@ -2024,7 +2034,7 @@ footer {
 
 .timer-container {
   position: fixed;
-  top: 2rem;
+  top: calc(2rem + var(--safe-top));
   right: 2rem;
   display: flex;
   flex-direction: column;
@@ -2734,6 +2744,7 @@ footer {
 
 .legal-page {
   min-height: 100dvh;
+  padding-top: var(--safe-top);
   background: var(--bg);
   color: var(--fg);
 }
@@ -2981,6 +2992,7 @@ footer {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding-top: var(--safe-top); /* below the iOS status bar */
 }
 
 /* Outer: full-bleed border; inner: controls constrained to column */
@@ -3898,6 +3910,7 @@ footer {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding-top: var(--safe-top); /* below the iOS status bar */
 }
 
 .letters-close-btn {
@@ -4160,6 +4173,7 @@ footer {
   z-index: 200;
   display: flex;
   align-items: flex-end;
+  padding-top: var(--safe-top); /* below the iOS status bar */
 }
 
 .script-pref-sheet {
@@ -4274,12 +4288,12 @@ footer {
 }
 
 .homepage-header {
-  height: 56px;
+  height: calc(56px + var(--safe-top));
   flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 16px;
+  padding: var(--safe-top) 16px 0;
   border-bottom: 1px solid var(--hairline);
 }
 
@@ -4618,12 +4632,12 @@ footer {
 }
 
 .authpage-header {
-  height: 56px;
+  height: calc(56px + var(--safe-top));
   flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 8px;
+  padding: var(--safe-top) 8px 0;
   border-bottom: 1px solid var(--hairline);
 }
 
@@ -4898,6 +4912,7 @@ footer {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding-top: var(--safe-top); /* below the iOS status bar */
 }
 
 /* Top bar: title + counter on the left, X button on the right */
@@ -5671,6 +5686,7 @@ footer {
   background: radial-gradient(circle, rgba(199, 93, 58, 0.35) 0%, rgba(17, 17, 17, 0.94) 70%);
   cursor: pointer;
   user-select: none;
+  padding-top: var(--safe-top); /* below the iOS status bar */
 }
 .quiz-lu-label {
   font-family: var(--font-sans);
@@ -6470,7 +6486,7 @@ footer {
 
 .mic-gate-overlay {
   position: fixed;
-  top: var(--header-h);
+  top: calc(var(--header-h) + var(--safe-top));
   left: 0;
   right: 0;
   bottom: 0;
@@ -6668,6 +6684,7 @@ footer {
   z-index: 400;
   display: flex;
   align-items: flex-end;
+  padding-top: var(--safe-top); /* below the iOS status bar */
 }
 
 .bs-sheet {

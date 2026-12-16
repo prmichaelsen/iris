@@ -7,6 +7,7 @@
   background: var(--bg, #1b1a18);
   display: flex;
   flex-direction: column;
+  padding-top: var(--safe-top, 0px); /* below the iOS status bar */
 }
 
 .memories-panel {
