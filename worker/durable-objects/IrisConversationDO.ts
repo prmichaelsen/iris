@@ -1696,6 +1696,7 @@ export class IrisConversationDO extends CoreChatDO {
         this.activeCharacterId, this.activeQuest || undefined, this.currentRegion,
         factsBlock, tutorialBlock,
         this.featureFlags.get('iris-character-scenes') ?? false,
+        this.featureFlags.get('iris-grammar-lessons') ?? false,
       )
       // §4.3: Annotate system block with cache_control so the prefix is cached.
       // This is only effective when the system block text is stable across turns,

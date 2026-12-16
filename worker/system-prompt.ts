@@ -7,6 +7,7 @@
 import type { VocabCard } from './tools'
 import { getCharacter, type Character } from './characters'
 import { buildSystemPrompt as injectorsBuildSystemPrompt } from './prompt-injectors'
+import { buildGrammarLessonsBlock } from './tools/grammar-lesson'
 
 const BASE_PROMPT = `You are Iris, a warm and patient language tutor. The user's native language is English; you should treat English as their fallback for explanations.
 
@@ -247,10 +248,16 @@ export async function buildSystemPromptAsync(
   tutorialBlock = '',
   /** When true (iris-character-scenes T1), injects the character-scenes note. */
   characterScenesEnabled = false,
+  /** When true (iris-grammar-lessons T1), injects the grammar path + progress block. */
+  grammarLessonsEnabled = false,
 ): Promise<string> {
   const basePrompt = buildSystemPrompt(targetLang, vocab, character)
   const withScenes = characterScenesEnabled ? `${basePrompt}${CHARACTER_SCENES_NOTE}` : basePrompt
-  const withFacts = factsBlock ? `${withScenes}${factsBlock}` : withScenes
+  const grammarBlock = grammarLessonsEnabled && targetLang?.code === 'de'
+    ? await buildGrammarLessonsBlock(db, userId)
+    : ''
+  const withGrammar = grammarBlock ? `${withScenes}${grammarBlock}` : withScenes
+  const withFacts = factsBlock ? `${withGrammar}${factsBlock}` : withGrammar
   const withTutorial = tutorialBlock ? `${withFacts}${tutorialBlock}` : withFacts
 
   try {

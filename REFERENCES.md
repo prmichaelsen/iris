@@ -126,6 +126,22 @@ any commercial scale-up.
 
 ---
 
+### Wikipedia — "V2 word order"
+
+| Field       | Value |
+|-------------|-------|
+| URL         | https://en.wikipedia.org/wiki/V2_word_order |
+| License     | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Attribution required | No — no text copied; used as a reference only |
+| Shown in app | No |
+| Used for    | Checking the statement of the verb-second rule (verb second in main clauses, inversion after a fronted element, verb-first yes/no questions, verb-final subordinate clauses) in the A1 grammar lesson for topic 4. Lesson text and examples are original. |
+| Code        | `worker/tools/grammar-lesson.ts` (drill hint for `v2-word-order`) |
+| Migration   | `migrations/0089_v2_lesson_content.sql` (table: `grammar_lessons`, row `gl_v2_word_order`) |
+| Date first used  | 2026-12-16 |
+| Date last checked | 2026-12-16 |
+
+---
+
 ## Service Dependencies
 
 These services are covered in the Terms of Service (§8). They are listed

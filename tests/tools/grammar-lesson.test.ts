@@ -244,3 +244,52 @@ describe('migration 0082: drills_json answer keys', () => {
     }
   })
 })
+
+// ---------------------------------------------------------------------------
+// Grammar path system-prompt block (V2 feedback 2026-12-15): Iris must know
+// the grammar path and the learner's status so it offers the lesson the
+// first time a rule comes up, and refers back to it once taken.
+// ---------------------------------------------------------------------------
+import { formatGrammarLessonsBlock } from '../../worker/tools/grammar-lesson'
+
+describe('formatGrammarLessonsBlock', () => {
+  const rows = [
+    { slug: 'v2-word-order', title_en: 'V2 Word Order and Questions', sort_order: 4, status: null },
+    { slug: 'praesens-regular', title_en: 'Present Tense', sort_order: 1, status: 'completed' },
+    { slug: 'accusative', title_en: 'Accusative', sort_order: 5, status: 'in_progress' },
+  ]
+
+  it('returns empty string when there are no topics', () => {
+    expect(formatGrammarLessonsBlock([])).toBe('')
+  })
+
+  it('lists topics in sort order with learner status', () => {
+    const block = formatGrammarLessonsBlock(rows)
+    const i1 = block.indexOf('1. praesens-regular')
+    const i4 = block.indexOf('4. v2-word-order')
+    const i5 = block.indexOf('5. accusative')
+    expect(i1).toBeGreaterThan(-1)
+    expect(i1).toBeLessThan(i4)
+    expect(i4).toBeLessThan(i5)
+    expect(block).toContain('praesens-regular — Present Tense — done')
+    expect(block).toContain('v2-word-order — V2 Word Order and Questions — not yet taken')
+    expect(block).toContain('accusative — Accusative — started')
+  })
+
+  it('tells Iris to offer an untaken lesson and refer back to a taken one', () => {
+    const block = formatGrammarLessonsBlock(rows)
+    expect(block).toContain('start_grammar_lesson')
+    expect(block).toMatch(/offer the lesson once/i)
+    expect(block).toMatch(/refer back to it/i)
+  })
+})
+
+describe('DRILL_GUIDANCE v2-word-order', () => {
+  it('covers fronted time phrase, fronted object, W-question and yes/no question', () => {
+    const g = __test__.DRILL_GUIDANCE['v2-word-order']
+    expect(g).toMatch(/time phrase/)
+    expect(g).toMatch(/starts with an object/)
+    expect(g).toMatch(/W-question/)
+    expect(g).toMatch(/yes\/no question/)
+  })
+})

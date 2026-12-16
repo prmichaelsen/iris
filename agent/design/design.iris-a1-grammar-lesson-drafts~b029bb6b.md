@@ -133,21 +133,37 @@ the subject of the sentence, use the nominative article.
 
 ## Topic 4 — V2 Word Order and Questions
 
+Revised 2026-12-16 (migration `0089_v2_lesson_content.sql`) after the
+originator's in-app feedback asking for V2 to be taught as a
+structured lesson: adds the fronted object, the subject moving behind
+the verb, and a preview of verb-final clauses. Rule checked against
+https://en.wikipedia.org/wiki/V2_word_order (REFERENCES.md).
+
 **Explanation**
 
-In German, the conjugated verb is always in the second position in
-a statement — no matter what comes first. This is called V2 word
-order. For yes/no questions, the verb comes first. For W-questions
-(wer, was, wo, wann, warum), the question word is first and the
-verb is second.
+In a German statement, the conjugated verb is always the second
+element, whatever comes first. If you start with a time phrase or an
+object, the verb stays second and the subject moves behind it: "Heute
+gehe ich", never "Heute ich gehe". Questions with a question word
+(wer, was, wo, wann, warum) also keep the verb second, but yes/no
+questions put the verb first: "Gehst du mit?" Later you will meet
+clauses after weil and dass, where the verb goes to the end instead.
 
-**Examples**
+**Examples** (verb bolded on the card)
 
 | German                              | English                              |
 |-------------------------------------|--------------------------------------|
-| Ich gehe heute ins Kino.            | I go to the cinema today.            |
-| Heute gehe ich ins Kino.            | Today I go to the cinema.            |
-| Gehst du mit?                       | Are you coming along?                |
+| Heute **gehe** ich ins Kino.        | Today I am going to the cinema.      |
+| Den Kaffee **trinke** ich ohne Milch. | I drink the coffee without milk.   |
+| **Gehst** du mit?                   | Are you coming along?                |
+
+**Practice items added** (`drills_json`, alongside v2_1 to v2_5)
+
+- v2_6: "Den Kaffee ___ ich ohne Milch." (ich trinke / **trinke** /
+  trinkt / trinken)
+- v2_7: "Which sentence is correct? (Today I am drinking coffee in the
+  café.)" (Heute bin ich trinke ... / Heute ich trinke ... / **Heute
+  trinke ich Kaffee im Café.** / Heute trinke Kaffee ich ...)
 
 **Voice transition**
 

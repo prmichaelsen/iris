@@ -38,7 +38,7 @@ const DRILL_GUIDANCE: Record<TopicSlug, string> = {
   'gender-articles-nom':
     'Now call generate_quiz with count=5, topic_hint="A1 German nominative articles: each item shows a sentence with a blank for der/die/das/ein/eine and the learner picks the correct article. Focus: nominative case only.", cefr_level="A1".',
   'v2-word-order':
-    'Now call generate_quiz with count=5, topic_hint="A1 German V2 word order: each item is a multiple-choice question testing whether the conjugated verb is in second position in statements, or first in yes/no questions.", cefr_level="A1".',
+    'Now call generate_quiz with count=5, topic_hint="A1 German V2 word order: each item is a multiple-choice question about where the conjugated verb goes. Mix these cases: a sentence that starts with a time phrase (Heute, Morgen, Am Abend) so the verb comes second and the subject moves behind it; a sentence that starts with an object (Den Kaffee trinke ich ...); a W-question (Wo wohnst du?); and a yes/no question where the verb comes first. Exactly one option is correct; wrong options put the subject before the verb after a fronted phrase or use two conjugated verbs.", cefr_level="A1".',
   'accusative':
     'Now call generate_quiz with count=5, topic_hint="A1 German accusative case: each item is a sentence with a blank for the article (der/die/das vs den/einen for masculine direct objects). The learner picks the correct accusative article form.", cefr_level="A1".',
   'negation':
@@ -232,6 +232,64 @@ async function handleComplete(
     `Score was ${Math.round(score * 100)}% — below 60%. ` +
     `Offer a redo: ask if the user would like to try the drill again, then call start_grammar_lesson with topic_slug="${topicSlug}", action="start" to restart.`
   )
+}
+
+// ---------------------------------------------------------------------------
+// System-prompt block: the grammar path and where the learner is on it.
+// Without this, Iris teaches a rule ad hoc (e.g. V2 word order) and never
+// points to the lesson that already covers it (feedback 2026-12-15,
+// conversation YfAToQDIAlUFDRF3).
+// ---------------------------------------------------------------------------
+
+export interface GrammarPathRow {
+  slug: string
+  title_en: string
+  sort_order: number
+  status: string | null
+}
+
+/** Pure formatter: grammar path rows to a system-prompt block ('' if no rows). */
+export function formatGrammarLessonsBlock(rows: GrammarPathRow[]): string {
+  if (rows.length === 0) return ''
+  const lines = [...rows]
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((r) => {
+      const status = r.status === 'completed'
+        ? 'done'
+        : r.status === 'in_progress' ? 'started' : 'not yet taken'
+      return `  ${r.sort_order}. ${r.slug} — ${r.title_en} — ${status}`
+    })
+    .join('\n')
+  return `\n\nGrammar lessons (use the start_grammar_lesson tool):
+The app has a structured A1 grammar path. Each topic is a short lesson card plus a drill. The learner's status on each topic:
+${lines}
+
+When the conversation runs into one of these rules (for example the learner says "Heute ich gehe" and you correct the word order, which is v2-word-order):
+- Topic "not yet taken": correct the sentence briefly, then offer the lesson once by its title, e.g. "There's a short lesson on V2 word order. Want to do it now?" Call start_grammar_lesson only if they say yes. Do not offer the same lesson again in this conversation if they decline.
+- Topic "done" or "started": the learner has seen the lesson. Refer back to it in a few words ("Remember the V2 lesson: the verb stays second") instead of explaining the rule from scratch.`
+}
+
+/** Fetches the grammar path with this user's progress and formats it. */
+export async function buildGrammarLessonsBlock(
+  db: D1Database,
+  userId: string,
+): Promise<string> {
+  try {
+    const { results } = await db
+      .prepare(
+        `SELECT gt.slug, gt.title_en, gt.sort_order, gp.status
+         FROM grammar_topics gt
+         LEFT JOIN grammar_progress gp ON gp.topic_id = gt.id AND gp.user_id = ?
+         WHERE gt.is_published = 1
+         ORDER BY gt.sort_order`,
+      )
+      .bind(userId)
+      .all<GrammarPathRow>()
+    return formatGrammarLessonsBlock(results ?? [])
+  } catch (err) {
+    console.error('grammar lessons block failed (omitting):', err)
+    return ''
+  }
 }
 
 /** Exported for unit tests only. Not part of the public tool API. */
