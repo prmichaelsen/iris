@@ -313,8 +313,8 @@ in reflection). Today's live mode is untouched and stays the default.
    `skip_turn` tool call). Not built.
 6. **Echo and the 600 s cap.** WebRTC uses the browser's echo
    cancellation; tested by the originator on the iPhone loudspeaker
-   2026-12-16 with no echo (Q4 = d). Cap set to `max_duration_seconds: 7200` (verified in the
-   agent readback); turn timeouts -1 so no "are you still there" filler.
+   2026-12-16 with no echo (Q4 = d). Cap set to
+   `max_duration_seconds: 7200` (verified in the agent readback); turn timeouts -1 so no "are you still there" filler.
 
 ## Problems found
 
