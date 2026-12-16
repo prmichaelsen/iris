@@ -1,0 +1,121 @@
+<!-- @scry.entry
+id: design.iris-cutoff-em-dash-mock~e3b6ff0d
+kind: design
+status: draft
+weight: 0.5
+tags: ["topic:iris", "iris", "topic:ui", "ui", "mock", "topic:webrtc", "webrtc", "cut-off", "barge-in", "em-dash", "weblab:iris-live-webrtc"]
+summary: >
+  The originator's pick for marking an Iris reply the learner cut off in
+  live (WebRTC) mode: a solid em dash right after the last spoken word.
+  Shows the rendering rules: no space, text color, trailing comma/dash
+  trimmed first, a mid-word cut keeps the fragment ("Hauptst—"), a cut
+  after a full sentence gets a space (". —"), screen readers hear
+  "cut off". Phone (390:844) and 720px desktop column, next to a normal
+  reply that contains a model-written em dash mid-text.
+  Also: cut-off marker, em dash marker, interrupted reply, barge-in,
+  spoken part, iris live webrtc, Q7, cut off bubble.
+rationale: >
+  Originator answered Q6 with none of the three options in index.html:
+  "a solid em dash". Directive 2026-12-16T20-49-39Z asked for a mock of
+  how it renders and a confirmation (Q7) before the build.
+applies: >
+  building the cut-off marker, confirming the em dash rendering,
+  changing how interrupted Iris replies look
+seeded_questions:
+  - "How does Iris mark a reply the learner cut off?"
+  - "iris cut off em dash rendering rules"
+  - "How is the cut-off em dash told apart from a model-written em dash?"
+implements: ["design.iris-live-webrtc~dd89c0cf"]
+supersedes: ["design.iris-cutoff-marker-mock~cf2ce9a7"]
+@scry.entry.end -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Iris cut-off marker: em dash</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#fafaf7;--fg:#1a1a1a;--muted:#666;--accent:#b85230;--user-bg:#efebe3;--assistant-bg:#f7f3ea;--border:#e5e0d4;--hairline:rgba(0,0,0,.10);--font-serif:Georgia,'Iowan Old Style','Palatino Linotype',Palatino,serif;--font-sans:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e6df;color:var(--fg);font-family:var(--font-serif)}
+.page{max-width:1500px;margin:0 auto;padding:24px 16px 48px}
+h2{font-size:22px;font-style:italic;margin:0 0 4px}
+.page>p,.rules{font-family:var(--font-sans);font-size:14px;color:#444;margin:0 0 14px;max-width:760px;line-height:1.5}
+.rules li{margin-bottom:4px}
+.row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin-bottom:32px}
+.cap{font-family:var(--font-sans);font-size:13px;color:#444;margin:6px 0 0;max-width:330px}
+.frame{background:var(--bg);border:1px solid #cfc9bd;overflow:hidden;display:flex;flex-direction:column}
+.phone{width:330px;aspect-ratio:390/844;border-radius:28px}
+.desk{width:900px;max-width:100%;height:560px;border-radius:10px}
+.hdr{height:52px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--hairline)}
+.desk .hdr{padding:0 max(16px,calc((100% - 720px)/2))}
+.hdr b{font-size:22px;font-style:italic}
+.chat{flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:12px}
+.desk .chat{padding:16px max(16px,calc((100% - 720px)/2))}
+.turn{padding:.75rem 1rem;border-radius:.5rem;border:1px solid var(--border);max-width:85%}
+.turn-user{margin-left:auto;background:var(--user-bg)}
+.turn-assistant{margin-right:auto;background:var(--assistant-bg)}
+.turn-speaker{display:flex;align-items:center;gap:.5rem;font-size:.75rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:.25rem}
+.turn-text{font-size:1.05rem;line-height:1.5;white-space:pre-wrap}
+.replay{width:1.4rem;height:1.4rem;border:1px solid var(--accent);border-radius:50%;color:var(--accent);display:inline-flex;align-items:center;justify-content:center}
+.regen{display:block;color:var(--muted);margin-top:6px}
+.bar{flex:none;display:flex;gap:10px;padding:12px 14px 18px;border-top:1px solid var(--hairline)}
+.desk .bar{padding:12px max(14px,calc((100% - 720px)/2)) 18px}
+.talk{flex:1;height:52px;border-radius:999px;background:var(--accent);color:#fbf6ee;font-size:17px;font-style:italic;display:flex;align-items:center;justify-content:center}
+.live{height:52px;padding:0 18px;border-radius:999px;background:var(--accent);color:#fbf6ee;font-size:15px;font-style:italic;display:flex;align-items:center;gap:6px}
+.dot{width:6px;height:6px;border-radius:50%;background:#fbf6ee}
+svg{flex:none}
+/* the marker: inherits the text color, no space before it */
+.cut-dash{color:inherit}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+</style>
+</head>
+<body>
+<div class="page" id="page"></div>
+<script>
+const ICON = {
+  play: '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>',
+  regen: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>',
+  more: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>',
+}
+// Same rule the build will use: trim trailing space and , ; : - – —,
+// then add the dash with no space; after . ! ? keep the sentence and add " —".
+function withCutDash(spoken) {
+  let t = spoken.replace(/[\s,;:\-–—]+$/u, '')
+  const gap = /[.!?“”"]$/u.test(t) ? ' ' : ''
+  return `${t}${gap}<span class="cut-dash" aria-hidden="true">—</span><span class="sr-only"> (cut off)</span>`
+}
+const you = (t) => `<div class="turn turn-user"><div class="turn-speaker">You</div><div class="turn-text">${t}</div></div>`
+const iris = (t) => `<div class="turn turn-assistant"><div class="turn-speaker">Iris <span class="replay">${ICON.play}</span></div><div class="turn-text">${t}</div><span class="regen">${ICON.regen}</span></div>`
+const NORMAL = 'Genau, der Satz hei&szlig;t: &bdquo;Heute Abend gehe ich mit meinem Bruder ins Kino.&ldquo; Und noch etwas — welchen Film schaut ihr denn?'
+const CASES = {
+  mid: ['Gerne! Berlin ist die Hauptstadt von Deutschland und hat eine sehr ', 'Cut between words: the dash follows the last word directly.'],
+  word: ['Gerne! Berlin ist die Hauptst', 'Cut inside a word: the fragment stays, because that is what Iris said.'],
+  comma: ['Gerne! Berlin ist die Hauptstadt von Deutschland, ', 'Cut after a comma: the comma goes, so it never reads ",—".'],
+  stop: ['Gerne! Berlin ist die Hauptstadt von Deutschland.', 'Cut right after a full sentence: the full stop stays and the dash follows a space.'],
+}
+const chat = (k) => [
+  you('Heute Abend mit meinem Bruder ins Kino.'),
+  iris(NORMAL),
+  you('Erz&auml;hl mir bitte ausf&uuml;hrlich etwas &uuml;ber Berlin, mit vielen Details.'),
+  iris(withCutDash(CASES[k][0])),
+  you('Moment, warte mal. Ich habe eine Frage.'),
+].join('')
+const frame = (k, cls) => `<div class="frame ${cls}"><div class="hdr"><b>Iris</b>${ICON.more}</div><div class="chat">${chat(k)}</div><div class="bar"><div class="talk">end call</div><div class="live">live <span class="dot"></span></div></div></div>`
+const phone = (k) => `<div>${frame(k, 'phone')}<p class="cap">${CASES[k][1]}</p></div>`
+document.getElementById('page').innerHTML = `
+<h2>Cut-off marker: a solid em dash</h2>
+<p>The second Iris bubble was cut off by the learner. The first Iris bubble is a normal reply with an em dash Iris wrote herself, for comparison.</p>
+<ul class="rules">
+<li>The dash goes right after the last spoken word, no space, in the same text color.</li>
+<li>Trailing spaces, commas, semicolons, colons and dashes are trimmed first. A cut inside a word keeps the fragment. A cut right after . ! or ? keeps it and adds a space before the dash.</li>
+<li>Screen readers hear "cut off" instead of the dash.</li>
+<li>The dash is drawn from the message's cut_off flag. It is not saved in the text, so replay, copy and Iris's memory of the chat never include it.</li>
+</ul>
+<div class="row">${phone('mid')}${phone('word')}</div>
+<div class="row">${phone('comma')}${phone('stop')}</div>
+<h2>Desktop, 720 px column</h2>
+<div class="row">${frame('mid', 'desk')}</div>`
+</script>
+</body>
+</html>
