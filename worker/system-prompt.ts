@@ -253,7 +253,7 @@ export async function buildSystemPromptAsync(
 ): Promise<string> {
   const basePrompt = buildSystemPrompt(targetLang, vocab, character)
   const withScenes = characterScenesEnabled ? `${basePrompt}${CHARACTER_SCENES_NOTE}` : basePrompt
-  const grammarBlock = grammarLessonsEnabled && targetLang?.code === 'de'
+  const grammarBlock = grammarLessonsEnabled && (targetLang?.code === 'deu' || targetLang?.code === 'de')
     ? await buildGrammarLessonsBlock(db, userId)
     : ''
   const withGrammar = grammarBlock ? `${withScenes}${grammarBlock}` : withScenes
