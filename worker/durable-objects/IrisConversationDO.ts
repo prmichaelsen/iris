@@ -56,7 +56,7 @@ import { openRealtimeSTT, type RealtimeSTTHandle } from '../realtime-stt'
 import { openAiSseStream, LIVE_WEBRTC_DO_PATH } from '../live-webrtc'
 import {
   LiveTurnGuard, planCorrection, dropSpeculativeTurn, shouldDebitTurn, heardVerdict,
-  userTextContinues, type LiveLastReply, type CorrectionPlan,
+  userTextContinues, speechBreak, type LiveLastReply, type CorrectionPlan,
 } from '../live-webrtc-turn'
 import { CUT_OFF_NOTE } from '../../shared/live-cutoff'
 import {
@@ -1413,6 +1413,10 @@ export class IrisConversationDO extends CoreChatDO {
         await this.reconcileLiveReply(prevReply, text, session)
         await this.runTurn(text, 'elevenlabs_convai_webrtc', {
           textSink: (d) => { guard.sent += d; sse.write(d) },
+          textPause: () => {
+            const b = speechBreak(guard.sent)
+            if (b) { guard.sent += b; sse.write(b) }
+          },
           liveGuard: guard,
         })
       } catch (err) {
@@ -1542,6 +1546,12 @@ export class IrisConversationDO extends CoreChatDO {
        * text deltas go to this sink and the DO opens no TTS stream.
        */
       textSink?: (delta: string) => void
+      /**
+       * iris-live-webrtc: called before a tool run, when the text stream
+       * goes quiet. Ends the sent text with a space (speechBreak) so
+       * ElevenLabs speaks it now rather than holding it.
+       */
+      textPause?: () => void
       /**
        * iris-live-webrtc unit 1: aborted when ElevenLabs cancels the
        * request. Cancelled before the first text or tool run (speculative):
@@ -1957,6 +1967,11 @@ export class IrisConversationDO extends CoreChatDO {
       if (guard?.aborted) { liveAborted = true; break }
       commitLiveTurn()
       liveToolsRan = !!guard
+      // live-webrtc: the stream goes quiet while tools run. End what was
+      // sent with a space so ElevenLabs speaks it now (e.g. a character's
+      // last quest line before the quest-end switch) instead of holding it
+      // until the next iteration's text arrives.
+      opts.textPause?.()
 
       flushTextBlock()
       for (const sb of toolUseBlocks) {
@@ -2170,7 +2185,9 @@ export class IrisConversationDO extends CoreChatDO {
         contentBlockText += sep
         voiceSegmentText += sep
         this.broadcastRaw({ type: 'response_text', delta: sep })
-        opts.textSink?.(' ')
+        // live-webrtc: the space before the tool run (textPause) already
+        // separates the two iterations for ElevenLabs; adds one only if not.
+        opts.textPause?.()
       }
     } // end tool loop
 

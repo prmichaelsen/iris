@@ -99,6 +99,24 @@ export interface CutReply {
   spoken: string
 }
 
+/**
+ * What to append to the text already streamed to ElevenLabs before the
+ * stream goes quiet (a tool run between two Claude iterations), so
+ * ElevenLabs speaks it now instead of holding it until more text comes.
+ *
+ * ElevenLabs buffers custom-LLM text and only speaks a short piece once
+ * it ends in a space: their docs ("Buffer words") say a piece must end
+ * with a space, and that the space is "crucial". Without it, Karl's last
+ * quest line ("... Mach's jut — tschüss!") was held through the quest-end
+ * tool run and played only when Iris's wrap-up text arrived (2026-12-15,
+ * iPhone live call). Returns ' ' when the sent text ends in a non-space
+ * character, '' otherwise (nothing sent, or it already ends in a space).
+ */
+export function speechBreak(sent: string): string {
+  if (!sent.trim()) return ''
+  return /\s$/u.test(sent) ? '' : ' '
+}
+
 export type HeardVerdict =
   | { kind: 'heard' }
   | { kind: 'other_session' }
