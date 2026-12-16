@@ -64,6 +64,38 @@ describe('CallEndedNotice', () => {
   })
 })
 
+describe('call-ended notice anchor across reload', () => {
+  it('falls back to the server message id when the live turn id is gone', () => {
+    // Live: anchored to the learner's turn (client id). Reload: history
+    // has D1 ids, so the server's last_message_id places it.
+    const notice: QuestNotice = {
+      key: 'call-ended-call1', noticeType: 'call-ended', text: '', callId: 'call1',
+      afterTurnId: 'client-rand-id', afterMessageId: 'm3',
+    }
+    saveQuestNotices('u1', [notice])
+    const restored = loadQuestNotices('u1')
+    const turns = [{ id: 'm1' }, { id: 'm2' }, { id: 'm3' }, { id: 'm4' }]
+    const order = interleaveQuestNotices(turns, restored).map((e) =>
+      e.kind === 'turn' ? e.turn.id : 'notice')
+    expect(order).toEqual(['m1', 'm2', 'm3', 'notice', 'm4'])
+  })
+
+  it('is hidden when neither anchor is in the chat (cleared chat)', () => {
+    saveQuestNotices('u1', [{
+      key: 'k', noticeType: 'call-ended', text: '', callId: 'c', afterTurnId: 'gone', afterMessageId: 'gone2',
+    }])
+    expect(interleaveQuestNotices([{ id: 'n1' }], loadQuestNotices('u1')).map((e) => e.kind)).toEqual(['turn'])
+  })
+
+  it('reports the anchor from the summary', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => jsonResponse({ ...SETTLED, last_message_id: 'm3' })))
+    const onAnchor = vi.fn()
+    render(<CallEndedNotice callId="call1" onAnchor={onAnchor} />)
+    await screen.findByText(NOTICE_TEXT)
+    expect(onAnchor).toHaveBeenCalledWith('m3')
+  })
+})
+
 describe('Billing live call row', () => {
   it('shows the same call and billed times as the notice', async () => {
     const now = Math.floor(Date.now() / 1000)

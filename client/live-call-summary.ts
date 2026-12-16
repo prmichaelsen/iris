@@ -36,6 +36,8 @@ export interface CallSummary {
   replies?: number
   reply_credits?: number
   total_credits?: number
+  /** D1 id of the learner's last message when the call ended (anchor). */
+  last_message_id?: string | null
 }
 
 /** Seconds as m:ss, or h:mm:ss from an hour. */

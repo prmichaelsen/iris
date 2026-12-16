@@ -18,6 +18,11 @@ export type QuestNotice = {
   text: string
   /** live_calls id, for noticeType 'call-ended'. */
   callId?: string
+  /**
+   * Fallback anchor: a D1 message id that history uses on reload, for
+   * notices whose afterTurnId was a client-only id (a live user turn).
+   */
+  afterMessageId?: string | null
   /** Id of the last turn in the transcript when the notice fired; null = none. */
   afterTurnId: string | null
   /** True when read back from storage rather than fired in this page session. */
@@ -74,12 +79,15 @@ export function interleaveQuestNotices<T extends { id: string }>(
   const leading: QuestNotice[] = []
   const trailing: QuestNotice[] = []
   for (const n of notices) {
-    if (n.afterTurnId === null) {
-      if (!n.restored) leading.push(n)
-    } else if (ids.has(n.afterTurnId)) {
-      const list = byAnchor.get(n.afterTurnId) ?? []
+    const anchor = n.afterTurnId !== null && ids.has(n.afterTurnId)
+      ? n.afterTurnId
+      : n.afterMessageId && ids.has(n.afterMessageId) ? n.afterMessageId : null
+    if (anchor !== null) {
+      const list = byAnchor.get(anchor) ?? []
       list.push(n)
-      byAnchor.set(n.afterTurnId, list)
+      byAnchor.set(anchor, list)
+    } else if (n.afterTurnId === null && !n.afterMessageId) {
+      if (!n.restored) leading.push(n)
     } else if (!n.restored) {
       trailing.push(n)
     }

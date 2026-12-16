@@ -44,7 +44,17 @@ function makeDb(): { raw: Database.Database; d1: D1Database } {
     CREATE TABLE credit_ledger (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, type TEXT NOT NULL,
       credits INTEGER NOT NULL, source TEXT NOT NULL, lot_id TEXT, stripe_payment_intent_id TEXT,
       conversation_id TEXT, created_at INTEGER NOT NULL);
-    INSERT INTO users (id) VALUES ('u1'), ('u2');`)
+    CREATE TABLE conversations (id TEXT PRIMARY KEY, user_id TEXT NOT NULL);
+    CREATE TABLE messages (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, role TEXT NOT NULL,
+      content TEXT NOT NULL, created_at INTEGER NOT NULL);
+    INSERT INTO users (id) VALUES ('u1'), ('u2');
+    INSERT INTO conversations (id, user_id) VALUES ('cv1', 'u1'), ('cv2', 'u2');
+    INSERT INTO messages (id, conversation_id, role, content, created_at) VALUES
+      ('m1', 'cv1', 'assistant', 'Hallo', 1100),
+      ('m2', 'cv1', 'user', 'Drei Berliner', 1290),
+      ('m3', 'cv1', 'assistant', 'Gerne', 1290),
+      ('m4', 'cv1', 'assistant', 'after hang-up', 1295),
+      ('x1', 'cv2', 'user', 'other learner', 1291);`)
   raw.exec(readFileSync(join(process.cwd(), 'migrations/0091_live_calls.sql'), 'utf-8'))
   const d1: unknown = { prepare(sql: string) { return new D1Stmt(raw, sql) } }
   return { raw, d1: d1 as D1Database }
@@ -71,7 +81,7 @@ describe('call summary endpoint', () => {
     raw.prepare(`INSERT INTO live_calls (id, user_id, started_at, ended_at) VALUES ('c2', 'u1', 1000, 1060)`).run()
     const r = await handleLiveCallSummary(req('c2'), { DB: d1 } as unknown as Env)
     expect(r.status).toBe(200)
-    expect(await r.json()).toEqual({ settled: false })
+    expect(await r.json()).toEqual({ settled: false, last_message_id: null }) // ended 1060, before m1
   })
 
   it('returns the settled breakdown with total = call + reply credits', async () => {
@@ -82,6 +92,14 @@ describe('call summary endpoint', () => {
       settled: true, call_seconds: 291, voice_min: 2.85, silence_min: 2,
       call_credits: 59, replies: 8, reply_credits: 84, total_credits: 143,
     })
+  })
+
+  it("names the learner's last message at hang-up as the notice anchor", async () => {
+    const { raw, d1 } = makeDb()
+    seedSettledCall(raw) // ended_at 1291
+    const body = await (await handleLiveCallSummary(req('call1'), { DB: d1 } as unknown as Env)).json()
+    // m2 and m3 share a second: insertion order wins; m4 is after hang-up; x1 is another learner's.
+    expect(body.last_message_id).toBe('m3')
   })
 
   it("does not show another learner's call", async () => {

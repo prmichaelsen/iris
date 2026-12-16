@@ -28,14 +28,20 @@ implements: ["design.iris-live-webrtc~dd89c0cf"]
  * "Call ended · adding up the time" and polls. Text only, like the quest
  * notice: no icon.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { callEndedText, fetchCallSummary, type CallSummary } from './live-call-summary'
 
 /** Poll gaps: fast while the end-of-call settle runs, then slower. */
 const POLL_MS = [2_000, 5_000, 5_000, 5_000, 5_000, 10_000, 10_000, 15_000, 30_000, 60_000, 120_000]
 
-export function CallEndedNotice({ callId }: { callId: string }) {
+export function CallEndedNotice({ callId, onAnchor }: {
+  callId: string
+  /** The learner's last D1 message id at hang-up, to keep the notice in place on reload. */
+  onAnchor?: (messageId: string) => void
+}) {
   const [summary, setSummary] = useState<CallSummary | null>(null)
+  const anchorRef = useRef(onAnchor)
+  anchorRef.current = onAnchor
 
   useEffect(() => {
     const ctrl = new AbortController()
@@ -45,6 +51,7 @@ export function CallEndedNotice({ callId }: { callId: string }) {
       const s = await fetchCallSummary(callId, ctrl.signal)
       if (ctrl.signal.aborted) return
       if (s) setSummary(s)
+      if (s?.last_message_id) anchorRef.current?.(s.last_message_id)
       if (s?.settled) return
       if (attempt < POLL_MS.length) timer = setTimeout(load, POLL_MS[attempt++])
     }

@@ -1244,6 +1244,17 @@ export default function IrisAppV2({ user, signOut }: Props) {
       return next
     })
   }
+  // The server's last message id at hang-up: history's id for that spot.
+  const anchorCallEndedNotice = (callId: string, messageId: string) => {
+    setQuestNotices((prev) => {
+      const i = prev.findIndex((n) => n.callId === callId)
+      if (i < 0 || prev[i].afterMessageId === messageId) return prev
+      const next = [...prev]
+      next[i] = { ...next[i], afterMessageId: messageId }
+      saveQuestNotices(user.id, next)
+      return next
+    })
+  }
 
   // Wire AudioQueue → state machine.
   const queue = useAudioQueue({
@@ -2171,7 +2182,10 @@ export default function IrisAppV2({ user, signOut }: Props) {
               if (item.type === 'quest-notice' && item.noticeType === 'call-ended' && item.callId) {
                 return (
                   <div style={{ paddingBottom: pb }}>
-                    <CallEndedNotice callId={item.callId} />
+                    <CallEndedNotice
+                      callId={item.callId}
+                      onAnchor={(messageId) => anchorCallEndedNotice(item.callId!, messageId)}
+                    />
                   </div>
                 )
               }

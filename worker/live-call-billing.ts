@@ -355,6 +355,7 @@ export async function handleLiveCallEnd(request: Request, env: Env, ctx: Executi
 // ---- Call summary (Q5: "Call ended" notice) ----
 
 export interface CallSummaryRow {
+  ended_at?: number | null
   settled_at: number | null
   call_seconds: number | null
   voice_min: number | null
@@ -394,7 +395,7 @@ export async function handleLiveCallSummary(request: Request, env: Env): Promise
   const row = callId
     ? await env.DB
       .prepare(
-        `SELECT settled_at, call_seconds, voice_min, silence_min, iris_speaking_s, credits,
+        `SELECT ended_at, settled_at, call_seconds, voice_min, silence_min, iris_speaking_s, credits,
                 replies, reply_credits
          FROM live_calls WHERE id = ? AND user_id = ?`,
       )
@@ -402,5 +403,19 @@ export async function handleLiveCallSummary(request: Request, env: Env): Promise
       .first<CallSummaryRow>()
     : null
   if (!row) return json({ error: 'unknown_call' }, 404)
-  return json(callSummary(row))
+  // The learner's last chat message when the call ended, so the page can
+  // keep the notice after it on reload (live user turns carry a client id,
+  // history uses the D1 message id). rowid breaks same-second ties.
+  const last = row.ended_at !== null
+    ? await env.DB
+      .prepare(
+        `SELECT m.id FROM messages m JOIN conversations c ON c.id = m.conversation_id
+         WHERE c.user_id = ? AND m.created_at <= ?
+         ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1`,
+      )
+      .bind(session.user.id, row.ended_at)
+      .first<{ id: string }>()
+      .catch(() => null)
+    : null
+  return json({ ...callSummary(row), last_message_id: last?.id ?? null })
 }
