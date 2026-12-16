@@ -17,6 +17,7 @@
  *   Idle        + disconnect       → Reconnecting
  *   Idle        + error            → Error
  *   Listening   + stopTalk         → Thinking
+ *   Idle        + sendText         → Thinking (text-only mode: a typed turn)
  *   Listening   + cancelTalk       → Idle
  *   Listening   + disconnect       → Reconnecting
  *   Thinking    + tts_play_start   → Speaking(name)
@@ -75,6 +76,7 @@ type IrisEvent =
   | { type: 'startTalk' }
   | { type: 'stopTalk' }
   | { type: 'cancelTalk' }
+  | { type: 'sendText' }
   | { type: 'tts_play_start'; speakerName: string }
   | { type: 'tts_drained' }
   | { type: 'turn_done' }
@@ -130,6 +132,14 @@ export function transitionMachine(
 
     case 'stopTalk':
       if (state.status === 'Listening') {
+        return { status: 'Thinking' }
+      }
+      return state
+
+    case 'sendText':
+      // Text-only mode: a typed turn goes straight to Thinking. Only from
+      // Idle; the composer is disabled in every other state.
+      if (state.status === 'Idle') {
         return { status: 'Thinking' }
       }
       return state

@@ -63,12 +63,23 @@ interface AppShellProps {
    * a help_start WS message to the DO so Iris begins the activity.
    */
   onHelpStart?: (slug: string, title: string) => void
+  /**
+   * Text-only mode (users.text_only_mode). When onTextOnlyChange is set,
+   * Settings opens for every user and shows the text-only switch; the
+   * speaking-speed section stays behind the iris-settings weblab.
+   * Every user needs Settings: the mic gate's "Type instead" turns text-only
+   * mode on, and Settings is the way back to voice.
+   */
+  textOnlyMode?: boolean | null
+  onTextOnlyChange?: (on: boolean) => void
 }
 
 export default function IrisAppShell({
   user, signOut, lang: langProp, onLangChange, footer, children, onSpeedChange,
-  balance = null, onHelpStart,
+  balance = null, onHelpStart, textOnlyMode = null, onTextOnlyChange,
 }: AppShellProps) {
+  const speedSettingsEnabled = isSettingsEnabled(user.features)
+  const settingsAvailable = speedSettingsEnabled || !!onTextOnlyChange
   const [lang, setLang] = useState<string>(langProp ?? user.targetLang?.code ?? 'auto')
 
   useEffect(() => {
@@ -307,7 +318,7 @@ export default function IrisAppShell({
               </svg>
               Memories
             </button>
-            {isSettingsEnabled(user.features) && (
+            {settingsAvailable && (
               <button className="more-menu-item" role="menuitem"
                 onClick={() => { setMenuOpen(false); setSettingsOpen(true) }}
                 data-testid="settings-btn"
@@ -512,10 +523,13 @@ export default function IrisAppShell({
           onClose={() => setWordStudyDef(null)}
         />
       )}
-      {isSettingsEnabled(user.features) && settingsOpen && (
+      {settingsAvailable && settingsOpen && (
         <SettingsPage
           onClose={() => setSettingsOpen(false)}
           onSpeedChange={onSpeedChange}
+          speedEnabled={speedSettingsEnabled}
+          textOnlyMode={textOnlyMode}
+          onTextOnlyChange={onTextOnlyChange}
         />
       )}
       <FeedbackFormSheet

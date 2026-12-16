@@ -51,6 +51,8 @@ import {
 import { buildSystemPromptAsync, buildTutorialBlock, buildReofferBlock } from '../system-prompt'
 import { EmojiStripBuffer, stripEmoji } from '../emoji-strip'
 import { openStreamingTTS, type StreamingTTSHandle } from '../streaming-tts'
+/** runTurn source for a typed turn (text_input): no STT is billed. */
+export const TEXT_INPUT_SOURCE = 'text_input'
 import { transcribe, streamTTSBatch, getQuestKeyterms } from '../transcribe'
 import { openRealtimeSTT, type RealtimeSTTHandle } from '../realtime-stt'
 import { openAiSseStream, LIVE_WEBRTC_DO_PATH } from '../live-webrtc'
@@ -156,6 +158,12 @@ export class IrisConversationDO extends CoreChatDO {
   private initialized = false
   /** User's preferred TTS speed (0.7–1.2). Loaded from D1; default 1.0. */
   private userTtsSpeed = 1.0
+  /**
+   * Text-only mode (users.text_only_mode): the learner types instead of
+   * speaking, and Iris's replies are not auto-spoken. The reply's play
+   * button still fetches audio on demand via /api/tts.
+   */
+  private textOnlyMode = false
 
   // ---- Tutorial state ----
   /** Current tutorial memory (plain English progress note); null = not yet started. */
@@ -551,13 +559,14 @@ export class IrisConversationDO extends CoreChatDO {
       .prepare(`SELECT target_lang_code AS code, target_lang_name AS name,
                        target_lang_english AS english,
                        tutorial_memory, tutorial_complete, tts_speed,
-                       email
+                       text_only_mode, email
                 FROM users WHERE id = ?`)
       .bind(userId)
       .first<{
         code: string | null; name: string | null; english: string | null
         tutorial_memory: string | null; tutorial_complete: number | null
-        tts_speed: number | null; email: string | null
+        tts_speed: number | null; text_only_mode: number | null
+        email: string | null
       }>()
     this.userEmail = savedLang?.email ?? ''
 
@@ -591,6 +600,7 @@ export class IrisConversationDO extends CoreChatDO {
     this.tutorialMemory   = savedLang?.tutorial_memory   ?? null
     this.tutorialComplete = savedLang?.tutorial_complete ?? 1  // safe default: skip
     this.userTtsSpeed = savedLang?.tts_speed ?? 1.0
+    this.textOnlyMode = savedLang?.text_only_mode === 1
 
     // Character / quest state.
     const ss = await this.env.DB
@@ -745,7 +755,8 @@ export class IrisConversationDO extends CoreChatDO {
       this.activityCancelPending = true
       this.broadcastRaw({ type: 'activity_cancel_ack' })
     } else if (msg.type === 'text_input' && typeof msg.text === 'string' && msg.text.trim()) {
-      await this.runTurn(msg.text.trim())
+      // Typed turn: no speech was transcribed, so no STT is billed.
+      await this.runTurn(msg.text.trim(), TEXT_INPUT_SOURCE)
     } else if (msg.type === 'script_mode' && typeof msg.mode === 'string') {
       this.scriptMode = msg.mode as 'native' | 'romanized' | 'both'
       await this.env.DB
@@ -816,6 +827,10 @@ export class IrisConversationDO extends CoreChatDO {
       // Live speed update from SettingsPage — clamp to valid range and cache.
       const speed = Math.max(0.7, Math.min(1.2, msg.speed))
       this.userTtsSpeed = speed
+    } else if (msg.type === 'text_only_mode' && typeof msg.enabled === 'boolean') {
+      // Live update from Settings / the mic gate. D1 is written by
+      // POST /api/settings; this only refreshes the cached value.
+      this.textOnlyMode = msg.enabled
     } else if (msg.type === 'reset') {
       // Item 10: gate reset to E2E test accounts only.
       const allowedIds = (this.env.IRIS_E2E_USER_IDS ?? '')
@@ -1566,6 +1581,9 @@ export class IrisConversationDO extends CoreChatDO {
     const { env, userId, conversationId, targetLang } = this
     const turnId = newId()
     const guard = opts.liveGuard
+    // Text-only mode: Iris's reply is shown, not spoken. Live-webrtc turns
+    // (textSink) are spoken by ElevenLabs and never reach this branch.
+    const autoSpeak = !this.textOnlyMode
     // Live-webrtc turns show the learner's words only once Iris answers,
     // so a speculative request that ElevenLabs cancels leaves no bubble.
     let transcriptShown = !!opts.silent || !guard
@@ -1914,7 +1932,7 @@ export class IrisConversationDO extends CoreChatDO {
         if (stripped) this.broadcastRaw({ type: 'response_text', delta: stripped })
         if (opts.textSink) {
           if (stripped && !stripped.trimStart().startsWith('[') && !stripped.trimStart().startsWith('{')) opts.textSink(stripped)
-        } else if (stripped && !streamingTTSFailed && !stripped.trimStart().startsWith('[') && !stripped.trimStart().startsWith('{')) {
+        } else if (autoSpeak && stripped && !streamingTTSFailed && !stripped.trimStart().startsWith('[') && !stripped.trimStart().startsWith('{')) {
           if (streamingTTSHandle) { streamingTTSHandle.sendText(stripped) }
           else { streamingTTSBuffer += stripped; openSTTS(opts.msgCharacter === '__widget_finish__' ? DEFAULT_VOICE_ID : this.activeVoiceId) }
         }
@@ -2257,7 +2275,9 @@ export class IrisConversationDO extends CoreChatDO {
     }
 
     // ---- TTS path ----
-    if (!streamingTTSFailed) {
+    if (!autoSpeak) {
+      // Text-only mode: no auto-spoken reply (the play button replays on demand).
+    } else if (!streamingTTSFailed) {
       try {
         await flushSTTS()
       } catch (ttsErr) {
@@ -2285,8 +2305,9 @@ export class IrisConversationDO extends CoreChatDO {
     // Free turns (e.g., the tutorial welcome turn) skip the debit entirely;
     // speculative live-webrtc turns returned above (shouldDebitTurn).
     if (shouldDebitTurn({ skipBilling: opts.skipBilling, guard })) {
-      const sttSecondsEst  = (transcript.trim().split(/\s+/).length / 150) * 60
-      const irisSpeechSec  = fullAssistantText.length / 15.0  // ~15 chars/sec TTS estimate
+      const typed          = sttModel === TEXT_INPUT_SOURCE
+      const sttSecondsEst  = typed ? 0 : (transcript.trim().split(/\s+/).length / 150) * 60
+      const irisSpeechSec  = autoSpeak ? fullAssistantText.length / 15.0 : 0  // ~15 chars/sec TTS estimate
       const turnWallSec    = (Date.now() - turnStartMs) / 1000
 
       if (turnCacheRead > 0 || turnCacheWrite > 0) {
@@ -2298,7 +2319,7 @@ export class IrisConversationDO extends CoreChatDO {
 
       // Live-webrtc replies are Claude-only: ElevenLabs' call minutes
       // cover listening and speaking (unit 2). Other paths unchanged.
-      const audio = turnAudioUsage(sttModel, fullAssistantText.length, sttSecondsEst)
+      const audio = turnAudioUsage(sttModel, autoSpeak ? fullAssistantText.length : 0, sttSecondsEst)
       const runDebit = (): void => {
         debitTurn(env.DB, userId, conversationId, targetLang?.code, {
           claudeModel:              MODEL,

@@ -1,12 +1,15 @@
 /**
  * SettingsPage — full-screen settings overlay for iris T1.
  *
- * Today: one tab ("Iris") with SPEAKING SPEED control.
+ * Today: one tab ("Iris") with the TEXT-ONLY MODE switch (all users) and
+ * the SPEAKING SPEED control (iris-settings weblab T1 only).
  * The pill-tab strip is built but hidden when only one tab is active;
  * future tabs: Account, Language.
  *
  * Speed persists per user in D1 via POST /api/settings and is forwarded
  * to the live Durable Object via the onSpeedChange callback (WS message).
+ * Text-only mode is owned by IrisAppV2 (it drives the footer and the mic
+ * gate); this page only renders the switch and reports changes.
  */
 
 import { createPortal } from 'react-dom'
@@ -42,9 +45,17 @@ export interface SettingsPageProps {
    * Caller (IrisAppV2) should forward to the live DO via WS.
    */
   onSpeedChange?: (speed: number) => void
+  /** Show the speaking-speed section (iris-settings weblab T1). */
+  speedEnabled?: boolean
+  /** Current text-only mode; null while it is still loading. */
+  textOnlyMode?: boolean | null
+  /** Called when the learner flips the text-only switch. */
+  onTextOnlyChange?: (on: boolean) => void
 }
 
-export default function SettingsPage({ onClose, onSpeedChange }: SettingsPageProps) {
+export default function SettingsPage({
+  onClose, onSpeedChange, speedEnabled = true, textOnlyMode = null, onTextOnlyChange,
+}: SettingsPageProps) {
   const [speed, setSpeed] = useState(1.0)
   const [playing, setPlaying] = useState(false)
   const [sampleLoading, setSampleLoading] = useState(false)
@@ -161,7 +172,32 @@ export default function SettingsPage({ onClose, onSpeedChange }: SettingsPagePro
           </div>
         )}
 
+        {/* Text-only mode (text input mock option C) — every user. */}
+        {onTextOnlyChange && (
+          <div className="settings-section">
+            <div className="settings-section-label">INPUT</div>
+            <div className="settings-row">
+              <div className="settings-row-text">
+                <p className="settings-row-label" id="settings-text-only-label">Text-only mode</p>
+                <p className="settings-row-sub" id="settings-text-only-sub">Type messages instead of speaking</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                className="settings-switch"
+                aria-checked={textOnlyMode === true}
+                aria-labelledby="settings-text-only-label"
+                aria-describedby="settings-text-only-sub"
+                disabled={textOnlyMode === null}
+                onClick={() => onTextOnlyChange(!(textOnlyMode === true))}
+                data-testid="settings-text-only-switch"
+              />
+            </div>
+          </div>
+        )}
+
         {/* Iris tab content */}
+        {speedEnabled && (
         <div className="settings-section">
           <div className="settings-section-label">SPEAKING SPEED</div>
 
@@ -202,6 +238,7 @@ export default function SettingsPage({ onClose, onSpeedChange }: SettingsPagePro
             <span className="settings-sample-text">{SAMPLE_TEXT}</span>
           </div>
         </div>
+        )}
       </div>
     </div>
   )

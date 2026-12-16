@@ -3625,44 +3625,65 @@ async function handleMemoriesSettingsSet(
 }
 
 // ---- User settings (/api/settings) ----
-// Lightweight settings bag — tts_speed for now. Future: other per-user prefs.
+// Lightweight settings bag — tts_speed and text_only_mode.
 
 async function handleSettingsGet(request: Request, env: Env): Promise<Response> {
   const session = await getCurrentUser(env.DB, request)
   if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
   const row = await env.DB
-    .prepare('SELECT tts_speed FROM users WHERE id = ?')
+    .prepare('SELECT tts_speed, text_only_mode FROM users WHERE id = ?')
     .bind(session.user.id)
-    .first<{ tts_speed: number | null }>()
+    .first<{ tts_speed: number | null; text_only_mode: number | null }>()
 
   const ttsSpeed = row?.tts_speed ?? 1.0
-  return Response.json({ tts_speed: ttsSpeed })
+  return Response.json({ tts_speed: ttsSpeed, text_only_mode: row?.text_only_mode === 1 })
 }
 
 async function handleSettingsSet(request: Request, env: Env): Promise<Response> {
   const session = await getCurrentUser(env.DB, request)
   if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
-  let body: { tts_speed?: unknown }
+  let body: { tts_speed?: unknown; text_only_mode?: unknown }
   try {
-    body = await request.json() as { tts_speed?: unknown }
+    body = await request.json() as { tts_speed?: unknown; text_only_mode?: unknown }
   } catch {
     return Response.json({ error: 'invalid JSON' }, { status: 400 })
   }
 
-  if (typeof body.tts_speed !== 'number') {
+  // Partial update: each field is optional, but at least one must be valid.
+  const hasSpeed = body.tts_speed !== undefined
+  const hasTextOnly = body.text_only_mode !== undefined
+  if (!hasSpeed && !hasTextOnly) {
+    return Response.json({ error: 'tts_speed or text_only_mode required' }, { status: 400 })
+  }
+  if (hasSpeed && typeof body.tts_speed !== 'number') {
     return Response.json({ error: 'tts_speed must be a number' }, { status: 400 })
   }
-  // Clamp to ElevenLabs documented range.
-  const speed = Math.max(0.7, Math.min(1.2, body.tts_speed))
+  if (hasTextOnly && typeof body.text_only_mode !== 'boolean') {
+    return Response.json({ error: 'text_only_mode must be a boolean' }, { status: 400 })
+  }
 
-  await env.DB
-    .prepare('UPDATE users SET tts_speed = ? WHERE id = ?')
-    .bind(speed, session.user.id)
-    .run()
+  const out: { ok: true; tts_speed?: number; text_only_mode?: boolean } = { ok: true }
+  if (hasSpeed) {
+    // Clamp to ElevenLabs documented range.
+    const speed = Math.max(0.7, Math.min(1.2, body.tts_speed as number))
+    await env.DB
+      .prepare('UPDATE users SET tts_speed = ? WHERE id = ?')
+      .bind(speed, session.user.id)
+      .run()
+    out.tts_speed = speed
+  }
+  if (hasTextOnly) {
+    const on = body.text_only_mode as boolean
+    await env.DB
+      .prepare('UPDATE users SET text_only_mode = ? WHERE id = ?')
+      .bind(on ? 1 : 0, session.user.id)
+      .run()
+    out.text_only_mode = on
+  }
 
-  return Response.json({ ok: true, tts_speed: speed })
+  return Response.json(out)
 }
 
 // ---- POST /api/menu-feedback ----

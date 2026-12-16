@@ -73,6 +73,7 @@ import type { CharacterSceneWidget as CharacterSceneWidgetType } from '../shared
 import { LessonCard } from './LessonCard'
 import TimerCountdown from './TimerCountdown'
 import IrisAppShell from './IrisAppShell'
+import { TextComposer } from './TextComposer'
 import { PlayButton } from './PlayButton'
 import type { ExerciseState, TurnSegment, WidgetRecord } from '../shared/iris-types'
 import type {
@@ -1025,6 +1026,38 @@ export default function IrisAppV2({ user, signOut }: Props) {
     micPermGrantedRef.current = micPermState === 'granted'
   }, [micPermState])
 
+  // Text-only mode (text input mock option C). Source of truth is
+  // users.text_only_mode via /api/settings, so it follows the account across
+  // web and the iOS app. localStorage only seeds the first paint so a
+  // text-only user does not see the mic gate flash before the fetch lands.
+  // null = not known yet: the mic gate waits for it.
+  const textOnlyCacheKey = `iris.textOnlyMode.${user.id}`
+  const [textOnlyMode, setTextOnlyModeState] = useState<boolean | null>(() => {
+    try {
+      const v = localStorage.getItem(textOnlyCacheKey)
+      return v === '1' ? true : null
+    } catch { return null }
+  })
+  const textOnlyModeRef = useRef(false)
+  useEffect(() => { textOnlyModeRef.current = textOnlyMode === true }, [textOnlyMode])
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/settings', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: unknown) => {
+        if (cancelled) return
+        const on = !!(d && (d as { text_only_mode?: unknown }).text_only_mode === true)
+        setTextOnlyModeState(on)
+        try { localStorage.setItem(textOnlyCacheKey, on ? '1' : '0') } catch { /* private mode */ }
+      })
+      // Fetch failed: fall back to voice (the gate's "Type instead" still works).
+      .catch(() => { if (!cancelled) setTextOnlyModeState((v) => v ?? false) })
+    return () => { cancelled = true }
+  }, [textOnlyCacheKey])
+
+  const micGateVisible =
+    micPermState !== 'checking' && micPermState !== 'granted' && textOnlyMode === false
+
   // Lock document scroll while the mic gate is visible.
   // On iOS Safari a touch-drag on a position:fixed overlay propagates to
   // scroll containers behind it. The only reliable fix is:
@@ -1033,8 +1066,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
   //     (stops iOS from delivering the scroll gesture to any container)
   const micGateOverlayRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const gateVisible = micPermState !== 'checking' && micPermState !== 'granted'
-    if (!gateVisible) return
+    if (!micGateVisible) return
 
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -1047,7 +1079,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
       document.body.style.overflow = prevOverflow
       el?.removeEventListener('touchmove', handleTouchMove)
     }
-  }, [micPermState])
+  }, [micGateVisible])
 
   useEffect(() => {
     if (!navigator.permissions) {
@@ -1917,6 +1949,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
     let spaceHeld = false
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code !== 'Space') return
+      if (textOnlyModeRef.current) return  // text-only mode: no push-to-talk
       if (!micPermGrantedRef.current) return  // mic gate is showing — block shortcut
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       // Block Space shortcut when user is out of credits.
@@ -1928,6 +1961,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
     }
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code !== 'Space') return
+      if (textOnlyModeRef.current) return  // text-only mode: no push-to-talk
       if (!micPermGrantedRef.current) return  // mic gate is showing — block shortcut
       if (!spaceHeld) return
       spaceHeld = false
@@ -1948,6 +1982,52 @@ export default function IrisAppV2({ user, signOut }: Props) {
   const disabled = status === 'Thinking' || status === 'ActivityPreparing'
   // True when the user has fewer credits than the preflight minimum.
   const creditBlocked = balance !== null && isOutOfCredits(balance)
+
+  // Text-only mode switch (Settings) and "Type instead" (mic gate).
+  // Saves to D1 via /api/settings and tells the live DO so Iris stops
+  // auto-speaking replies at once. A failed save reverts the switch.
+  const setTextOnlyMode = useCallback((on: boolean) => {
+    const prev = textOnlyModeRef.current
+    setTextOnlyModeState(on)
+    try { localStorage.setItem(textOnlyCacheKey, on ? '1' : '0') } catch { /* private mode */ }
+    if (on && liveActive) exitLive()
+    send({ type: 'text_only_mode', enabled: on })
+    fetch('/api/settings', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text_only_mode: on }),
+    })
+      .then((r) => { if (!r.ok) throw new Error(`settings ${r.status}`) })
+      .catch(() => {
+        setTextOnlyModeState(prev)
+        try { localStorage.setItem(textOnlyCacheKey, prev ? '1' : '0') } catch { /* private mode */ }
+        send({ type: 'text_only_mode', enabled: prev })
+        setError('Could not save text-only mode. Check your connection and try again.')
+      })
+  }, [textOnlyCacheKey, liveActive, exitLive, send])
+
+  // A typed turn: the DO's text_input path (same runTurn as a spoken turn,
+  // minus STT). Returns false when the turn cannot start, keeping the draft.
+  const sendTypedTurn = useCallback((text: string): boolean => {
+    if (useConversationStore.getState().machineState.status !== 'Idle') return false
+    unlockAudioPlayback()
+    setError(null)
+    store.send({ type: 'sendText' })
+    send({ type: 'text_input', text })
+    return true
+  }, [send, store])
+
+  const textComposer = (
+    <TextComposer
+      onSend={sendTypedTurn}
+      busy={status !== 'Idle' || !!quizOpenId || !!conjugationOpenId}
+      creditBlocked={creditBlocked}
+    />
+  )
+  // Scene playback and activity prep keep their cancel controls.
+  const showTextComposer =
+    textOnlyMode === true && !isScenePlaying && !liveActive && status !== 'ActivityPreparing'
 
   // Footer matches C (IrisAppV1) DOM structure exactly: left button + right button.
   // In live mode: left = "end call" (mic mic-live), right = "live ●" (live-toggle live-toggle-on).
@@ -2062,7 +2142,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
           send({ type: 'language', code: meta.code, name: meta.name, english: meta.english })
         }
       }}
-      footer={talkButton}
+      footer={showTextComposer ? textComposer : talkButton}
+      textOnlyMode={textOnlyMode}
+      onTextOnlyChange={setTextOnlyMode}
       onSpeedChange={(speed) => send({ type: 'tts_speed', speed })}
       onHelpStart={(slug, title) => send({ type: 'help_start', slug, title })}
       balance={balance}
@@ -2687,7 +2769,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
       {/* Mic permission gate — shown when permission is not yet granted.
           Checked on every mount; no localStorage cache (browser may revoke). */}
-      {micPermState !== 'checking' && micPermState !== 'granted' && (
+      {micGateVisible && (
         <div ref={micGateOverlayRef} className="mic-gate-overlay" role="dialog" aria-label="Microphone access required">
           {/* Lucide Mic icon */}
           <svg
@@ -2712,17 +2794,37 @@ export default function IrisAppV2({ user, signOut }: Props) {
             both need microphone access to work.
           </p>
           {micPermState === 'denied' ? (
-            <p className="mic-gate-error">
-              Microphone access was denied. Allow microphone access in your
-              browser settings and reload the page.
-            </p>
+            <>
+              <p className="mic-gate-error">
+                Microphone access was denied. Allow microphone access in your
+                browser settings and reload the page, or type instead.
+              </p>
+              <button
+                type="button"
+                className="btn btn-md btn-primary mic-gate-skip"
+                onClick={() => setTextOnlyMode(true)}
+                data-testid="mic-gate-type-instead"
+              >
+                Type instead
+              </button>
+            </>
           ) : (
-            <button
-              className="mic mic-gate-btn"
-              onClick={() => { handleEnableMic().catch(() => {/* handled inside */}) }}
-            >
-              Enable microphone
-            </button>
+            <>
+              <button
+                className="mic mic-gate-btn"
+                onClick={() => { handleEnableMic().catch(() => {/* handled inside */}) }}
+              >
+                Enable microphone
+              </button>
+              <button
+                type="button"
+                className="btn btn-md btn-ghost mic-gate-skip"
+                onClick={() => setTextOnlyMode(true)}
+                data-testid="mic-gate-type-instead"
+              >
+                Type instead
+              </button>
+            </>
           )}
         </div>
       )}
