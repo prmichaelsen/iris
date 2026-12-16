@@ -292,4 +292,10 @@ describe('DRILL_GUIDANCE v2-word-order', () => {
     expect(g).toMatch(/W-question/)
     expect(g).toMatch(/yes\/no question/)
   })
+
+  it('forbids a correct subject-first sentence as a wrong option', () => {
+    // Live 2026-12-16: generated item offered "Ich gehe heute ins Kino." as
+    // wrong next to "Heute gehe ich ins Kino." (both correct).
+    expect(__test__.DRILL_GUIDANCE['v2-word-order']).toMatch(/Never offer a subject-first statement/)
+  })
 })
