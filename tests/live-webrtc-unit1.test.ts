@@ -16,7 +16,7 @@ import {
 } from '../worker/live-webrtc-turn'
 import { openAiSseStream, lastAssistantText } from '../worker/live-webrtc'
 import { alignSpokenPrefix, cutPieces, CUT_OFF_NOTE } from '../shared/live-cutoff'
-import { loadHistory } from '../worker/db-helpers'
+import { loadHistory, loadHistoryForClient } from '../worker/db-helpers'
 import { cutSegments, useConversationStore } from '../client/store/conversation'
 import type { ContentBlock } from '../shared/types/widgets'
 import type { TurnSegment } from '../shared/iris-types'
@@ -305,5 +305,21 @@ describe('client drop of an unheard reply', () => {
     })
     useConversationStore.getState().dropLiveTurn('a1', 'Heute Abend.')
     expect(useConversationStore.getState().turns.map((t) => t.id)).toEqual(['u0', 'a0'])
+  })
+})
+
+// ---- cut-off dash on reload ----
+
+describe('client history carries cut_off (dash after reload)', () => {
+  it('loadHistoryForClient returns cut_off=1 for a cut reply and 0 otherwise', async () => {
+    const { raw, d1 } = messagesDb()
+    insert(raw, 'u1', 'user', 'Ich war im Kino', 1)
+    insert(raw, 'a1', 'assistant', SPOKEN, 2, 1)
+    insert(raw, 'a2', 'assistant', 'Hallo! Wie geht es dir?', 3)
+    const h = await loadHistoryForClient(d1, 'c1')
+    expect(h.map((m) => [m.id, m.cut_off])).toEqual([['u1', 0], ['a1', 1], ['a2', 0]])
+    // The dash is drawn by the client; the stored text never carries it.
+    expect(h[1].content).toBe(SPOKEN)
+    expect(h.some((m) => m.content.includes('—'))).toBe(false)
   })
 })

@@ -38,6 +38,7 @@ import { useWebSocket } from './hooks/useWebSocket'
 import type { ScriptPreferencePrompt, WidgetItemGradedMsg, SceneEventPayload } from './hooks/useWebSocket'
 import { useScenePlayback } from './hooks/useScenePlayback'
 import { SceneBar, SceneLineTurnBubble } from './SceneTranscriptTurns'
+import { CutDash, applyCutDash } from './CutDash'
 import { Recorder, LiveRecorder, unlockAudioPlayback, playBlob, stopActivePlayback, type PlaybackHandle } from './audio'
 import { appendEvent } from './client-event-log'
 import { isBargeinEnabled, type FeatureBundle } from './barge-in'
@@ -768,18 +769,23 @@ function FailedBadgeChip({
 }
 
 /** Render TurnSegment[] as JSX (badges + text with word-hover / translate-swap). */
-function TurnSegments({
-  segments,
+export function TurnSegments({
+  segments: rawSegments,
   lang,
   messageId,
   role,
+  cutOff,
 }: {
   segments: TurnSegment[]
   lang?: string
   messageId?: string
   role?: 'user' | 'assistant'
+  /** Draw the cut-off dash after the last spoken word (TurnRecord.cutOff). */
+  cutOff?: boolean
 }) {
   let textBlockIndex = 0
+  const cut = cutOff ? applyCutDash(rawSegments) : null
+  const segments = cut ? cut.segments : rawSegments
   return (
     <>
       {segments.map((seg, i) => {
@@ -837,6 +843,7 @@ function TurnSegments({
         // (the badge creates a block break but a following inline span would
         // otherwise share the same horizontal flow with no visible gap).
         const blockIndex = textBlockIndex++
+        const trailing = cut && cut.at === i ? <CutDash gap={cut.gap} /> : undefined
         const prevSeg = i > 0 ? segments[i - 1] : undefined
         const afterBadge = prevSeg !== undefined && (
           prevSeg.type === 'badge' ||
@@ -853,6 +860,7 @@ function TurnSegments({
                   lang={lang}
                   messageId={messageId}
                   blockIndex={blockIndex}
+                  trailing={trailing}
                 />
               </span>
             )
@@ -860,12 +868,14 @@ function TurnSegments({
           return (
             <span key={i} {...(afterBadge ? { style: { display: 'block', marginTop: '2px' } } : {})}>
               <WordHoverText text={seg.text} lang={lang} />
+              {trailing}
             </span>
           )
         }
         return (
           <span key={i} {...(afterBadge ? { style: { display: 'block', marginTop: '2px' } } : {})}>
             {seg.text}
+            {trailing}
           </span>
         )
       })}
@@ -2171,6 +2181,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
                           lang={lang}
                           messageId={lt.id}
                           role="assistant"
+                          cutOff={lt.cutOff === true}
                         />
                       </div>
                     </div>
@@ -2347,6 +2358,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
                           lang={lang}
                           messageId={turn.id}
                           role={turn.role}
+                          cutOff={turn.role === 'assistant' && turn.cutOff === true}
                         />
                       </div>
                     )}

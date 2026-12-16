@@ -181,6 +181,8 @@ interface HistoryMessage {
 
 export interface HistoryMessageWithCharacter extends HistoryMessage {
   character?: string | null
+  /** 1 when the learner cut this live reply off (messages.cut_off). */
+  cut_off?: number | null
 }
 
 export async function loadHistory(
@@ -296,7 +298,7 @@ export function loadHistoryForClient(
   // pass through so the client can render the scene bar and per-line bubbles.
   return db
     .prepare(
-      `SELECT id, role, content, character, status
+      `SELECT id, role, content, character, status, cut_off
        FROM messages
        WHERE conversation_id = ?
          AND character NOT IN ('__tool_use__', '__tool_result__', '__widget_finish__', '__scene_note__')
@@ -305,7 +307,7 @@ export function loadHistoryForClient(
        LIMIT ?`,
     )
     .bind(conversationId, CLIENT_HISTORY_CAP)
-    .all<{ id: string; role: 'user' | 'assistant'; content: string; character: string | null; status: string | null }>()
+    .all<{ id: string; role: 'user' | 'assistant'; content: string; character: string | null; status: string | null; cut_off: number | null }>()
     .then((result) =>
       (result.results || [])
         .reverse()
@@ -314,7 +316,7 @@ export function loadHistoryForClient(
           if (r.content.startsWith('[')) {
             try { contentBlocks = JSON.parse(r.content) as ContentBlock[] } catch {}
           }
-          return { id: r.id, role: r.role, content: r.content, content_blocks: contentBlocks, character: r.character, status: r.status }
+          return { id: r.id, role: r.role, content: r.content, content_blocks: contentBlocks, character: r.character, status: r.status, cut_off: r.cut_off ?? null }
         }),
     )
 }

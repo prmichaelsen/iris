@@ -416,6 +416,8 @@ export class IrisConversationDO extends CoreChatDO {
               messageId: m.id,
               characterId: m.role === 'assistant' ? charId : undefined,
               status: m.status || 'complete',
+              // Drawn as the cut-off dash; never part of the text itself.
+              cutOff: m.role === 'assistant' && m.cut_off ? true : undefined,
             }
           }),
         })

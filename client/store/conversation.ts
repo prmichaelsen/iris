@@ -479,7 +479,7 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
         const hasText = segments.some((seg) => seg.type === 'text' && seg.text.trim())
         const hasOther = segments.some((seg) => seg.type !== 'text') || t.widgets.length > 0
         if (!hasText && !hasOther) return null
-        return { ...t, segments }
+        return { ...t, segments, cutOff: true }
       }
       if (s.liveTurn && s.liveTurn.id === id) {
         return { liveTurn: cutTurn(s.liveTurn) }

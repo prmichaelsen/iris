@@ -67,6 +67,12 @@ export interface TurnRecord {
    * audio_url or clip_duration_ms read rawBlocks instead.
    */
   rawBlocks?: ContentBlock[]
+  /**
+   * The learner cut this reply off (live mode, messages.cut_off). The
+   * bubble draws an em dash after the last spoken word; the dash is
+   * never stored in the segments.
+   */
+  cutOff?: boolean
 }
 
 // ---- ExerciseState ----

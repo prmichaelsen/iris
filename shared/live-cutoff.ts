@@ -114,3 +114,18 @@ export function applyCut(pieces: string[], cut: CutPoint): string[] {
     return ''
   })
 }
+
+/** The cut-off marker drawn after a cut-off reply's last spoken word. */
+export const CUT_DASH = '—'
+
+/**
+ * Text and gap for drawing the cut-off dash after a cut-off reply
+ * (approved mock: agent/design/mocks/iris-cutoff-marker/em-dash.html).
+ * Trailing spaces and , ; : - – — are trimmed so it never reads ",—";
+ * a cut inside a word keeps the fragment; after . ! ? or a quote mark
+ * the dash follows a space. The dash itself is never stored in content.
+ */
+export function cutDashParts(text: string): { text: string; gap: string } {
+  const t = text.replace(/[\s,;:\-–—]+$/u, '')
+  return { text: t, gap: /[.!?“”"]$/u.test(t) ? ' ' : '' }
+}

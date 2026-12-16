@@ -563,6 +563,7 @@ export function useWebSocket({
             speakerName?: string
             characterId?: string
             status?: string
+            cutOff?: boolean
           }> | undefined) ?? []
           const rawMapped = turns.map((t) => {
             const blocks = t.content_blocks ?? null
@@ -592,6 +593,7 @@ export function useWebSocket({
               status: 'complete'
               createdAt: string
               rawBlocks?: ContentBlock[]
+              cutOff?: boolean
             } = {
               id: t.messageId ?? Math.random().toString(36).slice(2),
               role: (t.role as 'user' | 'assistant'),
@@ -604,6 +606,9 @@ export function useWebSocket({
             }
             if (blocks && isSceneTurn) {
               turn.rawBlocks = blocks
+            }
+            if (t.cutOff === true && t.role === 'assistant') {
+              turn.cutOff = true
             }
             return turn
           })

@@ -15,6 +15,7 @@
  * floating-popover geometry.
  */
 import { useState, useRef, useEffect, useCallback } from 'react'
+import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { WordHoverText, usePopoverPosition, claimPopover, useWordPopoverTrigger } from './WordHoverText'
 import { InlineSpinner } from './InlineSpinner'
@@ -48,6 +49,8 @@ interface TranslateSwapBlockProps {
   lang: string
   messageId?: string
   blockIndex: number
+  /** Drawn right after the last word (e.g. the cut-off dash), before the swap button. */
+  trailing?: ReactNode
 }
 
 /**
@@ -63,9 +66,9 @@ function isGermanLang(lang: string): boolean {
   return lang === 'de' || lang === 'deu'
 }
 
-export function TranslateSwapBlock({ text, lang, messageId, blockIndex }: TranslateSwapBlockProps) {
+export function TranslateSwapBlock({ text, lang, messageId, blockIndex, trailing }: TranslateSwapBlockProps) {
   if (!messageId || !isGermanLang(lang)) {
-    return <WordHoverText text={text} lang={lang} />
+    return <><WordHoverText text={text} lang={lang} />{trailing}</>
   }
   // Split by paragraph breaks so each paragraph gets its own swap icon.
   const paras = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
@@ -80,6 +83,7 @@ export function TranslateSwapBlock({ text, lang, messageId, blockIndex }: Transl
               messageId={messageId}
               blockIndex={blockIndex}
               paraIndex={i}
+              trailing={i === paras.length - 1 ? trailing : undefined}
             />
           </div>
         ))}
@@ -93,6 +97,7 @@ export function TranslateSwapBlock({ text, lang, messageId, blockIndex }: Transl
       messageId={messageId}
       blockIndex={blockIndex}
       paraIndex={0}
+      trailing={trailing}
     />
   )
 }
@@ -103,12 +108,14 @@ function TranslateSwapBlockInner({
   messageId,
   blockIndex,
   paraIndex,
+  trailing,
 }: {
   text: string
   lang: string
   messageId: string
   blockIndex: number
   paraIndex: number
+  trailing?: ReactNode
 }) {
   // Cache key: stable per-text, so paragraph splits each get independent cache.
   const cacheKey = `${messageId}:${blockIndex}:${paraIndex}`
@@ -209,6 +216,7 @@ function TranslateSwapBlockInner({
             ? <EnglishTokens text={swapData.english} wordMap={swapData.word_map} />
             : <span>{swapData.english}</span>
           : null}
+      {trailing}
       {/*
         * Zero-height anchor keeps the button center on the x-height
         * midpoint without stretching the line box. The button is
