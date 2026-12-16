@@ -44,6 +44,7 @@ export type EventName =
   | 'live_active'
   | 'live_exit'
   | 'live_closed'
+  | 'live_reply_cut'
   | 'turn_start'
   | 'turn_done'
   | 'turn_error'

@@ -300,3 +300,60 @@ feedback): unit 1 first, since it needs no decision and stops
 overbilling; unit 2 once the billing basis is chosen; then 5, 4, 3.
 Unit 6 ramps only after 1 and 2 land. Each unit goes out as its own
 directive.
+
+## Unit 1 decision (2026-12-16)
+
+The originator, verbatim (directive 2026-12-16T00-09-22Z to
+iris-worker):
+
+> "yes to adding 'keep the spoken part of a cut-off reply' to the
+> cancel-safe fix, as one rule in unit 1: drop speculative replies, keep
+> and mark the spoken part of cut-off ones, with mocks for the marker.
+> But make sure it stays behind the iris-live-webrtc weblab, limited to
+> the originator's account and the test account, so normal live mode is
+> unchanged."
+
+The rule: a cancelled or cut-off reply is handled by when it was
+cancelled.
+
+| Case        | What happened                                          | Bubble                    | History                         | Charge                     |
+|-------------|--------------------------------------------------------|---------------------------|---------------------------------|----------------------------|
+| Speculative | ElevenLabs cancelled before Iris's first word          | none                      | not saved                       | none                       |
+| Cut off     | The learner interrupted after Iris started speaking    | spoken part, cut marker   | spoken part, marked cut off     | as today (unit 2 decides)  |
+
+Limits, as the originator set them: weblab `iris-live-webrtc` only
+(originator account and E2E test account via overrides, no ramp);
+normal live mode (WebSocket path, `worker/realtime-stt.ts`, the DO's
+live flow) unchanged. The cut-off marker is a new visual: mocks first
+(`agent/design/mocks/iris-cutoff-marker/`), no marker until the pick.
+
+### As built (unit 1)
+
+- `worker/live-webrtc-turn.ts` (`code.iris-live-webrtc-turn-guard`):
+  `LiveTurnGuard` per custom-LLM request. The SSE sink
+  (`openAiSseStream(model, onCancel)`) fires `onCancel` when ElevenLabs
+  drops the stream before we close it; that aborts the guard's signal,
+  which is passed to `anthropic.messages.stream`. The first non-blank
+  text, or the first tool run, commits the turn.
+- Speculative = cancelled before commit: the DO deletes the user row
+  and the streaming reply row, removes the user entry from in-memory
+  history, skips the debit, and never broadcasts the transcript (it is
+  deferred to commit on live-webrtc turns). A request cancelled while
+  queued behind another turn never starts.
+- Cut off = cancelled after commit, or a barge-in after the reply
+  finished: the reply is saved as today. The page relays ElevenLabs'
+  `onAgentResponseCorrection` (original + corrected text) over the
+  WebSocket as `live_webrtc_correction`. The DO checks the original
+  lines up with its last live-webrtc reply, cuts the saved text to the
+  spoken part (`shared/live-cutoff.ts`, `code.iris-live-cutoff`), sets
+  `messages.cut_off = 1` (migration 0090), appends `CUT_OFF_NOTE` to the
+  in-memory history entry, and broadcasts `live_reply_cut`; the page
+  trims the bubble (`cutSegments`). `loadHistory` appends the same note
+  for `cut_off = 1` rows. Badges and widgets in a cut-off reply stay.
+- Control arm: only live-webrtc turns set the DO's last-reply slot, so
+  a correction with no live-webrtc reply is ignored; `cut_off` stays 0;
+  billing goes through `shouldDebitTurn`, which is unchanged without a
+  guard. Tests: `tests/live-webrtc-unit1.test.ts`.
+- A cut-off reply aborted mid-generation is billed for the Claude
+  tokens used up to the abort (input from the stream snapshot, output
+  estimated at 4 chars per token); billing changes belong to unit 2.

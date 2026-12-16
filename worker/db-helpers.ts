@@ -7,6 +7,7 @@
 
 import Anthropic from '@anthropic-ai/sdk'
 import type { ContentBlock } from '../shared/types/widgets'
+import { CUT_OFF_NOTE } from '../shared/live-cutoff'
 import type { VocabCard } from './tools/shared'
 import { newId, nowSec } from './auth'
 import { getCharacter } from './characters'
@@ -203,12 +204,12 @@ export async function loadHistory(
 
   const result = await db
     .prepare(
-      `SELECT role, content, character FROM messages
+      `SELECT role, content, character, cut_off FROM messages
        WHERE conversation_id = ? AND status = 'complete'
        ORDER BY created_at ASC`,
     )
     .bind(conversationId)
-    .all<{ role: 'user' | 'assistant'; content: string; character: string | null }>()
+    .all<{ role: 'user' | 'assistant'; content: string; character: string | null; cut_off?: number | null }>()
 
   const rows = result.results || []
   const params: Anthropic.MessageParam[] = []
@@ -272,6 +273,8 @@ export async function loadHistory(
       if ((!charId || charId === 'iris') && hasHallucinationPattern(content)) {
         content = '(prior assistant turn sanitized — contained a narration error)'
       }
+      // iris-live-webrtc unit 1: the learner interrupted; only this part was heard.
+      if (r.cut_off) content = content.trim() ? `${content}\n\n${CUT_OFF_NOTE}` : CUT_OFF_NOTE
     }
 
     params.push({ role: r.role, content })

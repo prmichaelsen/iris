@@ -15,6 +15,32 @@ import { transitionMachine } from './machine'
 import type { MachineState, MachineEvent } from './machine'
 import type { TurnRecord, TurnSegment, ExerciseState, WidgetRecord } from '../../shared/iris-types'
 import type { Widget, LessonCardContentBlock } from '../../shared/types/widgets'
+import { applyCut, cutPieces } from '../../shared/live-cutoff'
+
+/**
+ * Keep only the spoken part of a turn's text segments (iris-live-webrtc
+ * unit 1). Badges and other segments stay. When the spoken text does not
+ * line up with the segments, it replaces them as one text segment.
+ */
+export function cutSegments(segments: TurnSegment[], spoken: string): TurnSegment[] {
+  const pieces = segments
+    .filter((seg): seg is { type: 'text'; text: string } => seg.type === 'text')
+    .map((seg) => seg.text)
+  const cut = cutPieces(pieces, spoken)
+  if (!cut) {
+    const rest = segments.filter((seg) => seg.type !== 'text')
+    return spoken.trim() ? [{ type: 'text', text: spoken.trim() }, ...rest] : rest
+  }
+  const kept = applyCut(pieces, cut)
+  let p = 0
+  const out: TurnSegment[] = []
+  for (const seg of segments) {
+    if (seg.type !== 'text') { out.push(seg); continue }
+    const text = kept[p++]
+    if (text.trim()) out.push({ type: 'text', text })
+  }
+  return out
+}
 
 // ---- Store type ----
 
@@ -110,6 +136,14 @@ export interface ConversationStore {
 
   /** Update the D1 message ID on the current live turn (called on 'bubble_message_id'). */
   setLiveTurnId: (id: string) => void
+
+  /**
+   * iris-live-webrtc unit 1: the learner cut Iris off. Keep only the
+   * spoken part of the turn with this D1 id (called on 'live_reply_cut').
+   * `empty` = nothing was spoken: drop the text, and the turn if nothing
+   * else (badge, widget) is left.
+   */
+  cutTurnText: (id: string, corrected: string, empty: boolean) => void
 
   /**
    * Add a widget to the conversation.
@@ -429,6 +463,27 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
         ]
       }
       return { turns: newTurns, liveTurn: null, pendingWidgets: [] }
+    }),
+
+  cutTurnText: (id: string, corrected: string, empty: boolean) =>
+    set((s) => {
+      const cutTurn = (t: TurnRecord): TurnRecord | null => {
+        const segments = cutSegments(t.segments, empty ? '' : corrected)
+        const hasText = segments.some((seg) => seg.type === 'text' && seg.text.trim())
+        const hasOther = segments.some((seg) => seg.type !== 'text') || t.widgets.length > 0
+        if (!hasText && !hasOther) return null
+        return { ...t, segments }
+      }
+      if (s.liveTurn && s.liveTurn.id === id) {
+        return { liveTurn: cutTurn(s.liveTurn) }
+      }
+      const idx = s.turns.findIndex((t) => t.id === id)
+      if (idx < 0) return {}
+      const turns = [...s.turns]
+      const next = cutTurn(turns[idx])
+      if (next) turns[idx] = next
+      else turns.splice(idx, 1)
+      return { turns }
     }),
 
   setLiveTurnId: (id: string) =>

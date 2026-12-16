@@ -55,6 +55,10 @@ import { transcribe, streamTTSBatch, getQuestKeyterms } from '../transcribe'
 import { openRealtimeSTT, type RealtimeSTTHandle } from '../realtime-stt'
 import { openAiSseStream, LIVE_WEBRTC_DO_PATH } from '../live-webrtc'
 import {
+  LiveTurnGuard, planCorrection, dropSpeculativeTurn, shouldDebitTurn, type LiveReplyRef,
+} from '../live-webrtc-turn'
+import { CUT_OFF_NOTE } from '../../shared/live-cutoff'
+import {
   preflightCheck, debitTurn, grantWelcomeCredits, maybeGrantCompTopUp, getBalance,
 } from '../billing'
 import { sanitizeToolMessages } from '../sanitize-tool-messages'
@@ -721,6 +725,11 @@ export class IrisConversationDO extends CoreChatDO {
       await this.handleLiveStart()
     } else if (msg.type === 'live_stop') {
       this.handleLiveStop()
+    } else if (
+      msg.type === 'live_webrtc_correction' &&
+      typeof msg.original === 'string' && typeof msg.corrected === 'string'
+    ) {
+      await this.handleLiveWebrtcCorrection(msg.original, msg.corrected)
     } else if (msg.type === 'ptt_caption_start') {
       await this.handlePttCaptionStart()
     } else if (msg.type === 'ptt_caption_stop') {
@@ -1365,28 +1374,87 @@ export class IrisConversationDO extends CoreChatDO {
       this.initialized = true
     }
 
-    const sse = openAiSseStream('iris')
+    // Unit 1 (design.iris-live-webrtc~dd89c0cf): ElevenLabs cancels the
+    // stream for speculative requests and on barge-in. The guard aborts the
+    // Claude call; runTurn drops a speculative turn and keeps a cut-off one.
+    const guard = new LiveTurnGuard()
+    const sse = openAiSseStream('iris', () => {
+      guard.cancel()
+      console.log(`[iris DO] live_webrtc_stream_cancelled: committed=${guard.committed}`)
+    })
     const run = async (): Promise<void> => {
-      // A barged-in turn keeps running in the DO after ElevenLabs drops the
-      // stream; wait (bounded) so turns never interleave.
+      // A cancelled turn stops quickly, but wait (bounded) so turns never
+      // interleave.
       const deadline = Date.now() + 30_000
-      while (this.runTurnInProgress && Date.now() < deadline) {
+      while (this.runTurnInProgress && !guard.aborted && Date.now() < deadline) {
         await new Promise((r) => setTimeout(r, 100))
       }
+      if (guard.aborted) {
+        console.log('[iris DO] live_webrtc_speculative_dropped: stage=queued')
+        sse.close()
+        return
+      }
       this.runTurnInProgress = true
+      this.liveWebrtcTurnActive = true
       try {
-        await this.runTurn(text, 'elevenlabs_convai_webrtc', { textSink: (d) => sse.write(d) })
+        await this.runTurn(text, 'elevenlabs_convai_webrtc', {
+          textSink: (d) => sse.write(d),
+          liveGuard: guard,
+        })
       } catch (err) {
         console.error('[iris DO] live-webrtc turn error:', err)
       } finally {
         this.runTurnInProgress = false
+        this.liveWebrtcTurnActive = false
         sse.close()
       }
+      // A barge-in correction can reach the DO (page WebSocket) before the
+      // cut-off turn finished saving (ElevenLabs request). Apply it now.
+      const pending = this.liveWebrtcPendingCorrection
+      this.liveWebrtcPendingCorrection = null
+      if (pending) await this.handleLiveWebrtcCorrection(pending.original, pending.corrected)
     }
     this.state.waitUntil(run())
     return new Response(sse.readable, {
       headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' },
     })
+  }
+
+  // iris-live-webrtc unit 1: the last finished live-webrtc reply and its
+  // Claude history entry. Only set by live-webrtc turns, so a correction
+  // on the control arm (no such reply) is ignored.
+  private liveWebrtcLastReply: (LiveReplyRef & { entry: Anthropic.MessageParam }) | null = null
+  private liveWebrtcTurnActive = false
+  private liveWebrtcPendingCorrection: { original: string; corrected: string } | null = null
+
+  /**
+   * The page relays ElevenLabs' agent_response_correction (barge-in).
+   * Replace the saved reply with the spoken part, mark it cut off, tell
+   * Claude the rest was not heard, and trim the bubble.
+   */
+  private async handleLiveWebrtcCorrection(original: string, corrected: string): Promise<void> {
+    const last = this.liveWebrtcLastReply
+    const plan = planCorrection(last, this.liveWebrtcTurnActive, original, corrected)
+    console.log(`[iris DO] live_webrtc_correction: action=${plan.action}${plan.action === 'ignore' ? ` reason=${plan.reason}` : ''}${plan.action === 'apply' ? ` aligned=${plan.aligned} empty=${plan.empty} original_len=${original.length} corrected_len=${corrected.length}` : ''}`)
+    if (plan.action === 'defer') {
+      this.liveWebrtcPendingCorrection = { original, corrected }
+      return
+    }
+    if (plan.action !== 'apply' || !last) return
+    this.liveWebrtcLastReply = null
+    const t = nowSec()
+    if (plan.empty) {
+      await this.env.DB
+        .prepare(`UPDATE messages SET status = 'abandoned', cut_off = 1, updated_at = ? WHERE id = ?`)
+        .bind(t, plan.msgId).run()
+    } else {
+      const serialized = typeof plan.content === 'string' ? plan.content : JSON.stringify(plan.content)
+      await this.env.DB
+        .prepare(`UPDATE messages SET content = ?, cut_off = 1, updated_at = ? WHERE id = ?`)
+        .bind(serialized, t, plan.msgId).run()
+    }
+    last.entry.content = plan.spoken.trim() ? `${plan.spoken}\n\n${CUT_OFF_NOTE}` : CUT_OFF_NOTE
+    this.broadcastRaw({ type: 'live_reply_cut', id: plan.msgId, corrected, empty: plan.empty })
   }
 
   // ---- runTurn: LLM + TTS + tools pipeline ----
@@ -1410,10 +1478,29 @@ export class IrisConversationDO extends CoreChatDO {
        * text deltas go to this sink and the DO opens no TTS stream.
        */
       textSink?: (delta: string) => void
+      /**
+       * iris-live-webrtc unit 1: aborted when ElevenLabs cancels the
+       * request. Cancelled before the first text or tool run (speculative):
+       * no bubble, no history rows, no debit. After: the reply is kept and
+       * may later be cut to its spoken part (handleLiveWebrtcCorrection).
+       */
+      liveGuard?: LiveTurnGuard
     } = {},
   ): Promise<void> {
     const { env, userId, conversationId, targetLang } = this
     const turnId = newId()
+    const guard = opts.liveGuard
+    // Live-webrtc turns show the learner's words only once Iris answers,
+    // so a speculative request that ElevenLabs cancels leaves no bubble.
+    let transcriptShown = !!opts.silent || !guard
+    const commitLiveTurn = (): void => {
+      if (!guard || guard.aborted) return
+      guard.commit()
+      if (!transcriptShown) {
+        transcriptShown = true
+        this.broadcastRaw({ type: 'transcript', text: transcript })
+      }
+    }
 
     // Billing preflight — block the turn if user has insufficient credits.
     // Skipped for free turns (e.g., the tutorial welcome turn).
@@ -1427,12 +1514,15 @@ export class IrisConversationDO extends CoreChatDO {
       }
     }
 
-    if (!opts.silent) {
+    // (live-webrtc: deferred to commitLiveTurn)
+    if (transcriptShown && !opts.silent) {
       this.broadcastRaw({ type: 'transcript', text: transcript })
     }
-    this.history.push({ role: 'user', content: transcript })
+    const userEntry: Anthropic.MessageParam = { role: 'user', content: transcript }
+    this.history.push(userEntry)
+    let userMsgId: string | null = null
     if (!opts.noPersistUser) {
-      await persistMessage(
+      userMsgId = await persistMessage(
         env.DB, conversationId, 'user', transcript,
         opts.msgCharacter ?? 'user',
       )
@@ -1679,7 +1769,9 @@ export class IrisConversationDO extends CoreChatDO {
     const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
 
     // ---- Claude tool loop ----
+    let liveAborted = false
     for (let iter = 0; iter < MAX_TOOL_ITERATIONS; iter++) {
+      if (guard?.aborted) { liveAborted = true; break }
       let iterText = ''
       let iterHasBadge = false  // set when any tool this iteration produces a visible badge
       const emojiStrip = new EmojiStripBuffer()
@@ -1722,13 +1814,15 @@ export class IrisConversationDO extends CoreChatDO {
         system: systemBlock as any,
         messages: trimmedMessages,
         ...(tools.length > 0 ? { tools } : {}),
-      })
-      stream.on('error', (err) => console.error('[iris DO] stream error:', err))
+      }, guard ? { signal: guard.signal } : undefined)
+      stream.on('error', (err) => { if (!guard?.aborted) console.error('[iris DO] stream error:', err) })
       stream.on('text', (rawDelta) => {
+        if (guard?.aborted) return
         // Strip emoji first (streaming-safe), then inline markdown (* and **).
         const emojiStripped = emojiStrip.push(rawDelta)
         if (!emojiStripped) return  // entire delta held as partial sequence tail
         const stripped = stripInlineMarkdown(emojiStripped)
+        if (stripped.trim()) commitLiveTurn()
         iterText += stripped; fullAssistantText += stripped; contentBlockText += stripped; voiceSegmentText += stripped
         if (stripped) this.broadcastRaw({ type: 'response_text', delta: stripped })
         if (opts.textSink) {
@@ -1739,11 +1833,29 @@ export class IrisConversationDO extends CoreChatDO {
         }
       })
 
-      const finalMsg = await stream.finalMessage()
+      let finalMsg: Anthropic.Message
+      try {
+        finalMsg = await stream.finalMessage()
+      } catch (err) {
+        if (!guard?.aborted) throw err
+        // ElevenLabs cancelled mid-reply. Count what Claude already used so
+        // a cut-off reply is billed as before (billing changes are unit 2).
+        liveAborted = true
+        const snap = stream.currentMessage
+        turnInputTokens  += snap?.usage?.input_tokens ?? 0
+        turnOutputTokens += Math.ceil(iterText.length / 4)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const su = snap?.usage as any
+        turnCacheRead  += su?.cache_read_input_tokens    ?? 0
+        turnCacheWrite += su?.cache_creation_input_tokens ?? 0
+        console.log(`[iris DO] live_webrtc_claude_aborted: turn_id=${turnId} iter=${iter} committed=${guard.committed} text_len=${iterText.length}`)
+        break
+      }
       // Flush any held partial sequence from the streaming buffer.
       {
         const tail = emojiStrip.flush()
         if (tail) {
+          if (tail.trim()) commitLiveTurn()
           iterText += tail; fullAssistantText += tail; contentBlockText += tail; voiceSegmentText += tail
           this.broadcastRaw({ type: 'response_text', delta: tail })
           opts.textSink?.(tail)
@@ -1758,12 +1870,17 @@ export class IrisConversationDO extends CoreChatDO {
       console.log(`[iris DO] anthropic_done: turn_id=${turnId} in=${finalMsg.usage?.input_tokens ?? 0} out=${finalMsg.usage?.output_tokens ?? 0} stop=${finalMsg.stop_reason} iter=${iter}`)
       const textBlocks = stripEmoji(finalMsg.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join(''))
       if (textBlocks && !iterText) {
+        commitLiveTurn()
         fullAssistantText += textBlocks; contentBlockText += textBlocks; voiceSegmentText += textBlocks
         opts.textSink?.(textBlocks)
       }
 
       const toolUseBlocks = finalMsg.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use')
       if (finalMsg.stop_reason !== 'tool_use' || toolUseBlocks.length === 0) break
+      // live-webrtc: never start tools for a cancelled request; running a
+      // tool commits the turn (its side effects are visible).
+      if (guard?.aborted) { liveAborted = true; break }
+      commitLiveTurn()
 
       flushTextBlock()
       for (const sb of toolUseBlocks) {
@@ -1983,6 +2100,18 @@ export class IrisConversationDO extends CoreChatDO {
 
     // ---- Post-loop: flush text, finalize history & D1 ----
 
+    // iris-live-webrtc unit 1: ElevenLabs cancelled before Iris produced
+    // anything (speculative request). Leave no bubble, no history rows, no
+    // debit: undo the user row and the streaming reply row.
+    if (guard?.speculative) {
+      stopHeartbeat()
+      await dropSpeculativeTurn(env.DB, { userMsgId, assistantMsgId: currentAssistantMsgId })
+        .catch((err) => console.warn('[iris DO] speculative drop failed:', err))
+      this.history = this.history.filter((e) => e !== userEntry)
+      console.log(`[iris DO] live_webrtc_speculative_dropped: turn_id=${turnId} stage=llm aborted=${liveAborted} elapsed_ms=${Date.now() - turnStartMs}`)
+      return
+    }
+
     flushTextBlock()
     if (voiceSegmentText.trim()) {
       voiceSegments.push({
@@ -1994,10 +2123,11 @@ export class IrisConversationDO extends CoreChatDO {
     console.log(`[iris DO] turn_done: turn_id=${turnId} user_id=${userId} build_id=${this.buildId} text_len=${fullAssistantText.length} tts_started_ms=${Date.now() - ttsStartedAt} elapsed_ms=${Date.now() - turnStartMs}`)
 
     if (fullAssistantText.trim() || turnWidgetBlocks.length > 0) {
-      this.history.push({
+      const assistantEntry: Anthropic.MessageParam = {
         role: 'assistant',
         content: deduplicateRepeatedText(fullAssistantText) || '(widget interaction)',
-      })
+      }
+      this.history.push(assistantEntry)
       const persistBlocks: ContentBlock[] = [...contentBlocks, ...turnWidgetBlocks]
       if (persistBlocks.length > 0) {
         const hasSpecialBlocks = persistBlocks.some((b) => b.type !== 'text')
@@ -2012,6 +2142,10 @@ export class IrisConversationDO extends CoreChatDO {
           const finalContent: ContentBlock[] | string = hasSpecialBlocks ? persistBlocks : finalText
           await completeMessage(env.DB, conversationId, currentAssistantMsgId, finalContent)
           this.broadcastRaw({ type: 'bubble_message_id', id: currentAssistantMsgId })
+          // live-webrtc: keep the reply so a barge-in correction can cut it.
+          if (guard) {
+            this.liveWebrtcLastReply = { msgId: currentAssistantMsgId, content: finalContent, entry: assistantEntry }
+          }
         } else {
           await abandonMessage(env.DB, currentAssistantMsgId)
         }
@@ -2048,8 +2182,9 @@ export class IrisConversationDO extends CoreChatDO {
     }
 
     // ---- Billing ----
-    // Free turns (e.g., the tutorial welcome turn) skip the debit entirely.
-    if (!opts.skipBilling) {
+    // Free turns (e.g., the tutorial welcome turn) skip the debit entirely;
+    // speculative live-webrtc turns returned above (shouldDebitTurn).
+    if (shouldDebitTurn({ skipBilling: opts.skipBilling, guard })) {
       const sttSecondsEst  = (transcript.trim().split(/\s+/).length / 150) * 60
       const irisSpeechSec  = fullAssistantText.length / 15.0  // ~15 chars/sec TTS estimate
       const turnWallSec    = (Date.now() - turnStartMs) / 1000

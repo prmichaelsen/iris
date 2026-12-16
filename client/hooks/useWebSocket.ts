@@ -442,6 +442,14 @@ export function useWebSocket({
           }
           break
 
+        case 'live_reply_cut': {
+          // iris-live-webrtc unit 1: keep only the spoken part of a cut-off reply.
+          if (typeof msg.id === 'string' && typeof msg.corrected === 'string') {
+            s.cutTurnText(msg.id, msg.corrected, msg.empty === true)
+          }
+          break
+        }
+
         case 'bubble_message_id': {
           // Item 4: attach real D1 message ID so TTS fetch works.
           const bubbleId = msg.id as string | undefined

@@ -123,6 +123,17 @@ export function lastUserText(messages: unknown): string {
   return ''
 }
 
+/** Last assistant message text from an OpenAI messages array ('' if none). */
+export function lastAssistantText(messages: unknown): string {
+  if (!Array.isArray(messages)) return ''
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i] as ChatMessage
+    if (m?.role !== 'assistant') continue
+    return typeof m.content === 'string' ? m.content : ''
+  }
+  return ''
+}
+
 export interface SseSink {
   readable: ReadableStream<Uint8Array>
   /** Stream one text delta. Ignored after the caller disconnects (barge-in). */
@@ -131,8 +142,12 @@ export interface SseSink {
   close(): void
 }
 
-/** OpenAI chat.completion.chunk SSE stream (the format ElevenLabs consumes). */
-export function openAiSseStream(model = 'iris'): SseSink {
+/**
+ * OpenAI chat.completion.chunk SSE stream (the format ElevenLabs consumes).
+ * `onCancel` fires once when the reader goes away before we close the
+ * stream: ElevenLabs cancelled the request (speculative turn or barge-in).
+ */
+export function openAiSseStream(model = 'iris', onCancel?: () => void): SseSink {
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()
   const writer = writable.getWriter()
   const id = `chatcmpl-${crypto.randomUUID()}`
@@ -140,9 +155,15 @@ export function openAiSseStream(model = 'iris'): SseSink {
   let gone = false
   let closed = false
   let first = true
+  const markGone = (): void => {
+    if (gone) return
+    gone = true
+    if (!closed) onCancel?.()
+  }
+  writer.closed.catch(markGone)
   const send = (data: string): void => {
     if (gone) return
-    writer.write(enc.encode(`data: ${data}\n\n`)).catch(() => { gone = true })
+    writer.write(enc.encode(`data: ${data}\n\n`)).catch(markGone)
   }
   const chunk = (delta: Record<string, unknown>, finish: string | null): string =>
     JSON.stringify({
@@ -220,7 +241,10 @@ export async function handleLiveWebrtcLLM(
   if (!userId) return json({ error: 'bad_session' }, 401)
 
   const text = lastUserText(body.messages)
-  console.log(`[live-webrtc] llm turn: user_id=${userId} text_len=${text.length} n_messages=${Array.isArray(body.messages) ? body.messages.length : 0}`)
+  // ElevenLabs' own view of the last Iris reply: after a barge-in it holds
+  // the spoken part only (unit 1 reliability check, design.iris-live-webrtc).
+  const prevReply = lastAssistantText(body.messages)
+  console.log(`[live-webrtc] llm turn: user_id=${userId} text_len=${text.length} n_messages=${Array.isArray(body.messages) ? body.messages.length : 0} prev_reply_len=${prevReply.length} prev_reply_tail=${JSON.stringify(prevReply.slice(-40))}`)
   if (!text) {
     // Nothing to answer (e.g. an empty first turn): end the stream cleanly
     // so the agent does not wait on us.

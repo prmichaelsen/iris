@@ -32,6 +32,7 @@ function createHistoryDb(): { raw: Database.Database; d1: D1Database } {
     '0001_initial.sql',
     '0009_character_session_state.sql',
     '0037_messages_status.sql',
+    '0090_messages_cut_off.sql',
   ]
   for (const file of migrations) {
     try {

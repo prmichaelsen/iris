@@ -41,6 +41,11 @@ export interface LiveWebrtcCallbacks {
   onEnd(reason: string): void
   /** 'speaking' while Iris talks, 'listening' otherwise. */
   onMode?(mode: string): void
+  /**
+   * The learner cut Iris off: ElevenLabs reports the reply it was given
+   * and the part actually spoken. Relayed to the DO (unit 1).
+   */
+  onCorrection?(original: string, corrected: string): void
 }
 
 /** Session start timeout: token fetch plus WebRTC connect. */
@@ -83,6 +88,9 @@ export async function startLiveWebrtc(cb: LiveWebrtcCallbacks): Promise<LiveWebr
       console.warn('[live-webrtc] error:', message)
     },
     onModeChange: ({ mode }: { mode: string }) => cb.onMode?.(mode),
+    onAgentResponseCorrection: (c: { original_agent_response: string; corrected_agent_response: string }) => {
+      cb.onCorrection?.(c.original_agent_response, c.corrected_agent_response)
+    },
   })
   return {
     async end() {

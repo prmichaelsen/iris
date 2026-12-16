@@ -1614,6 +1614,10 @@ export default function IrisAppV2({ user, signOut }: Props) {
             setLiveStarting(false)
             setLiveCaption('')
           },
+          onCorrection: (original, corrected) => {
+            appendEvent('live_reply_cut', { original_len: original.length, corrected_len: corrected.length })
+            send({ type: 'live_webrtc_correction', original, corrected })
+          },
         })
       } catch (err) {
         appendEvent('live_closed', { reason: 'webrtc_start_error', detail: (err as Error)?.message ?? '' })
