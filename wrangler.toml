@@ -26,9 +26,19 @@ custom_domain = true
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-# The Worker answers these before any asset or SPA fallback (iOS
-# password AutoFill association file; see worker/apple-app-site-association.ts).
-run_worker_first = ["/.well-known/apple-app-site-association", "/apple-app-site-association"]
+# The Worker answers these before any asset or SPA fallback. Setting
+# run_worker_first to a list makes every other path asset-first, so the
+# list must name every Worker route: /api/* (auth, chat, billing, voice),
+# /healthz and /grammar-review, plus the iOS password AutoFill association
+# file (see worker/apple-app-site-association.ts). Omitting /api/* sent
+# POST /api/auth/login to the asset server, which answers 405.
+run_worker_first = [
+  "/api/*",
+  "/healthz",
+  "/grammar-review",
+  "/.well-known/apple-app-site-association",
+  "/apple-app-site-association",
+]
 
 # Non-secret config. Real secrets go via `wrangler secret put`.
 [vars]

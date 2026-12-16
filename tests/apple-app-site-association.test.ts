@@ -58,11 +58,26 @@ describe('apple-app-site-association', () => {
     expect(IRIS_IOS_APP_ID).toBe('DFDZG3VAF2.chat.askiris.app')
   })
 
-  it('wrangler.toml runs the Worker first on both paths', () => {
+  function runWorkerFirst(): string {
     const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8')
-    const line = toml.split('\n').find((l) => l.startsWith('run_worker_first'))
-    expect(line).toBeDefined()
-    for (const path of AASA_PATHS) expect(line).toContain(`"${path}"`)
+    const m = toml.match(/^run_worker_first\s*=\s*\[[\s\S]*?\]/m)
+    expect(m).not.toBeNull()
+    return m![0]
+  }
+
+  it('wrangler.toml runs the Worker first on both paths', () => {
+    const list = runWorkerFirst()
+    for (const path of AASA_PATHS) expect(list).toContain(`"${path}"`)
+  })
+
+  // Regression (2026-12-16): a run_worker_first list makes every unlisted
+  // path asset-first. Without /api/* the asset server answered
+  // POST /api/auth/login with 405 and GET /api/* with the SPA shell.
+  it('wrangler.toml runs the Worker first on every Worker route', () => {
+    const list = runWorkerFirst()
+    for (const path of ['/api/*', '/healthz', '/grammar-review']) {
+      expect(list).toContain(`"${path}"`)
+    }
   })
 
   it('worker/index.ts checks AASA before CSRF and routing', () => {
