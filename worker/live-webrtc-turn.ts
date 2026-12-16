@@ -49,6 +49,8 @@ export class LiveTurnGuard {
 
   /** Text actually streamed to ElevenLabs (what it could speak). */
   sent = ''
+  /** Which go-live session (ElevenLabs conversation) this request belongs to. */
+  session = ''
 
   cancel(): void {
     if (!this.ctrl.signal.aborted) this.ctrl.abort(new Error('custom-llm stream cancelled'))
@@ -99,6 +101,7 @@ export interface CutReply {
 
 export type HeardVerdict =
   | { kind: 'heard' }
+  | { kind: 'other_session' }
   | { kind: 'cut'; spoken: string }
   | { kind: 'unheard' }
 
@@ -111,7 +114,12 @@ export type HeardVerdict =
  * streamed to ElevenLabs; `elPrevReply` is ElevenLabs' last assistant
  * message on the new request.
  */
-export function heardVerdict(sentText: string, elPrevReply: string): HeardVerdict {
+export function heardVerdict(
+  sentText: string, elPrevReply: string, replySession = '', requestSession = '',
+): HeardVerdict {
+  // A new go-live session is a new ElevenLabs conversation with an empty
+  // history; it says nothing about replies from an earlier session.
+  if (replySession !== requestSession) return { kind: 'other_session' }
   if (!sentText.trim()) return { kind: 'heard' }  // nothing speakable (widget-only)
   if (!elPrevReply.trim()) return { kind: 'unheard' }
   const at = alignSpokenPrefix(sentText, elPrevReply)
@@ -150,6 +158,8 @@ export interface LiveLastReply extends LiveReplyRef {
   userText: string
   /** Text streamed to ElevenLabs. */
   sentText: string
+  /** Go-live session the reply was made in (LiveTurnGuard.session). */
+  session: string
   /** A tool ran: the turn had visible effects and is never dropped. */
   toolsRan: boolean
   /** The turn's debit, run once the reply is known to be heard. */

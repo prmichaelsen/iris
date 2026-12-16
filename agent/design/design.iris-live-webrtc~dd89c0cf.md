@@ -354,6 +354,12 @@ live flow) unchanged. The cut-off marker is a new visual: mocks first
   utterance continues it, `userTextContinues`; remove both from
   in-memory history; no charge; broadcast `live_turn_dropped` so the page
   removes the bubbles). A reply whose turn ran a tool is never dropped.
+  Settling only uses history from the same go-live session (the signed
+  session token's tail): a new session is a new ElevenLabs conversation
+  with empty history, so a reply from an earlier session is settled as
+  heard. (Found live 2026-12-16 when the originator restarted live and
+  the first request of the new session would have dropped the last
+  reply of the old one.)
   Debits for live-webrtc replies wait for this; a 120 s backstop charges
   a reply when no next request comes (call ended).
 - Limit: an unheard reply's bubble shows while it streams and goes when

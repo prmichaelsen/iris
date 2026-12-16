@@ -271,6 +271,12 @@ describe('heard verdict from ElevenLabs history (next request)', () => {
     const el = 'Berlin ist die Hauptstadt von Deutschland und hat eine sehr...'
     expect(heardVerdict(sent, el)).toEqual({ kind: 'cut', spoken: el })
   })
+  it('a new go-live session (empty ElevenLabs history) never drops an older reply', () => {
+    // Live 2026-12-16: the originator restarted live; the new conversation's
+    // first request had no history and the old reply must not be dropped.
+    expect(heardVerdict(SENT, '', 'sessA', 'sessB')).toEqual({ kind: 'other_session' })
+    expect(heardVerdict(SENT, '', 'sessA', 'sessA')).toEqual({ kind: 'unheard' })
+  })
   it('a widget-only reply (nothing streamed) counts as heard', () => {
     expect(heardVerdict('', '')).toEqual({ kind: 'heard' })
   })

@@ -1363,10 +1363,12 @@ export class IrisConversationDO extends CoreChatDO {
     if (!userId) return new Response('missing user', { status: 400 })
     let text = ''
     let prevReply = ''
+    let session = ''
     try {
-      const body = await request.json() as { text?: unknown; prev_reply?: unknown }
+      const body = await request.json() as { text?: unknown; prev_reply?: unknown; session?: unknown }
       text = typeof body.text === 'string' ? body.text.trim() : ''
       prevReply = typeof body.prev_reply === 'string' ? body.prev_reply : ''
+      session = typeof body.session === 'string' ? body.session : ''
     } catch { /* fall through */ }
     if (!text) return new Response('missing text', { status: 400 })
 
@@ -1382,6 +1384,7 @@ export class IrisConversationDO extends CoreChatDO {
     // Claude call; runTurn drops a turn cancelled before any text, and the
     // next request's history settles the rest (reconcileLiveReply).
     const guard = new LiveTurnGuard()
+    guard.session = session
     const sse = openAiSseStream('iris', () => {
       guard.cancel()
       console.log(`[iris DO] live_webrtc_stream_cancelled: committed=${guard.committed} sent_len=${guard.sent.length}`)
@@ -1403,7 +1406,7 @@ export class IrisConversationDO extends CoreChatDO {
       try {
         // ElevenLabs' history on this request says whether the last reply
         // was heard; settle it before Claude sees the history.
-        await this.reconcileLiveReply(prevReply, text)
+        await this.reconcileLiveReply(prevReply, text, session)
         await this.runTurn(text, 'elevenlabs_convai_webrtc', {
           textSink: (d) => { guard.sent += d; sse.write(d) },
           liveGuard: guard,
@@ -1449,13 +1452,13 @@ export class IrisConversationDO extends CoreChatDO {
    * (speculative reply ElevenLabs threw away after its first tokens: no
    * bubble, no rows, no charge).
    */
-  private async reconcileLiveReply(elPrevReply: string, newUserText: string): Promise<void> {
+  private async reconcileLiveReply(elPrevReply: string, newUserText: string, session: string): Promise<void> {
     const last = this.liveWebrtcLastReply
     if (!last) return
     this.liveWebrtcLastReply = null
-    const v = heardVerdict(last.sentText, elPrevReply)
+    const v = heardVerdict(last.sentText, elPrevReply, last.session, session)
     console.log(`[iris DO] live_webrtc_reconcile: msg_id=${last.msgId} verdict=${v.kind} tools_ran=${last.toolsRan} sent_len=${last.sentText.length} el_prev_len=${elPrevReply.length}`)
-    if (v.kind === 'heard' || (v.kind === 'unheard' && last.toolsRan)) {
+    if (v.kind === 'heard' || v.kind === 'other_session' || (v.kind === 'unheard' && last.toolsRan)) {
       this.settleLiveDebit(last, true)
       return
     }
@@ -2206,7 +2209,7 @@ export class IrisConversationDO extends CoreChatDO {
           if (guard) {
             liveReply = {
               msgId: currentAssistantMsgId, content: finalContent, entry: assistantEntry,
-              userEntry, userMsgId, userText: transcript, sentText: guard.sent,
+              userEntry, userMsgId, userText: transcript, sentText: guard.sent, session: guard.session,
               toolsRan: liveToolsRan, debit: null, backstop: null,
             }
             this.liveWebrtcLastReply = liveReply

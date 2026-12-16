@@ -257,6 +257,7 @@ export async function handleLiveWebrtcLLM(
   const headers = new Headers({ 'Content-Type': 'application/json', 'X-Iris-Live-User': userId })
   if (buildId) headers.set('X-Iris-Build-Id', buildId)
   return stub.fetch(new Request(`https://iris-do${LIVE_WEBRTC_DO_PATH}`, {
-    method: 'POST', headers, body: JSON.stringify({ text, prev_reply: prevReply }),
+    // session: the token's signature tail, one per go-live (ElevenLabs conversation).
+    method: 'POST', headers, body: JSON.stringify({ text, prev_reply: prevReply, session: String(extra.iris_session).slice(-16) }),
   }))
 }
