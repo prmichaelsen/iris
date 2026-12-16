@@ -144,6 +144,11 @@ const E2E_AUTO_TOPUP_USER_IDS = new Set([
 ])
 const E2E_AUTO_TOPUP_AMOUNT = 100_000
 
+/** E2E accounts whose preflight never blocks. */
+export function isE2EBillingBypass(userId: string): boolean {
+  return E2E_AUTO_TOPUP_USER_IDS.has(userId)
+}
+
 export async function preflightCheck(
   db: D1Database,
   userId: string,
@@ -382,7 +387,7 @@ export async function debitTurn(
  *   where prior_debits = total_debits - creditsToDebit. Any amount of this
  *   turn that exceeds remaining_free is drawn from purchased lots FIFO.
  */
-async function reduceLotBalance(
+export async function reduceLotBalance(
   db: D1Database,
   userId: string,
   creditsToDebit: number,

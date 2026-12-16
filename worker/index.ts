@@ -83,6 +83,13 @@ import {
   LIVE_WEBRTC_LLM_PATH,
 } from './live-webrtc'
 import {
+  handleLiveCallStart,
+  handleLiveCallEnd,
+  sweepLiveCalls,
+  LIVE_CALL_START_PATH,
+  LIVE_CALL_END_PATH,
+} from './live-call-billing'
+import {
   handleAdminWeblabsList,
   handleAdminWeblabDetail,
   handleAdminWeblabOverride,
@@ -261,6 +268,11 @@ export default {
       console.warn('[iris] checkStalledTurns failed:', e),
     )
 
+    // iris-live-webrtc unit 2: settle live calls the page never closed out.
+    await sweepLiveCalls(env).catch((e) =>
+      console.warn('[iris] sweepLiveCalls failed:', e),
+    )
+
     // Per-cron jobs are registered in worker/cron-jobs.ts. Each runs in its
     // own try/catch so a throwing job cannot affect another.
     await dispatchCronJob(event.cron, env)
@@ -321,6 +333,13 @@ export default {
     }
     if (url.pathname === LIVE_WEBRTC_LLM_PATH) {
       return handleLiveWebrtcLLM(request, env, IRIS_BUILD_ID)
+    }
+    // Unit 2: call-minute billing (worker/live-call-billing.ts).
+    if (url.pathname === LIVE_CALL_START_PATH) {
+      return handleLiveCallStart(request, env)
+    }
+    if (url.pathname === LIVE_CALL_END_PATH) {
+      return handleLiveCallEnd(request, env, ctx)
     }
 
     if (url.pathname === '/api/auth/signup' && request.method === 'POST') {

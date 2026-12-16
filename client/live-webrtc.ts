@@ -64,8 +64,17 @@ export async function startLiveWebrtc(cb: LiveWebrtcCallbacks): Promise<LiveWebr
     const body = await res.json().catch(() => ({})) as { error?: string }
     throw new Error(body.error ?? `session_${res.status}`)
   }
-  const { conversation_token, session_token } = await res.json() as {
-    conversation_token: string; session_token: string
+  const { conversation_token, session_token, call_id } = await res.json() as {
+    conversation_token: string; session_token: string; call_id?: string
+  }
+  // Unit 2 (call-minute billing): the Worker settles the call from
+  // ElevenLabs' own charge; tell it which conversation this is, and when
+  // it ended. Best effort: a cron sweep settles anything missed.
+  let endReported = false
+  const reportEnd = (): void => {
+    if (!call_id || endReported) return
+    endReported = true
+    postCall('/api/live-webrtc/call-end', { call_id })
   }
   // Loaded only for T1 users, so the default bundle does not grow.
   const { Conversation } = await import('@elevenlabs/client')
@@ -73,12 +82,15 @@ export async function startLiveWebrtc(cb: LiveWebrtcCallbacks): Promise<LiveWebr
   const finish = (reason: string): void => {
     if (ended) return
     ended = true
+    reportEnd()
     cb.onEnd(reason)
   }
   const conv = await Conversation.startSession({
     conversationToken: conversation_token,
     connectionType: 'webrtc',
     customLlmExtraBody: { iris_session: session_token },
+    // Lets the Worker find this call at ElevenLabs if call-start is lost.
+    ...(call_id ? { userId: call_id } : {}),
     onConnect: () => cb.onConnect(),
     onDisconnect: (d: unknown) => {
       const reason = (d as { reason?: string } | undefined)?.reason ?? 'disconnected'
@@ -92,10 +104,26 @@ export async function startLiveWebrtc(cb: LiveWebrtcCallbacks): Promise<LiveWebr
       cb.onCorrection?.(c.original_agent_response, c.corrected_agent_response)
     },
   })
+  if (call_id) {
+    const conversationId = conv.getId()
+    if (conversationId) postCall('/api/live-webrtc/call-start', { call_id, conversation_id: conversationId })
+  }
   return {
     async end() {
       ended = true
       await conv.endSession().catch(() => { /* already closed */ })
+      reportEnd()
     },
   }
+}
+
+/** Fire-and-forget POST that survives the tab closing (keepalive). */
+function postCall(path: string, body: Record<string, string>): void {
+  fetch(path, {
+    method: 'POST',
+    credentials: 'same-origin',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch((err) => console.warn(`[live-webrtc] ${path} failed:`, err))
 }

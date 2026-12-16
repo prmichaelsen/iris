@@ -178,6 +178,46 @@ charged on its own; it is part of talking time. Where and how the
 counts show waits on the originator's mock pick
 (`agent/design/mocks/iris-call-breakdown/`).
 
+### As built (unit 2)
+
+- `worker/live-call-billing.ts` (`code.iris-live-call-billing~63687af2`),
+  migration 0091 `live_calls`. The session mint writes one row per
+  go-live (`id` = the session token's tail, the DO's session key) and
+  returns it as `call_id`. The page passes `call_id` to ElevenLabs as
+  `userId`, posts `call-start {call_id, conversation_id}` on connect and
+  `call-end {call_id}` (keepalive) on hang-up or disconnect.
+- Settling (`settleCall`) reads `GET /v1/convai/conversations/{id}`
+  once ElevenLabs marks it `done`: USD = `charging.platform_price`, else
+  the bucket prices, else bucket minutes at $0.08 / $0.004. Credits =
+  round(USD x 2.5 x 100). One ledger row `livecall_<conversation_id>`,
+  source `live_call` (INSERT OR IGNORE), so a call is charged at most
+  once. The row keeps call seconds, voice and silence minutes, Iris
+  speaking seconds, USD and credits for the breakdown.
+- `call-end` settles in the background (6 tries, 5 s apart). The 15-min
+  cron (`sweepLiveCalls`) settles ended calls and calls open past the
+  2 h cap; a call with no reported conversation is found by its
+  ElevenLabs `user_id`; none found after the end (or 3 h) closes at 0.
+- Replies on this path debit Claude tokens only (`turnAudioUsage` zeroes
+  STT and TTS for `elevenlabs_convai_webrtc`); each charged reply
+  increments `live_calls.replies` / `reply_credits`.
+- In-call guard (`liveCallPreflight`, used at session mint and on every
+  live-webrtc reply): balance minus open calls' connected time at 20
+  credits per minute (capped at 2 h) must stay at or above the preflight
+  minimum. When it fails, Iris says "You're out of credits. Top up to
+  keep talking with Iris." (CreditNotice's words), the DO sends
+  `live_webrtc_end`, and the page hangs up 6 s later.
+- Minutes explainer: learners in the weblab see one more sentence about
+  call time (`LIVE_CALL_EXPLAINER`). Ledger rows show as "Conversation"
+  until the breakdown display (mock pick) is built.
+- Normal live mode: `preflightCheck` and `debitTurn` unchanged; test
+  `tests/live-webrtc-unit2.test.ts` checks the normal debit equals the
+  pre-unit-2 formula.
+- Limits: the conversation ID and user_id come from the page; a client
+  that reports neither and blocks `call-end` is only caught by the
+  user_id lookup. Calls that never report a conversation hold no credits
+  in the guard. Acceptable while the weblab is the originator and the
+  test account.
+
 ## Architecture (as built)
 
 ```

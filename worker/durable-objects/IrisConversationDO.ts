@@ -60,6 +60,10 @@ import {
 } from '../live-webrtc-turn'
 import { CUT_OFF_NOTE } from '../../shared/live-cutoff'
 import {
+  liveCallPreflight, recordLiveReply, turnAudioUsage,
+  LIVE_OUT_OF_CREDITS_LINE, LIVE_END_AFTER_MS,
+} from '../live-call-billing'
+import {
   preflightCheck, debitTurn, grantWelcomeCredits, maybeGrantCompTopUp, getBalance,
 } from '../billing'
 import { sanitizeToolMessages } from '../sanitize-tool-messages'
@@ -1565,9 +1569,18 @@ export class IrisConversationDO extends CoreChatDO {
     // Billing preflight — block the turn if user has insufficient credits.
     // Skipped for free turns (e.g., the tutorial welcome turn).
     if (!opts.skipBilling) {
-      const preflight = await preflightCheck(env.DB, userId)
-      console.log(`[iris DO] preflight: turn_id=${turnId} ok=${preflight.ok} balance=${preflight.balance}`)
+      // iris-live-webrtc unit 2: an open call's unsettled minutes count
+      // against the balance (worst case), so a call cannot outrun it.
+      const preflight = guard
+        ? await liveCallPreflight(env.DB, userId)
+        : await preflightCheck(env.DB, userId)
+      console.log(`[iris DO] preflight: turn_id=${turnId} ok=${preflight.ok} balance=${preflight.balance}${guard ? ` held=${(preflight as { held?: number }).held ?? 0}` : ''}`)
       if (!preflight.ok) {
+        if (guard) {
+          // Iris says why, then the page ends the call.
+          opts.textSink?.(LIVE_OUT_OF_CREDITS_LINE)
+          this.broadcastRaw({ type: 'live_webrtc_end', reason: 'billing_blocked', after_ms: LIVE_END_AFTER_MS })
+        }
         this.broadcastRaw({ type: 'billing_blocked', balance: preflight.balance })
         this.broadcastRaw({ type: 'done' })
         return
@@ -2264,6 +2277,9 @@ export class IrisConversationDO extends CoreChatDO {
         )
       }
 
+      // Live-webrtc replies are Claude-only: ElevenLabs' call minutes
+      // cover listening and speaking (unit 2). Other paths unchanged.
+      const audio = turnAudioUsage(sttModel, fullAssistantText.length, sttSecondsEst)
       const runDebit = (): void => {
         debitTurn(env.DB, userId, conversationId, targetLang?.code, {
           claudeModel:              MODEL,
@@ -2271,16 +2287,23 @@ export class IrisConversationDO extends CoreChatDO {
           claudeOutputTokens:       turnOutputTokens,
           cacheReadInputTokens:     turnCacheRead,
           cacheCreationInputTokens: turnCacheWrite,
-          ttsChars:                 fullAssistantText.length,
+          ttsChars:                 audio.ttsChars,
           ttsModel:                 'eleven_v4_turbo',
-          sttSeconds:               sttSecondsEst,
+          sttSeconds:               audio.sttSeconds,
           sttModel,
           userSpeechSeconds:        sttSecondsEst,
           irisSpeechSeconds:        irisSpeechSec,
           turnWallSeconds:          turnWallSec,
           treatment:                'T1',
         })
-          .then(() => getBalance(env.DB, userId))
+          .then(async (credits) => {
+            if (guard) {
+              await recordLiveReply(env.DB, guard.session, credits).catch((err) =>
+                console.warn('[iris DO] live reply count failed:', err),
+              )
+            }
+            return getBalance(env.DB, userId)
+          })
           .then((newBalance) => {
             // Notify the client so the credit notice updates without a reload.
             this.broadcastRaw({ type: 'balance_update', balance: newBalance })

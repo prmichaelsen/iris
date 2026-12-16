@@ -32,7 +32,7 @@ implements: ["design.iris-live-webrtc~dd89c0cf"]
 import type { Env } from './tools/shared'
 import { getCurrentUser } from './auth'
 import { evaluateFeature } from './weblab'
-import { preflightCheck } from './billing'
+import { liveCallPreflight, recordCallSession, callIdFromSessionToken } from './live-call-billing'
 
 export const LIVE_WEBRTC_FEATURE = 'iris-live-webrtc'
 export const LIVE_WEBRTC_SESSION_PATH = '/api/live-webrtc/session'
@@ -204,7 +204,8 @@ export async function handleLiveWebrtcSession(request: Request, env: Env): Promi
   if (!env.IRIS_LIVE_AGENT_ID || !env.IRIS_LIVE_LLM_SECRET) {
     return json({ error: 'not_configured' }, 503)
   }
-  const pf = await preflightCheck(env.DB, userId)
+  // Unit 2: credits held for any open call count against the balance.
+  const pf = await liveCallPreflight(env.DB, userId)
   if (!pf.ok) return json({ error: 'billing_blocked', balance: pf.balance }, 402)
 
   const r = await fetch(
@@ -219,8 +220,12 @@ export async function handleLiveWebrtcSession(request: Request, env: Env): Promi
   }
   const { token } = await r.json() as { token: string }
   const sessionToken = await signSessionToken(env.IRIS_LIVE_LLM_SECRET, userId)
-  console.log(`[live-webrtc] session minted: user_id=${userId}`)
-  return json({ conversation_token: token, session_token: sessionToken })
+  // Unit 2: one live_calls row per go-live; the page reports the
+  // ElevenLabs conversation and passes call_id as its user_id.
+  const callId = callIdFromSessionToken(sessionToken)
+  await recordCallSession(env.DB, callId, userId)
+  console.log(`[live-webrtc] session minted: user_id=${userId} call_id=${callId}`)
+  return json({ conversation_token: token, session_token: sessionToken, call_id: callId })
 }
 
 /** POST /api/live-webrtc/llm/chat/completions — the agent's custom LLM. */
@@ -258,6 +263,6 @@ export async function handleLiveWebrtcLLM(
   if (buildId) headers.set('X-Iris-Build-Id', buildId)
   return stub.fetch(new Request(`https://iris-do${LIVE_WEBRTC_DO_PATH}`, {
     // session: the token's signature tail, one per go-live (ElevenLabs conversation).
-    method: 'POST', headers, body: JSON.stringify({ text, prev_reply: prevReply, session: String(extra.iris_session).slice(-16) }),
+    method: 'POST', headers, body: JSON.stringify({ text, prev_reply: prevReply, session: callIdFromSessionToken(String(extra.iris_session)) }),
   }))
 }

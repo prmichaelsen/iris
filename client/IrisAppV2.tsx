@@ -1261,6 +1261,19 @@ export default function IrisAppV2({ user, signOut }: Props) {
       setLiveActive(true)
       setLiveStarting(false)
     },
+    onLiveWebrtcEnd: (reason: string, afterMs: number) => {
+      // iris-live-webrtc unit 2: Iris has said why (out of credits); hang up.
+      setTimeout(() => {
+        const h = liveWebrtcRef.current
+        if (!h) return
+        liveWebrtcRef.current = null
+        appendEvent('live_closed', { reason, detail: 'webrtc' })
+        h.end().catch(() => { /* already closed */ })
+        setLiveActive(false)
+        setLiveStarting(false)
+        setLiveCaption('')
+      }, afterMs)
+    },
     onLiveClosed: (reason?: string, detail?: Record<string, unknown>) => {
       appendEvent('live_closed', {
         reason: (reason as string | undefined) ?? '',

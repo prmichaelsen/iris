@@ -183,6 +183,15 @@ export const MINUTES_EXPLAINER_BODY =
   "longer than the minutes shown. Credits pay for Iris's replies, her " +
   "voice, and understanding what you say."
 
+/**
+ * iris-live-webrtc unit 2: live calls are charged by call time as well as
+ * replies (design.iris-live-webrtc~dd89c0cf, Q2). Shown only to learners
+ * in the iris-live-webrtc weblab.
+ */
+export const LIVE_CALL_EXPLAINER =
+  "On a live call, credits also pay for call time: talking time at the " +
+  "full rate, and pauses longer than 10 seconds at one twentieth of it."
+
 /** Format a minute count as "N min" or "N hr M min". */
 function fmtConvMins(mins: number): string {
   if (mins < 60) return `${mins} min`
@@ -231,6 +240,8 @@ interface MinutesExplainerSheetProps {
   triggerRef: RefObject<HTMLButtonElement | null>
   /** Optional sentence appended after the main body when present. */
   convSentence?: string
+  /** Learner is in iris-live-webrtc: explain call-time charges. */
+  liveCalls?: boolean
 }
 
 /**
@@ -239,7 +250,7 @@ interface MinutesExplainerSheetProps {
  * Desktop: centred modal (the bs CSS promotes to centered at ≥768px).
  * Escape closes; focus is returned to the trigger button.
  */
-export function MinutesExplainerSheet({ open, onClose, triggerRef, convSentence }: MinutesExplainerSheetProps) {
+export function MinutesExplainerSheet({ open, onClose, triggerRef, convSentence, liveCalls }: MinutesExplainerSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null)
 
   // Focus trap + Escape
@@ -294,6 +305,7 @@ export function MinutesExplainerSheet({ open, onClose, triggerRef, convSentence 
         <h2 className="bs-title" id="me-sheet-title">{MINUTES_EXPLAINER_TITLE}</h2>
         <p className="bs-body">{MINUTES_EXPLAINER_BODY}</p>
         {convSentence && <p className="bs-body">{convSentence}</p>}
+        {liveCalls && <p className="bs-body">{LIVE_CALL_EXPLAINER}</p>}
         <div className="bs-actions">
           <button className="btn btn-md btn-ghost btn--full" onClick={onClose}>
             Got it
@@ -526,9 +538,11 @@ function mergeItems(existing: ActivityItem[], newItems: ActivityItem[]): Activit
 
 interface BillingPageProps {
   onClose: () => void
+  /** iris-live-webrtc T1: the explainer adds the call-time sentence. */
+  liveCalls?: boolean
 }
 
-export default function BillingPage({ onClose }: BillingPageProps) {
+export default function BillingPage({ onClose, liveCalls }: BillingPageProps) {
   // Balance + month_usage header data (fetched once on mount)
   const [billingHeader, setBillingHeader] = useState<Omit<BillingData, 'activity' | 'has_more' | 'next_cursor'> | null>(null)
   const [loading, setLoading] = useState(true)
@@ -823,6 +837,7 @@ export default function BillingPage({ onClose }: BillingPageProps) {
                 onClose={() => setExplainerOpen(false)}
                 triggerRef={helpBtnRef}
                 convSentence={convSentence}
+                liveCalls={liveCalls}
               />
             </section>
 

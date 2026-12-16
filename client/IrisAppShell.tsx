@@ -32,6 +32,7 @@ import { isMultiLanguageEnabled } from './multi-lang'
 import { CreditNotice } from './CreditNotice'
 import { LOW_BALANCE_THRESHOLD } from '../shared/billing-constants'
 import type { AuthUser } from './AuthGate'
+import { isLiveWebrtcEnabled } from './live-webrtc'
 
 const IrisMyMemories = lazy(() => import('./IrisMyMemories'))
 
@@ -482,7 +483,7 @@ export default function IrisAppShell({
 
       {billingOpen && (
         <SurfaceErrorBoundary label="billing">
-          <BillingPage onClose={() => setBillingOpen(false)} />
+          <BillingPage onClose={() => setBillingOpen(false)} liveCalls={isLiveWebrtcEnabled(user.features)} />
         </SurfaceErrorBoundary>
       )}
       {progressOpen && (
