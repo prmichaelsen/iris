@@ -5,7 +5,7 @@ NUM = '11'
 NAME = 'First lesson'
 FILE = '11-first-lesson.html'
 TOTAL = 46
-SEARCH = ('Version 2 of a 46-second animated Instagram ad mock for Iris, the German tutor at askiris.site, built '
+SEARCH = ('Version 2 of a 46-second animated Instagram ad mock for Iris, the German tutor at askiris.chat, built '
           'from the agreed First lesson script. A real-shaped phone flies in under Learn German with Iris and pushes '
           'in to a full-frame app screen where a first session plays: hallo and tschuess, two tapped flashcards, '
           'introducing yourself, a tapped word popover, a two-question quiz, then the constellation end panel.')

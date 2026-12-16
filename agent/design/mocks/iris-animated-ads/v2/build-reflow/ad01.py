@@ -4,7 +4,7 @@ NUM = '01'
 NAME = 'Open up'
 FILE = '01-open-up-reflow.html'
 TOTAL = 30
-SEARCH = ('Version 2 of a 30-second animated Instagram ad mock for Iris, the German tutor at askiris.site. '
+SEARCH = ('Version 2 of a 30-second animated Instagram ad mock for Iris, the German tutor at askiris.chat. '
           'A real-shaped phone flies in under the title Learn with Iris with Iris already greeting on screen, '
           'the title folds back like a lid, and the camera pushes in until the whole ad frame is the app '
           'screen, where the first session plays as live chat before the end card.')

@@ -49,7 +49,7 @@ A 30-second animated Instagram ad mock for Iris, the German tutor you talk to ou
   <div class="side r">You<i class="pip" id="pipY"></i></div>
 </div>
 <div class="arena" id="arena"></div>
-<div class="end" id="end"><div class="wm">Iris</div><div class="line">Speak to Iris and Iris speaks back.</div><div class="sub">The new way to learn a language: with a real conversation partner.</div><div class="url">askiris.site</div><div class="cta">Start talking</div></div>
+<div class="end" id="end"><div class="wm">Iris</div><div class="line">Speak to Iris and Iris speaks back.</div><div class="sub">The new way to learn a language: with a real conversation partner.</div><div class="url">askiris.chat</div><div class="cta">Start talking</div></div>
 <<<JS>>>
 const PLAY='<span class="play"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg></span>';
 const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';

@@ -1,7 +1,7 @@
 # Iris animated ad mocks — shared spec
 
 Each ad is ONE self-contained HTML file that plays an animated
-Instagram ad for Iris (askiris.site), a German tutor you talk to out
+Instagram ad for Iris (askiris.chat), a German tutor you talk to out
 loud. No audio, no voice. These are motion mocks the originator will
 watch in a browser (often on an iPhone) before any voice is added.
 
@@ -63,7 +63,7 @@ watch in a browser (often on an iPhone) before any voice is added.
      ... "15 min in"), never clock times.
 5. End card: the Iris wordmark, the line
    **"Learn German by talking with Iris."** (the homepage headline;
-   use exactly this), then **askiris.site**, and optionally a pill
+   use exactly this), then **askiris.chat**, and optionally a pill
    "Start talking" in the primary style.
 
 No other claims: no user counts, prices, ratings, testimonials,

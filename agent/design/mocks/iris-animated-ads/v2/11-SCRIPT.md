@@ -53,7 +53,7 @@ ads. Instagram 1:1 and 4:5, about 45 seconds.
 | 22 |        | Iris: Machen wir Schluss für heute!                                                           |
 | 23 |        | You: Machen wir Schluss für heute!                                                            |
 | 24 |        | Iris: Bis bald, Patrick!                                                                      |
-| 25 | ~43s   | End panel: word stars around the Iris wordmark, "Speak to Iris and Iris speaks back.", "The new way to learn a language: with a real conversation partner.", askiris.site, Start talking. |
+| 25 | ~43s   | End panel: word stars around the Iris wordmark, "Speak to Iris and Iris speaks back.", "The new way to learn a language: with a real conversation partner.", askiris.chat, Start talking. |
 
 The quiz has 2 questions. The real app makes 5 by default and fewer only
 when there's little material, which is true this early in a session.

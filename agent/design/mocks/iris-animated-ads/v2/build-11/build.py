@@ -284,7 +284,7 @@ if(reduce) seek(TOTAL); else play(0);
 
 ENDCARD = ('<div class="endcard"><div class="wm">Iris</div><div class="hl">Speak to Iris and Iris speaks back.</div>'
            '<div class="sub">The new way to learn a language: with a real conversation partner.</div>'
-           '<div class="url">askiris.site</div><div class="pill">Start talking</div></div>')
+           '<div class="url">askiris.chat</div><div class="pill">Start talking</div></div>')
 
 TITLE2 = """<div class="title" id="title"><span class="l1"><span class="w">Learn</span> <span class="w">German</span> <span class="w">with</span></span><span class="l2"><span class="w">Iris</span></span></div>"""
 

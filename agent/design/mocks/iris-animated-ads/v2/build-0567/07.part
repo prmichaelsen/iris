@@ -111,7 +111,7 @@ A 45-second animated Instagram ad mock for Iris, the German tutor you talk to ou
   </div>
 </div></div></div>
 <div class="bwp"><div class="bw" id="bw"><div class="board" id="board"></div></div></div>
-<div class="end" id="end"><div class="wm">Iris</div><div class="line">Speak to Iris and Iris speaks back.</div><div class="sub">The new way to learn a language: with a real conversation partner.</div><div class="url">askiris.site</div><div class="cta">Start talking</div></div>
+<div class="end" id="end"><div class="wm">Iris</div><div class="line">Speak to Iris and Iris speaks back.</div><div class="sub">The new way to learn a language: with a real conversation partner.</div><div class="url">askiris.chat</div><div class="cta">Start talking</div></div>
 <<<JS>>>
 const LABELS=['<span class="lw">Learn with</span> <i>Iris</i>','Start','2 min in','3 min in','4 min in','11 min in','13 min in','15 min in','Fifteen minutes.'];
 const ST=[0,3.2,8.9,14.2,19.2,24.6,30.6,36.0,40.0];

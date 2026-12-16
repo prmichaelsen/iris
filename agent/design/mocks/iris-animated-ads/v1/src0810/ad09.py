@@ -59,7 +59,7 @@ BACK = (f'<div class="face back"><div class="paper"></div>{STAMP}<div class="div
 FRONT_HTML = ('<div class="face front"><div class="paper"></div><div class="frame-line"></div>'
               '<div class="fside title-side">' + hw_svg(FRONT, "middle", "cf").replace('</svg>', '<path class="swash" d="M110 566 C190 600 330 598 392 552" pathLength="100"/></svg>') + '</div>'
               '<div class="fside end-side"><div class="ec2"><div class="wm">Iris</div>'
-              '<div class="hl">Speak to Iris and Iris speaks back.</div><div class="sub">The new way to learn a language: with a real conversation partner.</div><div class="url">askiris.site</div>'
+              '<div class="hl">Speak to Iris and Iris speaks back.</div><div class="sub">The new way to learn a language: with a real conversation partner.</div><div class="url">askiris.chat</div>'
               '<div class="pill">Start talking</div></div></div></div>')
 
 BODY = ('<div class="glow"></div><div class="scene"><div class="ph">' + chat(TURNS) + '</div>'
