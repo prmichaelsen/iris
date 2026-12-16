@@ -87,7 +87,7 @@ export default function SignInPage() {
                 <input
                   id="si-email"
                   type="email"
-                  autoComplete="email"
+                  autoComplete="username"
                   placeholder="you@example.com"
                   required
                   value={email}

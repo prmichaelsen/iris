@@ -175,6 +175,7 @@ function targetPrompt(nativeName: string, englishName: string): string {
 import type { VocabCard } from './tools'
 import { getCharacter, type Character } from './characters'
 import { stripInlineMarkdown } from './char-label-strip'
+import { appleAppSiteAssociation } from './apple-app-site-association'
 
 function vocabBlock(cards: VocabCard[]): string {
   if (cards.length === 0) return ''
@@ -296,6 +297,11 @@ export default {
 
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
+
+    // Apple App Site Association (iOS password AutoFill). Must answer
+    // before the SPA fallback, which would serve the HTML shell here.
+    const aasa = appleAppSiteAssociation(request, url.pathname)
+    if (aasa) return aasa
 
     // Server-side CSRF / Origin check.
     // Applies to every non-GET/HEAD/OPTIONS /api/* request and to the

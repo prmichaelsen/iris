@@ -179,7 +179,7 @@ export default function SignUpPage() {
             <input
               id="su-email"
               type="email"
-              autoComplete="email"
+              autoComplete="username"
               placeholder="you@example.com"
               required
               value={email}

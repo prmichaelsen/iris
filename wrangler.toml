@@ -26,6 +26,9 @@ custom_domain = true
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+# The Worker answers these before any asset or SPA fallback (iOS
+# password AutoFill association file; see worker/apple-app-site-association.ts).
+run_worker_first = ["/.well-known/apple-app-site-association", "/apple-app-site-association"]
 
 # Non-secret config. Real secrets go via `wrangler secret put`.
 [vars]
