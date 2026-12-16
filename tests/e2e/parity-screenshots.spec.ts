@@ -5,7 +5,7 @@
 import { test, chromium } from '@playwright/test'
 import path from 'path'
 
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 const SESSION_T1 = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 const OUT = path.join(import.meta.dirname, 'screenshots/sxs')
 
@@ -15,7 +15,7 @@ test('v2 idle state screenshot', async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
   await ctx.addCookies([{
     name: 'iris_session', value: SESSION_T1,
-    domain: 'askiris.site', path: '/', httpOnly: true, secure: true, sameSite: 'Lax',
+    domain: 'askiris.chat', path: '/', httpOnly: true, secure: true, sameSite: 'Lax',
   }])
   const page = await ctx.newPage()
   await page.goto(`${SITE}/?v2=1`, { waitUntil: 'domcontentloaded', timeout: 30000 })

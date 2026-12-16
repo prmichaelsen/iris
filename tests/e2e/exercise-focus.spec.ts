@@ -1,5 +1,5 @@
 /**
- * Exercise focus regression — T1 inline widgets (askiris.site/?v2=1).
+ * Exercise focus regression — T1 inline widgets (askiris.chat/?v2=1).
  *
  * Verifies two invariants fixed in iris-worker/exercise-focus:
  *
@@ -28,7 +28,7 @@ async function openT1() {
   await ctx.addCookies([{
     name: 'iris_session',
     value: SESSION_COOKIE,
-    domain: 'askiris.site',
+    domain: 'askiris.chat',
     path: '/',
     httpOnly: true,
     secure: true,

@@ -80,7 +80,7 @@ test('5.2 Hold-to-talk sends audio', async ({ browserName }) => {
   await ctx.addInitScript(wsAndAudioTapScript)
   await ctx.addCookies([{
     name: 'iris_session', value: SESSION,
-    domain: 'askiris.site', path: '/',
+    domain: 'askiris.chat', path: '/',
     httpOnly: true, secure: true, sameSite: 'Lax',
   }])
   const page = await ctx.newPage()

@@ -1,5 +1,5 @@
 /**
- * Live E2E test: Karl quest character switch on askiris.site.
+ * Live E2E test: Karl quest character switch on askiris.chat.
  *
  * Verifies that starting the Karl baker quest creates a separate KARL bubble
  * labeled "Karl der Bäcker" (not inside the IRIS bubble), and that the fix
@@ -24,7 +24,7 @@ import fs from 'fs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots')
 
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 
 /** Wait for an assistant bubble to appear whose .role text matches the name. */
@@ -56,7 +56,7 @@ test.describe('Karl quest live E2E', () => {
       {
         name: 'iris_session',
         value: SESSION_COOKIE,
-        domain: 'askiris.site',
+        domain: 'askiris.chat',
         path: '/',
         httpOnly: true,
         secure: true,
@@ -77,7 +77,7 @@ test.describe('Karl quest live E2E', () => {
     // We'll capture the iris WS so we can inject text_input messages after page loads.
     let irisWS: PWWebSocket | null = null
     page.on('websocket', (ws) => {
-      if (ws.url().includes('askiris.site')) {
+      if (ws.url().includes('askiris.chat')) {
         irisWS = ws
         console.log('[test] WS captured:', ws.url())
       }
@@ -101,7 +101,7 @@ test.describe('Karl quest live E2E', () => {
       // Poll for 10 more seconds
       await page.waitForTimeout(10_000)
     }
-    expect(irisWS, 'WebSocket connection to askiris.site must be established').toBeTruthy()
+    expect(irisWS, 'WebSocket connection to askiris.chat must be established').toBeTruthy()
     console.log('[test] WS established')
 
     // --- 5. Inject text_input message to trigger Karl quest ---
@@ -146,7 +146,7 @@ test.describe('Karl quest live E2E', () => {
       class PatchedWS extends OrigWS {
         constructor(url: string | URL, protocols?: string | string[]) {
           super(url, protocols)
-          if (String(url).includes('askiris.site') || !String(url).startsWith('http')) {
+          if (String(url).includes('askiris.chat') || !String(url).startsWith('http')) {
             ;(window as any).__irisWS = this
             console.log('[patch] iris WS captured:', String(url))
           }
@@ -165,7 +165,7 @@ test.describe('Karl quest live E2E', () => {
 
     let irisWS2: PWWebSocket | null = null
     page2.on('websocket', (ws) => {
-      if (ws.url().includes('askiris.site')) {
+      if (ws.url().includes('askiris.chat')) {
         irisWS2 = ws
         console.log('[test] WS2 captured:', ws.url())
       }

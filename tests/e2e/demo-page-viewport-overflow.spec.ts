@@ -14,7 +14,7 @@
 
 import { test, expect, chromium } from '@playwright/test'
 
-const SITE = process.env.IRIS_DEMO_BASE ?? 'https://askiris.site'
+const SITE = process.env.IRIS_DEMO_BASE ?? 'https://askiris.chat'
 
 const MOBILE_VIEWPORTS = [
   { width: 320, height: 568 },   // iPhone SE 1st gen

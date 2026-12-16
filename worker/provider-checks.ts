@@ -319,7 +319,7 @@ export async function runProviderAlerts(
             locale: 'en',
             data: {
               provider: 'ElevenLabs',
-              site: 'askiris.site',
+              site: 'askiris.chat',
               detail: `${remaining} characters remaining (${pct}% · resets ${reset}${rateNote})`,
               affected: 'voice (TTS) for all users',
               action_link: 'https://elevenlabs.io/subscription',
@@ -361,7 +361,7 @@ export async function runProviderAlerts(
             locale: 'en',
             data: {
               provider: 'Mandrill',
-              site: 'askiris.site',
+              site: 'askiris.chat',
               detail,
               affected: 'password reset and confirmation emails',
               action_link: 'https://mandrillapp.com/',
@@ -409,7 +409,7 @@ export async function runProviderAlerts(
           locale: 'en',
           data: {
             secret_name: row.name,
-            site: 'askiris.site',
+            site: 'askiris.chat',
             days_msg,
             expires_date,
             action: `Run: scripts/rotate-secret.ts ${row.name} --expires <YYYY-MM-DD>`,
@@ -458,7 +458,7 @@ export async function sendReactiveAlert(
     elevenlabs:    'https://elevenlabs.io/subscription',
     anthropic:     'https://console.anthropic.com/settings/billing',
     mandrill:      'https://mandrillapp.com/',
-    turn_pipeline: 'https://askiris.site',
+    turn_pipeline: 'https://askiris.chat',
   }
   const providerLabel =
     provider === 'elevenlabs'    ? 'ElevenLabs' :
@@ -473,10 +473,10 @@ export async function sendReactiveAlert(
       locale: 'en',
       data: {
         provider: providerLabel,
-        site: 'askiris.site',
+        site: 'askiris.chat',
         detail: `Live billing error: ${errorDetail}`,
         affected: affectedMap[provider] ?? 'unknown service',
-        action_link: linkMap[provider] ?? 'https://askiris.site',
+        action_link: linkMap[provider] ?? 'https://askiris.chat',
       },
     })
     await recordAlert(db, key, 'reactive', now)

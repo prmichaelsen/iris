@@ -6,7 +6,7 @@
  *   node scripts/check-deploy.mjs <expected_build_id>
  *
  * What it does:
- *   1. Opens a WebSocket to wss://askiris.site/api/voice-v2 as the E2E test
+ *   1. Opens a WebSocket to wss://askiris.chat/api/voice-v2 as the E2E test
  *      account (session cookie from env var IRIS_SESSION_COOKIE or the
  *      shared test cookie from tests/e2e/voice-helpers.ts).
  *   2. Waits up to 15 s for a "server_connected" message.
@@ -19,8 +19,8 @@
 
 import { WebSocket } from 'ws'
 
-const SITE = 'https://askiris.site'
-const WS_URL = 'wss://askiris.site/api/voice-v2'
+const SITE = 'https://askiris.chat'
+const WS_URL = 'wss://askiris.chat/api/voice-v2'
 
 // Shared E2E test account session cookie.
 // Override with IRIS_SESSION_COOKIE env var for CI.

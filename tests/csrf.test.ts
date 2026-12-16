@@ -27,8 +27,10 @@ function makeRequest(
   return new Request(url, { method, headers })
 }
 
-const PROD = 'https://askiris.site'
-const WWW = 'https://www.askiris.site'
+const PROD = 'https://askiris.chat'
+const WWW = 'https://www.askiris.chat'
+const OLD = 'https://askiris.site'
+const OLD_WWW = 'https://www.askiris.site'
 const LOCAL = 'http://localhost:5173'
 const EVIL = 'https://evil.com'
 
@@ -52,6 +54,18 @@ describe('checkCsrfOrigin', () => {
 
   it('allows a same-origin POST (www subdomain)', () => {
     const req = makeRequest('POST', `${PROD}/api/settings`, { Origin: WWW })
+    expect(checkCsrfOrigin(req, '/api/settings')).toBeNull()
+  })
+
+  // askiris.chat became primary 2026-12-16; askiris.site stays allowed
+  // while it 301-redirects, so a tab opened before the cutover can post.
+  it('allows a POST from the previous domain (askiris.site)', () => {
+    const req = makeRequest('POST', `${PROD}/api/settings`, { Origin: OLD })
+    expect(checkCsrfOrigin(req, '/api/settings')).toBeNull()
+  })
+
+  it('allows a POST from the previous www domain (www.askiris.site)', () => {
+    const req = makeRequest('POST', `${PROD}/api/settings`, { Origin: OLD_WWW })
     expect(checkCsrfOrigin(req, '/api/settings')).toBeNull()
   })
 

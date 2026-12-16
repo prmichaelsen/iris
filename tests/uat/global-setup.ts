@@ -18,7 +18,7 @@ import { fileURLToPath } from 'url'
 
 const __dir = path.dirname(fileURLToPath(import.meta.url))
 
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 const UAT_EMAIL = 'uat-primary@test.invalid'
 const UAT_PASSWORD = 'UatSuite2026!'
 const GERMAN = { code: 'deu', name: 'Deutsch', english: 'German' }

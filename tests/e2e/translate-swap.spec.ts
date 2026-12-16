@@ -1,5 +1,5 @@
 /**
- * E2E tests: Translate-swap feature on askiris.site (390px viewport).
+ * E2E tests: Translate-swap feature on askiris.chat (390px viewport).
  *
  * Verifies that the circular refresh-cw icon appears on German assistant
  * bubbles, tapping it swaps the text to English with word-level popovers,
@@ -20,7 +20,7 @@ import fs from 'fs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots')
 
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 // Shared Playwright test account
 const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 
@@ -30,7 +30,7 @@ const wsInitScript = () => {
   class PatchedWS extends OrigWS {
     constructor(url: string | URL, protocols?: string | string[]) {
       super(url, protocols)
-      if (String(url).includes('askiris.site') || !String(url).startsWith('http')) {
+      if (String(url).includes('askiris.chat') || !String(url).startsWith('http')) {
         ;(window as any).__irisWS = this
       }
     }
@@ -97,7 +97,7 @@ test.describe('Translate-swap E2E', () => {
       {
         name: 'iris_session',
         value: SESSION_COOKIE,
-        domain: 'askiris.site',
+        domain: 'askiris.chat',
         path: '/',
         httpOnly: true,
         secure: true,

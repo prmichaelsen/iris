@@ -1,5 +1,5 @@
 /**
- * Voice E2E harness — drives real spoken conversations through askiris.site
+ * Voice E2E harness — drives real spoken conversations through askiris.chat
  * and produces evidence: screen recording, tapped audio WAV, segment log JSON.
  *
  * Key design:

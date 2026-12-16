@@ -36,7 +36,7 @@ export default function TermsPage() {
             time.
           </p>
           <p>
-            The service is available at <strong>askiris.site</strong> and any
+            The service is available at <strong>askiris.chat</strong> and any
             related subdomains or mobile wrappers we operate.
           </p>
         </section>
@@ -62,7 +62,7 @@ export default function TermsPage() {
             You register with an email address and password. You are
             responsible for keeping your credentials confidential and for all
             activity that occurs under your account. Tell us immediately at{' '}
-            <a href="mailto:support@askiris.site">support@askiris.site</a> if you
+            <a href="mailto:support@askiris.chat">support@askiris.chat</a> if you
             believe your account has been compromised.
           </p>
           <p>
@@ -114,7 +114,7 @@ export default function TermsPage() {
             be refunded (e.g., the card is closed), we will work with you to
             arrange an alternative refund method. To request a refund of eligible
             unused credits, email{' '}
-            <a href="mailto:support@askiris.site">support@askiris.site</a>.
+            <a href="mailto:support@askiris.chat">support@askiris.chat</a>.
           </p>
           <p>
             Prices are displayed in US dollars and may change with reasonable
@@ -226,7 +226,7 @@ export default function TermsPage() {
           <p>
             You may stop using Iris at any time. To request deletion of your
             account and associated data, email{' '}
-            <a href="mailto:support@askiris.site">support@askiris.site</a>. We
+            <a href="mailto:support@askiris.chat">support@askiris.chat</a>. We
             will process deletion requests within 30 days. Note that some data
             may be retained for legal or fraud-prevention purposes as permitted
             by law.
@@ -264,7 +264,7 @@ export default function TermsPage() {
           <h2>14. Contact</h2>
           <p>
             Questions about these terms:{' '}
-            <a href="mailto:support@askiris.site">support@askiris.site</a>
+            <a href="mailto:support@askiris.chat">support@askiris.chat</a>
           </p>
         </section>
 

@@ -11,7 +11,7 @@
  * bilingual and an error can occur before we know the user's display language.
  */
 
-export const SUPPORT_EMAIL = 'support@askiris.site'
+export const SUPPORT_EMAIL = 'support@askiris.chat'
 
 /** Thrown by streamTTS / transcribe when a provider returns an error. */
 export class IrisProviderError extends Error {

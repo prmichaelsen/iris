@@ -18,7 +18,7 @@
 
 import { test, expect, chromium } from '@playwright/test'
 
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 const WIDTHS = [375, 390]
 
 for (const width of WIDTHS) {

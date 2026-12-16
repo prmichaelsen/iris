@@ -22,7 +22,7 @@ import fs from 'fs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots')
 
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 
 const wsInitScript = () => {
@@ -31,7 +31,7 @@ const wsInitScript = () => {
   class PatchedWS extends OrigWS {
     constructor(url: string | URL, protocols?: string | string[]) {
       super(url, protocols)
-      if (String(url).includes('askiris.site') || !String(url).startsWith('http')) {
+      if (String(url).includes('askiris.chat') || !String(url).startsWith('http')) {
         ;(window as any).__irisWS = this
       }
     }
@@ -113,7 +113,7 @@ test.describe('Quiz a11y', () => {
     context = await browser.newContext({ viewport: { width: 390, height: 844 } })
     await context.addCookies([{
       name: 'iris_session', value: SESSION_COOKIE,
-      domain: 'askiris.site', path: '/', httpOnly: true, secure: true, sameSite: 'Lax',
+      domain: 'askiris.chat', path: '/', httpOnly: true, secure: true, sameSite: 'Lax',
     }])
     fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true })
   })

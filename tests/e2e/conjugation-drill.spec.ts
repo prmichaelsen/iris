@@ -21,7 +21,7 @@ import fs from 'fs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots', 'conjugation-drill')
 
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 
 /** Inject WS proxy to intercept __sendToIris calls for synthetic messages. */
@@ -31,7 +31,7 @@ const wsInitScript = () => {
   class PatchedWS extends OrigWS {
     constructor(url: string | URL, protocols?: string | string[]) {
       super(url, protocols)
-      if (String(url).includes('askiris.site') || !String(url).startsWith('http')) {
+      if (String(url).includes('askiris.chat') || !String(url).startsWith('http')) {
         ;(window as any).__irisWS = this
       }
     }
@@ -58,7 +58,7 @@ async function openIris(context: BrowserContext): Promise<Page> {
   await context.addCookies([{
     name: 'session',
     value: SESSION_COOKIE,
-    domain: 'askiris.site',
+    domain: 'askiris.chat',
     path: '/',
     httpOnly: true,
     secure: true,

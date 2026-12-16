@@ -27,7 +27,7 @@
  * Run:
  *   npx playwright test tests/e2e/ptt-regression.spec.ts
  *
- * Requires askiris.site to be live and the test session cookie to be valid.
+ * Requires askiris.chat to be live and the test session cookie to be valid.
  * Use --use-file-for-fake-audio-capture so no physical mic is needed.
  */
 
@@ -240,7 +240,7 @@ test.describe('PTT hold/release — user message committed + turn runs', () => {
       {
         name: 'iris_session',
         value: SESSION_COOKIE,
-        domain: 'askiris.site',
+        domain: 'askiris.chat',
         path: '/',
         httpOnly: true,
         secure: true,
@@ -347,7 +347,7 @@ test.describe('PTT late ptt_caption_started ack — turn still completes', () =>
       {
         name: 'iris_session',
         value: SESSION_COOKIE,
-        domain: 'askiris.site',
+        domain: 'askiris.chat',
         path: '/',
         httpOnly: true,
         secure: true,
@@ -481,7 +481,7 @@ test.describe('Suite C — iOS touch+mouse double-fire guard: one blob per gestu
       {
         name: 'iris_session',
         value: SESSION_COOKIE,
-        domain: 'askiris.site',
+        domain: 'askiris.chat',
         path: '/',
         httpOnly: true,
         secure: true,
@@ -499,7 +499,7 @@ test.describe('Suite C — iOS touch+mouse double-fire guard: one blob per gestu
       class TappedWS extends OrigWS {
         constructor(url: string | URL, protocols?: string | string[]) {
           super(url, protocols)
-          if (String(url).includes('askiris.site')) {
+          if (String(url).includes('askiris.chat')) {
             ;(window as any).__irisWS = this
           }
         }
@@ -683,7 +683,7 @@ test.describe('Suite D — PTT barge-in: press talk while Iris is speaking', () 
       {
         name: 'iris_session',
         value: SESSION_COOKIE,
-        domain: 'askiris.site',
+        domain: 'askiris.chat',
         path: '/',
         httpOnly: true,
         secure: true,

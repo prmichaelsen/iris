@@ -126,7 +126,7 @@ test.describe('T1 audio — normal streaming path (iPhone emulation)', () => {
       await ctx.addCookies([{
         name: 'iris_session',
         value: SESSION_COOKIE,
-        domain: 'askiris.site',
+        domain: 'askiris.chat',
         path: '/',
         httpOnly: true,
         secure: true,
@@ -230,7 +230,7 @@ test.describe('T1 audio — blob-fallback when ctx suspended (iPhone emulation)'
     await ctx.addCookies([{
       name: 'iris_session',
       value: SESSION_COOKIE,
-      domain: 'askiris.site',
+      domain: 'askiris.chat',
       path: '/',
       httpOnly: true,
       secure: true,

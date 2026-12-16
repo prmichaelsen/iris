@@ -19,7 +19,7 @@
 
 import { test, expect, chromium } from '@playwright/test'
 
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 
 /** Scroll the page by dy and settle two animation frames. */
 async function scrollBy(page: import('@playwright/test').Page, dy: number) {

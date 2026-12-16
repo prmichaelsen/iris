@@ -18,7 +18,7 @@ import fs from 'fs'
 
 export const __dir = path.dirname(fileURLToPath(import.meta.url))
 export const CLIPS_DIR = path.resolve(__dir, 'clips')
-export const SITE = 'https://askiris.site'
+export const SITE = 'https://askiris.chat'
 
 // Shared test account — same as other E2E specs.
 // Use resetConversation() at start of each test to get a clean slate.
@@ -77,7 +77,7 @@ export async function newIrisContext(
     {
       name: 'iris_session',
       value: SESSION_COOKIE,
-      domain: 'askiris.site',
+      domain: 'askiris.chat',
       path: '/',
       httpOnly: true,
       secure: true,
@@ -107,7 +107,7 @@ export const wsAndAudioTapScript = (): void => {
   class PatchedWS extends OrigWS {
     constructor(url: string | URL, protocols?: string | string[]) {
       super(url, protocols)
-      if (String(url).includes('askiris.site') || !String(url).startsWith('http')) {
+      if (String(url).includes('askiris.chat') || !String(url).startsWith('http')) {
         ;(window as any).__irisWS = this
         this.addEventListener('message', (event: MessageEvent) => {
           if (typeof event.data === 'string') {

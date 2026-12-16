@@ -551,7 +551,7 @@ export default function HomePage() {
 
       {/* Footer */}
       <footer className="homepage-footer">
-        <span>support@askiris.site</span>
+        <span>support@askiris.chat</span>
         <a href="/privacy" className="homepage-footer-link">Privacy</a>
         <a href="/terms" className="homepage-footer-link">Terms</a>
       </footer>

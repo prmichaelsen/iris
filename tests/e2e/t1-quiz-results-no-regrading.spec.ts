@@ -34,7 +34,7 @@ import {
 } from './voice-helpers.js'
 
 const __dir = path.dirname(fileURLToPath(import.meta.url))
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 const T1_URL = `${SITE}/?v2=1`
 const SCREENSHOTS_DIR = path.resolve(__dir, 'screenshots', 't1-quiz-results-no-regrading')
 
@@ -47,7 +47,7 @@ async function openT1Page(runDir: string) {
   await ctx.addCookies([{
     name: 'iris_session',
     value: SESSION_COOKIE,
-    domain: 'askiris.site',
+    domain: 'askiris.chat',
     path: '/',
     httpOnly: true,
     secure: true,

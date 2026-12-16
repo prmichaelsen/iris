@@ -1,7 +1,7 @@
 /**
  * UAT end-to-end suite — separate from the existing layout/visual tests.
  *
- * Runs against production: https://askiris.site
+ * Runs against production: https://askiris.chat
  * Two projects: phone (iPhone 390×844) and desktop Chrome.
  * Video recording on for every test; trace on first retry.
  *
@@ -25,7 +25,7 @@ export default defineConfig({
   outputDir: OUTPUT_DIR,
   use: {
     headless: true,
-    baseURL: 'https://askiris.site',
+    baseURL: 'https://askiris.chat',
     video: 'on',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',

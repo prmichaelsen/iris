@@ -1,5 +1,5 @@
 /**
- * T1 quiz-grading persistence E2E — askiris.site/?v2=1
+ * T1 quiz-grading persistence E2E — askiris.chat/?v2=1
  *
  * Covers the regressions fixed in iris-worker/quiz-grading-fix:
  *   1. Per-answer grades are stored as each answer is given (widget_item_graded
@@ -26,7 +26,7 @@ import {
 } from './voice-helpers.js'
 
 const __dir = path.dirname(fileURLToPath(import.meta.url))
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 const V2_URL = `${SITE}/?v2=1`
 const SCREENSHOTS_DIR = path.resolve(__dir, 'screenshots', 't1-quiz-grading')
 
@@ -40,7 +40,7 @@ async function openT1Page(runDir: string) {
   await ctx.addCookies([{
     name: 'iris_session',
     value: SESSION_COOKIE,
-    domain: 'askiris.site',
+    domain: 'askiris.chat',
     path: '/',
     httpOnly: true,
     secure: true,

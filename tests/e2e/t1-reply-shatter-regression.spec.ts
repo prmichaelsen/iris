@@ -58,7 +58,7 @@ async function openT1Page(runDir: string) {
     {
       name: 'iris_session',
       value: SESSION_COOKIE,
-      domain: 'askiris.site',
+      domain: 'askiris.chat',
       path: '/',
       httpOnly: true,
       secure: true,

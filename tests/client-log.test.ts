@@ -95,7 +95,7 @@ const FAR_FUTURE = Math.floor(Date.now() / 1000) + 86400 * 30
 function seedInstrumentedUser(raw: Database.Database) {
   raw.exec(`
     INSERT INTO users (id, email, password_hash, created_at)
-    VALUES ('${INSTRUMENTED_USER_ID}', 'test@askiris.site', 'nohash', 0)
+    VALUES ('${INSTRUMENTED_USER_ID}', 'test@askiris.chat', 'nohash', 0)
   `)
   raw.exec(`
     INSERT INTO sessions (token, user_id, created_at, expires_at)
@@ -106,7 +106,7 @@ function seedInstrumentedUser(raw: Database.Database) {
 function seedOtherUser(raw: Database.Database) {
   raw.exec(`
     INSERT INTO users (id, email, password_hash, created_at)
-    VALUES ('other-user-id', 'other@askiris.site', 'nohash', 0)
+    VALUES ('other-user-id', 'other@askiris.chat', 'nohash', 0)
   `)
   raw.exec(`
     INSERT INTO sessions (token, user_id, created_at, expires_at)
@@ -122,7 +122,7 @@ function makeRequest(opts: {
     'Content-Type': 'application/json',
   }
   if (opts.cookie) headers['Cookie'] = opts.cookie
-  return new Request('https://askiris.site/api/client-log', {
+  return new Request('https://askiris.chat/api/client-log', {
     method: 'POST',
     headers,
     body: JSON.stringify(opts.body ?? {}),
@@ -191,7 +191,7 @@ describe('POST /api/client-log', () => {
     const { d1, raw } = createClientLogDb()
     seedInstrumentedUser(raw)
 
-    const req = new Request('https://askiris.site/api/client-log', {
+    const req = new Request('https://askiris.chat/api/client-log', {
       method: 'POST',
       headers: {
         'Cookie': `iris_session=${SESSION_TOKEN}`,

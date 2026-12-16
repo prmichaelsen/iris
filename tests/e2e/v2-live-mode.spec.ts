@@ -70,7 +70,7 @@ async function launchIphoneCtx() {
     {
       name: 'iris_session',
       value: SESSION_COOKIE,
-      domain: 'askiris.site',
+      domain: 'askiris.chat',
       path: '/',
       httpOnly: true,
       secure: true,
@@ -130,7 +130,7 @@ test('v2 live mode — button exists, start/stop handshake', async () => {
     {
       name: 'iris_session',
       value: SESSION_COOKIE,
-      domain: 'askiris.site',
+      domain: 'askiris.chat',
       path: '/',
       httpOnly: true,
       secure: true,

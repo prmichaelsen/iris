@@ -149,6 +149,9 @@ export interface EmailRequest {
   data: Record<string, string>
 }
 
+// Sends from askiris.site until Mandrill verifies askiris.chat as a sending
+// domain (DNS published 2026-12-16; verification pending). Replies to either
+// support@ address forward to the same inbox.
 const FROM_EMAIL = 'support@askiris.site'
 const FROM_NAME = 'Iris'
 
@@ -189,7 +192,7 @@ export class EmailService {
       case 'provider-low-balance':
         return renderProviderLowBalance(req.locale, {
           provider: req.data.provider ?? '',
-          site: req.data.site ?? 'askiris.site',
+          site: req.data.site ?? 'askiris.chat',
           detail: req.data.detail ?? '',
           affected: req.data.affected ?? '',
           action_link: req.data.action_link ?? '',
@@ -197,7 +200,7 @@ export class EmailService {
       case 'secret-expiry':
         return renderSecretExpiry(req.locale, {
           secret_name: req.data.secret_name ?? '',
-          site: req.data.site ?? 'askiris.site',
+          site: req.data.site ?? 'askiris.chat',
           days_msg: req.data.days_msg ?? '',
           expires_date: req.data.expires_date ?? '',
           action: req.data.action ?? '',
@@ -235,7 +238,7 @@ export class EmailService {
   /** Send a single-row instant feedback alert.
    *
    * Uses noreply@reflecttech.ai as the sender (reflecttech.ai is a Mandrill-verified
-   * signing domain) to ensure delivery until askiris.site ownership verification
+   * signing domain) to ensure delivery until askiris.chat ownership verification
    * is completed in the Mandrill dashboard. */
   async sendFeedbackAlert(to: string, row: FeedbackAlertRow): Promise<SendResult> {
     const rendered = renderFeedbackAlert(row)

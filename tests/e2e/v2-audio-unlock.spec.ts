@@ -121,7 +121,7 @@ test.describe('audio-unlock: Chromium desktop', () => {
       await ctx.addCookies([{
         name: 'iris_session',
         value: SESSION_COOKIE,
-        domain: 'askiris.site',
+        domain: 'askiris.chat',
         path: '/',
         httpOnly: true,
         secure: true,
@@ -195,7 +195,7 @@ test.describe('audio-unlock: Chromium iPhone emulation', () => {
       await ctx.addCookies([{
         name: 'iris_session',
         value: SESSION_COOKIE,
-        domain: 'askiris.site',
+        domain: 'askiris.chat',
         path: '/',
         httpOnly: true,
         secure: true,

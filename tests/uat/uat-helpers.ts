@@ -27,7 +27,7 @@ import { fileURLToPath } from 'url'
 import type { BrowserContext, Page } from '@playwright/test'
 
 export const __dir = path.dirname(fileURLToPath(import.meta.url))
-export const SITE = 'https://askiris.site'
+export const SITE = 'https://askiris.chat'
 
 /** Path to the session JSON written by global-setup.ts. */
 const SESSION_FILE = path.join(__dir, '../../test-results/uat-suite/session.json')
@@ -205,7 +205,7 @@ export async function injectSession(ctx: BrowserContext, session: string): Promi
     {
       name: 'iris_session',
       value: session,
-      domain: 'askiris.site',
+      domain: 'askiris.chat',
       path: '/',
       httpOnly: true,
       secure: true,
@@ -230,7 +230,7 @@ export function wsInitScript(): void {
   class PatchedWS extends OrigWS {
     constructor(url: string | URL, protocols?: string | string[]) {
       super(url, protocols)
-      if (String(url).includes('askiris.site') || !String(url).startsWith('http')) {
+      if (String(url).includes('askiris.chat') || !String(url).startsWith('http')) {
         ;(window as any).__irisWS = this
         this.addEventListener('message', (evt: MessageEvent) => {
           if (typeof evt.data === 'string') {

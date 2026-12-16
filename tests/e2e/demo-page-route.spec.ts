@@ -2,14 +2,14 @@
  * Smoke tests for the /demo page and the homepage link.
  *
  * 1. /demo loads with the expected heading and 15 step sections.
- * 2. The askiris.site homepage contains a "See a first session" link to /demo.
+ * 2. The askiris.chat homepage contains a "See a first session" link to /demo.
  *
  * Run: npx playwright test tests/e2e/demo-page-route.spec.ts
  */
 
 import { test, expect, chromium } from '@playwright/test'
 
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 
 test('demo page renders all 15 steps', async () => {
   const browser = await chromium.launch({ headless: true })

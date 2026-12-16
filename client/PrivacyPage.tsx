@@ -22,7 +22,7 @@ export default function PrivacyPage() {
             ("<strong>we</strong>," "<strong>us</strong>," or
             "<strong>our</strong>"). This policy explains what personal data we
             collect when you use the Iris language tutoring service at{' '}
-            <strong>askiris.site</strong>, how we use it, who we share it with,
+            <strong>askiris.chat</strong>, how we use it, who we share it with,
             and your rights.
           </p>
         </section>
@@ -154,7 +154,7 @@ export default function PrivacyPage() {
             progress, and billing records for as long as your account is
             active. We do not currently have an in-app account deletion
             feature. To request deletion of your data, email us at{' '}
-            <a href="mailto:support@askiris.site">support@askiris.site</a>; we
+            <a href="mailto:support@askiris.chat">support@askiris.chat</a>; we
             will process requests within 30 days.
           </p>
           <p>
@@ -174,7 +174,7 @@ export default function PrivacyPage() {
             Depending on where you live, you may have rights to access, correct,
             or delete the personal data we hold about you, or to object to
             certain uses. To exercise these rights, email{' '}
-            <a href="mailto:support@askiris.site">support@askiris.site</a>. We
+            <a href="mailto:support@askiris.chat">support@askiris.chat</a>. We
             will respond within 30 days.
           </p>
           <p>
@@ -208,7 +208,7 @@ export default function PrivacyPage() {
             Iris is not directed at children under 18. We do not knowingly
             collect data from minors. If you believe a minor has created an
             account, contact us at{' '}
-            <a href="mailto:support@askiris.site">support@askiris.site</a> and we
+            <a href="mailto:support@askiris.chat">support@askiris.chat</a> and we
             will delete the account.
           </p>
         </section>
@@ -227,7 +227,7 @@ export default function PrivacyPage() {
           <h2>10. Contact</h2>
           <p>
             Questions, data requests, or concerns:{' '}
-            <a href="mailto:support@askiris.site">support@askiris.site</a>
+            <a href="mailto:support@askiris.chat">support@askiris.chat</a>
           </p>
         </section>
 

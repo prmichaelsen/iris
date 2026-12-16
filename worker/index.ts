@@ -769,7 +769,7 @@ async function sendSignupConfirmationEmail(
     .bind(newId(), userId, tokenHash, now, expiresAt)
     .run()
 
-  const confirmLink = `https://askiris.site/api/auth/confirm-email?token=${encodeURIComponent(rawToken)}`
+  const confirmLink = `https://askiris.chat/api/auth/confirm-email?token=${encodeURIComponent(rawToken)}`
   await emailSvc.sendEmail({ to: email, template: 'signup-confirmation', locale, data: { email, confirmLink } })
   console.log('[iris] confirmation email sent to', email)
 }
@@ -952,7 +952,7 @@ async function handlePasswordResetRequest(request: Request, env: Env): Promise<R
         .bind(user.id)
         .first<{ ui_locale: string }>()
       const locale = normalizeLocale(userLocale?.ui_locale)
-      const resetLink = `https://askiris.site/reset-password?token=${encodeURIComponent(rawToken)}`
+      const resetLink = `https://askiris.chat/reset-password?token=${encodeURIComponent(rawToken)}`
       emailSvc.sendEmail({ to: email, template: 'reset-password', locale, data: { email, resetLink } })
         .catch((err) => console.warn('[iris] reset email send failed:', err))
       console.log('[iris] password reset email queued for', email)
@@ -1007,19 +1007,19 @@ async function handleConfirmEmail(request: Request, env: Env): Promise<Response>
 
   if (!row) {
     // Token completely unknown — could be guessed, old, or from a different environment
-    return Response.redirect('https://askiris.site/?confirm_error=1', 302)
+    return Response.redirect('https://askiris.chat/?confirm_error=1', 302)
   }
 
   // Already confirmed: token was used OR the user's email is already verified
   if (row.used_at !== null || row.email_verified_at !== null) {
-    return Response.redirect('https://askiris.site/?confirm_already=1', 302)
+    return Response.redirect('https://askiris.chat/?confirm_already=1', 302)
   }
 
   // Expired (but not used)
   if (row.expires_at <= now) {
     // Include the token's ID as an opaque ref so resend can find the account signed-out
     return Response.redirect(
-      `https://askiris.site/?confirm_error=1&ref=${encodeURIComponent(row.id)}`,
+      `https://askiris.chat/?confirm_error=1&ref=${encodeURIComponent(row.id)}`,
       302,
     )
   }
@@ -1030,7 +1030,7 @@ async function handleConfirmEmail(request: Request, env: Env): Promise<Response>
     env.DB.prepare('UPDATE users SET email_verified_at = ? WHERE id = ?').bind(now, row.user_id),
   ])
 
-  return Response.redirect('https://askiris.site/?confirmed=1', 302)
+  return Response.redirect('https://askiris.chat/?confirmed=1', 302)
 }
 
 /**

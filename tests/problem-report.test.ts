@@ -82,7 +82,7 @@ const FAR_FUTURE = Math.floor(Date.now() / 1000) + 86400 * 30
 function seedUser(raw: Database.Database, userId = TEST_USER_ID, token = SESSION_TOKEN) {
   raw.exec(`
     INSERT INTO users (id, email, password_hash, created_at)
-    VALUES ('${userId}', 'report-test@askiris.site', 'nohash', 0)
+    VALUES ('${userId}', 'report-test@askiris.chat', 'nohash', 0)
   `)
   raw.exec(`
     INSERT INTO sessions (token, user_id, created_at, expires_at)
@@ -96,7 +96,7 @@ function makeReportRequest(opts: {
 }): Request {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (opts.cookie) headers['Cookie'] = opts.cookie
-  return new Request('https://askiris.site/api/problem-report', {
+  return new Request('https://askiris.chat/api/problem-report', {
     method: 'POST',
     headers,
     body: JSON.stringify(opts.body ?? {}),

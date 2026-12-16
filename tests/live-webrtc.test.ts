@@ -98,7 +98,7 @@ describe('openAiSseStream', () => {
 describe('handleLiveWebrtcLLM auth', () => {
   const env = { IRIS_LIVE_LLM_SECRET: SECRET } as unknown as Env
   const post = (auth: string | null, body: unknown): Request => new Request(
-    `https://askiris.site${LIVE_WEBRTC_LLM_PATH}`,
+    `https://askiris.chat${LIVE_WEBRTC_LLM_PATH}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}) },
@@ -133,11 +133,11 @@ describe('handleLiveWebrtcLLM auth', () => {
 
 describe('CSRF exemption', () => {
   it('exempts the custom-LLM POST (no Origin)', () => {
-    const req = new Request(`https://askiris.site${LIVE_WEBRTC_LLM_PATH}`, { method: 'POST' })
+    const req = new Request(`https://askiris.chat${LIVE_WEBRTC_LLM_PATH}`, { method: 'POST' })
     expect(checkCsrfOrigin(req, LIVE_WEBRTC_LLM_PATH)).toBeNull()
   })
   it('still checks the session GET path normally', () => {
-    const req = new Request('https://askiris.site/api/live-webrtc/session', { method: 'GET' })
+    const req = new Request('https://askiris.chat/api/live-webrtc/session', { method: 'GET' })
     expect(checkCsrfOrigin(req, '/api/live-webrtc/session')).toBeNull()
   })
 })

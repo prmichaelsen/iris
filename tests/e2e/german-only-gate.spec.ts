@@ -11,7 +11,7 @@
 
 import { test, expect, chromium } from '@playwright/test'
 
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 
 test('homepage hero says "Learn German"', async () => {
   const browser = await chromium.launch({ headless: true })

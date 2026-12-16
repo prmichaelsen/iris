@@ -7,7 +7,7 @@
  * appears and throws a test error when clicked, landing in the nearest
  * SurfaceErrorBoundary. Use to verify the boundary → crash-sheet flow live.
  *
- * Usage: visit askiris.site?crash-test=1 to reveal the trigger button.
+ * Usage: visit askiris.chat?crash-test=1 to reveal the trigger button.
  * Remove the param to hide it.
  *
  * Not a secret — anyone can discover it. It is not dangerous: it only

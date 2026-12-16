@@ -114,7 +114,7 @@ function makeEnv(adminUserIds: string, db: D1Database): Env {
 // functions themselves don't check auth — the gate is in worker/index.ts).
 // We test the gate separately via the full handleAdminWeblabsRoute logic below.
 
-const BASE = 'https://askiris.site'
+const BASE = 'https://askiris.chat'
 
 function req(method: string, url: string, body?: unknown): Request {
   const fullUrl = url.startsWith('http') ? url : `${BASE}${url}`

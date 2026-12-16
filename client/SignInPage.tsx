@@ -47,7 +47,7 @@ export default function SignInPage() {
       const data = (await res.json().catch(() => ({}))) as { error?: string }
       if (data.error === 'password_reset_unavailable') {
         setError(
-          'Password reset is not set up yet. Email us at support@askiris.site and we will reset it for you.',
+          'Password reset is not set up yet. Email us at support@askiris.chat and we will reset it for you.',
         )
         return
       }

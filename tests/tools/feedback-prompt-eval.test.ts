@@ -157,7 +157,7 @@ describe('scripted eval cases', () => {
  * Manual eval procedure (run after each deploy):
  *
  * For each wish case (W1–W3):
- *   1. Open a fresh conversation at askiris.site with the test account.
+ *   1. Open a fresh conversation at askiris.chat with the test account.
  *   2. Say the user_turn.
  *   3. VERIFY: Iris offers to pass it along ("Do you want me to pass that
  *      along?"). record_feedback is NOT called yet. No tool badge appears.

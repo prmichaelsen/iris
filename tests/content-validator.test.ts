@@ -385,7 +385,7 @@ describe('content-validator', () => {
       ADMIN_USER_IDS: 'different-user',  // user-1 is NOT admin
     } as unknown as Env
 
-    const req = new Request('https://askiris.site/api/admin/validator', {
+    const req = new Request('https://askiris.chat/api/admin/validator', {
       headers: { Cookie: 'iris_session=tok-non-admin' },
     })
 
@@ -405,7 +405,7 @@ describe('content-validator', () => {
       ADMIN_USER_IDS: 'user-1',  // user-1 IS admin
     } as unknown as Env
 
-    const req = new Request('https://askiris.site/api/admin/validator', {
+    const req = new Request('https://askiris.chat/api/admin/validator', {
       headers: { Cookie: 'iris_session=tok-admin' },
     })
 
@@ -444,7 +444,7 @@ describe('content-validator', () => {
       ADMIN_USER_IDS: 'user-1',
     } as unknown as Env
 
-    const req = new Request('https://askiris.site/api/admin/validator/accept', {
+    const req = new Request('https://askiris.chat/api/admin/validator/accept', {
       method: 'POST',
       headers: {
         Cookie: 'iris_session=tok-admin2',
@@ -494,7 +494,7 @@ describe('content-validator', () => {
       ADMIN_USER_IDS: 'user-1',
     } as unknown as Env
 
-    const req = new Request('https://askiris.site/api/admin/validator/keep', {
+    const req = new Request('https://askiris.chat/api/admin/validator/keep', {
       method: 'POST',
       headers: {
         Cookie: 'iris_session=tok-admin3',

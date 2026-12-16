@@ -47,7 +47,7 @@ async function openV2Page(runDir: string) {
     {
       name: 'iris_session',
       value: SESSION_COOKIE,
-      domain: 'askiris.site',
+      domain: 'askiris.chat',
       path: '/',
       httpOnly: true,
       secure: true,
@@ -308,7 +308,7 @@ test('v2 voice PTT', async () => {
     {
       name: 'iris_session',
       value: SESSION_COOKIE,
-      domain: 'askiris.site',
+      domain: 'askiris.chat',
       path: '/',
       httpOnly: true,
       secure: true,

@@ -18,7 +18,7 @@
 
 import { test, expect, chromium } from '@playwright/test'
 
-const SITE = process.env.IRIS_DEMO_BASE ?? 'https://askiris.site'
+const SITE = process.env.IRIS_DEMO_BASE ?? 'https://askiris.chat'
 
 interface ViewportCase {
   label: string

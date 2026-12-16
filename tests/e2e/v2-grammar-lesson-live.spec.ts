@@ -1,5 +1,5 @@
 /**
- * Live check (askiris.site): V2 word-order grammar lesson.
+ * Live check (askiris.chat): V2 word-order grammar lesson.
  *
  * Originator feedback 2026-12-15 (conversation YfAToQDIAlUFDRF3): teach
  * the verb-second rule as a structured lesson, not ad hoc. This spec:
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SHOTS = path.resolve(__dirname, 'screenshots')
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 
 async function send(page: Page, text: string) {
@@ -53,7 +53,7 @@ test.describe('V2 grammar lesson live', () => {
       permissions: ['microphone'],
     })
     await context.addCookies([{
-      name: 'iris_session', value: SESSION_COOKIE, domain: 'askiris.site',
+      name: 'iris_session', value: SESSION_COOKIE, domain: 'askiris.chat',
       path: '/', httpOnly: true, secure: true, sameSite: 'Lax',
     }])
     const page = await context.newPage()

@@ -80,7 +80,7 @@ function makeRequest(authenticated = true): Request {
   if (authenticated) {
     headers['Cookie'] = `iris_session=${SESSION_TOKEN}`
   }
-  return new Request('https://askiris.site/api/help', { headers })
+  return new Request('https://askiris.chat/api/help', { headers })
 }
 
 // Mock evaluateFeature so we can control weblab results without DB setup

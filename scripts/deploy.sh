@@ -95,7 +95,7 @@ if ! node "${SCRIPT_DIR}/check-deploy.mjs" "${BUILD_ID}"; then
   CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-}" \
   npx wrangler rollback --message "auto-rollback: smoke check failed for ${BUILD_ID}" || \
     echo "[deploy] WARNING: wrangler rollback also failed — manual intervention needed." >&2
-  echo "[deploy] Rollback attempted. Check askiris.site manually." >&2
+  echo "[deploy] Rollback attempted. Check askiris.chat manually." >&2
   exit 1
 fi
 

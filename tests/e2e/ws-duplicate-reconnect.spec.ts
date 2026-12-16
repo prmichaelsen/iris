@@ -49,7 +49,7 @@
  * Run:
  *   npx playwright test tests/e2e/ws-duplicate-reconnect.spec.ts
  *
- * Does NOT require a mic clip or live voice turn. Requires askiris.site
+ * Does NOT require a mic clip or live voice turn. Requires askiris.chat
  * to be live and SESSION_COOKIE to be valid.
  */
 
@@ -187,7 +187,7 @@ test.describe('Suite A — sequential rapid close/reconnect: max 1 simultaneous 
       {
         name: 'iris_session',
         value: SESSION_COOKIE,
-        domain: 'askiris.site',
+        domain: 'askiris.chat',
         path: '/',
         httpOnly: true,
         secure: true,
@@ -277,7 +277,7 @@ test.describe('Suite B — stale-WS onmessage guard: spurious character_state di
       {
         name: 'iris_session',
         value: SESSION_COOKIE,
-        domain: 'askiris.site',
+        domain: 'askiris.chat',
         path: '/',
         httpOnly: true,
         secure: true,
@@ -298,7 +298,7 @@ test.describe('Suite B — stale-WS onmessage guard: spurious character_state di
       const patchWrapper = class extends OrigCtor {
         constructor(url: string | URL, protocols?: string | string[]) {
           super(url, protocols)
-          if (String(url).includes('askiris.site') || !String(url).startsWith('http')) {
+          if (String(url).includes('askiris.chat') || !String(url).startsWith('http')) {
             ;(window as any).__irisWS = this
           }
         }

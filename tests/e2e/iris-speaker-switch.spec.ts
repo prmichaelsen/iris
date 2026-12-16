@@ -33,7 +33,7 @@ import fs from 'fs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots', 'speaker-switch')
 
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 
 /**
@@ -86,9 +86,9 @@ const wsProxyScript = () => {
       // After super(), this.url is always the resolved absolute URL
       // (wss://…). Use it so relative-URL arms (T1: '/api/voice-v2')
       // are captured too — String(url) would still be '/api/voice-v2'
-      // which matches neither 'askiris.site' nor 'wss:'.
+      // which matches neither 'askiris.chat' nor 'wss:'.
       const absUrl = this.url ?? String(url)
-      if (absUrl.includes('/api/voice') || absUrl.includes('askiris.site') || absUrl.startsWith('wss:')) {
+      if (absUrl.includes('/api/voice') || absUrl.includes('askiris.chat') || absUrl.startsWith('wss:')) {
         ;(window as any).__irisWS = this
         this.addEventListener('open', () => startKeepalive(this))
       }
@@ -365,7 +365,7 @@ function makeTest(armName: string, armUrl: string) {
       {
         name: 'iris_session',
         value: SESSION_COOKIE,
-        domain: 'askiris.site',
+        domain: 'askiris.chat',
         path: '/',
         httpOnly: true,
         secure: true,

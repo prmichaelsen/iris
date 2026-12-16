@@ -44,7 +44,7 @@ async function openPage(url: string) {
   await ctx.addCookies([{
     name: 'iris_session',
     value: SESSION_COOKIE,
-    domain: 'askiris.site',
+    domain: 'askiris.chat',
     path: '/',
     httpOnly: true,
     secure: true,

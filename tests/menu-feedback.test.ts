@@ -109,7 +109,7 @@ const FAR_FUTURE = Math.floor(Date.now() / 1000) + 86400 * 30
 function seedUser(raw: Database.Database) {
   raw.exec(`
     INSERT INTO users (id, email, password_hash, created_at)
-    VALUES ('${USER_ID}', 'test@askiris.site', 'nohash', 0)
+    VALUES ('${USER_ID}', 'test@askiris.chat', 'nohash', 0)
   `)
   raw.exec(`
     INSERT INTO sessions (token, user_id, created_at, expires_at)
@@ -125,7 +125,7 @@ function makeRequest(opts: {
     'Content-Type': 'application/json',
   }
   if (opts.cookie) headers['Cookie'] = opts.cookie
-  return new Request('https://askiris.site/api/menu-feedback', {
+  return new Request('https://askiris.chat/api/menu-feedback', {
     method: 'POST',
     headers,
     body: JSON.stringify(opts.body ?? {}),
@@ -287,7 +287,7 @@ describe('POST /api/menu-feedback', () => {
         crash_error: 'Cannot read properties of undefined',
         crash_stack: 'at QuizFullScreen (QuizFullScreen.tsx:42)',
         crash_route: '/quiz',
-        crash_data: JSON.stringify({ buildVersion: 'abc123', url: 'https://askiris.site' }),
+        crash_data: JSON.stringify({ buildVersion: 'abc123', url: 'https://askiris.chat' }),
         site_version: '2.0.0',
         user_agent: 'Mozilla/5.0 Test',
         client_ts: Date.now(),

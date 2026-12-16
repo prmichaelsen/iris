@@ -18,7 +18,7 @@ async function openPage(url: string) {
   const browser = await chromium.launch({ headless: true })
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
   await ctx.addCookies([{
-    name: 'iris_session', value: SESSION_COOKIE, domain: 'askiris.site',
+    name: 'iris_session', value: SESSION_COOKIE, domain: 'askiris.chat',
     path: '/', httpOnly: true, secure: true, sameSite: 'Lax',
   }])
   const page = await ctx.newPage()

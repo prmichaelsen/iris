@@ -14,7 +14,7 @@
 
 import { test, expect, chromium } from '@playwright/test'
 
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 
 /** Returns the index and overflow of the phone with the most inner chat overflow. */
 async function findRichestPhone(page: import('@playwright/test').Page) {

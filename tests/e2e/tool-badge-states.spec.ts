@@ -10,7 +10,7 @@
  *   State 5 — Success:   badge (success) visible after tool_badge(success)
  *
  * Approach:
- * - Opens askiris.site with session cookie
+ * - Opens askiris.chat with session cookie
  * - Injects a WebSocket proxy that exposes window.__injectFromServer
  * - Dispatches server→client messages to drive the React state machine
  * - Screenshots each state at 390×844 (iPhone 14 Pro viewport)
@@ -25,7 +25,7 @@ import fs from 'fs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots')
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 
 /** WebSocket proxy that captures the iris WS and exposes __injectFromServer. */
@@ -36,7 +36,7 @@ const wsProxyScript = () => {
     constructor(url: string | URL, protocols?: string | string[]) {
       super(url, protocols)
       const urlStr = String(url)
-      if (urlStr.includes('askiris.site') || urlStr.startsWith('wss:')) {
+      if (urlStr.includes('askiris.chat') || urlStr.startsWith('wss:')) {
         ;(window as any).__irisWS = this
       }
     }
@@ -66,7 +66,7 @@ test.describe('tool-badge states — phone width, WebKit', () => {
     await context.addCookies([{
       name: 'iris_session',
       value: SESSION_COOKIE,
-      domain: 'askiris.site',
+      domain: 'askiris.chat',
       path: '/',
       httpOnly: true,
       secure: true,

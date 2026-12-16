@@ -22,7 +22,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots')
 fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true })
 
-const SITE = 'https://askiris.site'
+const SITE = 'https://askiris.chat'
 const SESSION_COOKIE = '82wRgWBC0IzZT9UvmL_JfUDFnueCxCW6bKV6z4EA2jU'
 
 /** Inject WebSocket proxy into the page before load. */
@@ -32,7 +32,7 @@ const wsInitScript = () => {
   class PatchedWS extends OrigWS {
     constructor(url: string | URL, protocols?: string | string[]) {
       super(url, protocols)
-      if (String(url).includes('askiris.site') || !String(url).startsWith('http')) {
+      if (String(url).includes('askiris.chat') || !String(url).startsWith('http')) {
         ;(window as any).__irisWS = this
       }
     }
@@ -133,7 +133,7 @@ test.describe('Flashcard widget persistence', () => {
     await context.addCookies([{
       name: 'iris_session',
       value: SESSION_COOKIE,
-      domain: 'askiris.site',
+      domain: 'askiris.chat',
       path: '/',
       httpOnly: true,
       secure: true,
@@ -477,7 +477,7 @@ test.describe('Flashcard widget persistence', () => {
     await iosCtx.addCookies([{
       name: 'iris_session',
       value: SESSION_COOKIE,
-      domain: 'askiris.site',
+      domain: 'askiris.chat',
       path: '/',
       httpOnly: true,
       secure: true,

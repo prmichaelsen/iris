@@ -65,7 +65,7 @@ function makeRequest(overrides: {
   ip?: string
 }): Request {
   const { method = 'POST', pathname = '/api/auth/login', body, ip = '1.2.3.4' } = overrides
-  return new Request(`https://askiris.site${pathname}`, {
+  return new Request(`https://askiris.chat${pathname}`, {
     method,
     headers: {
       'Content-Type': 'application/json',

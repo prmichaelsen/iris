@@ -7,7 +7,7 @@ weight: 0.5
 tags: ["scope:iris", "iris", "topic:elevenlabs", "elevenlabs", "topic:webrtc", "webrtc", "weblab:iris-live-webrtc", "script", "custom-llm"]
 summary: >
   Creates or updates the ElevenLabs ConvAI agent for the iris-live-webrtc
-  weblab: custom LLM pointed at askiris.site's chat-completions endpoint,
+  weblab: custom LLM pointed at askiris.chat's chat-completions endpoint,
   Bearer secret stored as an ElevenLabs workspace secret, Helen voice on
   eleven_v4_turbo with German phonology, quiet-wait turn settings, 2 h
   call cap, custom_llm_extra_body enabled. Idempotent; prints the agent id.
@@ -35,7 +35,7 @@ const AGENT_NAME = 'iris-live-webrtc'
 const SECRET_NAME = 'iris-live-llm-bearer'
 // ElevenLabs appends /chat/completions to this URL (verified 2026-12-15:
 // a full-path URL produced POST .../chat/completions/chat/completions).
-const LLM_URL = 'https://askiris.site/api/live-webrtc/llm'
+const LLM_URL = 'https://askiris.chat/api/live-webrtc/llm'
 const VOICE_ID = 'XB0fDUnXU5powFXDhCwa' // Helen, same as wrangler.toml ELEVENLABS_VOICE_ID
 
 const key = process.env.EL_API_KEY

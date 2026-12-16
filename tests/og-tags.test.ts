@@ -31,9 +31,9 @@ describe('index.html OG / Twitter meta tags', () => {
     expect(html).toContain('website')
   })
 
-  it('has og:url pointing to askiris.site', () => {
+  it('has og:url pointing to askiris.chat', () => {
     expect(html).toContain('property="og:url"')
-    expect(html).toContain('askiris.site')
+    expect(html).toContain('askiris.chat')
   })
 
   it('has og:site_name', () => {
@@ -42,7 +42,7 @@ describe('index.html OG / Twitter meta tags', () => {
 
   it('has og:image pointing to static PNG', () => {
     expect(html).toContain('property="og:image"')
-    expect(html).toContain('https://askiris.site/og-image.png')
+    expect(html).toContain('https://askiris.chat/og-image.png')
   })
 
   it('has og:image:width = 1200', () => {
@@ -81,7 +81,7 @@ describe('index.html OG / Twitter meta tags', () => {
 
   it('has twitter:image pointing to static PNG', () => {
     expect(html).toContain('twitter:image')
-    expect(html).toContain('https://askiris.site/og-image.png')
+    expect(html).toContain('https://askiris.chat/og-image.png')
   })
 
   it('has meta description matching B2 copy', () => {

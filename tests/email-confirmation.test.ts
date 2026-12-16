@@ -151,16 +151,16 @@ describe('handleConfirmEmail — redirect outcomes', () => {
   it('redirects /?confirmed=1 for a valid token', async () => {
     const rawToken = 'valid-token-abc'
     await insertToken(raw, { userId: 'user1', rawToken })
-    const req = makeRequest(`https://askiris.site/api/auth/confirm-email?token=${encodeURIComponent(rawToken)}`)
+    const req = makeRequest(`https://askiris.chat/api/auth/confirm-email?token=${encodeURIComponent(rawToken)}`)
     const res = await handleConfirmEmail(req, makeEnv(db))
     expect(res.status).toBe(302)
-    expect(res.headers.get('location')).toBe('https://askiris.site/?confirmed=1')
+    expect(res.headers.get('location')).toBe('https://askiris.chat/?confirmed=1')
   })
 
   it('marks token used and sets email_verified_at on success', async () => {
     const rawToken = 'valid-token-def'
     await insertToken(raw, { userId: 'user1', rawToken })
-    const req = makeRequest(`https://askiris.site/api/auth/confirm-email?token=${encodeURIComponent(rawToken)}`)
+    const req = makeRequest(`https://askiris.chat/api/auth/confirm-email?token=${encodeURIComponent(rawToken)}`)
     await handleConfirmEmail(req, makeEnv(db))
     const user = raw.prepare('SELECT email_verified_at FROM users WHERE id = ?').get('user1') as any
     expect(user.email_verified_at).toBeGreaterThan(0)
@@ -171,10 +171,10 @@ describe('handleConfirmEmail — redirect outcomes', () => {
   it('redirects /?confirm_already=1 when token is already used', async () => {
     const rawToken = 'used-token-ghi'
     await insertToken(raw, { userId: 'user1', rawToken, usedAt: nowSec() - 100 })
-    const req = makeRequest(`https://askiris.site/api/auth/confirm-email?token=${encodeURIComponent(rawToken)}`)
+    const req = makeRequest(`https://askiris.chat/api/auth/confirm-email?token=${encodeURIComponent(rawToken)}`)
     const res = await handleConfirmEmail(req, makeEnv(db))
     expect(res.status).toBe(302)
-    expect(res.headers.get('location')).toBe('https://askiris.site/?confirm_already=1')
+    expect(res.headers.get('location')).toBe('https://askiris.chat/?confirm_already=1')
   })
 
   it('redirects /?confirm_already=1 when user email already verified', async () => {
@@ -182,10 +182,10 @@ describe('handleConfirmEmail — redirect outcomes', () => {
     const rawToken = 'fresh-token-but-verified'
     seedUser(raw, 'user2', 'bob@example.com', nowSec() - 50)
     await insertToken(raw, { userId: 'user2', rawToken })
-    const req = makeRequest(`https://askiris.site/api/auth/confirm-email?token=${encodeURIComponent(rawToken)}`)
+    const req = makeRequest(`https://askiris.chat/api/auth/confirm-email?token=${encodeURIComponent(rawToken)}`)
     const res = await handleConfirmEmail(req, makeEnv(db))
     expect(res.status).toBe(302)
-    expect(res.headers.get('location')).toBe('https://askiris.site/?confirm_already=1')
+    expect(res.headers.get('location')).toBe('https://askiris.chat/?confirm_already=1')
   })
 
   it('redirects /?confirm_error=1&ref=<token-id> for an expired token', async () => {
@@ -195,7 +195,7 @@ describe('handleConfirmEmail — redirect outcomes', () => {
       rawToken,
       expiresAt: nowSec() - 1, // already expired
     })
-    const req = makeRequest(`https://askiris.site/api/auth/confirm-email?token=${encodeURIComponent(rawToken)}`)
+    const req = makeRequest(`https://askiris.chat/api/auth/confirm-email?token=${encodeURIComponent(rawToken)}`)
     const res = await handleConfirmEmail(req, makeEnv(db))
     expect(res.status).toBe(302)
     const loc = res.headers.get('location') ?? ''
@@ -204,16 +204,16 @@ describe('handleConfirmEmail — redirect outcomes', () => {
   })
 
   it('redirects /?confirm_error=1 without ref for an unknown token', async () => {
-    const req = makeRequest('https://askiris.site/api/auth/confirm-email?token=not-in-db')
+    const req = makeRequest('https://askiris.chat/api/auth/confirm-email?token=not-in-db')
     const res = await handleConfirmEmail(req, makeEnv(db))
     expect(res.status).toBe(302)
     const loc = res.headers.get('location') ?? ''
-    expect(loc).toBe('https://askiris.site/?confirm_error=1')
+    expect(loc).toBe('https://askiris.chat/?confirm_error=1')
     expect(loc).not.toContain('ref=')
   })
 
   it('returns 400 when token param is missing', async () => {
-    const req = makeRequest('https://askiris.site/api/auth/confirm-email')
+    const req = makeRequest('https://askiris.chat/api/auth/confirm-email')
     const res = await handleConfirmEmail(req, makeEnv(db))
     expect(res.status).toBe(400)
   })
@@ -234,7 +234,7 @@ describe('handleResendEmail — same-response behavior', () => {
   })
 
   it('returns { ok: true } when no session and no ref', async () => {
-    const req = makeRequest('https://askiris.site/api/auth/resend-confirmation', {
+    const req = makeRequest('https://askiris.chat/api/auth/resend-confirmation', {
       method: 'POST',
       body: {},
     })
@@ -245,7 +245,7 @@ describe('handleResendEmail — same-response behavior', () => {
   })
 
   it('returns { ok: true } even with an unknown ref', async () => {
-    const req = makeRequest('https://askiris.site/api/auth/resend-confirmation', {
+    const req = makeRequest('https://askiris.chat/api/auth/resend-confirmation', {
       method: 'POST',
       body: { ref: 'completely-unknown-ref-id' },
     })
@@ -263,7 +263,7 @@ describe('handleResendEmail — same-response behavior', () => {
       rawToken: 'some-expired-token',
       expiresAt: nowSec() - 1,
     })
-    const req = makeRequest('https://askiris.site/api/auth/resend-confirmation', {
+    const req = makeRequest('https://askiris.chat/api/auth/resend-confirmation', {
       method: 'POST',
       body: { ref: tokenId },
     })
@@ -280,7 +280,7 @@ describe('handleResendEmail — IP rate limit', () => {
     const env = makeEnv(db)
 
     for (let i = 0; i < 5; i++) {
-      const req = makeRequest('https://askiris.site/api/auth/resend-confirmation', {
+      const req = makeRequest('https://askiris.chat/api/auth/resend-confirmation', {
         method: 'POST',
         body: {},
       })
@@ -288,7 +288,7 @@ describe('handleResendEmail — IP rate limit', () => {
       expect(res.status).toBe(200)
     }
 
-    const blocked = makeRequest('https://askiris.site/api/auth/resend-confirmation', {
+    const blocked = makeRequest('https://askiris.chat/api/auth/resend-confirmation', {
       method: 'POST',
       body: {},
     })
@@ -312,7 +312,7 @@ describe('handleResendEmail — account rate limit', () => {
     })
 
     for (let i = 0; i < 3; i++) {
-      const req = makeRequest('https://askiris.site/api/auth/resend-confirmation', {
+      const req = makeRequest('https://askiris.chat/api/auth/resend-confirmation', {
         method: 'POST',
         body: { ref: tokenId },
       })
@@ -320,7 +320,7 @@ describe('handleResendEmail — account rate limit', () => {
     }
 
     // 4th attempt — should still return ok but not send
-    const req = makeRequest('https://askiris.site/api/auth/resend-confirmation', {
+    const req = makeRequest('https://askiris.chat/api/auth/resend-confirmation', {
       method: 'POST',
       body: { ref: tokenId },
     })
@@ -352,7 +352,7 @@ describe('handleResendEmail — invalidates old tokens', () => {
       expiresAt: nowSec() + 72 * 3600,
     })
 
-    const req = makeRequest('https://askiris.site/api/auth/resend-confirmation', {
+    const req = makeRequest('https://askiris.chat/api/auth/resend-confirmation', {
       method: 'POST',
       body: { ref: expiredId },
     })

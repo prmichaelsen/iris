@@ -7,7 +7,7 @@
  *   3. NO parenthesized base word after the blank (.quiz-base-word absent).
  *   4. NO grammar-form hint line (.quiz-hint absent after base-word removal).
  *
- * Technique: connects to the live askiris.site, loads the app CSS, then
+ * Technique: connects to the live askiris.chat, loads the app CSS, then
  * injects a minimal .quiz-fill fixture that mirrors what GeneratedQuiz.tsx
  * renders for a fill-blank item.  The check is DOM-based — it uses the same
  * CSS classes the component emits, so a regression in the component that
@@ -35,7 +35,7 @@ test('fill-blank renders blank + translation; no base-word span, no grammar hint
   await ctx.addCookies([{
     name: 'iris_session',
     value: SESSION_COOKIE,
-    domain: 'askiris.site',
+    domain: 'askiris.chat',
     path: '/',
     httpOnly: true,
     secure: true,

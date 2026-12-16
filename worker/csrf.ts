@@ -25,7 +25,12 @@
 
 /** Origins that are always allowed. Keep this list in one place. */
 const ALLOWED_ORIGINS = new Set<string>([
-  // Production
+  // Production (askiris.chat is primary since 2026-12-16)
+  'https://askiris.chat',
+  'https://www.askiris.chat',
+  // Previous domain. askiris.site 301-redirects to askiris.chat at the
+  // Cloudflare edge; keep it allowed until the domain lapses so a tab
+  // loaded before the cutover can still post.
   'https://askiris.site',
   'https://www.askiris.site',
   // Local dev: Vite (port 5173) + wrangler dev (port 3001)

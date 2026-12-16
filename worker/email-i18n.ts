@@ -54,7 +54,7 @@ export function t(
 // ---------------------------------------------------------------------------
 const EN: Catalog = {
   // --- Layout ---
-  'email.layout.footer': 'You received this email from Iris. If you have questions, contact support@askiris.site.',
+  'email.layout.footer': 'You received this email from Iris. If you have questions, contact support@askiris.chat.',
   'email.layout.unsubscribe_note': 'This is a transactional email sent because you have an Iris account.',
 
   // --- Password reset ---
@@ -95,7 +95,7 @@ const EN: Catalog = {
 // ---------------------------------------------------------------------------
 const DE: Catalog = {
   // --- Layout ---
-  'email.layout.footer': 'Diese E-Mail wurde von Iris gesendet. Bei Fragen wende dich an support@askiris.site.',
+  'email.layout.footer': 'Diese E-Mail wurde von Iris gesendet. Bei Fragen wende dich an support@askiris.chat.',
   'email.layout.unsubscribe_note': 'Dies ist eine Transaktions-E-Mail, die gesendet wurde, weil du ein Iris-Konto hast.',
 
   // --- Password reset ---
