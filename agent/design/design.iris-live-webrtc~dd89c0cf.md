@@ -340,6 +340,24 @@ live flow) unchanged. The cut-off marker is a new visual: mocks first
   history, skips the debit, and never broadcasts the transcript (it is
   deferred to commit on live-webrtc turns). A request cancelled while
   queued behind another turn never starts.
+- Live finding (2026-12-16, E2E account, deploy 77417a8): ElevenLabs
+  buffers what we stream, so a speculative request is often cancelled
+  after its first tokens (57 chars in one run). The first token is
+  therefore not proof the reply was heard. ElevenLabs' history on its
+  next request is: it held nothing for the thrown-away reply, the whole
+  text for a heard reply, and the spoken part after a barge-in.
+- Settling by that history (`reconcileLiveReply`, `heardVerdict`): every
+  live-webrtc request carries ElevenLabs' last assistant message
+  (`prev_reply`). Before the new turn runs, the DO settles its last live
+  reply: heard (charge it), cut (keep the spoken part, as below), or
+  unheard (delete the reply row, and the user row too when the new
+  utterance continues it, `userTextContinues`; remove both from
+  in-memory history; no charge; broadcast `live_turn_dropped` so the page
+  removes the bubbles). A reply whose turn ran a tool is never dropped.
+  Debits for live-webrtc replies wait for this; a 120 s backstop charges
+  a reply when no next request comes (call ended).
+- Limit: an unheard reply's bubble shows while it streams and goes when
+  the next request arrives (about 1-2 s in the live run).
 - Cut off = cancelled after commit, or a barge-in after the reply
   finished: the reply is saved as today. The page relays ElevenLabs'
   `onAgentResponseCorrection` (original + corrected text) over the
@@ -354,6 +372,8 @@ live flow) unchanged. The cut-off marker is a new visual: mocks first
   a correction with no live-webrtc reply is ignored; `cut_off` stays 0;
   billing goes through `shouldDebitTurn`, which is unchanged without a
   guard. Tests: `tests/live-webrtc-unit1.test.ts`.
+- A barge-in where nothing was spoken (empty correction) counts as
+  speculative: row abandoned, no charge.
 - A cut-off reply aborted mid-generation is billed for the Claude
   tokens used up to the abort (input from the stream snapshot, output
   estimated at 4 chars per token); billing changes belong to unit 2.

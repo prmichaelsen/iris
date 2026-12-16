@@ -12,12 +12,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   LiveTurnGuard, shouldDebitTurn, dropSpeculativeTurn, cutReplyContent,
-  correctionMatchesReply, planCorrection,
+  correctionMatchesReply, planCorrection, heardVerdict, userTextContinues,
 } from '../worker/live-webrtc-turn'
 import { openAiSseStream, lastAssistantText } from '../worker/live-webrtc'
 import { alignSpokenPrefix, cutPieces, CUT_OFF_NOTE } from '../shared/live-cutoff'
 import { loadHistory } from '../worker/db-helpers'
-import { cutSegments } from '../client/store/conversation'
+import { cutSegments, useConversationStore } from '../client/store/conversation'
 import type { ContentBlock } from '../shared/types/widgets'
 import type { TurnSegment } from '../shared/iris-types'
 
@@ -250,5 +250,54 @@ describe('ElevenLabs history helper', () => {
       { role: 'user', content: 'Hi' },
     ])).toBe('Hallo!')
     expect(lastAssistantText([{ role: 'user', content: 'Hi' }])).toBe('')
+  })
+})
+
+// Live run 2026-12-16 (E2E account, deploy 77417a8): ElevenLabs answered
+// "Heute Abend." speculatively, cancelled after 57 chars had streamed, and
+// its next request carried no assistant message. After a barge-in its
+// history held the spoken part ("...und hat eine sehr...").
+describe('heard verdict from ElevenLabs history (next request)', () => {
+  const SENT = 'Schön! Was machst du heute Abend? Ein neues Hobby, oder g'
+  it('unheard: ElevenLabs history has no trace of the reply', () => {
+    expect(heardVerdict(SENT, '')).toEqual({ kind: 'unheard' })
+    expect(heardVerdict(SENT, 'Hallo! Wie geht es dir?')).toEqual({ kind: 'unheard' })
+  })
+  it('heard: ElevenLabs history has the whole reply', () => {
+    expect(heardVerdict('Klar, frag nur! Was möchtest du wissen?', 'Klar, frag nur! Was möchtest du wissen?')).toEqual({ kind: 'heard' })
+  })
+  it('cut: ElevenLabs history has the spoken part', () => {
+    const sent = 'Berlin ist die Hauptstadt von Deutschland und hat eine sehr bewegte Geschichte.'
+    const el = 'Berlin ist die Hauptstadt von Deutschland und hat eine sehr...'
+    expect(heardVerdict(sent, el)).toEqual({ kind: 'cut', spoken: el })
+  })
+  it('a widget-only reply (nothing streamed) counts as heard', () => {
+    expect(heardVerdict('', '')).toEqual({ kind: 'heard' })
+  })
+})
+
+describe('merged utterance', () => {
+  it('the speculative fragment continues into the next user turn', () => {
+    expect(userTextContinues('Heute Abend.', 'Heute Abend mit meinem Bruder ins Kino.')).toBe(true)
+    expect(userTextContinues('Ich gehe heute Abend.', 'Ich gehe heute Abend mit meinem Bruder ins Kino.')).toBe(true)
+  })
+  it('an unrelated next turn keeps the old user row', () => {
+    expect(userTextContinues('Ja.', 'Wie heißt die Hauptstadt von Bayern, weißt du das?')).toBe(false)
+    expect(userTextContinues('Hallo', 'Moment, warte mal. Ich habe eine Frage.')).toBe(false)
+  })
+})
+
+describe('client drop of an unheard reply', () => {
+  it('removes the reply bubble and the fragment user bubble', () => {
+    const mk = (id: string, role: 'user' | 'assistant', text: string) => ({
+      id, role, speakerName: role === 'user' ? 'You' : 'Iris', characterId: '',
+      segments: [{ type: 'text' as const, text }], widgets: [], status: 'complete' as const, createdAt: '',
+    })
+    useConversationStore.setState({
+      turns: [mk('u0', 'user', 'Hallo'), mk('a0', 'assistant', 'Hallo!'), mk('u1', 'user', 'Heute Abend.'), mk('a1', 'assistant', 'Schön! Was')],
+      liveTurn: null,
+    })
+    useConversationStore.getState().dropLiveTurn('a1', 'Heute Abend.')
+    expect(useConversationStore.getState().turns.map((t) => t.id)).toEqual(['u0', 'a0'])
   })
 })

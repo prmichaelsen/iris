@@ -9,10 +9,12 @@ summary: >
   tracks one custom-LLM turn: ElevenLabs cancelling the SSE stream
   aborts its signal (and so the Claude call); the first text sent to
   ElevenLabs, or the first tool run, commits it. Cancelled before commit
-  = speculative: no bubble, no history rows, no debit. Cancelled after
-  commit = cut off: the reply is kept, then trimmed to the spoken part
-  when the page relays ElevenLabs' correction (cutReplyContent).
-  Also: speculative reply, speculative_turn, cancel-safe, abort Claude,
+  = speculative: no bubble, no history rows, no debit. Anything later is
+  settled by ElevenLabs' own history on its next request (heardVerdict):
+  heard (charge), cut (trim to the spoken part, also from the page's
+  relayed correction, cutReplyContent) or unheard (drop rows and bubbles,
+  no charge). Also: heardVerdict, userTextContinues, LiveLastReply,
+  prev_reply, unheard reply, speculative reply, speculative_turn, cancel-safe, abort Claude,
   dropSpeculativeTurn, shouldDebitTurn, cutReplyContent, cut_off column,
   agent_response_correction, barge-in billing.
 rationale: >
@@ -30,6 +32,7 @@ seeded_questions:
 implements: ["design.iris-live-webrtc~dd89c0cf"]
 @scry.entry.end */
 
+import type Anthropic from '@anthropic-ai/sdk'
 import type { ContentBlock } from '../shared/types/widgets'
 import { alignSpokenPrefix, applyCut, cutPieces } from '../shared/live-cutoff'
 
@@ -43,6 +46,9 @@ export class LiveTurnGuard {
   get committed(): boolean { return this._committed }
   /** Cancelled before anything was sent or run: drop the whole turn. */
   get speculative(): boolean { return this.aborted && !this._committed }
+
+  /** Text actually streamed to ElevenLabs (what it could speak). */
+  sent = ''
 
   cancel(): void {
     if (!this.ctrl.signal.aborted) this.ctrl.abort(new Error('custom-llm stream cancelled'))
@@ -91,10 +97,64 @@ export interface CutReply {
   spoken: string
 }
 
+export type HeardVerdict =
+  | { kind: 'heard' }
+  | { kind: 'cut'; spoken: string }
+  | { kind: 'unheard' }
+
+/**
+ * Was the last reply heard? ElevenLabs keeps only spoken replies in the
+ * history it sends with the next request: the whole reply, the spoken
+ * part after a barge-in, or nothing for a speculative reply it threw away
+ * (seen live 2026-12-16: a speculative reply cancelled after its first
+ * tokens never appeared in ElevenLabs' history). `sentText` is what Iris
+ * streamed to ElevenLabs; `elPrevReply` is ElevenLabs' last assistant
+ * message on the new request.
+ */
+export function heardVerdict(sentText: string, elPrevReply: string): HeardVerdict {
+  if (!sentText.trim()) return { kind: 'heard' }  // nothing speakable (widget-only)
+  if (!elPrevReply.trim()) return { kind: 'unheard' }
+  const at = alignSpokenPrefix(sentText, elPrevReply)
+  if (at === null) return { kind: 'unheard' }
+  const end = sentText.replace(/[\s.…–—-]+$/u, '').length
+  if (at >= end) return { kind: 'heard' }
+  return { kind: 'cut', spoken: elPrevReply }
+}
+
+/**
+ * ElevenLabs merges an utterance it answered speculatively into the next
+ * user turn ("Heute Abend." then "Heute Abend mit meinem Bruder ins
+ * Kino."). True when the new user text continues the old one, so the old
+ * user row is a fragment and goes with the unheard reply.
+ */
+export function userTextContinues(oldText: string, newText: string): boolean {
+  if (!oldText.trim()) return false
+  const at = alignSpokenPrefix(newText, oldText)
+  // The old words must sit at the start of the new text, not be scattered
+  // through it (a short "Ja." would otherwise match almost anything).
+  return at !== null && at <= Math.ceil(oldText.length * 1.5) + 10
+}
+
 /** The last finished iris-live-webrtc reply, kept until it is corrected or replaced. */
 export interface LiveReplyRef {
   msgId: string
   content: string | ContentBlock[]
+}
+
+/** What the DO keeps about its last live-webrtc reply until it is settled. */
+export interface LiveLastReply extends LiveReplyRef {
+  /** In-memory Claude history entries for this turn. */
+  entry: Anthropic.MessageParam
+  userEntry: Anthropic.MessageParam
+  userMsgId: string | null
+  userText: string
+  /** Text streamed to ElevenLabs. */
+  sentText: string
+  /** A tool ran: the turn had visible effects and is never dropped. */
+  toolsRan: boolean
+  /** The turn's debit, run once the reply is known to be heard. */
+  debit: (() => void) | null
+  backstop: ReturnType<typeof setTimeout> | null
 }
 
 export type CorrectionPlan =

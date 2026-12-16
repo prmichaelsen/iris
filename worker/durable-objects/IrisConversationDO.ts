@@ -55,7 +55,8 @@ import { transcribe, streamTTSBatch, getQuestKeyterms } from '../transcribe'
 import { openRealtimeSTT, type RealtimeSTTHandle } from '../realtime-stt'
 import { openAiSseStream, LIVE_WEBRTC_DO_PATH } from '../live-webrtc'
 import {
-  LiveTurnGuard, planCorrection, dropSpeculativeTurn, shouldDebitTurn, type LiveReplyRef,
+  LiveTurnGuard, planCorrection, dropSpeculativeTurn, shouldDebitTurn, heardVerdict,
+  userTextContinues, type LiveLastReply, type CorrectionPlan,
 } from '../live-webrtc-turn'
 import { CUT_OFF_NOTE } from '../../shared/live-cutoff'
 import {
@@ -1361,9 +1362,11 @@ export class IrisConversationDO extends CoreChatDO {
     const userId = request.headers.get('X-Iris-Live-User') ?? ''
     if (!userId) return new Response('missing user', { status: 400 })
     let text = ''
+    let prevReply = ''
     try {
-      const body = await request.json() as { text?: unknown }
+      const body = await request.json() as { text?: unknown; prev_reply?: unknown }
       text = typeof body.text === 'string' ? body.text.trim() : ''
+      prevReply = typeof body.prev_reply === 'string' ? body.prev_reply : ''
     } catch { /* fall through */ }
     if (!text) return new Response('missing text', { status: 400 })
 
@@ -1376,11 +1379,12 @@ export class IrisConversationDO extends CoreChatDO {
 
     // Unit 1 (design.iris-live-webrtc~dd89c0cf): ElevenLabs cancels the
     // stream for speculative requests and on barge-in. The guard aborts the
-    // Claude call; runTurn drops a speculative turn and keeps a cut-off one.
+    // Claude call; runTurn drops a turn cancelled before any text, and the
+    // next request's history settles the rest (reconcileLiveReply).
     const guard = new LiveTurnGuard()
     const sse = openAiSseStream('iris', () => {
       guard.cancel()
-      console.log(`[iris DO] live_webrtc_stream_cancelled: committed=${guard.committed}`)
+      console.log(`[iris DO] live_webrtc_stream_cancelled: committed=${guard.committed} sent_len=${guard.sent.length}`)
     })
     const run = async (): Promise<void> => {
       // A cancelled turn stops quickly, but wait (bounded) so turns never
@@ -1397,8 +1401,11 @@ export class IrisConversationDO extends CoreChatDO {
       this.runTurnInProgress = true
       this.liveWebrtcTurnActive = true
       try {
+        // ElevenLabs' history on this request says whether the last reply
+        // was heard; settle it before Claude sees the history.
+        await this.reconcileLiveReply(prevReply, text)
         await this.runTurn(text, 'elevenlabs_convai_webrtc', {
-          textSink: (d) => sse.write(d),
+          textSink: (d) => { guard.sent += d; sse.write(d) },
           liveGuard: guard,
         })
       } catch (err) {
@@ -1420,12 +1427,52 @@ export class IrisConversationDO extends CoreChatDO {
     })
   }
 
-  // iris-live-webrtc unit 1: the last finished live-webrtc reply and its
-  // Claude history entry. Only set by live-webrtc turns, so a correction
-  // on the control arm (no such reply) is ignored.
-  private liveWebrtcLastReply: (LiveReplyRef & { entry: Anthropic.MessageParam }) | null = null
+  // iris-live-webrtc unit 1: the last live-webrtc reply, kept until it is
+  // settled (heard, cut off, or dropped as unheard). Only live-webrtc turns
+  // set it, so a correction on the control arm is ignored.
+  private liveWebrtcLastReply: LiveLastReply | null = null
   private liveWebrtcTurnActive = false
   private liveWebrtcPendingCorrection: { original: string; corrected: string } | null = null
+
+  /** Run (heard) or discard (unheard) the reply's deferred debit. Idempotent. */
+  private settleLiveDebit(last: LiveLastReply, charge: boolean): void {
+    if (last.backstop) clearTimeout(last.backstop)
+    last.backstop = null
+    const debit = last.debit
+    last.debit = null
+    if (charge && debit) debit()
+  }
+
+  /**
+   * Settle the last live reply from ElevenLabs' own history on the next
+   * request: heard in full, cut off (keep the spoken part), or never heard
+   * (speculative reply ElevenLabs threw away after its first tokens: no
+   * bubble, no rows, no charge).
+   */
+  private async reconcileLiveReply(elPrevReply: string, newUserText: string): Promise<void> {
+    const last = this.liveWebrtcLastReply
+    if (!last) return
+    this.liveWebrtcLastReply = null
+    const v = heardVerdict(last.sentText, elPrevReply)
+    console.log(`[iris DO] live_webrtc_reconcile: msg_id=${last.msgId} verdict=${v.kind} tools_ran=${last.toolsRan} sent_len=${last.sentText.length} el_prev_len=${elPrevReply.length}`)
+    if (v.kind === 'heard' || (v.kind === 'unheard' && last.toolsRan)) {
+      this.settleLiveDebit(last, true)
+      return
+    }
+    if (v.kind === 'cut') {
+      const plan = planCorrection(last, false, last.sentText, v.spoken)
+      if (plan.action === 'apply') await this.applyLiveCut(last, plan, v.spoken)
+      else this.settleLiveDebit(last, true)
+      return
+    }
+    const dropUser = userTextContinues(last.userText, newUserText)
+    await dropSpeculativeTurn(this.env.DB, { userMsgId: dropUser ? last.userMsgId : null, assistantMsgId: last.msgId })
+      .catch((err) => console.warn('[iris DO] unheard reply drop failed:', err))
+    this.history = this.history.filter((e) => e !== last.entry && (!dropUser || e !== last.userEntry))
+    this.settleLiveDebit(last, false)
+    this.broadcastRaw({ type: 'live_turn_dropped', id: last.msgId, user_text: dropUser ? last.userText : null })
+    console.log(`[iris DO] live_webrtc_unheard_dropped: msg_id=${last.msgId} drop_user=${dropUser}`)
+  }
 
   /**
    * The page relays ElevenLabs' agent_response_correction (barge-in).
@@ -1442,6 +1489,13 @@ export class IrisConversationDO extends CoreChatDO {
     }
     if (plan.action !== 'apply' || !last) return
     this.liveWebrtcLastReply = null
+    await this.applyLiveCut(last, plan, corrected)
+  }
+
+  /** Save only the spoken part of a cut-off reply (nothing spoken: drop it, no charge). */
+  private async applyLiveCut(
+    last: LiveLastReply, plan: Extract<CorrectionPlan, { action: 'apply' }>, corrected: string,
+  ): Promise<void> {
     const t = nowSec()
     if (plan.empty) {
       await this.env.DB
@@ -1454,6 +1508,9 @@ export class IrisConversationDO extends CoreChatDO {
         .bind(serialized, t, plan.msgId).run()
     }
     last.entry.content = plan.spoken.trim() ? `${plan.spoken}\n\n${CUT_OFF_NOTE}` : CUT_OFF_NOTE
+    // Cut off after Iris spoke: charged as today (unit 2 decides). Nothing
+    // spoken counts as speculative: no charge.
+    this.settleLiveDebit(last, !plan.empty)
     this.broadcastRaw({ type: 'live_reply_cut', id: plan.msgId, corrected, empty: plan.empty })
   }
 
@@ -1770,6 +1827,8 @@ export class IrisConversationDO extends CoreChatDO {
 
     // ---- Claude tool loop ----
     let liveAborted = false
+    let liveToolsRan = false
+    let liveReply: LiveLastReply | null = null
     for (let iter = 0; iter < MAX_TOOL_ITERATIONS; iter++) {
       if (guard?.aborted) { liveAborted = true; break }
       let iterText = ''
@@ -1881,6 +1940,7 @@ export class IrisConversationDO extends CoreChatDO {
       // tool commits the turn (its side effects are visible).
       if (guard?.aborted) { liveAborted = true; break }
       commitLiveTurn()
+      liveToolsRan = !!guard
 
       flushTextBlock()
       for (const sb of toolUseBlocks) {
@@ -2144,7 +2204,12 @@ export class IrisConversationDO extends CoreChatDO {
           this.broadcastRaw({ type: 'bubble_message_id', id: currentAssistantMsgId })
           // live-webrtc: keep the reply so a barge-in correction can cut it.
           if (guard) {
-            this.liveWebrtcLastReply = { msgId: currentAssistantMsgId, content: finalContent, entry: assistantEntry }
+            liveReply = {
+              msgId: currentAssistantMsgId, content: finalContent, entry: assistantEntry,
+              userEntry, userMsgId, userText: transcript, sentText: guard.sent,
+              toolsRan: liveToolsRan, debit: null, backstop: null,
+            }
+            this.liveWebrtcLastReply = liveReply
           }
         } else {
           await abandonMessage(env.DB, currentAssistantMsgId)
@@ -2196,32 +2261,47 @@ export class IrisConversationDO extends CoreChatDO {
         )
       }
 
-      debitTurn(env.DB, userId, conversationId, targetLang?.code, {
-        claudeModel:              MODEL,
-        claudeInputTokens:        turnInputTokens,
-        claudeOutputTokens:       turnOutputTokens,
-        cacheReadInputTokens:     turnCacheRead,
-        cacheCreationInputTokens: turnCacheWrite,
-        ttsChars:                 fullAssistantText.length,
-        ttsModel:                 'eleven_v4_turbo',
-        sttSeconds:               sttSecondsEst,
-        sttModel,
-        userSpeechSeconds:        sttSecondsEst,
-        irisSpeechSeconds:        irisSpeechSec,
-        turnWallSeconds:          turnWallSec,
-        treatment:                'T1',
-      })
-        .then(() => getBalance(env.DB, userId))
-        .then((newBalance) => {
-          // Notify the client so the credit notice updates without a reload.
-          this.broadcastRaw({ type: 'balance_update', balance: newBalance })
+      const runDebit = (): void => {
+        debitTurn(env.DB, userId, conversationId, targetLang?.code, {
+          claudeModel:              MODEL,
+          claudeInputTokens:        turnInputTokens,
+          claudeOutputTokens:       turnOutputTokens,
+          cacheReadInputTokens:     turnCacheRead,
+          cacheCreationInputTokens: turnCacheWrite,
+          ttsChars:                 fullAssistantText.length,
+          ttsModel:                 'eleven_v4_turbo',
+          sttSeconds:               sttSecondsEst,
+          sttModel,
+          userSpeechSeconds:        sttSecondsEst,
+          irisSpeechSeconds:        irisSpeechSec,
+          turnWallSeconds:          turnWallSec,
+          treatment:                'T1',
         })
-        .catch((err) => console.warn('[iris DO] billing debit failed:', err))
-      // §4.6: Auto comp top-up — mirrors the C/T0 path in worker/index.ts.
-      // Fire-and-forget; a failure here is not fatal to the turn.
-      maybeGrantCompTopUp(env.DB, userId).catch((err) =>
-        console.warn('[iris DO] auto comp topup failed:', err),
-      )
+          .then(() => getBalance(env.DB, userId))
+          .then((newBalance) => {
+            // Notify the client so the credit notice updates without a reload.
+            this.broadcastRaw({ type: 'balance_update', balance: newBalance })
+          })
+          .catch((err) => console.warn('[iris DO] billing debit failed:', err))
+        // §4.6: Auto comp top-up — mirrors the C/T0 path in worker/index.ts.
+        // Fire-and-forget; a failure here is not fatal to the turn.
+        maybeGrantCompTopUp(env.DB, userId).catch((err) =>
+          console.warn('[iris DO] auto comp topup failed:', err),
+        )
+      }
+      if (guard && liveReply) {
+        // iris-live-webrtc: charge once the reply is known to be heard
+        // (reconcileLiveReply / applyLiveCut); a reply ElevenLabs threw
+        // away is never charged. Backstop: no next request (call ended).
+        const reply = liveReply
+        reply.debit = runDebit
+        reply.backstop = setTimeout(() => {
+          console.log(`[iris DO] live_webrtc_debit_backstop: msg_id=${reply.msgId}`)
+          this.settleLiveDebit(reply, true)
+        }, 120_000)
+      } else {
+        runDebit()
+      }
     }
 
     if (characterUsesTimer(this.activeCharacterId)) this.broadcastRaw({ type: 'timer_start' })

@@ -146,6 +146,13 @@ export interface ConversationStore {
   cutTurnText: (id: string, corrected: string, empty: boolean) => void
 
   /**
+   * iris-live-webrtc unit 1: ElevenLabs threw this reply away unheard.
+   * Remove its bubble (D1 id) and, when given, the last user bubble with
+   * this text (a fragment ElevenLabs merged into the next utterance).
+   */
+  dropLiveTurn: (id: string, userText: string | null) => void
+
+  /**
    * Add a widget to the conversation.
    *
    * Mirrors C's widget message handler (IrisAppV1.tsx ~line 879):
@@ -484,6 +491,21 @@ export const useConversationStore = create<ConversationStore>((set, get) => ({
       if (next) turns[idx] = next
       else turns.splice(idx, 1)
       return { turns }
+    }),
+
+  dropLiveTurn: (id: string, userText: string | null) =>
+    set((s) => {
+      const liveTurn = s.liveTurn && s.liveTurn.id === id ? null : s.liveTurn
+      const turns = s.turns.filter((t) => t.id !== id)
+      if (userText) {
+        for (let i = turns.length - 1; i >= 0; i--) {
+          const t = turns[i]
+          if (t.role !== 'user') continue
+          const text = t.segments.map((seg) => (seg.type === 'text' ? seg.text : '')).join('')
+          if (text.trim() === userText.trim()) { turns.splice(i, 1); break }
+        }
+      }
+      return { turns, liveTurn }
     }),
 
   setLiveTurnId: (id: string) =>

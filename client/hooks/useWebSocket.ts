@@ -450,6 +450,14 @@ export function useWebSocket({
           break
         }
 
+        case 'live_turn_dropped': {
+          // iris-live-webrtc unit 1: a speculative reply ElevenLabs never spoke.
+          if (typeof msg.id === 'string') {
+            s.dropLiveTurn(msg.id, typeof msg.user_text === 'string' ? msg.user_text : null)
+          }
+          break
+        }
+
         case 'bubble_message_id': {
           // Item 4: attach real D1 message ID so TTS fetch works.
           const bubbleId = msg.id as string | undefined
