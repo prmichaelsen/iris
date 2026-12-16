@@ -32,6 +32,7 @@ import { WordStudyView } from './WordStudyView'
 import { TranslateSwapBlock } from './TranslateSwap'
 import type { AuthUser } from './AuthGate'
 import { useConversationStore } from './store/conversation'
+import { interleaveQuestNotices, loadQuestNotices, saveQuestNotices, type QuestNotice } from './quest-notices'
 import { useAudioQueue } from './hooks/useAudioQueue'
 import { useWebSocket } from './hooks/useWebSocket'
 import type { ScriptPreferencePrompt, WidgetItemGradedMsg, SceneEventPayload } from './hooks/useWebSocket'
@@ -1218,9 +1219,18 @@ export default function IrisAppV2({ user, signOut }: Props) {
     registerWordStudyCallback((def) => setWordStudyDef(def))
   }, [])
 
-  // C14: Quest notice state — inline notices appended to the conversation list.
-  type QuestNoticeItem = { key: string; noticeType: 'completed' | 'failed'; text: string }
-  const [questNotices, setQuestNotices] = useState<QuestNoticeItem[]>([])
+  // C14: Quest notice state — inline notices anchored to the turn that was
+  // last in the transcript when the notice fired (see client/quest-notices.ts).
+  const [questNotices, setQuestNotices] = useState<QuestNotice[]>(() => loadQuestNotices(user.id))
+  const addQuestNotice = (noticeType: 'completed' | 'failed', text: string) => {
+    const turns = useConversationStore.getState().turns
+    const afterTurnId = turns.length > 0 ? turns[turns.length - 1].id : null
+    setQuestNotices((prev) => {
+      const next = [...prev, { key: `quest-${noticeType}-${Date.now()}`, noticeType, text, afterTurnId }]
+      saveQuestNotices(user.id, next)
+      return next
+    })
+  }
 
   // Wire AudioQueue → state machine.
   const queue = useAudioQueue({
@@ -1279,18 +1289,8 @@ export default function IrisAppV2({ user, signOut }: Props) {
     onTimerStart: () => setTimerActive(true),
     onTimerStop: () => setTimerActive(false),
     onScriptPrompt: (prompt) => setScriptPrompt(prompt),
-    onQuestCompleted: (questName) => {
-      setQuestNotices((prev) => [
-        ...prev,
-        { key: `quest-completed-${Date.now()}`, noticeType: 'completed', text: questName },
-      ])
-    },
-    onQuestFailed: (reason) => {
-      setQuestNotices((prev) => [
-        ...prev,
-        { key: `quest-failed-${Date.now()}`, noticeType: 'failed', text: reason },
-      ])
-    },
+    onQuestCompleted: (questName) => addQuestNotice('completed', questName),
+    onQuestFailed: (reason) => addQuestNotice('failed', reason),
     onWidgetResult: (widgetId, result) => {
       // Clear save timer for this quiz — server confirmed the result.
       const saveTimer = quizSaveTimers.current.get(widgetId)
@@ -2004,6 +2004,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
         setLang(code)
         setError(null)
         store.loadHistory([])
+        // Notices from the previous language's chat stay stored but only show
+        // when their anchor turn is on screen again.
+        setQuestNotices((prev) => prev.map((n) => ({ ...n, restored: true })))
         const meta = findLanguage(code)
         if (code === 'auto') {
           send({ type: 'language', code: 'auto' })
@@ -2051,18 +2054,17 @@ export default function IrisAppV2({ user, signOut }: Props) {
           | { type: 'streaming'; key: string }
           | { type: 'quest-notice'; key: string; noticeType: 'completed' | 'failed'; text: string }
 
-        const items: DisplayItem[] = store.turns
-          .filter((turn) => {
-            const hasText = turn.segments.some((s) => s.type !== 'text' || s.text.trim() !== '')
-            const hasWidgets = turn.widgets && turn.widgets.length > 0
-            return hasText || hasWidgets
-          })
-          .map((turn) => ({ type: 'turn' as const, key: turn.id, turn }))
-
-        // C14: Append quest notices after the conversation list.
-        for (const notice of questNotices) {
-          items.push({ type: 'quest-notice' as const, key: notice.key, noticeType: notice.noticeType, text: notice.text })
-        }
+        // C14: Quest notices sit directly after the turn they were anchored
+        // to when they fired, so later turns land below them.
+        const items: DisplayItem[] = interleaveQuestNotices(store.turns, questNotices, (turn) => {
+          const hasText = turn.segments.some((s) => s.type !== 'text' || s.text.trim() !== '')
+          const hasWidgets = turn.widgets && turn.widgets.length > 0
+          return hasText || !!hasWidgets
+        }).map((entry): DisplayItem =>
+          entry.kind === 'turn'
+            ? { type: 'turn' as const, key: entry.turn.id, turn: entry.turn }
+            : { type: 'quest-notice' as const, key: entry.notice.key, noticeType: entry.notice.noticeType, text: entry.notice.text },
+        )
 
         if (liveCaption) {
           items.push({ type: 'live-caption', key: '__live-caption__' })
