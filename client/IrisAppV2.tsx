@@ -2007,6 +2007,17 @@ export default function IrisAppV2({ user, signOut }: Props) {
       })
   }, [textOnlyCacheKey, liveActive, exitLive, send])
 
+  // Re-sync text-only mode on every (re)connect: the DO reads D1 only on its
+  // first connect, and a toggle made while the socket was down is not sent.
+  const prevStatusRef = useRef(status)
+  useEffect(() => {
+    const prev = prevStatusRef.current
+    prevStatusRef.current = status
+    if (status === 'Idle' && (prev === 'Connecting' || prev === 'Reconnecting') && textOnlyMode !== null) {
+      send({ type: 'text_only_mode', enabled: textOnlyMode })
+    }
+  }, [status, textOnlyMode, send])
+
   // A typed turn: the DO's text_input path (same runTurn as a spoken turn,
   // minus STT). Returns false when the turn cannot start, keeping the draft.
   const sendTypedTurn = useCallback((text: string): boolean => {

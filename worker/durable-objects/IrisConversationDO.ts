@@ -323,7 +323,24 @@ export class IrisConversationDO extends CoreChatDO {
 
   // ---- onConnect() — load state from D1, send initial messages ----
 
-  protected async onConnect(_socket: WebSocket, userId: string): Promise<void> {
+  /**
+   * Settles when the latest onConnect has finished (state loaded, initial
+   * messages sent). The client goes Idle on server_connected, which is sent
+   * at the start of onConnect, so a typed text_input can arrive while
+   * onConnect is still loading D1 state. Run concurrently, that turn was
+   * clobbered by the rest of onConnect (history resent, reply never
+   * finished: seen 2026-12-16 with text-only mode). String messages wait
+   * for this first.
+   */
+  private connectReady: Promise<void> = Promise.resolve()
+
+  protected onConnect(socket: WebSocket, userId: string): Promise<void> {
+    const p = this.onConnectInner(socket, userId)
+    this.connectReady = p.then(() => undefined, () => undefined)
+    return p
+  }
+
+  private async onConnectInner(_socket: WebSocket, userId: string): Promise<void> {
     // Store userId; first connect initializes; reconnects reload state.
     this.userId = userId
 
@@ -654,6 +671,7 @@ export class IrisConversationDO extends CoreChatDO {
     data: ArrayBuffer | string,
   ): Promise<void> {
     if (typeof data === 'string') {
+      await this.connectReady
       await this.handleStringMessage(userId, data)
       return
     }
