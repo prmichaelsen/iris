@@ -72,8 +72,21 @@ the go-live flow, persona and voice held up in their hands. What it
 does not settle: the billing basis for the full build (call minutes
 plus Claude tokens, or the old per-turn estimate) and the go-ahead for
 the build units below. The relay did not say whether the test was on
-the iPhone loudspeaker, so echo (check 6) is not yet recorded as
-verified.
+the iPhone loudspeaker, so echo (check 6) was left open here; Q4
+below answers it.
+
+## Q4 answered: no echo on the iPhone loudspeaker (2026-12-16)
+
+Q4 asked whether live calls had been tried on the iPhone loudspeaker
+(d: tested, no echo; k: not tested). The originator picked d. Their
+answer, as relayed by a control session (not verbatim):
+
+> They tested Iris on the iPhone loudspeaker and it worked, with no
+> echo. That is option d, tested on the iPhone loudspeaker, no echo.
+
+Echo (check 6) is verified for the originator's iPhone. The browser's
+own echo cancellation is enough; no echo-handling change is planned.
+Q4 is closed and is not re-posed.
 
 ## Q2 decided: billing basis (2026-12-16)
 
@@ -299,8 +312,8 @@ in reflection). Today's live mode is untouched and stays the default.
    or skip-turn during the check (client `setMicMuted` or a
    `skip_turn` tool call). Not built.
 6. **Echo and the 600 s cap.** WebRTC uses the browser's echo
-   cancellation; not tested on a phone speaker (needs the originator's
-   iPhone). Cap set to `max_duration_seconds: 7200` (verified in the
+   cancellation; tested by the originator on the iPhone loudspeaker
+   2026-12-16 with no echo (Q4 = d). Cap set to `max_duration_seconds: 7200` (verified in the
    agent readback); turn timeouts -1 so no "are you still there" filler.
 
 ## Problems found
@@ -330,8 +343,8 @@ in reflection). Today's live mode is untouched and stays the default.
 4. Pronunciation check under WebRTC: mute or skip turn while recording.
 5. Interim captions from ElevenLabs `user_transcript` events on the
    client.
-6. Phone test on iPhone speaker for echo, then ramp beyond the
-   originator.
+6. Phone test on iPhone speaker for echo (done 2026-12-16: no echo,
+   Q4 = d), then ramp beyond the originator.
 7. Move the agent to Iris's own ElevenLabs account when that key exists
    (rerun `scripts/live-webrtc-agent.mjs`).
 
