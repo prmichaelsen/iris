@@ -10,11 +10,16 @@
  *
  * Keep clips swappable by manifest — the test harness reads the manifest
  * to find the right clip path for each user turn.
+ *
+ * Spends ElevenLabs credits, so it passes the reflect spend guard first
+ * (scripts/spend-guard.mjs): one `reflect spend check` for the batch, and
+ * no request if it refuses or `reflect` is not on PATH.
  */
 
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { spendCheck, settleElevenLabsBatch } from '../../../scripts/spend-guard.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -84,11 +89,12 @@ function buildWavHeader(sampleRate: number, numSamples: number): Buffer {
   return buf
 }
 
-async function generateClip(clip: (typeof CLIPS)[number]): Promise<void> {
+/** Returns true when it requested audio, false when the clip already existed. */
+async function generateClip(clip: (typeof CLIPS)[number]): Promise<boolean> {
   const outputPath = path.join(__dirname, `${clip.id}.wav`)
   if (fs.existsSync(outputPath)) {
     console.log(`[skip] ${clip.id}.wav already exists`)
-    return
+    return false
   }
 
   console.log(`[gen] ${clip.id}: "${clip.text}"`)
@@ -124,11 +130,34 @@ async function generateClip(clip: (typeof CLIPS)[number]): Promise<void> {
   const wavBuf = Buffer.concat([header, pcmBuf])
   fs.writeFileSync(outputPath, wavBuf)
   console.log(`[gen] wrote ${outputPath} (${wavBuf.length} bytes, ${(numSamples / 16000).toFixed(2)}s)`)
+  return true
 }
 
 async function main() {
-  for (const clip of CLIPS) {
-    await generateClip(clip)
+  // Pass the reflect spend guard once for the whole batch before any
+  // request. Estimate: 1 credit per character sent, a ceiling (measured
+  // 0.485/char for eleven_multilingual_v2, 2026-12-17). Exits on refusal.
+  const toGenerate = CLIPS.filter((c) => !fs.existsSync(path.join(__dirname, `${c.id}.wav`)))
+  const estimate = toGenerate.reduce((n, c) => n + c.text.length, 0)
+  const sent: string[] = []
+  let callId: string | null = null
+  const sinceUnix = Math.floor(Date.now() / 1000) - 5
+  if (toGenerate.length > 0) {
+    callId = spendCheck({
+      provider: 'elevenlabs',
+      estimate,
+      what: `iris e2e voice clips: ${toGenerate.length} clips`,
+    })
+  }
+
+  try {
+    for (const clip of CLIPS) {
+      if (await generateClip(clip)) sent.push(clip.text)
+    }
+  } finally {
+    if (callId) {
+      await settleElevenLabsBatch({ callId, apiKey: API_KEY!, voiceId: VOICE_ID, texts: sent, sinceUnix })
+    }
   }
 
   // Write manifest

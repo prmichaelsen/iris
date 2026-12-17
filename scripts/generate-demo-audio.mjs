@@ -10,9 +10,14 @@
  *
  * Re-run this whenever the homepage sample text (client/HomePage.tsx) or the
  * voice settings in worker/streaming-tts.ts change.
+ *
+ * Spends ElevenLabs credits, so it passes the reflect spend guard first
+ * (scripts/spend-guard.mjs): one `reflect spend check` for the batch, and
+ * no request if it refuses or `reflect` is not on PATH.
  */
 
 import { writeFileSync } from 'fs'
+import { spendCheck, settleElevenLabsBatch } from './spend-guard.mjs'
 import { fileURLToPath } from 'url'
 import { join, dirname } from 'path'
 
@@ -103,12 +108,29 @@ async function main() {
   console.log(`Segments (${segments.length}):`)
   segments.forEach((s, i) => console.log(`  [${i + 1}] ${JSON.stringify(s)}`))
 
+  // Pass the reflect spend guard once for the whole batch before any
+  // request. Estimate: 1 credit per character sent, a ceiling (the price of
+  // eleven_v4_turbo has not been measured). Exits on refusal.
+  const estimate = segments.reduce((n, s) => n + s.length, 0)
+  const sinceUnix = Math.floor(Date.now() / 1000) - 5
+  const callId = spendCheck({
+    provider: 'elevenlabs',
+    estimate,
+    what: `iris homepage demo audio: ${segments.length} segments`,
+  })
+
   const chunks = []
-  for (const [i, segment] of segments.entries()) {
-    console.log(`Generating segment ${i + 1}/${segments.length} …`)
-    const audio = await fetchSegmentAudio(segment, apiKey)
-    console.log(`  → ${audio.byteLength} bytes`)
-    chunks.push(audio)
+  const sent = []
+  try {
+    for (const [i, segment] of segments.entries()) {
+      console.log(`Generating segment ${i + 1}/${segments.length} …`)
+      sent.push(segment)
+      const audio = await fetchSegmentAudio(segment, apiKey)
+      console.log(`  → ${audio.byteLength} bytes`)
+      chunks.push(audio)
+    }
+  } finally {
+    await settleElevenLabsBatch({ callId, apiKey, voiceId: VOICE_ID, texts: sent, sinceUnix })
   }
 
   const combined = Buffer.concat(chunks)
