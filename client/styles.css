@@ -4366,25 +4366,11 @@ footer {
   border: 0;
   display: block;
 }
-/* 681–959 px: cap the ad width so it doesn't stretch too tall */
-@media (min-width: 681px) and (max-width: 959px) {
+/* 681 px+: one column like phone; cap the ad width so it doesn't stretch too tall */
+@media (min-width: 681px) {
   .homepage-hero-ad {
     max-width: 440px;
     align-self: center;
-  }
-}
-/* 960 px+: two-column hero */
-@media (min-width: 960px) {
-  .homepage-hero--ad {
-    align-self: center;
-    width: min(1040px, calc(100vw - 48px));
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 400px;
-    column-gap: 56px;
-    align-items: center;
-  }
-  .homepage-hero-ad {
-    margin-top: 0;
   }
 }
 
