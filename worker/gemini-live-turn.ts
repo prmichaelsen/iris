@@ -192,6 +192,10 @@ export class GeminiLiveRunner {
   }
 
   private async handle(ev: GeminiEvent): Promise<void> {
+    // Event kinds only (no audio, no text): enough to follow a turn in the logs.
+    if (ev.kind !== 'audio' && ev.kind !== 'inputText' && ev.kind !== 'outputText' && ev.kind !== 'usage') {
+      console.log(`[iris gemini] event: ${ev.kind}${ev.kind === 'toolCall' ? ' ' + ev.calls.map((c) => c.name).join(',') : ''}`)
+    }
     switch (ev.kind) {
       case 'inputText':
         this.heard += ev.text
@@ -317,6 +321,7 @@ export class GeminiLiveRunner {
       await this.switchCharacter(t, prevCharId, sw, results.map((r) => `${r.call.name}: ${r.result.slice(0, 200)}`))
       return
     }
+    console.log(`[iris gemini] tool_results: ${results.map((r) => `${r.call.name}=${r.result.length}b`).join(',')}`)
     const note = results.some((r) => r.call.name === 'show_scene') ? await this.sceneNote() : ''
     this.session?.sendToolResponses(results.map((r) => ({
       id: r.call.id, name: r.call.name,
