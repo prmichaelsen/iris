@@ -69,6 +69,7 @@ import {
   preflightCheck, debitTurn, grantWelcomeCredits, maybeGrantCompTopUp, getBalance,
 } from '../billing'
 import { sanitizeToolMessages } from '../sanitize-tool-messages'
+import { makeToolBadge, isActivityTool, activityLabel, activityIcon } from '../tool-badge'
 import {
   IrisProviderError, classifyAnthropicError, friendlyMessage,
 } from '../provider-errors'
@@ -79,6 +80,9 @@ import {
   trimToolResultsForContext, getMemoriesEnabled, type UserFact,
 } from '../user-facts'
 import { evaluateFeature } from '../weblab'
+import { GeminiLiveRunner } from '../gemini-live-turn'
+import { isGeminiLiveEnabled } from '../gemini-live'
+import type { GeminiDoState } from '../gemini-live-tools'
 
 /** German constant used when iris-multi-language is off. */
 const GERMAN = { code: 'deu', name: 'Deutsch', english: 'German' }
@@ -179,6 +183,8 @@ export class IrisConversationDO extends CoreChatDO {
 
   // ---- Live mode (server-VAD real-time STT) ----
   private liveSTT: RealtimeSTTHandle | null = null
+  /** iris-gemini-live T1: Gemini Live runs the live-mode turns instead of liveSTT + runTurn. */
+  private geminiLive: GeminiLiveRunner | null = null
   // Incremented in onConnect() whenever we close an existing liveSTT session
   // on reconnect.  handleLiveStart() captures this at call time and aborts if
   // the generation has advanced — preventing a stale openRealtimeSTT() result
@@ -371,6 +377,12 @@ export class IrisConversationDO extends CoreChatDO {
       this.liveSTT = null
       this.liveSessionGeneration++
       try { stt.close() } catch { /* ignore */ }
+    }
+    if (this.geminiLive) {
+      const g = this.geminiLive
+      this.geminiLive = null
+      this.liveSessionGeneration++
+      g.stop()
     }
 
     // Drop PTT caption session on reconnect.
@@ -682,6 +694,12 @@ export class IrisConversationDO extends CoreChatDO {
         ? await (data as Blob).arrayBuffer()
         : (data as ArrayBuffer)
 
+      // iris-gemini-live T1: the mic stream goes to Gemini Live.
+      if (this.geminiLive?.open) {
+        this.geminiLive.sendPCM(buf)
+        return
+      }
+
       // Live mode: forward PCM to the ElevenLabs realtime STT session.
       if (this.liveSTT && !this.liveSTT.closed) {
         this.liveSTT.sendPCM(buf)
@@ -891,8 +909,15 @@ export class IrisConversationDO extends CoreChatDO {
 
   private async handleLiveStart(): Promise<void> {
     // If already live, ignore (idempotent).
-    if (this.liveSTT && !this.liveSTT.closed) {
+    if ((this.liveSTT && !this.liveSTT.closed) || this.geminiLive?.open) {
       this.broadcastRaw({ type: 'live_started' })
+      return
+    }
+
+    // iris-gemini-live: T1 learners go live on Gemini Live; control keeps
+    // ElevenLabs speech to text, Claude and ElevenLabs text to speech.
+    if (await isGeminiLiveEnabled(this.env.DB, this.userId, this.userEmail)) {
+      await this.handleGeminiLiveStart()
       return
     }
 
@@ -946,7 +971,36 @@ export class IrisConversationDO extends CoreChatDO {
     }
   }
 
+  private async handleGeminiLiveStart(): Promise<void> {
+    const myGen = this.liveSessionGeneration
+    const runner = new GeminiLiveRunner(this as unknown as GeminiDoState, (reason, detail) => {
+      if (this.geminiLive === runner) this.geminiLive = null
+      console.log(`[iris DO] gemini live closed: reason=${reason}`)
+      this.broadcastRaw({ type: 'live_closed', reason, detail })
+    })
+    try {
+      await runner.start()
+      if (this.liveSessionGeneration !== myGen) { runner.stop(); return }
+      this.geminiLive = runner
+      this.broadcastRaw({ type: 'live_started' })
+    } catch (err) {
+      if (this.liveSessionGeneration !== myGen) return
+      const code = err instanceof Error ? err.message : String(err)
+      console.error('[iris DO] gemini live start failed:', code)
+      const reason = code === 'gemini_not_configured' || code === 'gemini_spend_cap' ? code : 'gemini_open_failed'
+      this.broadcastRaw({ type: 'error', message: 'Could not start live mode' })
+      this.broadcastRaw({ type: 'live_closed', reason, detail: { error: code } })
+    }
+  }
+
   private handleLiveStop(): void {
+    if (this.geminiLive) {
+      const g = this.geminiLive
+      this.geminiLive = null
+      g.stop()
+      this.broadcastRaw({ type: 'live_closed', reason: 'stop_requested' })
+      return
+    }
     const stt = this.liveSTT
     if (!stt) {
       this.broadcastRaw({ type: 'live_closed', reason: 'stop_no_session' })
@@ -1596,6 +1650,12 @@ export class IrisConversationDO extends CoreChatDO {
       liveGuard?: LiveTurnGuard
     } = {},
   ): Promise<void> {
+    // iris-gemini-live T1: while a Gemini call is open, typed lines and the
+    // app's silent instructions (widget debriefs, help starts) go to Gemini.
+    if (this.geminiLive?.open) {
+      this.geminiLive.sendLine(transcript, !!opts.silent)
+      return
+    }
     const { env, userId, conversationId, targetLang } = this
     const turnId = newId()
     const guard = opts.liveGuard
@@ -1786,106 +1846,8 @@ export class IrisConversationDO extends CoreChatDO {
       }
     }
 
-    // Helper: is this tool an activity that gets a spinner / cancel badge?
-    const isActivityTool = (n: string): boolean =>
-      n === 'flashcard' || n === 'flashcard_freeform' || n === 'generate_quiz' ||
-      n === 'definition' || n === 'fill_blank' || n === 'start_race'
-    const activityLabel = (n: string): string => {
-      if (n === 'flashcard' || n === 'flashcard_freeform') return 'Flashcard'
-      if (n === 'generate_quiz') return 'Quiz'
-      if (n === 'definition') return 'Definition card'
-      if (n === 'fill_blank') return 'Fill-in-the-blank'
-      if (n === 'start_race') return 'Race'
-      return 'Activity'
-    }
-    const activityIcon = (n: string): string => {
-      if (n === 'flashcard' || n === 'flashcard_freeform') return 'layers'
-      if (n === 'generate_quiz') return 'list-checks'
-      if (n === 'definition') return 'book-open'
-      if (n === 'fill_blank') return 'pen-line'
-      if (n === 'start_race') return 'timer'
-      return 'layers'
-    }
-
     // Build a tool_badge content block from a tool result, or null for internal tools.
-    const makeBadge = (
-      toolName: string,
-      toolInput: Record<string, unknown>,
-      resultJson: string,
-    ): ToolBadgeContentBlock | null => {
-      let resultObj: Record<string, unknown> = {}
-      try { resultObj = JSON.parse(resultJson) } catch {}
-      const isErr = !!(resultObj.error)
-      const errDetail = isErr && typeof resultObj.error === 'string' ? resultObj.error : undefined
-
-      // Extract a user-readable error string from either a plain string error
-      // or the nested {code, message} shape returned by quests/study_list.
-      const extractErrDetail = (err: unknown): string | undefined => {
-        if (typeof err === 'string') return err
-        if (err && typeof err === 'object' && 'message' in err && typeof (err as Record<string, unknown>).message === 'string') {
-          return (err as Record<string, unknown>).message as string
-        }
-        return undefined
-      }
-
-      if (toolName === 'quests') {
-        const action = toolInput.action as string
-        if (action === 'activate') {
-          if (isErr) {
-            const errMsg = extractErrDetail(resultObj.error)
-            return { type: 'tool_badge', label: 'Could not start quest', status: 'error', icon: 'alert-circle',
-              error_heading: "Couldn't start the quest",
-              ...(errMsg && { error_detail: errMsg, tool_name: toolName, tool_input: toolInput }),
-            }
-          }
-          const cn = (resultObj.character as { name?: string } | undefined)?.name ?? 'character'
-          return { type: 'tool_badge', label: `Quest started: ${cn}`, status: 'success', icon: 'play-circle' }
-        }
-        if (action === 'complete') {
-          if (isErr) {
-            const errMsg = extractErrDetail(resultObj.error)
-            return { type: 'tool_badge', label: 'Could not end quest', status: 'error', icon: 'alert-circle',
-              error_heading: "Couldn't end the quest",
-              ...(errMsg && { error_detail: errMsg, tool_name: toolName, tool_input: toolInput }),
-            }
-          }
-          if (resultObj.skipped) return null
-          return { type: 'tool_badge', label: 'Quest ended', status: 'success', icon: 'check-circle' }
-        }
-        return null
-      }
-      if (toolName === 'study_list') {
-        const action = toolInput.action as string
-        if (action === 'add') {
-          if (isErr) {
-            const errMsg = extractErrDetail(resultObj.error)
-            return { type: 'tool_badge', label: 'Could not save to study list', status: 'error', icon: 'alert-circle',
-              error_heading: "Couldn't save to study list",
-              ...(errMsg && { error_detail: errMsg }),
-            }
-          }
-          return { type: 'tool_badge', label: 'Saved to study list', status: 'success', icon: 'bookmark' }
-        }
-        if (action === 'remove') return { type: 'tool_badge', label: 'Removed from study list', status: 'success', icon: 'bookmark-x' }
-        return null
-      }
-      if (toolName === 'flashcard' || toolName === 'flashcard_freeform')
-        return { type: 'tool_badge', label: 'Flashcard', status: isErr ? 'error' : 'success', icon: 'layers', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
-      if (toolName === 'generate_quiz')
-        return { type: 'tool_badge', label: isErr ? 'Could not start quiz' : 'Quiz started', status: isErr ? 'error' : 'success', icon: 'list-checks', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
-      if (toolName === 'definition')
-        return { type: 'tool_badge', label: 'Definition card', status: isErr ? 'error' : 'success', icon: 'book-open', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
-      if (toolName === 'fill_blank')
-        return { type: 'tool_badge', label: 'Fill-in-the-blank', status: isErr ? 'error' : 'success', icon: 'pen-line', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
-      if (toolName === 'start_race') {
-        // not_enrolled: weblab gate refused this user. Iris's reply text
-        // already explains; no badge needed (and the error chip would be
-        // confusing since it implies a system failure).
-        if (isErr && resultObj.error === 'not_enrolled') return null
-        return { type: 'tool_badge', label: isErr ? 'Could not start race' : 'Race started', status: isErr ? 'error' : 'success', icon: 'timer', ...(isErr && { error_detail: errDetail, tool_name: toolName, tool_input: toolInput }) }
-      }
-      return null
-    }
+    const makeBadge = makeToolBadge
 
     const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY })
 

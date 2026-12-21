@@ -1327,6 +1327,8 @@ export default function IrisAppV2({ user, signOut }: Props) {
       setLiveActive(true)
       setLiveStarting(false)
     },
+    // iris-gemini-live: Gemini heard the learner over Iris; cut her audio at once.
+    onLiveInterrupted: () => { stopActivePlayback() },
     onLiveWebrtcEnd: (reason: string, afterMs: number) => {
       // iris-live-webrtc unit 2: Iris has said why (out of credits); hang up.
       setTimeout(() => {

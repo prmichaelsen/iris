@@ -151,6 +151,8 @@ interface UseWebSocketOpts {
   onLiveClosed?: (reason?: string, detail?: Record<string, unknown>) => void
   /** iris-live-webrtc: the DO asks the page to hang up (e.g. out of credits). */
   onLiveWebrtcEnd?: (reason: string, afterMs: number) => void
+  /** iris-gemini-live: the learner talked over Iris; stop her audio now. */
+  onLiveInterrupted?: () => void
   /** Called with an interim live caption from the server. */
   onLiveCaption?: (text: string) => void
   /** Called when the server sends an error message (out_of_credits, etc.). */
@@ -240,7 +242,7 @@ interface UseWebSocketOpts {
 
 export function useWebSocket({
   url, queue, activeSpeakerRef,
-  onLiveStarted, onLiveClosed, onLiveWebrtcEnd, onLiveCaption, onError,
+  onLiveStarted, onLiveClosed, onLiveWebrtcEnd, onLiveInterrupted, onLiveCaption, onError,
   onTimerConfig, onTimerStart, onTimerStop, onScriptPrompt, onWidgetItemGraded,
   onWidgetResult, onRomanization, onQuestCompleted, onQuestFailed,
   onWidgetSessions, onWidgetAbandoned, onBlobFallback, onPttCaptionStarted,
@@ -275,6 +277,8 @@ export function useWebSocket({
   onLiveStartedRef.current = onLiveStarted
   onPttCaptionStartedRef.current = onPttCaptionStarted
   onLiveClosedRef.current = onLiveClosed
+  const onLiveInterruptedRef = useRef(onLiveInterrupted)
+  onLiveInterruptedRef.current = onLiveInterrupted
   const onLiveWebrtcEndRef = useRef(onLiveWebrtcEnd)
   onLiveWebrtcEndRef.current = onLiveWebrtcEnd
   onLiveCaptionRef.current = onLiveCaption
@@ -840,6 +844,10 @@ export function useWebSocket({
 
         case 'ptt_caption_started':
           onPttCaptionStartedRef.current?.()
+          break
+
+        case 'live_interrupted':
+          onLiveInterruptedRef.current?.()
           break
 
         case 'live_webrtc_end':

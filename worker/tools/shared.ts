@@ -26,6 +26,12 @@ export interface Env {
    * ELEVENLABS_API_KEY.
    */
   IRIS_LIVE_EL_API_KEY?: string
+  /** iris-gemini-live weblab: Gemini API key (secret). Never logged or sent to the browser. */
+  GEMINI_API_KEY?: string
+  /** iris-gemini-live: model override (default gemini-3.8-live). */
+  IRIS_GEMINI_LIVE_MODEL?: string
+  /** iris-gemini-live: total US dollars of Gemini spend before new calls are refused (default 10). */
+  IRIS_GEMINI_LIVE_CAP_USD?: string
   STRIPE_SECRET_KEY?: string
   STRIPE_WEBHOOK_SECRET?: string
   MANDRILL_API_KEY?: string

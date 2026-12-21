@@ -239,6 +239,18 @@ should be auditioned before launch; replacements should update
 | Date first used  | 2026-12-11 |
 | Date last checked | 2026-12-11 |
 
+### Google Gemini Live API (iris-gemini-live weblab)
+
+| Field       | Value |
+|-------------|-------|
+| URL         | https://ai.google.dev/gemini-api/docs/live |
+| Terms       | https://ai.google.dev/gemini-api/terms |
+| Used for    | Live voice turns end to end (speech in, reply, speech out) for learners in treatment T1 of the `iris-gemini-live` weblab; model `gemini-3.8-live` over BidiGenerateContent WebSocket; paid-tier prices read 2026-12-17 from https://aistudio.google.com/docs/pricing |
+| Code        | `worker/gemini-live.ts`, `worker/gemini-live-session.ts`, `worker/gemini-live-turn.ts` |
+| Key         | Worker secret `GEMINI_API_KEY` (currently the box's shared key; originator-only until Iris has its own) |
+| Date first used  | 2026-12-21 |
+| Date last checked | 2026-12-21 |
+
 ---
 
 ## npm Packages (Material External Dependencies)
