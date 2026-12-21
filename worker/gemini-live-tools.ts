@@ -87,6 +87,11 @@ export interface ToolRunResult {
 /** Tools Gemini cannot run: pronunciation scoring needs the learner's next recorded blob routed to Azure. */
 export const GEMINI_EXCLUDED_TOOLS = new Set(['check_pronunciation'])
 
+/** True when `call` activates the quest that is already running. */
+export function isRepeatQuestActivation(call: GeminiFunctionCall, activeQuest: string | null): boolean {
+  return call.name === 'quests' && call.args.action === 'activate' && !!activeQuest && call.args.quest_id === activeQuest
+}
+
 /**
  * Runs the tool calls of one Gemini turn through the same executor and
  * with the same side effects as the Claude loop in runTurn: widget sends,
@@ -129,6 +134,18 @@ export async function runGeminiToolCalls(
 
   const results: ToolRunResult[] = []
   for (const call of calls) {
+    // A restarted session (after a character switch) can ask for the quest
+    // that is already running; answer without running it again.
+    if (isRepeatQuestActivation(call, dos.activeQuest)) {
+      results.push({
+        call, cancelled: false,
+        result: JSON.stringify({
+          skipped: true,
+          note: `The quest ${dos.activeQuest} is already active and you are ${dos.activeCharacter.name}. Do not call quests again; speak your first line now, in character.`,
+        }),
+      })
+      continue
+    }
     if (isActivityTool(call.name)) {
       dos.broadcastRaw({ type: 'tool_start', label: activityLabel(call.name), icon: activityIcon(call.name) })
     }

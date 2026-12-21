@@ -111,8 +111,11 @@ export class GeminiLiveRunner {
       featureFlags.get('iris-grammar-lessons') ?? false,
     )
     const enabled = new Set<string>(Object.values(FEATURE_GATED_TOOLS).filter((f) => featureFlags.get(f)))
+    const questNote = this.dos.activeQuest
+      ? `\n- The quest "${this.dos.activeQuest}" is already active and you are ${this.dos.activeCharacter.name}. Never call the quests tool to activate it again; just speak in character.`
+      : ''
     return {
-      systemPrompt: base + GEMINI_VOICE_NOTE,
+      systemPrompt: base + GEMINI_VOICE_NOTE + questNote,
       tools: getTools(targetLang, enabled).filter((t) => !GEMINI_EXCLUDED_TOOLS.has(t.name)),
       voiceName: geminiVoiceFor(this.dos.activeCharacterId),
     }

@@ -181,6 +181,17 @@ describe('Gemini Live turn', () => {
     ])
   })
 
+  it('answers a repeat activation of the running quest without running it again', async () => {
+    const h = makeHarness()
+    h.dos.activeQuest = 'erste_bestellung'
+    await h.runner.start()
+    await h.sessions[0].emit({ kind: 'toolCall', calls: [{ id: 'r1', name: 'quests', args: { action: 'activate', quest_id: 'erste_bestellung' } }] })
+    expect(toolCalls).toEqual([])
+    const reply = (h.sessions[0].sent.find((x) => x.kind === 'tool')!.value as any[])[0].response.result
+    expect(reply).toContain('already active')
+    expect(h.sessions.length).toBe(1)
+  })
+
   it('tells the page to stop audio when the learner talks over Iris', async () => {
     const h = makeHarness()
     await h.runner.start()
