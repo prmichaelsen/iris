@@ -1,8 +1,10 @@
 /**
  * SettingsPage — full-screen settings overlay for iris T1.
  *
- * Today: one tab ("Iris") with the TEXT-ONLY MODE switch (all users) and
- * the SPEAKING SPEED control (iris-settings weblab T1 only).
+ * Today: one tab ("Iris") with the TEXT-ONLY MODE switch and the SPEAKING
+ * SPEED control (both for every user) and the Play sample voice preview
+ * (iris-voice-preview weblab T1 only). Each section or control can be gated
+ * by its own weblab key with <SettingsGate feature="...">.
  * The pill-tab strip is built but hidden when only one tab is active;
  * future tabs: Account, Language.
  *
@@ -16,6 +18,8 @@ import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import { FullScreenTopBar } from './FullScreenTopBar'
 import { PlayButton } from './PlayButton'
+import { SettingsGate } from './SettingsGate'
+import { VOICE_PREVIEW_FEATURE, type FeatureBundle } from './barge-in'
 
 // ---- Speed options ----
 
@@ -45,8 +49,8 @@ export interface SettingsPageProps {
    * Caller (IrisAppV2) should forward to the live DO via WS.
    */
   onSpeedChange?: (speed: number) => void
-  /** Show the speaking-speed section (iris-settings weblab T1). */
-  speedEnabled?: boolean
+  /** Weblab bundle from /api/auth/me; gates sections that name a feature. */
+  features?: FeatureBundle
   /** Current text-only mode; null while it is still loading. */
   textOnlyMode?: boolean | null
   /** Called when the learner flips the text-only switch. */
@@ -54,7 +58,7 @@ export interface SettingsPageProps {
 }
 
 export default function SettingsPage({
-  onClose, onSpeedChange, speedEnabled = true, textOnlyMode = null, onTextOnlyChange,
+  onClose, onSpeedChange, features, textOnlyMode = null, onTextOnlyChange,
 }: SettingsPageProps) {
   const [speed, setSpeed] = useState(1.0)
   const [playing, setPlaying] = useState(false)
@@ -197,7 +201,6 @@ export default function SettingsPage({
         )}
 
         {/* Iris tab content */}
-        {speedEnabled && (
         <div className="settings-section">
           <div className="settings-section-label">SPEAKING SPEED</div>
 
@@ -228,17 +231,18 @@ export default function SettingsPage({
             </div>
           </div>
 
-          <div className="settings-sample-row">
-            <PlayButton
-              playing={playing}
-              loading={sampleLoading}
-              onClick={handlePlayClick}
-              label="Play sample"
-            />
-            <span className="settings-sample-text">{SAMPLE_TEXT}</span>
-          </div>
+          <SettingsGate feature={VOICE_PREVIEW_FEATURE} features={features}>
+            <div className="settings-sample-row" data-testid="settings-voice-preview">
+              <PlayButton
+                playing={playing}
+                loading={sampleLoading}
+                onClick={handlePlayClick}
+                label="Play sample"
+              />
+              <span className="settings-sample-text">{SAMPLE_TEXT}</span>
+            </div>
+          </SettingsGate>
         </div>
-        )}
       </div>
     </div>
   )

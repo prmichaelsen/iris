@@ -27,7 +27,6 @@ import SettingsPage from './SettingsPage'
 import HelpPage, { type HelpOpenTarget } from './HelpPage'
 import { FeedbackFormSheet } from './FeedbackFormSheet'
 import { SurfaceErrorBoundary } from './ErrorBoundary'
-import { isSettingsEnabled } from './barge-in'
 import { isMultiLanguageEnabled } from './multi-lang'
 import { CreditNotice } from './CreditNotice'
 import { LOW_BALANCE_THRESHOLD } from '../shared/billing-constants'
@@ -64,9 +63,10 @@ interface AppShellProps {
    */
   onHelpStart?: (slug: string, title: string) => void
   /**
-   * Text-only mode (users.text_only_mode). When onTextOnlyChange is set,
-   * Settings opens for every user and shows the text-only switch; the
-   * speaking-speed section stays behind the iris-settings weblab.
+   * Text-only mode (users.text_only_mode). Settings opens for every user
+   * (no weblab) and shows the text-only switch when onTextOnlyChange is set;
+   * the speaking-speed control is also on for everyone, and only the Play
+   * sample voice preview is behind the iris-voice-preview weblab.
    * Every user needs Settings: the mic gate's "Type instead" turns text-only
    * mode on, and Settings is the way back to voice.
    */
@@ -78,8 +78,6 @@ export default function IrisAppShell({
   user, signOut, lang: langProp, onLangChange, footer, children, onSpeedChange,
   balance = null, onHelpStart, textOnlyMode = null, onTextOnlyChange,
 }: AppShellProps) {
-  const speedSettingsEnabled = isSettingsEnabled(user.features)
-  const settingsAvailable = speedSettingsEnabled || !!onTextOnlyChange
   const [lang, setLang] = useState<string>(langProp ?? user.targetLang?.code ?? 'auto')
 
   useEffect(() => {
@@ -318,18 +316,16 @@ export default function IrisAppShell({
               </svg>
               Memories
             </button>
-            {settingsAvailable && (
-              <button className="more-menu-item" role="menuitem"
-                onClick={() => { setMenuOpen(false); setSettingsOpen(true) }}
-                data-testid="settings-btn"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="3" />
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                </svg>
-                Settings
-              </button>
-            )}
+            <button className="more-menu-item" role="menuitem"
+              onClick={() => { setMenuOpen(false); setSettingsOpen(true) }}
+              data-testid="settings-btn"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+              Settings
+            </button>
             <div className="more-menu-divider" />
             <button className="more-menu-item" role="menuitem"
               onClick={() => { setMenuOpen(false); setFeedbackOpen(true) }}
@@ -523,11 +519,11 @@ export default function IrisAppShell({
           onClose={() => setWordStudyDef(null)}
         />
       )}
-      {settingsAvailable && settingsOpen && (
+      {settingsOpen && (
         <SettingsPage
           onClose={() => setSettingsOpen(false)}
           onSpeedChange={onSpeedChange}
-          speedEnabled={speedSettingsEnabled}
+          features={user.features}
           textOnlyMode={textOnlyMode}
           onTextOnlyChange={onTextOnlyChange}
         />

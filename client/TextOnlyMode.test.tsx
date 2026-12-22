@@ -119,19 +119,12 @@ describe('SettingsPage text-only switch', () => {
     expect((screen.getByRole('switch', { name: 'Text-only mode' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('shows without the speed section for users outside iris-settings', () => {
+  it('shows the speed control for a user with no weblab features', () => {
     stubFetch()
-    render(
-      <SettingsPage onClose={() => {}} speedEnabled={false} textOnlyMode={false} onTextOnlyChange={() => {}} />,
-    )
+    render(<SettingsPage onClose={() => {}} textOnlyMode={false} onTextOnlyChange={() => {}} />)
     expect(screen.getByRole('switch', { name: 'Text-only mode' })).toBeTruthy()
-    expect(screen.queryByText('SPEAKING SPEED')).toBeNull()
-  })
-
-  it('keeps the speed section for iris-settings users', () => {
-    stubFetch()
-    render(<SettingsPage onClose={() => {}} speedEnabled textOnlyMode={false} onTextOnlyChange={() => {}} />)
     expect(screen.getByText('SPEAKING SPEED')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '1× speed' })).toBeTruthy()
   })
 })
 

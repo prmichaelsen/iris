@@ -11,14 +11,16 @@ export function isBargeinEnabled(features?: FeatureBundle): boolean {
 }
 
 /**
- * Returns true only when the iris-settings feature is in treatment T1.
- * Settings page (speaking speed, TTS preview) is gated here because the
- * TTS preview is currently broken; the flag lets us hide it for all users
- * until fixed and re-enable per user via email_override.
+ * Returns true only when the given weblab feature is in treatment T1.
+ * Used by SettingsGate so each Settings section can be gated by its own
+ * weblab key. Absent bundle or key means off.
  */
-export function isSettingsEnabled(features?: FeatureBundle): boolean {
-  return features?.['iris-settings']?.treatment === 'T1'
+export function isFeatureOn(features: FeatureBundle | undefined, key: string): boolean {
+  return features?.[key]?.treatment === 'T1'
 }
+
+/** Weblab that gates the Settings "Play sample" voice preview. */
+export const VOICE_PREVIEW_FEATURE = 'iris-voice-preview'
 
 /**
  * Returns true only when the iris-pronunciation-check feature is in
