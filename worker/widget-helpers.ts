@@ -292,7 +292,7 @@ export async function buildWidgetResult(
         return {
           item_id: spec.item_id, kind: 'gender-pick', noun: spec.noun,
           correct_article: spec.correct_article,
-          selected_article: (ans && ans.kind === 'gender-pick') ? ans.selected_article : 'der',
+          selected_article: (ans && ans.kind === 'gender-pick') ? ans.selected_article : null,
           correct: isCorrect,
         }
       }

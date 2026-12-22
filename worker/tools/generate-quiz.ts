@@ -748,7 +748,7 @@ function gradeItem(
   }
   if (spec.kind === 'gender-pick') {
     const hasAnswer = answer && answer.kind === 'gender-pick'
-    const selected_article = hasAnswer ? answer.selected_article : 'der'
+    const selected_article = hasAnswer ? answer.selected_article : null
     return {
       item_id: spec.item_id,
       kind: 'gender-pick',

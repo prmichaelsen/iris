@@ -2513,7 +2513,7 @@ async function buildWidgetResult(
       }
       if (spec.kind === 'gender-pick') {
         const selectedArticle =
-          ans && ans.kind === 'gender-pick' ? ans.selected_article : 'der'
+          ans && ans.kind === 'gender-pick' ? ans.selected_article : null
         return {
           item_id: spec.item_id,
           kind: 'gender-pick',

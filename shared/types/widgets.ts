@@ -414,7 +414,8 @@ export type GeneratedQuizItemResult =
       kind: 'gender-pick'
       noun: string
       correct_article: 'der' | 'die' | 'das'
-      selected_article: 'der' | 'die' | 'das'
+      /** null when the learner never answered this item. */
+      selected_article: 'der' | 'die' | 'das' | null
       correct: boolean
     }
   | {

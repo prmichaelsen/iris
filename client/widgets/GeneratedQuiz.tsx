@@ -173,7 +173,7 @@ export function buildClientResults(
         kind: 'gender-pick',
         noun: item.noun,
         correct_article: item.correct_article,
-        selected_article: a?.selected_article ?? 'der',
+        selected_article: a?.selected_article ?? null,
         correct: a?.selected_article === item.correct_article,
       }
     }
@@ -256,9 +256,38 @@ export function loadProgress(widgetId: string): number {
   return 0
 }
 
+/** Persist the answers given so far, so closing and reopening the quiz does not
+ *  lose them. The index alone is not enough: buildClientResults grades from the
+ *  answer list, and an empty map grades every earlier item as unanswered. */
+export function saveAnswers(widgetId: string, answers: Map<string, GeneratedQuizItemAnswer>): void {
+  try {
+    localStorage.setItem(`quiz-answers-${widgetId}`, JSON.stringify(Array.from(answers.values())))
+  } catch { /* ignore */ }
+}
+
+/** Load saved answers, keeping only those that match an item of this widget. */
+export function loadAnswers(
+  widgetId: string,
+  items: Array<{ item_id: string; kind: string }>,
+): Map<string, GeneratedQuizItemAnswer> {
+  const out = new Map<string, GeneratedQuizItemAnswer>()
+  try {
+    const raw = localStorage.getItem(`quiz-answers-${widgetId}`)
+    if (!raw) return out
+    const list = JSON.parse(raw) as GeneratedQuizItemAnswer[]
+    if (!Array.isArray(list)) return out
+    const kinds = new Map(items.map((it) => [it.item_id, it.kind]))
+    for (const a of list) {
+      if (a && kinds.get(a.item_id) === a.kind) out.set(a.item_id, a)
+    }
+  } catch { /* ignore */ }
+  return out
+}
+
 function clearProgress(widgetId: string): void {
   try {
     localStorage.removeItem(`quiz-progress-${widgetId}`)
+    localStorage.removeItem(`quiz-answers-${widgetId}`)
   } catch { /* ignore */ }
 }
 
@@ -359,7 +388,7 @@ export function QuizFullScreen({
   onRegisterPendingRetry,
 }: QuizFullScreenProps) {
   const [index, setIndex] = useState(initialIndex)
-  const [answers, setAnswers] = useState<Map<string, GeneratedQuizItemAnswer>>(new Map())
+  const [answers, setAnswers] = useState<Map<string, GeneratedQuizItemAnswer>>(() => loadAnswers(widget.widget_id, widget.items ?? []))
   // Per-item picked state (which option the user tapped)
   const [picked, setPicked] = useState<GeneratedQuizItemAnswer | null>(null)
   const [draft, setDraft] = useState('')
@@ -545,6 +574,7 @@ export function QuizFullScreen({
     const next = new Map(answers)
     next.set(a.item_id, a)
     setAnswers(next)
+    saveAnswers(widget.widget_id, next)
     setPicked(a)
     // Clear any timed-out state for this item when retrying
     if (isRetry) {
@@ -1611,7 +1641,7 @@ function getUserAnswer(r: GeneratedQuizItemResult): string {
     return r.selected_index >= 0 ? r.options[r.selected_index] : '(no answer)'
   }
   if (r.kind === 'fill-blank' || r.kind === 'freeform' || r.kind === 'translate') return r.typed_answer || '(empty)'
-  if (r.kind === 'gender-pick') return r.selected_article
+  if (r.kind === 'gender-pick') return r.selected_article ?? '(no answer)'
   return '?'
 }
 
