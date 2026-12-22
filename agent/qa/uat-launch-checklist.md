@@ -711,8 +711,11 @@ completeness.
 | iris-barge-in             | T1 for originator email only (override); |
 |                           | all others: control. Interrupts TTS      |
 |                           | when PTT/live fires.                     |
-| iris-settings             | T1 for originator email only. Opens a   |
-|                           | Settings overlay from the menu.          |
+| iris-settings             | Retired 2026-12-22: Settings and the     |
+|                           | speed control are on for every user; no  |
+|                           | code reads this weblab.                  |
+| iris-voice-preview        | T1 for originator email only. Shows the  |
+|                           | Settings "Play sample" button.           |
 | iris-multi-language       | Fully disabled: default=control,         |
 |                           | ramp=0, no overrides. "Change            |
 |                           | language" menu item hidden for all.      |
