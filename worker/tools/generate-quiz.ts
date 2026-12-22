@@ -155,7 +155,7 @@ async function executeGenerateQuiz(
   }
 
   // Quality pass: drop fill-blank items whose hint contradicts the answer.
-  const qualityPassed = await qualityFilter(validated, anthropic)
+  const qualityPassed = await clarifyPrompts(await qualityFilter(validated, anthropic), anthropic)
   const finalSpecs = qualityPassed.length > 0 ? qualityPassed : validated
 
   const widgetId = newId()
@@ -313,6 +313,20 @@ Rules:
   license to introduce vocabulary beyond what is in the conversation.
   An A1 learner who has only heard greetings must not be quizzed on
   noun genders or prepositional phrases they have never seen.
+- TASK-NAMING RULE: Every "freeform" and "multiple-choice" prompt must
+  say what KIND of answer the learner is to give, in plain words a
+  beginner understands: "Write the contraction of 'in dem' as one word",
+  "Which article completes ...?", "Translate this word into English",
+  "Write the plural of ...", "Write the opposite of ...". A prompt that
+  only describes the answer's shape ("... becomes ____ in one word",
+  "Complete: 'in dem' = ____") is NOT acceptable: the learner cannot tell
+  whether a contraction, a translation or a grammar label is wanted.
+  If the task is still easy to misread, add a short second sentence, e.g.
+  "(Hint: the two words merge into one.)".
+  Name the KIND OF TASK (contraction, translation, plural, opposite,
+  article, spelling), never the answer or its grammar form. This is
+  separate from fill-blank "hint" fields, which must still never name a
+  tense, infinitive, participle or conjugation.
 - For translate items with direction "to_target": make the instruction
   unambiguous — phrase it as "Translate this sentence into German:" not
   "Translate into German:" so the learner knows they are translating
@@ -535,6 +549,91 @@ ${rows}`
     return specs.filter((s) => !dropIds.has(s.item_id))
   } catch (err) {
     console.warn('[iris] quality_filter: Haiku call failed, skipping:', err)
+    return specs  // fail safe
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Task-naming guard: Haiku rewrites freeform / multiple-choice prompts that
+// do not say what kind of answer is wanted.
+// ---------------------------------------------------------------------------
+
+type PromptSpec = Extract<QuizItemSpec, { kind: 'freeform' | 'multiple-choice' }>
+
+/** Rewrites freeform and multiple-choice prompts whose task is ambiguous
+ *  (e.g. "'In dem' becomes ____ in one word" never says a contraction is
+ *  wanted). One Haiku call covers all such items. The rewrite names the KIND
+ *  of task, never the answer or its grammar form, and keeps the item's
+ *  expected answer unchanged. Fails safe: on any error, or when the model's
+ *  rewrite is empty or leaks the expected answer, the original prompt stays. */
+export async function clarifyPrompts(
+  specs: QuizItemSpec[],
+  anthropic: Anthropic,
+): Promise<QuizItemSpec[]> {
+  const targets = specs.filter(
+    (s): s is PromptSpec => s.kind === 'freeform' || s.kind === 'multiple-choice',
+  )
+  if (targets.length === 0) return specs
+
+  const rows = targets.map((s, i) => {
+    const answer = s.kind === 'freeform' ? s.expected : s.options[s.correct_index]
+    return `${i + 1}. prompt: "${s.prompt}", correct answer: "${answer}"`
+  }).join('\n')
+
+  const prompt = `You review prompts of a German learner's quiz. The learner may be a beginner.
+A prompt PASSES if it tells the learner what KIND of answer to give (for example
+"Write the contraction of 'in dem' as one word", "Translate this word into English",
+"Which article completes the sentence?"). A prompt FAILS if the learner has to
+guess the task, for example "'In dem' becomes ____ in one word".
+
+For each failing prompt, write a replacement that names the kind of task in
+plain English, adding a short hint sentence only when needed. Never put the
+correct answer into the replacement, and never name a grammar form of the
+answer (tense, infinitive, participle).
+
+Reply ONLY with JSON: {"rewrites": [{"n": 1, "prompt": "<replacement>"}]}
+Leave out passing prompts. If all pass, reply {"rewrites": []}. No prose, no fences.
+
+Items:
+${rows}`
+
+  try {
+    const resp = await anthropic.messages.create({
+      model: 'claude-haiku-4-5',
+      max_tokens: 800,
+      messages: [{ role: 'user', content: prompt }],
+    })
+    const text = resp.content
+      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+      .map((b) => b.text).join('').trim()
+      .replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim()
+    const parsed = JSON.parse(text) as { rewrites?: unknown[] }
+    const byId = new Map<string, string>()
+    for (const r of parsed.rewrites ?? []) {
+      if (!r || typeof r !== 'object') continue
+      const { n, prompt: newPrompt } = r as { n?: unknown; prompt?: unknown }
+      if (typeof n !== 'number' || typeof newPrompt !== 'string') continue
+      const target = targets[n - 1]
+      const clean = newPrompt.trim()
+      if (!target || !clean) continue
+      const answer = (target.kind === 'freeform' ? target.expected : target.options[target.correct_index]).toLowerCase()
+      // Never let a rewrite give the answer away (short answers are
+      // checked as whole words so "im" does not match "improve").
+      const lowerPrompt = clean.toLowerCase()
+      const leaks = answer.length <= 3
+        ? new RegExp(`(^|[^\\p{L}])${answer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}])`, 'u').test(lowerPrompt)
+        : lowerPrompt.includes(answer)
+      if (leaks) continue
+      byId.set(target.item_id, clean)
+    }
+    if (byId.size === 0) return specs
+    console.warn(`[iris] clarify_prompts: rewrote ${byId.size} prompt(s)`)
+    return specs.map((s) => {
+      const np = byId.get(s.item_id)
+      return np && (s.kind === 'freeform' || s.kind === 'multiple-choice') ? { ...s, prompt: np } : s
+    })
+  } catch (err) {
+    console.warn('[iris] clarify_prompts: Haiku call failed, skipping:', err)
     return specs  // fail safe
   }
 }
