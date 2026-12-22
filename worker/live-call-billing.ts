@@ -355,6 +355,7 @@ export async function handleLiveCallEnd(request: Request, env: Env, ctx: Executi
 // ---- Call summary (Q5: "Call ended" notice) ----
 
 export interface CallSummaryRow {
+  started_at?: number | null
   ended_at?: number | null
   settled_at: number | null
   call_seconds: number | null
@@ -372,7 +373,13 @@ export interface CallSummaryRow {
  * total_credits = call credits + reply credits: everything the call cost.
  */
 export function callSummary(row: CallSummaryRow): Record<string, unknown> {
-  if (row.settled_at === null) return { settled: false }
+  // Not settled: no ElevenLabs numbers yet. The reply charges are already
+  // booked (Claude, per turn) and the wall time is known, so the page can
+  // show estimates; nothing here is a billed amount.
+  if (row.settled_at === null) {
+    const wall = row.started_at != null && row.ended_at != null ? Math.max(0, row.ended_at - row.started_at) : null
+    return { settled: false, wall_seconds: wall, replies: row.replies ?? 0, reply_credits: row.reply_credits ?? 0 }
+  }
   return {
     settled: true,
     call_seconds: row.call_seconds,
@@ -395,7 +402,7 @@ export async function handleLiveCallSummary(request: Request, env: Env): Promise
   const row = callId
     ? await env.DB
       .prepare(
-        `SELECT ended_at, settled_at, call_seconds, voice_min, silence_min, iris_speaking_s, credits,
+        `SELECT started_at, ended_at, settled_at, call_seconds, voice_min, silence_min, iris_speaking_s, credits,
                 replies, reply_credits
          FROM live_calls WHERE id = ? AND user_id = ?`,
       )

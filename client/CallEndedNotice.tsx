@@ -23,13 +23,15 @@ implements: ["design.iris-live-webrtc~dd89c0cf"]
  *
  *   Call ended · 4:51 call · 2:51 speaking and listening (billed) · 143 credits
  *
- * Numbers come from live_calls via GET /api/live-webrtc/call?id=. Until
- * ElevenLabs' charge is in (usually ~5-30 s after hang-up) it reads
- * "Call ended · adding up the time" and polls. Text only, like the quest
- * notice: no icon.
+ * The line always shows numbers. At hang-up it shows the client's
+ * estimates (live-call-estimate.ts); when ElevenLabs' charge is in
+ * (usually ~5-30 s after hang-up) GET /api/live-webrtc/call?id= returns
+ * the settled values from live_calls and they replace the estimates in
+ * place. Text only, like the quest notice: no icon, no loading chrome.
  */
 import { useEffect, useRef, useState } from 'react'
 import { callEndedText, fetchCallSummary, type CallSummary } from './live-call-summary'
+import { getCallEstimate } from './live-call-estimate'
 
 /** Poll gaps: fast while the end-of-call settle runs, then slower. */
 const POLL_MS = [2_000, 5_000, 5_000, 5_000, 5_000, 10_000, 10_000, 15_000, 30_000, 60_000, 120_000]
@@ -54,6 +56,8 @@ export function CallEndedNotice({ callId, onAnchor }: {
       if (s?.last_message_id) anchorRef.current?.(s.last_message_id)
       if (s?.settled) return
       if (attempt < POLL_MS.length) timer = setTimeout(load, POLL_MS[attempt++])
+      // Out of polls: the estimate stays on screen, no error chrome.
+      else console.warn(`[call-ended] call ${callId} not settled after polling; keeping the estimate`)
     }
     load()
     return () => { ctrl.abort(); if (timer) clearTimeout(timer) }
@@ -65,7 +69,7 @@ export function CallEndedNotice({ callId, onAnchor }: {
       data-testid="call-ended-notice"
       data-settled={summary?.settled ? 'true' : 'false'}
     >
-      {callEndedText(summary)}
+      {callEndedText(summary, getCallEstimate(callId))}
     </div>
   )
 }

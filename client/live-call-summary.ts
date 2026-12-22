@@ -25,6 +25,8 @@ seeded_questions:
 implements: ["design.iris-live-webrtc~dd89c0cf"]
 @scry.entry.end */
 
+import { estimateFromWall, type CallEstimate } from './live-call-estimate'
+
 /** GET /api/live-webrtc/call?id= (worker/live-call-billing.ts callSummary). */
 export interface CallSummary {
   settled: boolean
@@ -36,6 +38,8 @@ export interface CallSummary {
   replies?: number
   reply_credits?: number
   total_credits?: number
+  /** Unsettled only: the call's wall time so far/at hang-up, from live_calls. */
+  wall_seconds?: number | null
   /** D1 id of the learner's last message when the call ended (anchor). */
   last_message_id?: string | null
 }
@@ -57,16 +61,28 @@ export function billedPhrase(voiceMin: number): string {
 /**
  * The chat notice, one line like "Quest complete: ...":
  *   Call ended · 4:51 call · 2:51 speaking and listening (billed) · 143 credits
- * Before ElevenLabs' charge is in, the times are not known yet.
+ * The settled values win. Until ElevenLabs' charge is in, the line shows the
+ * client's estimate in the same words and layout (display only; billing is
+ * the settled charge). The estimate's reply credits give way to the server's
+ * once it reports them.
  */
-export function callEndedText(s: CallSummary | null): string {
-  if (!s || !s.settled) return 'Call ended · adding up the time'
-  if (s.call_seconds == null) return 'Call ended'
-  const credits = s.total_credits ?? 0
+export function callEndedText(s: CallSummary | null, estimate?: CallEstimate | null): string {
+  if (s?.settled) {
+    if (s.call_seconds == null) return 'Call ended'
+    return noticeLine(s.call_seconds, s.voice_min ?? 0, s.total_credits ?? 0)
+  }
+  const e = estimate ?? (s?.wall_seconds != null ? estimateFromWall(s.wall_seconds, s.reply_credits ?? 0) : null)
+  if (!e) return 'Call ended'
+  const serverReply = s?.reply_credits
+  const credits = serverReply != null ? e.totalCredits - e.replyCredits + serverReply : e.totalCredits
+  return noticeLine(e.callSeconds, e.voiceMin, credits)
+}
+
+function noticeLine(callSeconds: number, voiceMin: number, credits: number): string {
   return [
     'Call ended',
-    `${fmtCallClock(s.call_seconds)} call`,
-    billedPhrase(s.voice_min ?? 0),
+    `${fmtCallClock(callSeconds)} call`,
+    billedPhrase(voiceMin),
     `${credits.toLocaleString()} ${credits === 1 ? 'credit' : 'credits'}`,
   ].join(' · ')
 }

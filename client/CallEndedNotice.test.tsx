@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, act } from '@testing-library/react'
 import { CallEndedNotice } from './CallEndedNotice'
+import { buildEstimate, setCallEstimate } from './live-call-estimate'
 import BillingPage from './BillingPage'
 import { interleaveQuestNotices, loadQuestNotices, saveQuestNotices, type QuestNotice } from './quest-notices'
 
@@ -37,17 +38,55 @@ describe('CallEndedNotice', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/live-webrtc/call?id=call1', expect.anything())
   })
 
-  it('shows "adding up the time" until the call settles, then the numbers', async () => {
+  it('shows estimates at hang-up with no "adding up" text, then the settled values in place', async () => {
     vi.useFakeTimers()
     let settled = false
-    vi.stubGlobal('fetch', vi.fn(() => jsonResponse(settled ? SETTLED : { settled: false })))
+    vi.stubGlobal('fetch', vi.fn(() => jsonResponse(settled ? SETTLED : { settled: false, wall_seconds: 291, replies: 8, reply_credits: 84 })))
+    // 291 s call, 2.0 min of it quiet; replies cost 84 credits.
+    setCallEstimate('call1', buildEstimate(291, 120, 84))
     render(<CallEndedNotice callId="call1" />)
+    // First paint, before any fetch resolves: numbers already there.
+    expect(screen.getByTestId('call-ended-notice').textContent).toBe(
+      'Call ended · 4:51 call · 2:51 speaking and listening (billed) · 143 credits')
     await act(async () => { await vi.advanceTimersByTimeAsync(0) })
-    expect(screen.getByTestId('call-ended-notice').textContent).toBe('Call ended · adding up the time')
+    expect(screen.getByTestId('call-ended-notice').textContent).not.toMatch(/adding up|estimat/i)
+    expect(screen.getByTestId('call-ended-notice').dataset.settled).toBe('false')
+    // ElevenLabs settles with different numbers: they replace the estimate.
+    settled = true
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_100) })
+    expect(screen.getByTestId('call-ended-notice').textContent).toBe(NOTICE_TEXT.replace('2:51', '2:51'))
+    expect(screen.getByTestId('call-ended-notice').dataset.settled).toBe('true')
+  })
+
+  it('replaces an off estimate with the settled numbers', async () => {
+    vi.useFakeTimers()
+    let settled = false
+    vi.stubGlobal('fetch', vi.fn(() => jsonResponse(settled ? SETTLED : { settled: false, wall_seconds: 291, replies: 8, reply_credits: 84 })))
+    setCallEstimate('call2', buildEstimate(285, 0, 80)) // all talking: 4:45, 5:00+ credits
+    render(<CallEndedNotice callId="call2" />)
+    const before = screen.getByTestId('call-ended-notice').textContent
+    expect(before).toMatch(/^Call ended · 4:45 call · 4:45 speaking and listening \(billed\) · /)
     settled = true
     await act(async () => { await vi.advanceTimersByTimeAsync(2_100) })
     expect(screen.getByTestId('call-ended-notice').textContent).toBe(NOTICE_TEXT)
-    expect(screen.getByTestId('call-ended-notice').dataset.settled).toBe('true')
+  })
+
+  it('after a reload with no client estimate, builds one from the server wall time', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => jsonResponse({ settled: false, wall_seconds: 120, replies: 2, reply_credits: 30 })))
+    render(<CallEndedNotice callId="reloaded" />)
+    expect(await screen.findByText('Call ended · 2:00 call · 2:00 speaking and listening (billed) · 70 credits')).toBeTruthy()
+  })
+
+  it('keeps the estimate, with no error text, when the call never settles', async () => {
+    vi.useFakeTimers()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubGlobal('fetch', vi.fn(() => jsonResponse({ settled: false, wall_seconds: 60, replies: 0, reply_credits: 0 })))
+    setCallEstimate('stuck', buildEstimate(60, 0, 0))
+    render(<CallEndedNotice callId="stuck" />)
+    await act(async () => { await vi.advanceTimersByTimeAsync(600_000) })
+    expect(screen.getByTestId('call-ended-notice').textContent).toBe(
+      'Call ended · 1:00 call · 1:00 speaking and listening (billed) · 20 credits')
+    expect(warn).toHaveBeenCalled()
   })
 
   it('survives a reload: stored, restored and placed after its turn', () => {

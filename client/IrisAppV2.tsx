@@ -44,6 +44,8 @@ import { appendEvent } from './client-event-log'
 import { isBargeinEnabled, type FeatureBundle } from './barge-in'
 import { isLiveWebrtcEnabled, startLiveWebrtc, type LiveWebrtcHandle } from './live-webrtc'
 import { CallEndedNotice } from './CallEndedNotice'
+import { createCallTracker, setCallEstimate, type CallTracker } from './live-call-estimate'
+import { LiveCallTimer } from './LiveCallTimer'
 import { isMultiLanguageEnabled } from './multi-lang'
 import { InlineSpinner } from './InlineSpinner'
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
@@ -992,6 +994,10 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
   // Live mode state.
   const [liveActive, setLiveActive] = useState(false)
+  // iris-live-webrtc: running tally of the call (timer + hang-up estimates).
+  const [liveCallTracker, setLiveCallTracker] = useState<CallTracker | null>(null)
+  const liveCallTrackerRef = useRef<CallTracker | null>(null)
+  const liveCallBalanceRef = useRef<number | null>(null)
   const [liveStarting, setLiveStarting] = useState(false)
   // iris-live-webrtc: the open ElevenLabs WebRTC session, if any.
   const liveWebrtcRef = useRef<LiveWebrtcHandle | null>(null)
@@ -1696,6 +1702,10 @@ export default function IrisAppV2({ user, signOut }: Props) {
       try {
         liveWebrtcRef.current = await startLiveWebrtc({
           onConnect: () => {
+            const tracker = createCallTracker()
+            liveCallTrackerRef.current = tracker
+            liveCallBalanceRef.current = balanceRef.current
+            setLiveCallTracker(tracker)
             appendEvent('live_active')
             setLiveActive(true)
             setLiveStarting(false)
@@ -1703,15 +1713,33 @@ export default function IrisAppV2({ user, signOut }: Props) {
           onEnd: (reason) => {
             appendEvent('live_closed', { reason, detail: 'webrtc' })
             liveWebrtcRef.current = null
+            liveCallTrackerRef.current = null
+            setLiveCallTracker(null)
             setLiveActive(false)
             setLiveStarting(false)
             setLiveCaption('')
           },
+          onMode: (mode) => liveCallTrackerRef.current?.speaking(mode === 'speaking'),
+          onVoiceActivity: () => liveCallTrackerRef.current?.activity(),
           onCorrection: (original, corrected) => {
             appendEvent('live_reply_cut', { original_len: original.length, corrected_len: corrected.length })
             send({ type: 'live_webrtc_correction', original, corrected })
           },
-          onCallEnded: (callId) => addCallEndedNotice(callId),
+          onCallEnded: (callId) => {
+            // Estimates for the notice, from the tally kept during the call.
+            // Reply credits are the balance drop since connect (Claude per
+            // reply; the call minutes are only charged at settle).
+            const tracker = liveCallTrackerRef.current
+            if (tracker) {
+              const start = liveCallBalanceRef.current
+              const now = balanceRef.current
+              const replyCredits = start !== null && now !== null ? start - now : 0
+              setCallEstimate(callId, tracker.finish(replyCredits))
+              liveCallTrackerRef.current = null
+              setLiveCallTracker(null)
+            }
+            addCallEndedNotice(callId)
+          },
         })
       } catch (err) {
         appendEvent('live_closed', { reason: 'webrtc_start_error', detail: (err as Error)?.message ?? '' })
@@ -2142,7 +2170,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
           }
           title={liveActive ? 'Stop live call' : creditBlocked ? 'Top up to go live' : quizOpenId || conjugationOpenId ? 'Go live paused while exercise is open' : 'Start live call (continuous mic, server VAD)'}
         >
-          {liveStarting ? 'starting…' : liveActive ? 'live ●' : 'go live'}
+          {liveStarting ? 'starting…' : liveActive ? (
+            <>live ●{liveCallTracker ? <> <LiveCallTimer tracker={liveCallTracker} /></> : null}</>
+          ) : 'go live'}
         </button>
       )}
     </>

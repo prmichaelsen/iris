@@ -17,6 +17,7 @@ vi.mock('../worker/auth', async (orig) => ({
   getCurrentUser: async () => (auth.userId ? { user: { id: auth.userId }, sessionToken: 't' } : null),
 }))
 
+import { buildEstimate } from '../client/live-call-estimate'
 import { callSummary, handleLiveCallSummary } from '../worker/live-call-billing'
 import { getActivityPage } from '../worker/billing'
 import { callEndedText, callBreakdownText, fmtCallClock, billedPhrase } from '../client/live-call-summary'
@@ -81,7 +82,10 @@ describe('call summary endpoint', () => {
     raw.prepare(`INSERT INTO live_calls (id, user_id, started_at, ended_at) VALUES ('c2', 'u1', 1000, 1060)`).run()
     const r = await handleLiveCallSummary(req('c2'), { DB: d1 } as unknown as Env)
     expect(r.status).toBe(200)
-    expect(await r.json()).toEqual({ settled: false, last_message_id: null }) // ended 1060, before m1
+    // ended 1060, before m1. The estimate inputs ride along: wall time and booked reply credits.
+    expect(await r.json()).toEqual({
+      settled: false, wall_seconds: 60, replies: 0, reply_credits: 0, last_message_id: null,
+    })
   })
 
   it('returns the settled breakdown with total = call + reply credits', async () => {
@@ -151,8 +155,15 @@ describe('notice and Billing text', () => {
   })
 
   it('notice: Call ended, call time, then speaking and listening (billed), then credits', () => {
-    expect(callEndedText(null)).toBe('Call ended · adding up the time')
-    expect(callEndedText({ settled: false })).toBe('Call ended · adding up the time')
+    // Never "adding up the time": with no numbers at all it is just "Call ended".
+    expect(callEndedText(null)).toBe('Call ended')
+    expect(callEndedText({ settled: false })).toBe('Call ended')
+    // Unsettled with an estimate: the same line, same words.
+    expect(callEndedText({ settled: false }, buildEstimate(291, 120, 84)))
+      .toBe('Call ended · 4:51 call · 2:51 speaking and listening (billed) · 143 credits')
+    // The server's booked reply credits replace the estimate's own.
+    expect(callEndedText({ settled: false, reply_credits: 100 }, buildEstimate(291, 120, 84)))
+      .toBe('Call ended · 4:51 call · 2:51 speaking and listening (billed) · 159 credits')
     expect(callEndedText({
       settled: true, call_seconds: 291, voice_min: 2.85, silence_min: 2, total_credits: 143,
     })).toBe('Call ended · 4:51 call · 2:51 speaking and listening (billed) · 143 credits')
