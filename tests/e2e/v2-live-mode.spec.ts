@@ -190,19 +190,19 @@ test('v2 live mode — button exists, start/stop handshake', async () => {
       path: path.join(SCREENSHOTS_DIR, 'v2-live-mode-active.png'),
     })
 
-    // After live_started, footer should show: left = "end call" (.mic-live), right = "live ●" (.live-toggle-on).
+    // After live_started, footer should show: left = "end call" (.call-end), right = "live ●" (.call-mute-mic).
     // This matches C (IrisAppV1) exactly.
     const endCallVisible: boolean = await page.evaluate(
-      () => !!document.querySelector('footer .mic-live'),
+      () => !!document.querySelector('footer .call-end'),
     )
-    const livePillVisible: boolean = await page.evaluate(
-      () => !!document.querySelector('footer .live-toggle-on'),
+    const muteButtonVisible: boolean = await page.evaluate(
+      () => !!document.querySelector('footer .call-mute-mic'),
     )
-    console.log(`[v2-live-mode] end call button visible: ${endCallVisible}, live-pill visible: ${livePillVisible}`)
+    console.log(`[v2-live-mode] end call button visible: ${endCallVisible}, mute-mic button visible: ${muteButtonVisible}`)
 
     // --- Click end call to stop live mode ---
     if (endCallVisible) {
-      const endCallBtn = page.locator('footer .mic-live').first()
+      const endCallBtn = page.locator('footer .call-end').first()
       const endBox = await endCallBtn.boundingBox()
       if (endBox) {
         await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + endBox.height / 2)
@@ -230,14 +230,14 @@ test('v2 live mode — button exists, start/stop handshake', async () => {
         liveBtnExists,
         liveStarted,
         endCallVisible,
-        livePillVisible,
+        muteButtonVisible,
         liveClosed,
         result: liveStarted && liveClosed ? 'PASS' : 'FAIL',
       })
 
       expect(liveStarted, 'server responded with live_started').toBeTruthy()
-      expect(endCallVisible, 'end call button (.mic-live) visible in live state').toBeTruthy()
-      expect(livePillVisible, 'live pill (.live-toggle-on) visible in live state').toBeTruthy()
+      expect(endCallVisible, 'end call button (.call-end) visible in live state').toBeTruthy()
+      expect(muteButtonVisible, 'mute-mic button (.call-mute-mic) visible in live state').toBeTruthy()
       expect(liveClosed, 'server sent live_closed after end call').toBeTruthy()
     } else {
       // live_started came from server but UI didn't update — could be a state bug
@@ -246,12 +246,12 @@ test('v2 live mode — button exists, start/stop handshake', async () => {
         liveBtnExists,
         liveStarted,
         endCallVisible: false,
-        livePillVisible,
+        muteButtonVisible,
         result: liveStarted ? 'PARTIAL' : 'FAIL',
         note: 'live_started received but end-call button not shown',
       })
       expect(liveStarted, 'server responded with live_started').toBeTruthy()
-      expect(endCallVisible, 'end call button (.mic-live) shown when live is active').toBeTruthy()
+      expect(endCallVisible, 'end call button (.call-end) shown when live is active').toBeTruthy()
     }
     console.log('[v2-live-mode] PASS')
   } finally {
@@ -290,26 +290,26 @@ test('T1 go-live — reaches live state, stays 5s, then returns to idle', async 
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 't1-golive-active-iphone.png') })
     console.log(`[t1-golive-dwell] live_started: ${liveStarted}`)
 
-    // Assert the UI is in live state: end-call (.mic-live) and live-pill (.live-toggle-on)
+    // Assert the UI is in live state: end-call (.call-end) and mute-mic button (.call-mute-mic)
     const endCallVisible = await page.evaluate(
-      () => !!document.querySelector('footer .mic-live'),
+      () => !!document.querySelector('footer .call-end'),
     )
-    const livePillVisible = await page.evaluate(
-      () => !!document.querySelector('footer .live-toggle-on'),
+    const muteButtonVisible = await page.evaluate(
+      () => !!document.querySelector('footer .call-mute-mic'),
     )
-    console.log(`[t1-golive-dwell] endCall=${endCallVisible} livePill=${livePillVisible}`)
+    console.log(`[t1-golive-dwell] endCall=${endCallVisible} livePill=${muteButtonVisible}`)
 
     // Dwell: wait 5 seconds and assert still live (button hasn't reverted to "go live")
     await page.waitForTimeout(5_000)
     const stillLive = await page.evaluate(
-      () => !!document.querySelector('footer .mic-live'),
+      () => !!document.querySelector('footer .call-end'),
     )
     console.log(`[t1-golive-dwell] still live after 5s: ${stillLive}`)
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 't1-golive-dwell-5s-iphone.png') })
 
     // --- click end call ---
     if (endCallVisible) {
-      const endBtn = page.locator('footer .mic-live').first()
+      const endBtn = page.locator('footer .call-end').first()
       const endBox = await endBtn.boundingBox()
       if (endBox) {
         await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + endBox.height / 2)
@@ -329,7 +329,7 @@ test('T1 go-live — reaches live state, stays 5s, then returns to idle', async 
 
     // Wait for the go-live button (not end-call) to reappear — idle state
     const idleRestored = await page.waitForFunction(
-      () => !!document.querySelector('footer .live-toggle:not(.live-toggle-on)'),
+      () => !!document.querySelector('footer .live-toggle:not(.call-mute-mic)'),
       { timeout: 5_000 },
     ).then(() => true).catch(() => false)
 
@@ -337,13 +337,13 @@ test('T1 go-live — reaches live state, stays 5s, then returns to idle', async 
 
     saveRunSummary(runDir, {
       test: 't1-golive-dwell',
-      liveStarted, endCallVisible, livePillVisible, stillLive, liveClosed, idleRestored,
+      liveStarted, endCallVisible, muteButtonVisible, stillLive, liveClosed, idleRestored,
       result: liveStarted && stillLive && liveClosed && idleRestored ? 'PASS' : 'FAIL',
     })
 
     expect(liveStarted, 'server responded with live_started').toBeTruthy()
     expect(endCallVisible, 'end-call button visible in live state').toBeTruthy()
-    expect(livePillVisible, 'live pill visible in live state').toBeTruthy()
+    expect(muteButtonVisible, 'mute-mic button visible in live state').toBeTruthy()
     expect(stillLive, 'T1 stays live for 5+ seconds (no premature cancel)').toBeTruthy()
     expect(liveClosed, 'live_closed received after end-call tap').toBeTruthy()
     expect(idleRestored, 'go-live button restored after ending live').toBeTruthy()
@@ -400,7 +400,7 @@ test('T1 go-live — WS reconnect during live drops live mode', async () => {
 
     // The live state should clear: footer reverts to go-live button
     const liveDropped = await page.waitForFunction(
-      () => !document.querySelector('footer .mic-live'),
+      () => !document.querySelector('footer .call-end'),
       { timeout: 8_000 },
     ).then(() => true).catch(() => false)
 

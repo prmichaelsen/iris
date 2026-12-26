@@ -5,6 +5,7 @@ import type {
   DefinitionCardResult,
 } from '../../shared/types/widgets'
 import { PlayButton } from '../PlayButton'
+import { voiceElement } from '../voice-output'
 
 interface ActiveProps {
   widget: DefinitionWidget
@@ -28,7 +29,7 @@ export function DefinitionActive({ widget, onSubmit }: ActiveProps) {
   // Auto-play when card changes; track playing state via audio events.
   useEffect(() => {
     if (!card?.audio_url) return
-    const audio = new Audio(card.audio_url)
+    const audio = voiceElement(card.audio_url)
     audioRef.current = audio
     setAudioPlaying(false)
     const handlePlay = () => setAudioPlaying(true)

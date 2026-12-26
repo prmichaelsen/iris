@@ -25,6 +25,7 @@ import { GermanText } from '../GermanText'
 import { useConversationStore } from '../store/conversation'
 import { stopActivePlayback, setActivePlayback, type PlaybackHandle } from '../audio'
 import { PlayButton } from '../PlayButton'
+import { voiceElement, isVoiceMuted } from '../voice-output'
 
 // ---------------------------------------------------------------------------
 // Cast config — name lookup for speaker labels
@@ -179,7 +180,7 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd,
         if (!cast) { resolve(); return }
 
         if (line.audio_url) {
-          const audio = new Audio(line.audio_url)
+          const audio = voiceElement(line.audio_url)
           audio.playbackRate = rate
           currentAudioRef.current = audio
 
@@ -236,6 +237,7 @@ export function CharacterSceneWidget({ widget, onScenePlayStart, onScenePlayEnd,
             u.onend = done
             u.onerror = done
             setTimeout(done, fallbackTime * 1.5)
+            u.volume = isVoiceMuted() ? 0 : 1
             speechSynthesis.speak(u)
           } else {
             setTimeout(resolve, fallbackTime)

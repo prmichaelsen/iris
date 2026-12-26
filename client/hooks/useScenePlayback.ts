@@ -23,6 +23,7 @@
 
 import { useState, useRef, useCallback } from 'react'
 import { stopActivePlayback, setActivePlayback } from '../audio'
+import { voiceElement } from '../voice-output'
 
 export interface SceneLineData {
   line_id: string
@@ -91,7 +92,7 @@ export function useScenePlayback({ onPlayStart, onPlayEnd }: UseScenePlaybackOpt
     const preloadPromises = linesNeedingPreload.map((l) =>
       new Promise<void>((resolve) => {
         if (runRef.current !== run) { resolve(); return }
-        const audio = new Audio(l.audio_url!)
+        const audio = voiceElement(l.audio_url!)
         audio.preload = 'metadata'
         const timeout = setTimeout(() => {
           durations.set(l.line_id, textFallbackMs(l.text_de))
@@ -165,7 +166,7 @@ export function useScenePlayback({ onPlayStart, onPlayEnd }: UseScenePlaybackOpt
         if (runRef.current !== run) return
         setSpeakingLineId(line.line_id)
         if (line.audio_url) {
-          const audio = new Audio(line.audio_url)
+          const audio = voiceElement(line.audio_url)
           if (slow) audio.playbackRate = 0.75
           const handle = {
             playing: true,

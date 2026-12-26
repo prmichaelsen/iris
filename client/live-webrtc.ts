@@ -33,6 +33,10 @@ export function isLiveWebrtcEnabled(features?: FeatureBundle): boolean {
 
 export interface LiveWebrtcHandle {
   end(): Promise<void>
+  /** "Mute mic": the published track goes silent; the call stays open. */
+  setMicMuted(muted: boolean): void
+  /** "Mute sound": Iris is silent on this device; the call keeps going. */
+  setOutputMuted(muted: boolean): void
 }
 
 export interface LiveWebrtcCallbacks {
@@ -88,9 +92,11 @@ export async function startLiveWebrtc(cb: LiveWebrtcCallbacks): Promise<LiveWebr
   // Loaded only for T1 users, so the default bundle does not grow.
   const { Conversation } = await import('@elevenlabs/client')
   let ended = false
+  const output = createOutputMute()
   const finish = (reason: string): void => {
     if (ended) return
     ended = true
+    output.stop()
     reportEnd()
     cb.onEnd(reason)
   }
@@ -108,7 +114,10 @@ export async function startLiveWebrtc(cb: LiveWebrtcCallbacks): Promise<LiveWebr
     onError: (message: unknown) => {
       console.warn('[live-webrtc] error:', message)
     },
-    onModeChange: ({ mode }: { mode: string }) => cb.onMode?.(mode),
+    onModeChange: ({ mode }: { mode: string }) => {
+      output.apply()
+      cb.onMode?.(mode)
+    },
     onVadScore: ({ vadScore }: { vadScore: number }) => { if (vadScore > 0.5) cb.onVoiceActivity?.() },
     onAgentResponseCorrection: (c: { original_agent_response: string; corrected_agent_response: string }) => {
       cb.onCorrection?.(c.original_agent_response, c.corrected_agent_response)
@@ -119,10 +128,49 @@ export async function startLiveWebrtc(cb: LiveWebrtcCallbacks): Promise<LiveWebr
     if (conversationId) postCall('/api/live-webrtc/call-start', { call_id, conversation_id: conversationId })
   }
   return {
+    setMicMuted(muted: boolean) {
+      conv.setMicMuted(muted)
+    },
+    setOutputMuted(muted: boolean) {
+      conv.setVolume({ volume: muted ? 0 : 1 })
+      output.set(muted)
+    },
     async end() {
       ended = true
+      output.stop()
       await conv.endSession().catch(() => { /* already closed */ })
       reportEnd()
+    },
+  }
+}
+
+/**
+ * The SDK plays Iris through <audio> elements it appends to <body>. iOS
+ * ignores their volume, so mute the elements themselves, including any added
+ * or re-attached later.
+ */
+function createOutputMute() {
+  let muted = false
+  let observer: MutationObserver | null = null
+  const apply = (): void => {
+    if (!observer) return
+    document.querySelectorAll<HTMLAudioElement>('body > audio').forEach((el) => { el.muted = muted })
+  }
+  const stop = (): void => {
+    observer?.disconnect()
+    observer = null
+  }
+  return {
+    apply,
+    stop,
+    set(next: boolean): void {
+      muted = next
+      if (!observer) {
+        observer = new MutationObserver(apply)
+        observer.observe(document.body, { childList: true })
+      }
+      apply()
+      if (!next) stop()
     },
   }
 }

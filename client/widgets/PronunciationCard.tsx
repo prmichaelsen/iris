@@ -19,6 +19,7 @@ import type {
 } from '../../shared/types/widgets'
 import { findFix } from '../../shared/pronunciation-fix-list'
 import { PlayButton } from '../PlayButton'
+import { voiceElement } from '../voice-output'
 
 function scoreClass(unit: PronunciationUnit): 'sq-good' | 'sq-almost' | 'sq-missed' {
   if (unit.errorType !== 'None' || unit.score < 60) return 'sq-missed'
@@ -64,7 +65,7 @@ export function PronunciationCard({ widget, isActive, onSkip }: PronunciationCar
       return
     }
     if (!widget.tts_audio_b64) return
-    const audio = new Audio(`data:audio/mp3;base64,${widget.tts_audio_b64}`)
+    const audio = voiceElement(`data:audio/mp3;base64,${widget.tts_audio_b64}`)
     ttsAudioRef.current = audio
     audio.onended = () => setTtsPlaying(false)
     audio.onerror = () => setTtsPlaying(false)

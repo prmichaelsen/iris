@@ -45,7 +45,8 @@ import { isBargeinEnabled, type FeatureBundle } from './barge-in'
 import { isLiveWebrtcEnabled, startLiveWebrtc, type LiveWebrtcHandle } from './live-webrtc'
 import { CallEndedNotice } from './CallEndedNotice'
 import { createCallTracker, setCallEstimate, type CallTracker } from './live-call-estimate'
-import { LiveCallTimer } from './LiveCallTimer'
+import { LiveCallControls } from './LiveCallControls'
+import { setVoiceMuted } from './voice-output'
 import { isMultiLanguageEnabled } from './multi-lang'
 import { InlineSpinner } from './InlineSpinner'
 import { FlashcardActive, FlashcardResult } from './FlashcardWidget'
@@ -1004,6 +1005,31 @@ export default function IrisAppV2({ user, signOut }: Props) {
   useEffect(() => () => { liveWebrtcRef.current?.end().catch(() => {}) }, [])
   const [liveCaption, setLiveCaption] = useState('')
   const liveRecorderRef = useRef<LiveRecorder | null>(null)
+  // Call mutes. They last for one call: whatever ends it, both switch off.
+  const [micMuted, setMicMuted] = useState(false)
+  const [soundMuted, setSoundMuted] = useState(false)
+  useEffect(() => {
+    if (liveActive) return
+    setMicMuted(false)
+    setSoundMuted(false)
+    setVoiceMuted(false)
+  }, [liveActive])
+  useEffect(() => () => setVoiceMuted(false), [])
+  const toggleMicMute = () => {
+    const next = !micMuted
+    setMicMuted(next)
+    liveWebrtcRef.current?.setMicMuted(next)
+    liveRecorderRef.current?.setMuted(next)
+    if (next) setLiveCaption('')
+    appendEvent(next ? 'live_mic_muted' : 'live_mic_unmuted')
+  }
+  const toggleSoundMute = () => {
+    const next = !soundMuted
+    setSoundMuted(next)
+    liveWebrtcRef.current?.setOutputMuted(next)
+    setVoiceMuted(next)
+    appendEvent(next ? 'live_sound_muted' : 'live_sound_unmuted')
+  }
   // Set to true by the cancel-on-reconnect effect to signal an in-flight
   // enterLive() that it should not send live_start (WS dropped during startup).
   const goLiveCancelledRef = useRef(false)
@@ -2083,7 +2109,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
     textOnlyMode === true && !isScenePlaying && !liveActive && status !== 'ActivityPreparing'
 
   // Footer matches C (IrisAppV1) DOM structure exactly: left button + right button.
-  // In live mode: left = "end call" (mic mic-live), right = "live ●" (live-toggle live-toggle-on).
+  // In live mode: LiveCallControls (mute mic, mute sound, end call).
   // During activity prep: left = "preparing activity…" (mic-preparing), right = "cancel".
   // During scene playback: left = cancel pill that fills orange with progress (cs-cancel).
   // Otherwise: left = hold-to-talk, right = "go live" / "starting…".
@@ -2108,15 +2134,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
         >
           cancel
         </button>
-      ) : liveActive ? (
-        <button
-          className="mic mic-live"
-          onClick={exitLive}
-          title="End the live call (mic stays open while on)"
-        >
-          end call
-        </button>
-      ) : status === 'ActivityPreparing' ? (
+      ) : liveActive ? null : status === 'ActivityPreparing' ? (
         <button
           className="mic mic-preparing"
           disabled
@@ -2145,8 +2163,17 @@ export default function IrisAppV2({ user, signOut }: Props) {
             && status !== 'Speaking' && 'connecting…'}
         </button>
       )}
-      {/* Right button */}
-      {status === 'ActivityPreparing' && !liveActive ? (
+      {/* Right button, or the call controls while live */}
+      {liveActive ? (
+        <LiveCallControls
+          micMuted={micMuted}
+          soundMuted={soundMuted}
+          onToggleMic={toggleMicMute}
+          onToggleSound={toggleSoundMute}
+          onEnd={exitLive}
+          tracker={liveCallTracker}
+        />
+      ) : status === 'ActivityPreparing' ? (
         <button
           className="live-toggle"
           onClick={cancelActivity}
@@ -2156,8 +2183,8 @@ export default function IrisAppV2({ user, signOut }: Props) {
         </button>
       ) : (
         <button
-          className={`live-toggle${liveActive ? ' live-toggle-on' : ''}`}
-          onClick={liveActive ? exitLive : () => { enterLive().catch(console.error) }}
+          className="live-toggle"
+          onClick={() => { enterLive().catch(console.error) }}
           disabled={
             creditBlocked ||
             !!quizOpenId ||
@@ -2166,13 +2193,11 @@ export default function IrisAppV2({ user, signOut }: Props) {
             status === 'Connecting' ||
             status === 'Reconnecting' ||
             status === 'Error' ||
-            (!liveActive && status !== 'Idle' && status !== 'Speaking')
+            (status !== 'Idle' && status !== 'Speaking')
           }
-          title={liveActive ? 'Stop live call' : creditBlocked ? 'Top up to go live' : quizOpenId || conjugationOpenId ? 'Go live paused while exercise is open' : 'Start live call (continuous mic, server VAD)'}
+          title={creditBlocked ? 'Top up to go live' : quizOpenId || conjugationOpenId ? 'Go live paused while exercise is open' : 'Start live call (continuous mic, server VAD)'}
         >
-          {liveStarting ? 'starting…' : liveActive ? (
-            <>live ●{liveCallTracker ? <> <LiveCallTimer tracker={liveCallTracker} /></> : null}</>
-          ) : 'go live'}
+          {liveStarting ? 'starting…' : 'go live'}
         </button>
       )}
     </>

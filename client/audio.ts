@@ -1,6 +1,7 @@
 import { ChunkReorderBuffer } from './chunk-reorder-buffer'
 export { ChunkReorderBuffer } from './chunk-reorder-buffer'
 import { appendEvent } from './client-event-log'
+import { voiceOutput } from './voice-output'
 
 // iOS 16.4+: set audio session category to play-and-record at module init.
 // This keeps the page in the play-and-record category from the start so
@@ -155,6 +156,14 @@ export class LiveRecorder {
   // When start() receives an existing stream from a Recorder, we do NOT own
   // the stream tracks — the Recorder keeps them alive between PTT presses.
   private ownStream = true
+  private muted = false
+
+  /** Live call "mute mic": no learner audio leaves until unmuted. The call
+   *  stays open, so frames of silence go out instead. */
+  setMuted(muted: boolean): void {
+    this.muted = muted
+    this.stream?.getAudioTracks().forEach((t) => { t.enabled = !muted })
+  }
 
   /** Start streaming PCM to `onChunk`.
    *
@@ -203,7 +212,9 @@ export class LiveRecorder {
     }
     this.source = ac.createMediaStreamSource(this.stream)
     this.node = new AudioWorkletNode(ac, 'pcm-capture')
-    this.node.port.onmessage = (e: MessageEvent<ArrayBuffer>) => onChunk(e.data)
+    this.node.port.onmessage = (e: MessageEvent<ArrayBuffer>) =>
+      // Chunks already queued in the worklet may still hold audio: blank them.
+      onChunk(this.muted ? new ArrayBuffer(e.data.byteLength) : e.data)
     this.source.connect(this.node)
     // Intentionally NOT connecting node → destination. The processor emits
     // no audio (only postMessage); a destination connection would just route
@@ -373,7 +384,7 @@ export class StreamingPlayer {
 
     const src = c.createBufferSource()
     src.buffer = buf
-    src.connect(c.destination)
+    src.connect(voiceOutput(c))
     src.start(this.nextStart)
     this.nextStart += buf.duration
     this.activeSources.push(src)
@@ -499,7 +510,7 @@ export async function playBlob(blob: Blob): Promise<PlaybackHandle> {
   const startFrom = (offset: number) => {
     src = c.createBufferSource()
     src.buffer = buf
-    src.connect(c.destination)
+    src.connect(voiceOutput(c))
     src.onended = () => {
       if (!_stopped) finish()
     }

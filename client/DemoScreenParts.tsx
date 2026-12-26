@@ -2,6 +2,7 @@
  * DemoScreenParts — shared primitives for the demo page phone screens.
  * All screens are static (no audio, no API calls).
  */
+import { LiveCallControls } from './LiveCallControls'
 import './PlayButton.css'
 
 /** Three-dot more button matching app-header */
@@ -79,8 +80,14 @@ export function DemoFooterSpeaking() {
 export function DemoFooterLive() {
   return (
     <footer>
-      <button className="mic mic-live" onClick={() => {}}>end call</button>
-      <button className="live-toggle live-toggle-on" onClick={() => {}}>live ●</button>
+      <LiveCallControls
+        micMuted={false}
+        soundMuted={false}
+        onToggleMic={() => {}}
+        onToggleSound={() => {}}
+        onEnd={() => {}}
+        tracker={null}
+      />
     </footer>
   )
 }
