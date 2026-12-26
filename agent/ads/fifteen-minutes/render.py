@@ -1,19 +1,41 @@
 #!/usr/bin/env python3
+# @scry.entry
+# id: code.iris-ad-fifteen-minutes-render~2ffe02a0
+# kind: code
+# status: active
+# weight: 0.5
+# summary: >
+#   Render pipeline for the "Fifteen minutes" iris ad (9:16, 26 s): storyboard
+#   panels screenshotted in the storyboard page, mixed with Iris's cached voice
+#   clips. Learner turns are silent: held mic, "listening...", then text.
+#   Also: iris ad render, fifteen minutes ad, silent learner turns, Iris only
+#   voice, render.py, storyboard screenshot, ffmpeg concat.
+# tags: ["topic:iris-ads", "iris-ads", "topic:video", "video", "topic:render", "render"]
+# rationale: >
+#   The originator chose on 2026-12-26 not to record a learner voice, so viewers
+#   can imagine their own.
+# applies: re-rendering the fifteen-minutes ad, changing its timing or audio
+# seeded_questions:
+#   - "How is the fifteen-minutes iris ad rendered?"
+#   - "silent learner turns iris ad"
+# @scry.entry.end
 """
 Fifteen minutes — iris ad render pipeline
-Storyboard: iris repo agent/design/mocks/iris-ad-storyboards/ (caption updated from e3bb752)
+Storyboard: iris repo agent/design/mocks/iris-ad-storyboards/
 Output:     agent/ads/fifteen-minutes/out/fifteen-minutes.mp4
 
-Usage: python3 render.py
+Audio is Iris's voice only. Learner turns are silent: the mic is held and
+reads "listening…", then the words appear as a You bubble.
+
+Usage (from the repo root, under a Chrome slot):
+  <reflect>/bin/reflect-chrome-slot run -- <reflect>/.venv/bin/python \
+      agent/ads/fifteen-minutes/render.py
 """
 
-import json
-import re
 import subprocess
 import sys
 from pathlib import Path
 
-import requests
 from playwright.sync_api import sync_playwright
 
 # ─── Paths ──────────────────────────────────────────────────────────────────
@@ -21,122 +43,85 @@ AD_DIR    = Path(__file__).parent.resolve()
 OUT_DIR   = AD_DIR / "out"
 AUDIO_DIR = AD_DIR / "audio"
 STORYBOARD = Path(__file__).resolve().parents[2] / "design/mocks/iris-ad-storyboards/index.html"
-KEY_FILE  = Path("/mnt/ext/reflection/agent/secrets/elevenlabs.api_key")
 
 OUT_DIR.mkdir(exist_ok=True)
-AUDIO_DIR.mkdir(exist_ok=True)
 
-# ─── ElevenLabs voice IDs ───────────────────────────────────────────────────
-VOICE_IRIS    = "XB0fDUnXU5powFXDhCwa"   # Helen — Iris character
-VOICE_LEARNER = "TX3LPaxmHKxFdv7VOQHJ"  # Liam  — placeholder learner voice
-
-# ─── Storyboard panels ──────────────────────────────────────────────────────
-# sb_idx: 0-based index into the Fifteen minutes section panels
-# duration: seconds this panel holds on screen
-# audio:   list of voice clips timed to absolute seconds in the 27s video
-PANELS = [
-    {
-        "sb_idx": 0, "duration": 3.0, "caption": "Completely new.",
-        "audio": [{"role": "learner", "text": "I'm completely new to it.",
-                   "start": 0.2, "placeholder": True}],
-    },
-    {
-        "sb_idx": 1, "duration": 3.0, "caption": "First six words, out loud.",
-        "audio": [{"role": "iris",
-                   "text": "Excellent! You've got your first six Deutsch words.",
-                   "start": 3.1, "placeholder": False}],
-    },
-    {
-        "sb_idx": 2, "duration": 3.0, "caption": "Six out of six.",
-        "audio": [{"role": "iris", "text": "Perfect score — six out of six!",
-                   "start": 6.1, "placeholder": False}],
-    },
-    {
-        "sb_idx": 3, "duration": 4.0, "caption": "Introducing yourself.",
-        "audio": [
-            {"role": "learner", "text": "Ich heiße Patrick.",
-             "start": 9.2, "placeholder": True},
-            {"role": "iris",   "text": "Schön, dich kennenzulernen, Patrick!",
-             "start": 11.0, "placeholder": False},
-        ],
-    },
-    {
-        "sb_idx": 4, "duration": 3.0,
-        "caption": "A quiz on what you just practiced.", "audio": [],
-    },
-    {
-        "sb_idx": 5, "duration": 4.0, "caption": "And how to say goodnight.",
-        "audio": [{"role": "iris", "text": "Machen wir Schluss für heute.",
-                   "start": 16.2, "placeholder": False}],
-    },
-    {
-        "sb_idx": 6, "duration": 4.0, "caption": "Fifteen minutes.",
-        "audio": [{"role": "iris",
-                   "text": "Perfekt ausgesprochen! Bis bald, Patrick — gute Nacht!",
-                   "start": 20.1, "placeholder": False}],
-    },
-    {
-        "sb_idx": 7, "duration": 3.0,
-        "caption": "Iris · Your first session starts with hallo. · askiris.chat",
-        "audio": [],
-    },
+# ─── Shots ──────────────────────────────────────────────────────────────────
+# sb_idx:   0-based panel in the storyboard's "Fifteen minutes" section
+# duration: seconds the shot holds
+# mic:      "listening" shows the held mic; None keeps the panel's own state
+# hide:     turns not on screen yet: "you" = the learner's newest bubble,
+#           "reply" = that bubble and Iris's answer to it
+# voice:    (cached Iris clip, offset in seconds from the start of the shot)
+SHOTS = [
+    # Learner turn 1: "I'm completely new to it." (silent)
+    {"sb_idx": 0, "duration": 0.8, "mic": "listening", "hide": "you"},
+    {"sb_idx": 0, "duration": 0.9, "mic": "listening"},
+    {"sb_idx": 0, "duration": 0.8},
+    {"sb_idx": 1, "duration": 3.0,
+     "voice": ("iris-excellent--you-ve-got-your-fir.mp3", 0.1)},
+    {"sb_idx": 2, "duration": 3.0,
+     "voice": ("iris-perfect-score---six-out-of-six.mp3", 0.1)},
+    # Learner turn 2: "Ich heiße Patrick." (silent), then Iris replies
+    {"sb_idx": 3, "duration": 0.7, "mic": "listening", "hide": "reply"},
+    {"sb_idx": 3, "duration": 0.7, "mic": "listening", "hide": "answer"},
+    {"sb_idx": 3, "duration": 2.1,
+     "voice": ("iris-schön--dich-kennenzulernen--pa.mp3", 0.05)},
+    {"sb_idx": 4, "duration": 3.0},
+    {"sb_idx": 5, "duration": 4.0,
+     "voice": ("iris-machen-wir-schluss-für-heute.mp3", 0.2)},
+    {"sb_idx": 6, "duration": 4.0,
+     "voice": ("iris-perfekt-ausgesprochen--bis-bal.mp3", 0.1)},
+    {"sb_idx": 7, "duration": 3.0},
 ]
 
-TOTAL_DURATION = sum(p["duration"] for p in PANELS)  # 27.0 s
+TOTAL_DURATION = round(sum(s["duration"] for s in SHOTS), 3)
 
 
-# ─── TTS ────────────────────────────────────────────────────────────────────
+# ─── Audio ──────────────────────────────────────────────────────────────────
 
-def tts(text: str, voice_id: str, out_path: Path) -> None:
-    """ElevenLabs TTS → out_path.  Skips if already exists."""
-    if out_path.exists():
-        print(f"  [cache] {out_path.name}")
-        return
-    api_key = KEY_FILE.read_text().strip()
-    url     = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
-    headers = {"xi-api-key": api_key, "Content-Type": "application/json"}
-    body    = {
-        "text": text,
-        "model_id": "eleven_multilingual_v2",
-        "voice_settings": {"stability": 0.5, "similarity_boost": 0.8},
-    }
-    r = requests.post(url, headers=headers, json=body, timeout=30)
-    r.raise_for_status()
-    out_path.write_bytes(r.content)
-    print(f"  [tts] {out_path.name} ({len(r.content) // 1024} KB)")
-
-
-def generate_audio() -> list[dict]:
-    """Generate TTS for every audio clip.  Returns list of timing dicts."""
-    clips = []
-    for p in PANELS:
-        for clip in p["audio"]:
-            voice = VOICE_LEARNER if clip["role"] == "learner" else VOICE_IRIS
-            slug  = "".join(
-                c if c.isalnum() else "-"
-                for c in clip["text"][:30].lower()
-            ).strip("-")
-            fname = f"{clip['role']}-{slug}.mp3"
-            path  = AUDIO_DIR / fname
-            tts(clip["text"], voice, path)
-            clips.append({
-                "path": path,
-                "start": clip["start"],
-                "placeholder": clip.get("placeholder", False),
-            })
+def voice_clips() -> list[dict]:
+    """Cached Iris clips with their start time in the finished video."""
+    clips, t = [], 0.0
+    for shot in SHOTS:
+        if "voice" in shot:
+            name, offset = shot["voice"]
+            path = AUDIO_DIR / name
+            if not path.exists():
+                sys.exit(f"ERROR: missing voice clip {path}")
+            clips.append({"path": path, "start": round(t + offset, 3)})
+            print(f"  [clip] t={t + offset:5.2f}s  {name}")
+        t += shot["duration"]
     return clips
 
 
 # ─── Panel screenshots ───────────────────────────────────────────────────────
 
-def screenshot_panels() -> list[Path]:
-    """Screenshot each of the 8 Fifteen minutes panels at 1080×1920."""
-    sb_html = STORYBOARD.read_text()
-    css_match = re.search(r"<style>(.*?)</style>", sb_html, re.DOTALL)
-    if not css_match:
-        sys.exit("ERROR: could not extract CSS from storyboard")
-    css = css_match.group(1)
+STAGE_JS = """
+({idx, mic, hide}) => {
+    const sec = document.querySelectorAll('section')[1];
+    const node = sec.querySelectorAll('figure.panel .frame-in')[idx];
+    document.body.replaceChildren(node);
+    node.style.cssText = 'position:static;transform:none';
+    const you = [...node.querySelectorAll('.turn-user')].pop();
+    if (hide === 'you') you.style.display = 'none';
+    if (hide === 'reply') you.style.display = 'none';
+    if (hide === 'reply' || hide === 'answer') {
+        for (let n = you.nextElementSibling; n; n = n.nextElementSibling)
+            n.style.display = 'none';
+    }
+    if (mic === 'listening') {
+        const b = node.querySelector('button.mic');
+        b.className = 'mic mic-listening';
+        b.textContent = 'listening…';
+    }
+    scrolls();   // the storyboard's own scroll positions
+}
+"""
 
+
+def screenshot_shots() -> list[Path]:
+    """Screenshot every shot at 1080×1920 inside the storyboard page."""
     frames: list[Path] = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -145,37 +130,17 @@ def screenshot_panels() -> list[Path]:
             device_scale_factor=3,
         )
         page = ctx.new_page()
-        # Load once to extract panel HTML via DOM
-        page.goto(f"file://{STORYBOARD}", wait_until="domcontentloaded")
-        panels_html: list[str] = page.evaluate("""
-        () => {
-            const sections = document.querySelectorAll('section');
-            const sec = sections[1];   // index 1 = Fifteen minutes
-            const figs = sec.querySelectorAll('figure.panel');
-            return Array.from(figs).map(f => f.querySelector('.frame-in').innerHTML);
-        }
-        """)
-        if len(panels_html) < 8:
-            browser.close()
-            sys.exit(f"ERROR: expected 8 panels, got {len(panels_html)}")
-
-        for i, panel in enumerate(PANELS):
-            inner = panels_html[panel["sb_idx"]]
-            page.set_content(f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8">
-<style>
-*{{margin:0;padding:0;box-sizing:border-box}}
-html,body{{width:360px;height:640px;overflow:hidden;background:#15130f}}
-{css}
-</style>
-</head>
-<body><div class="frame-in">{inner}</div></body></html>""",
-                wait_until="domcontentloaded")
+        for i, shot in enumerate(SHOTS):
+            page.goto(f"file://{STORYBOARD}", wait_until="load")
+            page.add_style_tag(content="body.sb{margin:0;width:360px;"
+                                       "height:640px;overflow:hidden}")
+            page.evaluate(STAGE_JS, {"idx": shot["sb_idx"],
+                                     "mic": shot.get("mic"),
+                                     "hide": shot.get("hide")})
             path = OUT_DIR / f"frame-{i + 1:02d}.png"
-            page.screenshot(path=str(path))
+            page.screenshot(path=str(path), animations="disabled")
             frames.append(path)
             print(f"  [frame] {path.name}")
-
         browser.close()
     return frames
 
@@ -197,9 +162,9 @@ def build_video(frames: list[Path], clips: list[dict], output: Path) -> None:
     # 2. Build concat list
     concat_file = AD_DIR / "concat.txt"
     with concat_file.open("w") as f:
-        for frame, panel in zip(frames, PANELS):
+        for frame, shot in zip(frames, SHOTS):
             f.write(f"file '{frame}'\n")
-            f.write(f"duration {panel['duration']}\n")
+            f.write(f"duration {shot['duration']}\n")
         f.write(f"file '{frames[-1]}'\n")  # required trailing entry
 
     # 3. Encode video-only
@@ -257,25 +222,12 @@ def build_video(frames: list[Path], clips: list[dict], output: Path) -> None:
 # ─── Probe ───────────────────────────────────────────────────────────────────
 
 def probe(path: Path) -> None:
-    r = subprocess.run(
-        ["ffprobe", "-v", "quiet", "-show_format", "-show_streams",
-         "-of", "json", str(path)],
-        capture_output=True, text=True, check=True,
-    )
-    info = json.loads(r.stdout)
-    fmt = info.get("format", {})
-    dur  = float(fmt.get("duration", 0))
-    size = int(fmt.get("size", 0)) / 1024 / 1024
-    print(f"  Duration : {dur:.2f}s")
-    print(f"  Size     : {size:.1f} MB")
-    for s in info.get("streams", []):
-        ct = s["codec_type"]
-        if ct == "video":
-            print(f"  Video    : {s['codec_name']} "
-                  f"{s['width']}x{s['height']} @ {s.get('r_frame_rate', '?')} fps "
-                  f"pix_fmt={s.get('pix_fmt', '?')}")
-        elif ct == "audio":
-            print(f"  Audio    : {s['codec_name']} {s.get('sample_rate','?')} Hz")
+    """Print ffmpeg's duration and stream lines (this box has no ffprobe)."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(path)],
+                       capture_output=True, text=True)
+    for line in r.stderr.splitlines():
+        if "Duration" in line or "Stream" in line:
+            print(f"  {line.strip()}")
 
 
 # ─── Main ────────────────────────────────────────────────────────────────────
@@ -287,11 +239,11 @@ if __name__ == "__main__":
     print(f"=== Total duration: {TOTAL_DURATION}s")
     print()
 
-    print("=== 1/3  Generating TTS audio ===")
-    clips = generate_audio()
+    print("=== 1/3  Voice clips ===")
+    clips = voice_clips()
 
     print("\n=== 2/3  Screenshotting panels ===")
-    frames = screenshot_panels()
+    frames = screenshot_shots()
 
     print("\n=== 3/3  Assembling video ===")
     build_video(frames, clips, output)
