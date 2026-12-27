@@ -1,3 +1,19 @@
+-- @scry.entry
+-- id: code.iris-speaking-speed-weblab~4d9535ac
+-- kind: code
+-- status: active
+-- weight: 0.6
+-- tags: ["topic:iris", "iris", "topic:weblab", "weblab", "topic:settings", "settings"]
+-- summary: >
+--   Migration 0095: the iris-speaking-speed weblab gates the Settings speaking speed control and Play sample; Settings and Text-only stay on for all; iris-voice-preview is retired. Also: tts_speed, speed gate, pin by email override.
+-- rationale: >
+--   The only record of which weblab gates the speed section.
+-- applies: >
+--   pinning an account to see speaking speed, ramping iris speed, changing the Settings gates
+-- seeded_questions:
+--   - "How do I see the speaking speed control in iris?"
+--   - "iris-speaking-speed weblab"
+-- @scry.entry.end
 -- Weblab: iris-speaking-speed gate (Settings > Speaking speed, with its
 -- Play sample button). The Settings page and its Text-only switch stay on
 -- for every user. Replaces iris-voice-preview, which is retired: its rows

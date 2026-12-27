@@ -1,4 +1,20 @@
 // @vitest-environment jsdom
+/* @scry.entry
+id: code.iris-badge-gap-test~b2382bd9
+kind: code
+status: active
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:chat", "chat", "topic:testing", "testing"]
+summary: >
+  Test that a message with a tool badge draws no blank lines and no second translate button when only the server separator follows the badge. Also: empty space under tool badge, unusual padding, double refresh icon.
+rationale: >
+  The server sends a paragraph separator after every tool call, so this returns easily.
+applies: >
+  changing TurnSegments, debugging empty space or a second translate icon in an iris bubble
+seeded_questions:
+  - "Why was there a second regenerate icon under a tool badge?"
+  - "iris tool badge padding test"
+@scry.entry.end */
 /**
  * A message whose tool badge is followed only by whitespace (the server sends
  * "\n\n" after a tool call, and Iris may add nothing) ends at its badge: no

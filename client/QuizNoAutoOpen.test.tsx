@@ -1,4 +1,20 @@
 // @vitest-environment jsdom
+/* @scry.entry
+id: code.iris-quiz-no-auto-open-test~6f3026e1
+kind: code
+status: active
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:quiz", "quiz", "topic:testing", "testing"]
+summary: >
+  Test that a generated quiz from the server draws its card and stays closed until Start quiz is tapped; renders IrisAppV2 with a fake WebSocket. Also: quiz opens by itself, auto-open, Start quiz, live call quiz.
+rationale: >
+  A quiz that opens itself also ends a live call.
+applies: >
+  changing how a quiz opens in iris, writing a test that renders IrisAppV2 with server messages
+seeded_questions:
+  - "Why must a quiz not open by itself?"
+  - "render IrisAppV2 test fake websocket"
+@scry.entry.end */
 /**
  * A quiz opens only when the learner taps Start quiz on its card. A quiz
  * arriving from the server (on a voice call or in typed chat, both send the

@@ -1,4 +1,20 @@
 // @vitest-environment jsdom
+/* @scry.entry
+id: code.iris-settings-font-test~f9ef37ec
+kind: code
+status: active
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:typography", "typography", "topic:testing", "testing"]
+summary: >
+  Test of the iris font rule in Settings: voice sample and description lines are serif, labels and speed buttons sans, read from styles.css. Also: serif, sans, Georgia, settings fonts.
+rationale: >
+  New Settings text has drifted to sans before.
+applies: >
+  changing Settings CSS, testing computed fonts in iris
+seeded_questions:
+  - "Which Settings text is serif?"
+  - "jsdom computed font-family styles.css test"
+@scry.entry.end */
 /**
  * iris font rule in Settings: explanatory text and German are serif; labels
  * and speed buttons are sans. Reads the cascade from the real styles.css.
