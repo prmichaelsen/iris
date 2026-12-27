@@ -131,7 +131,7 @@ async function executeStartConjugation(
   ).bind(widgetId, conversationId, currentAssistantMsgId, content, t, t).run()
 
   const verbList = verbs.map((v) => v.infinitive).join(', ')
-  return `Conjugation drill started: ${verbs.length} verb(s) — ${verbList}. Present tense, all 6 persons.`
+  return `Conjugation drill started: ${verbs.length} verb(s) — ${verbList}. Present tense, all 6 persons. The chat shows a card; the drill opens when the learner taps Start drill.`
 }
 
 // ---- Verb generation ----

@@ -6,7 +6,7 @@ status: active
 weight: 0.6
 tags: ["topic:iris", "iris", "topic:quiz", "quiz", "topic:testing", "testing"]
 summary: >
-  Test that a generated quiz from the server draws its card and stays closed until Start quiz is tapped; renders IrisAppV2 with a fake WebSocket. Also: quiz opens by itself, auto-open, Start quiz, live call quiz.
+  Test that a generated quiz and a conjugation drill from the server draw their cards and stay closed until Start quiz or Start drill is tapped; renders IrisAppV2 with a fake WebSocket. Also: conjugation drill opens by itself, drill card. Also: quiz opens by itself, auto-open, Start quiz, live call quiz.
 rationale: >
   A quiz that opens itself also ends a live call.
 applies: >
@@ -16,8 +16,8 @@ seeded_questions:
   - "render IrisAppV2 test fake websocket"
 @scry.entry.end */
 /**
- * A quiz opens only when the learner taps Start quiz on its card. A quiz
- * arriving from the server (on a voice call or in typed chat, both send the
+ * A quiz or conjugation drill opens only when the learner taps Start on its
+ * card. One arriving from the server (on a voice call or in typed chat, both send the
  * same `widget` message) draws the card and nothing else.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
@@ -92,5 +92,35 @@ describe('a quiz from the server', () => {
 
     await act(async () => { fireEvent.click(start) })
     expect(document.querySelector('.quiz-overlay')).not.toBeNull()
+  })
+})
+
+const drill = {
+  type: 'conjugation',
+  widget_id: 'drill_no_auto_open',
+  verbs: [{
+    verb_id: 'v1', infinitive: 'fahren', english: 'to drive', tense: 'Present tense',
+    forms: { ich: 'fahre', du: 'fährst', 'er/sie/es': 'fährt', wir: 'fahren', ihr: 'fahrt', 'sie/Sie': 'fahren' },
+  }],
+}
+
+describe('a conjugation drill from the server', () => {
+  it('draws its card, stays closed, opens on Start drill and keeps the card after closing', async () => {
+    render(<IrisAppV2 user={user} signOut={async () => {}} />)
+    await act(async () => {
+      socket.onopen?.()
+      socket.emit({ type: 'server_connected' })
+      socket.emit({ type: 'widget', widget: drill })
+    })
+
+    const start = screen.getByRole('button', { name: 'Start drill: fahren' })
+    expect(document.querySelector('.quiz-overlay')).toBeNull()
+
+    await act(async () => { fireEvent.click(start) })
+    expect(document.querySelector('.quiz-overlay')).not.toBeNull()
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Close conjugation drill' })) })
+    expect(document.querySelector('.quiz-overlay')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Start drill: fahren' })).toBeTruthy()
   })
 })

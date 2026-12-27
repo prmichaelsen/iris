@@ -11,22 +11,9 @@ import { FullScreenTopBar } from '../FullScreenTopBar'
 import { GermanText } from '../GermanText'
 import { XpBlock, LevelUpOverlay } from '../XpBlock'
 import { BottomSheet } from '../BottomSheet'
+import { ChatEntryCard } from './ChatEntryCard'
 import type { XpAwardData } from '../XpBlock'
 export type { XpAwardData }
-
-function IconListChecks() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <line x1="10" y1="6" x2="21" y2="6"/>
-      <line x1="10" y1="12" x2="21" y2="12"/>
-      <line x1="10" y1="18" x2="21" y2="18"/>
-      <polyline points="3 6 4 7 6 5"/>
-      <polyline points="3 12 4 13 6 11"/>
-      <polyline points="3 18 4 19 6 17"/>
-    </svg>
-  )
-}
 
 /** Hand-drawn organic check mark (tapered, slight slant). */
 function IconCheck({ size = 20 }: { size?: number }) {
@@ -338,22 +325,14 @@ export function QuizChatEntry({
   }
 
   return (
-    <button className="quiz-entry" onClick={onOpen} aria-label={ariaLabel}>
-      <span className="quiz-entry-top">
-        <span className="quiz-entry-icon" aria-hidden="true">
-          <IconListChecks />
-        </span>
-        <span className="quiz-entry-body">
-          <span className="quiz-entry-title">Quiz: {cleanTitle}</span>
-          <span className="quiz-entry-meta">{metaLine}</span>
-        </span>
-      </span>
-      <span className="quiz-entry-action">
-        <span className={notStarted ? 'quiz-entry-start-btn' : 'quiz-entry-link'}>
-          {actionLabel}
-        </span>
-      </span>
-    </button>
+    <ChatEntryCard
+      title={`Quiz: ${cleanTitle}`}
+      meta={metaLine}
+      actionLabel={actionLabel}
+      primary={notStarted}
+      ariaLabel={ariaLabel}
+      onOpen={onOpen}
+    />
   )
 }
 

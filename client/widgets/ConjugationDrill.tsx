@@ -29,6 +29,7 @@ import { XpBlock, LevelUpOverlay } from '../XpBlock'
 import type { XpAwardData } from '../XpBlock'
 
 import { IconCheck, IconX, IconArrowRight } from './icons'
+import { ChatEntryCard } from './ChatEntryCard'
 
 // ---- Helpers ----
 
@@ -418,6 +419,30 @@ export function ConjugationDrillActive({
   )
 
   return createPortal(overlay, document.body)
+}
+
+// ---- Chat card ----
+
+/** The drill's card in the chat. The drill opens only when this is tapped. */
+export function ConjugationChatEntry({
+  widget,
+  onOpen,
+}: {
+  widget: ConjugationWidget
+  onOpen: () => void
+}) {
+  const count = widget.verbs.length
+  const names = widget.verbs.map((v) => v.infinitive).join(', ')
+  return (
+    <ChatEntryCard
+      title="Conjugation drill"
+      meta={`${count} ${count === 1 ? 'verb' : 'verbs'} · ${names}`}
+      actionLabel="Start drill"
+      primary
+      ariaLabel={`Start drill: ${names}`}
+      onOpen={onOpen}
+    />
+  )
 }
 
 // ---- Result display (chat history) ----

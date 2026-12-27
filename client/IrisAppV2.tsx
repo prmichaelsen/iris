@@ -66,6 +66,7 @@ import {
 import {
   ConjugationDrillActive,
   ConjugationDrillResult,
+  ConjugationChatEntry,
 } from './widgets/ConjugationDrill'
 import { RaceModeActive, RaceChatEntry, type RaceFinishResult } from './widgets/RaceMode'
 import { RaceErrorBoundary, SurfaceErrorBoundary } from './ErrorBoundary'
@@ -300,8 +301,8 @@ export interface WidgetInProgressData {
  * in the conversation bubble, not as floating overlays. The interactive
  * component (FlashcardActive, GenderPickActive, etc.) renders directly.
  *
- * Generated-quiz renders a QuizChatEntry card — the user opens it to get
- * the full-screen QuizFullScreen, same as C.
+ * Generated-quiz and conjugation render a card (ChatEntryCard) — the user
+ * opens it to get the full-screen activity.
  */
 function WidgetHistoryItems({
   widgets,
@@ -309,6 +310,7 @@ function WidgetHistoryItems({
   quizProgress,
   onOpenQuiz,
   onOpenRace,
+  onOpenConjugation,
   widgetInProgress,
   retakeWidgetIds,
   onRetakeStart,
@@ -325,6 +327,7 @@ function WidgetHistoryItems({
   quizProgress: Map<string, number>
   onOpenQuiz: (widgetId: string) => void
   onOpenRace?: (widgetId: string) => void
+  onOpenConjugation: (widgetId: string) => void
   widgetInProgress?: Map<string, WidgetInProgressData>
   retakeWidgetIds?: Set<string>
   onRetakeStart?: (widgetId: string) => void
@@ -580,8 +583,13 @@ function WidgetHistoryItems({
               />
             )
           }
-          // In-progress: will be handled by conjugationOpenId overlay
-          return null
+          return (
+            <ConjugationChatEntry
+              key={w.widget_id}
+              widget={w as ConjugationWidget}
+              onOpen={() => onOpenConjugation(w.widget_id)}
+            />
+          )
         }
 
         if (w.type === 'race') {
@@ -1984,22 +1992,8 @@ export default function IrisAppV2({ user, signOut }: Props) {
     }
   }, [conjugationOpenId, liveActive, exitLive])  // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A generated quiz never opens by itself: the learner taps Start quiz (or
-  // Continue / Review) on its card in the chat.
-  const { activeExercise } = store
-
-  // Auto-open conjugation drill when it arrives as the active exercise.
-  const prevActiveConjugationIdRef = useRef<string | null>(null)
-  useEffect(() => {
-    if (!activeExercise?.widget || activeExercise.widget.type !== 'conjugation') {
-      prevActiveConjugationIdRef.current = null
-      return
-    }
-    const widgetId = activeExercise.session_id
-    if (prevActiveConjugationIdRef.current === widgetId) return
-    prevActiveConjugationIdRef.current = widgetId
-    setConjugationOpenId(widgetId)
-  }, [activeExercise?.session_id, activeExercise?.widget])
+  // No exercise opens by itself: the learner taps its card in the chat
+  // (Start quiz, Continue, Review or Start drill).
 
   // Race mode opens only when the user taps RaceChatEntry; no auto-open.
 
@@ -2534,6 +2528,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
                           setQuizOpenId(widgetId)
                         }}
                         onOpenRace={(widgetId) => setRaceOpenId(widgetId)}
+                        onOpenConjugation={(widgetId) => setConjugationOpenId(widgetId)}
                         widgetInProgress={widgetInProgress}
                         retakeWidgetIds={retakeWidgetIds}
                         onRetakeStart={(widgetId) => setRetakeWidgetIds((s) => new Set([...s, widgetId]))}
