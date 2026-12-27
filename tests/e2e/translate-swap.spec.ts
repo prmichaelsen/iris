@@ -204,7 +204,9 @@ test.describe('Translate-swap E2E', () => {
     await sendText(page, 'Give me a quick 2-question German quiz.')
     // Wait for quiz overlay (quiz guard won't fire on the first request)
     try {
-      await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+      // The card arrives closed: tap it to open the quiz.
+      await page.locator('.quiz-entry').last().click({ timeout: 90_000 })
+      await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 10_000 })
     } catch {
       // If quiz overlay doesn't open, still proceed to check icons
     }

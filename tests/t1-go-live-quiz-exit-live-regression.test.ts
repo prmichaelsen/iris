@@ -163,7 +163,7 @@ describe('t1 go-live quiz-exit-live regression', () => {
     runEffect()
     expect(exitLive).not.toHaveBeenCalled()
 
-    // Quiz auto-opens (server sends widget_sessions on reconnect).
+    // A quiz opens while go-live is starting.
     s.quizOpenId = 'quiz-456'
     runEffect()  // quizOpenId changed → effect fires
 

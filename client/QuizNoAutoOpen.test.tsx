@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+/**
+ * A quiz opens only when the learner taps Start quiz on its card. A quiz
+ * arriving from the server (on a voice call or in typed chat, both send the
+ * same `widget` message) draws the card and nothing else.
+ */
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { render, screen, cleanup, act, fireEvent } from '@testing-library/react'
+import type React from 'react'
+
+vi.mock('react-virtuoso', async () => {
+  const React = await import('react')
+  return {
+    Virtuoso: React.forwardRef(function V(
+      { data = [], itemContent }: { data?: unknown[]; itemContent: (i: number, d: unknown) => React.ReactNode },
+      _ref: unknown,
+    ) {
+      return <div>{data.map((d, i) => <div key={i}>{itemContent(i, d)}</div>)}</div>
+    }),
+  }
+})
+
+import IrisAppV2 from './IrisAppV2'
+
+let socket: FakeSocket
+class FakeSocket {
+  static CONNECTING = 0
+  static OPEN = 1
+  static CLOSING = 2
+  static CLOSED = 3
+  readyState = 1
+  binaryType = 'blob'
+  onopen: (() => void) | null = null
+  onmessage: ((e: { data: string }) => void) | null = null
+  onclose: (() => void) | null = null
+  onerror: (() => void) | null = null
+  send = vi.fn()
+  close = vi.fn()
+  addEventListener = vi.fn()
+  removeEventListener = vi.fn()
+  constructor() { socket = this }
+  emit(msg: Record<string, unknown>) { this.onmessage?.({ data: JSON.stringify(msg) }) }
+}
+
+const quiz = {
+  type: 'generated-quiz',
+  widget_id: 'quiz_no_auto_open',
+  title: 'Bakery',
+  cefr_level: 'A2',
+  items: [{ item_id: 'i1', kind: 'gender-pick', noun: 'Brezel', correct_article: 'die', target_lemma: 'Brezel' }],
+}
+
+beforeEach(() => {
+  vi.stubGlobal('WebSocket', FakeSocket)
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })))
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  Element.prototype.scrollIntoView = () => {}
+})
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+const user = { id: 'u1', email: 'a@b.c', features: {}, targetLang: { code: 'deu' } } as unknown as
+  React.ComponentProps<typeof IrisAppV2>['user']
+
+describe('a quiz from the server', () => {
+  it('draws its card, stays closed, and opens on Start quiz', async () => {
+    render(<IrisAppV2 user={user} signOut={async () => {}} />)
+    await act(async () => {
+      socket.onopen?.()
+      socket.emit({ type: 'server_connected' })
+      socket.emit({ type: 'widget', widget: quiz })
+    })
+
+    const start = screen.getByRole('button', { name: 'Start quiz: Bakery' })
+    expect(document.querySelector('.quiz-overlay')).toBeNull()
+
+    await act(async () => { fireEvent.click(start) })
+    expect(document.querySelector('.quiz-overlay')).not.toBeNull()
+  })
+})

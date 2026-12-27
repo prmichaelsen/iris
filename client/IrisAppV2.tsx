@@ -1977,25 +1977,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
     }
   }, [conjugationOpenId, liveActive, exitLive])  // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Auto-open generated-quiz when a live quiz widget arrives.
-  // Mirrors C's onOpen callback triggered immediately after the QuizChatEntry
-  // renders — the quiz card appears in chat AND the full-screen opens at once.
-  // Triggered by activeExercise.session_id changing to a generated-quiz widget.
+  // A generated quiz never opens by itself: the learner taps Start quiz (or
+  // Continue / Review) on its card in the chat.
   const { activeExercise } = store
-  const prevActiveQuizIdRef = useRef<string | null>(null)
-  useEffect(() => {
-    if (!activeExercise?.widget || activeExercise.widget.type !== 'generated-quiz') {
-      prevActiveQuizIdRef.current = null
-      return
-    }
-    const widgetId = activeExercise.session_id
-    if (prevActiveQuizIdRef.current === widgetId) return
-    prevActiveQuizIdRef.current = widgetId
-    // Load saved progress (localStorage) and open the quiz fullscreen.
-    const idx = loadProgress(widgetId)
-    setQuizProgress((m) => { const n = new Map(m); n.set(widgetId, idx); return n })
-    setQuizOpenId(widgetId)
-  }, [activeExercise?.session_id, activeExercise?.widget])
 
   // Auto-open conjugation drill when it arrives as the active exercise.
   const prevActiveConjugationIdRef = useRef<string | null>(null)

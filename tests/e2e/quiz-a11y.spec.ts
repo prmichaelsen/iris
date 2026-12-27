@@ -127,7 +127,9 @@ test.describe('Quiz a11y', () => {
     await resetConversation(page)
 
     await sendText(page, 'Give me a quick 2-question German quiz.')
-    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+    // The card arrives closed: tap it to open the quiz.
+    await page.locator('.quiz-entry').last().click({ timeout: 90_000 })
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 10_000 })
 
     // ---- Scan: active question screen ----
     const activeResults = await new AxeBuilder({ page })
@@ -189,7 +191,9 @@ test.describe('Quiz a11y', () => {
     await resetConversation(page)
 
     await sendText(page, 'Give me a quick 2-question German quiz.')
-    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+    // The card arrives closed: tap it to open the quiz.
+    await page.locator('.quiz-entry').last().click({ timeout: 90_000 })
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 10_000 })
 
     const overlay = page.locator('.quiz-overlay')
 
@@ -231,7 +235,9 @@ test.describe('Quiz a11y', () => {
     await resetConversation(page)
 
     await sendText(page, 'Give me a quick 2-question German quiz.')
-    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+    // The card arrives closed: tap it to open the quiz.
+    await page.locator('.quiz-entry').last().click({ timeout: 90_000 })
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 10_000 })
 
     // Complete the quiz and confirm score gets focus
     while (true) {

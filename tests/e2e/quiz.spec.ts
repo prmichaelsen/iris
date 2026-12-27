@@ -6,7 +6,7 @@
  *
  * Test cases covered:
  *   1. One request → exactly one quiz entry in chat
- *   2. Quiz overlay auto-opens and stays on the same quiz
+ *   2. Quiz overlay opens on Start quiz (never by itself) and stays on the same quiz
  *   3. Short title in top bar (≤ 32 chars)
  *   4. Each answer type shows grading (right/wrong + correct answer)
  *   5. Finishing shows results screen: score, rows, Take again, Exit quiz
@@ -169,7 +169,7 @@ test.describe('Quiz reliability E2E', () => {
     await context.close()
   })
 
-  test('quiz: one entry, auto-opens, short title, results, exit', async () => {
+  test('quiz: one entry, opens on Start quiz, short title, results, exit', async () => {
     const page = await newIrisPage(context)
 
     // 1. Load page
@@ -190,8 +190,12 @@ test.describe('Quiz reliability E2E', () => {
       'Give me a short 2-question German vocabulary quiz. Mix question types if possible.',
     )
 
-    // 4. Wait for quiz overlay to auto-open (Claude generates quiz, widget sent on WS)
-    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 90_000 })
+    // 4. The card arrives closed; tapping Start quiz opens the overlay.
+    await page.locator('.quiz-entry').waitFor({ state: 'visible', timeout: 90_000 })
+    await page.waitForTimeout(2_000)
+    await expect(page.locator('.quiz-overlay')).toHaveCount(0)
+    await page.locator('.quiz-entry').click()
+    await page.locator('.quiz-overlay').waitFor({ state: 'visible', timeout: 10_000 })
     console.log('[test] quiz overlay appeared')
 
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'quiz-02-open.png') })
@@ -635,13 +639,6 @@ test.describe('Quiz reliability E2E', () => {
     await sendText(page, 'Give me a quick 2-question German quiz.')
     // Wait for the entry card to appear — this is the persistent chat entry.
     await page.locator('.quiz-entry').waitFor({ state: 'visible', timeout: 90_000 })
-
-    // If the overlay auto-opened, close it via Escape so the card is visible.
-    if (await page.locator('.quiz-overlay').isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await page.keyboard.press('Escape')
-      // Best-effort close — carry on even if Escape didn't work.
-      await page.locator('.quiz-overlay').waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {})
-    }
 
     // Helper: grab the style properties that break when browser button defaults
     // are not reset.

@@ -50,7 +50,7 @@ test('generated quiz keeps answers across close and reopen', async () => {
   )
   const shot = (n: string) => page.screenshot({ path: path.join(SHOTS, n + '.png') })
   await page.waitForTimeout(1500)
-  // The quiz opens full screen on arrival. Answer one item.
+  // Answer one item.
   const answerOne = async () => {
     const inputEl = page.locator('.quiz-overlay input.quiz-input')
     const opts = page.locator('.quiz-overlay button.quiz-opt:not([disabled])')
@@ -63,6 +63,8 @@ test('generated quiz keeps answers across close and reopen', async () => {
     }
   }
   const next = page.locator('.quiz-overlay').getByRole('button', { name: /^(Next|Done)$/ })
+  // The card arrives closed: tap Start quiz (or Continue) to open it.
+  await page.locator('.quiz-entry').last().click({ timeout: 20_000 })
   await expect(page.locator('.quiz-overlay')).toBeVisible({ timeout: 20_000 })
   await shot('01-item1')
   for (let i = 0; i < 3; i++) {
