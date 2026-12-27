@@ -1,3 +1,21 @@
+/* @scry.entry
+id: code.iris-chat-entry-card~bc1e2fd6
+kind: code
+status: active
+weight: 0.6
+tags: ["topic:iris", "iris", "topic:ui", "ui", "topic:quiz", "quiz", "topic:drill", "drill"]
+summary: >
+  The shared card an iris exercise draws in the chat (icon, title, meta line,
+  Start button or link); the quiz and the conjugation drill use it. Also:
+  quiz card, drill card, Start quiz, Start drill, exercise card, no auto-open.
+rationale: >
+  A new full-screen exercise should draw this card instead of opening by itself.
+applies: >
+  adding an exercise that opens full screen, changing the quiz or drill card
+seeded_questions:
+  - "Which component draws the quiz card in iris?"
+  - "iris exercise chat card Start button"
+@scry.entry.end */
 import React from 'react'
 
 function IconListChecks() {
