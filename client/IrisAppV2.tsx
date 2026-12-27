@@ -849,6 +849,13 @@ export function TurnSegments({
         const blockIndex = textBlockIndex++
         const trailing = cut && cut.at === i ? <CutDash gap={cut.gap} /> : undefined
         const prevSeg = i > 0 ? segments[i - 1] : undefined
+        // Whitespace next to a badge is never shown: the badge already breaks
+        // the line. The server sends "\n\n" after a tool call, and when no
+        // text follows it that drew blank lines and a second translate button.
+        let body = seg.text
+        if (prevSeg?.type !== 'text') body = body.trimStart()
+        if (segments[i + 1]?.type !== 'text') body = body.trimEnd()
+        if (!body && !trailing) return null
         const afterBadge = prevSeg !== undefined && (
           prevSeg.type === 'badge' ||
           prevSeg.type === 'badge-cancelled' ||
@@ -860,7 +867,7 @@ export function TurnSegments({
             return (
               <span key={i} {...(afterBadge ? { style: { display: 'block', marginTop: '2px' } } : {})}>
                 <TranslateSwapBlock
-                  text={seg.text}
+                  text={body}
                   lang={lang}
                   messageId={messageId}
                   blockIndex={blockIndex}
@@ -871,14 +878,14 @@ export function TurnSegments({
           }
           return (
             <span key={i} {...(afterBadge ? { style: { display: 'block', marginTop: '2px' } } : {})}>
-              <WordHoverText text={seg.text} lang={lang} />
+              <WordHoverText text={body} lang={lang} />
               {trailing}
             </span>
           )
         }
         return (
           <span key={i} {...(afterBadge ? { style: { display: 'block', marginTop: '2px' } } : {})}>
-            {seg.text}
+            {body}
             {trailing}
           </span>
         )
