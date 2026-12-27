@@ -1,9 +1,9 @@
 /**
  * SettingsPage — full-screen settings overlay for iris T1.
  *
- * Today: one tab ("Iris") with the TEXT-ONLY MODE switch and the SPEAKING
- * SPEED control (both for every user) and the Play sample voice preview
- * (iris-voice-preview weblab T1 only). Each section or control can be gated
+ * Today: one tab ("Iris") with the TEXT-ONLY MODE switch (every user) and
+ * the SPEAKING SPEED section with its Play sample voice preview
+ * (iris-speaking-speed weblab T1 only). Each section or control can be gated
  * by its own weblab key with <SettingsGate feature="...">.
  * The pill-tab strip is built but hidden when only one tab is active;
  * future tabs: Account, Language.
@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FullScreenTopBar } from './FullScreenTopBar'
 import { PlayButton } from './PlayButton'
 import { SettingsGate } from './SettingsGate'
-import { VOICE_PREVIEW_FEATURE, type FeatureBundle } from './barge-in'
+import { SPEAKING_SPEED_FEATURE, type FeatureBundle } from './barge-in'
 
 // ---- Speed options ----
 
@@ -201,37 +201,37 @@ export default function SettingsPage({
         )}
 
         {/* Iris tab content */}
-        <div className="settings-section">
-          <div className="settings-section-label">SPEAKING SPEED</div>
+        <SettingsGate feature={SPEAKING_SPEED_FEATURE} features={features}>
+          <div className="settings-section">
+            <div className="settings-section-label">SPEAKING SPEED</div>
 
-          <div className="settings-speed-wrap">
-            <div className="settings-speed-meta">
-              <span className="settings-speed-side">slower</span>
-              <span className="settings-speed-side">faster</span>
+            <div className="settings-speed-wrap">
+              <div className="settings-speed-meta">
+                <span className="settings-speed-side">slower</span>
+                <span className="settings-speed-side">faster</span>
+              </div>
+              <div
+                className="settings-speed-segments"
+                role="group"
+                aria-label="Speaking speed"
+              >
+                {SPEED_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    className={
+                      'settings-speed-seg' +
+                      (speed === opt.value ? ' settings-speed-seg--active' : '')
+                    }
+                    onClick={() => handleSpeedSelect(opt.value)}
+                    aria-pressed={speed === opt.value}
+                    aria-label={`${opt.label} speed`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div
-              className="settings-speed-segments"
-              role="group"
-              aria-label="Speaking speed"
-            >
-              {SPEED_OPTIONS.map((opt) => (
-                <button
-                  key={opt.value}
-                  className={
-                    'settings-speed-seg' +
-                    (speed === opt.value ? ' settings-speed-seg--active' : '')
-                  }
-                  onClick={() => handleSpeedSelect(opt.value)}
-                  aria-pressed={speed === opt.value}
-                  aria-label={`${opt.label} speed`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
 
-          <SettingsGate feature={VOICE_PREVIEW_FEATURE} features={features}>
             <div className="settings-sample-row" data-testid="settings-voice-preview">
               <PlayButton
                 playing={playing}
@@ -241,8 +241,8 @@ export default function SettingsPage({
               />
               <span className="settings-sample-text">{SAMPLE_TEXT}</span>
             </div>
-          </SettingsGate>
-        </div>
+          </div>
+        </SettingsGate>
       </div>
     </div>
   )

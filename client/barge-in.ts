@@ -20,7 +20,7 @@ export function isFeatureOn(features: FeatureBundle | undefined, key: string): b
 }
 
 /** Weblab that gates the Settings "Play sample" voice preview. */
-export const VOICE_PREVIEW_FEATURE = 'iris-voice-preview'
+export const SPEAKING_SPEED_FEATURE = 'iris-speaking-speed'
 
 /**
  * Returns true only when the iris-pronunciation-check feature is in

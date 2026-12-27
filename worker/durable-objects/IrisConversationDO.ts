@@ -160,8 +160,10 @@ export class IrisConversationDO extends CoreChatDO {
   private history: Anthropic.MessageParam[] = []
   private scriptMode: 'native' | 'romanized' | 'both' | null = null
   private initialized = false
-  /** User's preferred TTS speed (0.7–1.2). Loaded from D1; default 1.0. */
+  /** TTS speed (0.7–1.2) used for this user. The saved users.tts_speed when
+   *  iris-speaking-speed is T1, else 1.0 (the saved value is kept in D1). */
   private userTtsSpeed = 1.0
+  private speakingSpeedEnabled = false
   /**
    * Text-only mode (users.text_only_mode): the learner types instead of
    * speaking, and Iris's replies are not auto-spoken. The reply's play
@@ -628,7 +630,13 @@ export class IrisConversationDO extends CoreChatDO {
     this.nextLanguage = this.targetLang?.code
     this.tutorialMemory   = savedLang?.tutorial_memory   ?? null
     this.tutorialComplete = savedLang?.tutorial_complete ?? 1  // safe default: skip
-    this.userTtsSpeed = savedLang?.tts_speed ?? 1.0
+    const speedResult = await evaluateFeature(
+      this.env.DB,
+      'iris-speaking-speed',
+      { userId, email: this.userEmail || undefined },
+    )
+    this.speakingSpeedEnabled = speedResult.treatment === 'T1'
+    this.userTtsSpeed = this.speakingSpeedEnabled ? savedLang?.tts_speed ?? 1.0 : 1.0
     this.textOnlyMode = savedLang?.text_only_mode === 1
 
     // Character / quest state.
@@ -859,7 +867,7 @@ export class IrisConversationDO extends CoreChatDO {
           console.error('[iris DO] help_start runTurn error:', err)
         })
       }
-    } else if (msg.type === 'tts_speed' && typeof msg.speed === 'number') {
+    } else if (msg.type === 'tts_speed' && typeof msg.speed === 'number' && this.speakingSpeedEnabled) {
       // Live speed update from SettingsPage — clamp to valid range and cache.
       const speed = Math.max(0.7, Math.min(1.2, msg.speed))
       this.userTtsSpeed = speed

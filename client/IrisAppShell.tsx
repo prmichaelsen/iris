@@ -65,8 +65,8 @@ interface AppShellProps {
   /**
    * Text-only mode (users.text_only_mode). Settings opens for every user
    * (no weblab) and shows the text-only switch when onTextOnlyChange is set;
-   * the speaking-speed control is also on for everyone, and only the Play
-   * sample voice preview is behind the iris-voice-preview weblab.
+   * only the speaking-speed section (with its Play sample voice preview) is
+   * behind the iris-speaking-speed weblab.
    * Every user needs Settings: the mic gate's "Type instead" turns text-only
    * mode on, and Settings is the way back to voice.
    */
