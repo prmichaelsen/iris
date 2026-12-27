@@ -119,12 +119,12 @@ describe('SettingsPage text-only switch', () => {
     expect((screen.getByRole('switch', { name: 'Text-only mode' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('shows the speed control for a user with no weblab features', () => {
+  it('keeps the switch and shows no speed control for a user with no weblab features', () => {
     stubFetch()
     render(<SettingsPage onClose={() => {}} textOnlyMode={false} onTextOnlyChange={() => {}} />)
     expect(screen.getByRole('switch', { name: 'Text-only mode' })).toBeTruthy()
-    expect(screen.getByText('SPEAKING SPEED')).toBeTruthy()
-    expect(screen.getByRole('button', { name: '1× speed' })).toBeTruthy()
+    expect(screen.queryByText('SPEAKING SPEED')).toBeNull()
+    expect(screen.queryByRole('button', { name: '1× speed' })).toBeNull()
   })
 })
 
