@@ -73,7 +73,6 @@ const SANS_USAGES: SansRow[] = [
   // --- Settings ---
   { cls: 'settings-speed-side', file: 'styles.css:5972', role: 'speed side label', sample: 'Slow' },
   { cls: 'settings-speed-seg', file: 'styles.css:5995', role: 'speed segment', sample: '1×' },
-  { cls: 'settings-sample-text', file: 'styles.css:6026', role: 'sample text preview', sample: 'Guten Morgen!' },
   { cls: 'mic-gate-error', file: 'styles.css:5899', role: 'error text', sample: 'Microphone access denied' },
 
   // --- Bottom sheet ---

@@ -6656,7 +6656,7 @@ footer {
   font-size: 0.85rem;
   color: var(--muted);
   margin: 0.15rem 0 0;
-  font-family: var(--font-sans);
+  font-family: var(--font-serif);
 }
 
 .settings-switch {
@@ -6826,7 +6826,7 @@ footer {
 .settings-sample-text {
   font-size: 0.95rem;
   color: var(--muted);
-  font-family: var(--font-sans);
+  font-family: var(--font-serif);
   line-height: 1.4;
 }
 
