@@ -3016,11 +3016,14 @@ async function handleProgressWords(request: Request, env: Env): Promise<Response
       .all<{ lemma: string; gloss: string; pct: number; is_due: number; seen_count: number; used_count: number }>(),
 
     env.DB.prepare(
+      // A lemma can be in vocab_items once per level, so the gloss is a
+      // subquery: a join would list the word once for each.
       `SELECT usl.lemma,
-              COALESCE(vi.gloss_en, usl.gloss, '') as gloss,
+              COALESCE((SELECT vi.gloss_en FROM vocab_items vi
+                        WHERE vi.lemma = usl.lemma AND vi.language = ? AND vi.source = 'goethe'
+                        ORDER BY vi.cefr_level LIMIT 1), usl.gloss, '') as gloss,
               CAST(ROUND(COALESCE(vm.mastery_level, 0) * 100) AS INTEGER) as pct
        FROM user_study_list usl
-       LEFT JOIN vocab_items vi ON vi.lemma = usl.lemma AND vi.language = ? AND vi.source = 'goethe'
        LEFT JOIN vocab_mastery vm ON vm.user_id = ? AND vm.language = ? AND vm.lemma = usl.lemma
        WHERE usl.user_id = ?
        ORDER BY usl.last_touched_at DESC LIMIT 200`,
