@@ -399,7 +399,7 @@ export default function IrisAppShell({
           and footer; shortens the transcript area, Virtuoso followOutput
           keeps the user pinned to the bottom automatically. */}
       {balance !== null && (
-        <CreditNotice balance={balance} onTopUp={() => { setMenuOpen(false); setBillingOpen(true) }} />
+        <CreditNotice balance={balance} needsEmailConfirm={user.emailVerified === false} onTopUp={() => { setMenuOpen(false); setBillingOpen(true) }} />
       )}
 
       {/* Footer (talk button slot) */}

@@ -15,7 +15,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { fileURLToPath } from 'url'
-import { UAT_PASSWORD, throwawayPassword } from '../test-credentials.js'
+import { UAT_PASSWORD, throwawayPassword, AUTOMATION_HEADERS } from '../test-credentials.js'
 
 const __dir = path.dirname(fileURLToPath(import.meta.url))
 
@@ -43,7 +43,7 @@ function extractSession(header: string | null): string | null {
 async function getOrCreateAccount(email: string, password: string): Promise<string> {
   const loginRes = await fetch(`${SITE}/api/auth/login`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Origin: SITE, Referer: `${SITE}/sign-in` },
+    headers: { 'Content-Type': 'application/json', Origin: SITE, Referer: `${SITE}/sign-in`, ...AUTOMATION_HEADERS },
     body: JSON.stringify({ email, password }),
   })
   if (loginRes.ok) {
@@ -52,7 +52,7 @@ async function getOrCreateAccount(email: string, password: string): Promise<stri
   }
   const signupRes = await fetch(`${SITE}/api/auth/signup`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Origin: SITE, Referer: `${SITE}/sign-up` },
+    headers: { 'Content-Type': 'application/json', Origin: SITE, Referer: `${SITE}/sign-up`, ...AUTOMATION_HEADERS },
     body: JSON.stringify({ email, password, lang: GERMAN }),
   })
   if (!signupRes.ok) {
@@ -99,7 +99,7 @@ export default async function globalSetup() {
     const email = `uat-pool-${Date.now()}@test.invalid`
     const signupRes = await fetch(`${SITE}/api/auth/signup`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Origin: SITE, Referer: `${SITE}/sign-up` },
+      headers: { 'Content-Type': 'application/json', Origin: SITE, Referer: `${SITE}/sign-up`, ...AUTOMATION_HEADERS },
       body: JSON.stringify({ email, password: POOL_PASSWORD, lang: GERMAN }),
     })
     if (signupRes.ok) {

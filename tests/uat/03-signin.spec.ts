@@ -8,7 +8,7 @@
  * Test verifies the UI shows "sent" state without error.
  */
 import { test, expect } from '@playwright/test'
-import { SITE, UAT_EMAIL, UAT_PASSWORD, wsInitScript, getOrCreateSession, injectSession } from './uat-helpers.js'
+import { SITE, UAT_EMAIL, UAT_PASSWORD, wsInitScript, getOrCreateSession, injectSession, skipBotCheck } from './uat-helpers.js'
 
 let SESSION: string
 
@@ -22,6 +22,7 @@ test.beforeEach(async ({ context }) => {
 
 // 3.1 Sign-in with valid credentials
 test('3.1 Sign-in with valid credentials', async ({ page }) => {
+  await skipBotCheck(page)
   await page.goto(`${SITE}/sign-in`, { waitUntil: 'domcontentloaded', timeout: 20_000 })
 
   await page.fill('input[type="email"], input[name="email"]', UAT_EMAIL)
@@ -35,6 +36,7 @@ test('3.1 Sign-in with valid credentials', async ({ page }) => {
 
 // 3.2 Wrong password error
 test('3.2 Wrong password shows error', async ({ page }) => {
+  await skipBotCheck(page)
   await page.goto(`${SITE}/sign-in`, { waitUntil: 'domcontentloaded', timeout: 20_000 })
 
   await page.fill('input[type="email"], input[name="email"]', UAT_EMAIL)

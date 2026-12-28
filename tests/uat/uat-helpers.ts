@@ -25,7 +25,7 @@ import * as fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import type { BrowserContext, Page } from '@playwright/test'
-import { UAT_PASSWORD, throwawayPassword } from '../test-credentials.js'
+import { UAT_PASSWORD, throwawayPassword, AUTOMATION_HEADERS } from '../test-credentials.js'
 
 export const __dir = path.dirname(fileURLToPath(import.meta.url))
 export const SITE = 'https://askiris.chat'
@@ -85,11 +85,7 @@ export async function getOrCreateSession(
   // Origin header is required — iris CSRF guard rejects requests without it.
   const loginRes = await fetch(`${SITE}/api/auth/login`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Origin: SITE,
-      Referer: `${SITE}/sign-in`,
-    },
+    headers: { 'Content-Type': 'application/json', Origin: SITE, Referer: `${SITE}/sign-in`, ...AUTOMATION_HEADERS },
     body: JSON.stringify({ email, password }),
   })
   if (loginRes.ok) {
@@ -101,11 +97,7 @@ export async function getOrCreateSession(
   // Account may not exist yet — sign up.
   const signupRes = await fetch(`${SITE}/api/auth/signup`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Origin: SITE,
-      Referer: `${SITE}/sign-up`,
-    },
+    headers: { 'Content-Type': 'application/json', Origin: SITE, Referer: `${SITE}/sign-up`, ...AUTOMATION_HEADERS },
     body: JSON.stringify({ email, password, lang: GERMAN }),
   })
   if (!signupRes.ok) {
@@ -157,11 +149,7 @@ export async function createFreshAccount(): Promise<{
   const password = throwawayPassword()
   const res = await fetch(`${SITE}/api/auth/signup`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Origin: SITE,
-      Referer: `${SITE}/sign-up`,
-    },
+    headers: { 'Content-Type': 'application/json', Origin: SITE, Referer: `${SITE}/sign-up`, ...AUTOMATION_HEADERS },
     body: JSON.stringify({ email, password, lang: GERMAN }),
   })
   if (!res.ok) {
@@ -320,4 +308,18 @@ export async function resetConversation(page: Page): Promise<void> {
   } catch {
     await page.waitForTimeout(2_000)
   }
+}
+
+/**
+ * For tests that fill the sign-in or sign-up form: stands in for the Turnstile
+ * script and marks the auth request as ours. Needs IRIS_AUTOMATION_SECRET.
+ */
+export async function skipBotCheck(page: import('@playwright/test').Page): Promise<void> {
+  await page.route('https://challenges.cloudflare.com/turnstile/**', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: "window.turnstile={render:(el,o)=>{setTimeout(()=>o.callback('automation'));return 'w'},reset(){},remove(){}}",
+    }))
+  await page.route(`${SITE}/api/auth/**`, (route) =>
+    route.continue({ headers: { ...route.request().headers(), ...AUTOMATION_HEADERS } }))
 }

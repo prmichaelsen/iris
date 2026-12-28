@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { LANGUAGES } from './languages'
 import { isMultiLanguageEnabled, GERMAN } from './multi-lang'
 import type { FeatureBundle } from './barge-in'
+import { TurnstileBox } from './TurnstileBox'
 
 // Quick-pick chips shown without search
 const QUICK_LANGS = ['deu', 'spa', 'fra', 'ita']
@@ -22,6 +23,8 @@ export default function SignUpPage() {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const [features, setFeatures] = useState<FeatureBundle | null>(null)
   const [irisMins, setIrisMins] = useState(MINUTES_PER_1000_FALLBACK)
 
@@ -54,6 +57,10 @@ export default function SignUpPage() {
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (!turnstileToken) {
+      setError('Still checking that you are human. Try again in a moment.')
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -67,10 +74,11 @@ export default function SignUpPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ email, password, lang: langToSend }),
+        body: JSON.stringify({ email, password, lang: langToSend, turnstileToken }),
       })
       const data = (await res.json().catch(() => ({}))) as { user?: unknown; error?: string }
       if (!res.ok) {
+        setAttempt((n) => n + 1)
         setError(data.error || `Sign up failed (${res.status})`)
         return
       }
@@ -107,7 +115,7 @@ export default function SignUpPage() {
       <main className="authpage-main">
         <h1 className="authpage-h1">Create your account</h1>
         <p className="authpage-welcome">
-          1,000 welcome credits to start — about {irisMins} Iris voice minutes, an estimated {realMins} min of real conversation time.
+          1,000 welcome credits when you confirm your email, about {irisMins} Iris voice minutes, an estimated {realMins} min of real conversation time.
         </p>
 
         {/* Language chips — only shown when multi-language is enabled */}
@@ -206,6 +214,8 @@ export default function SignUpPage() {
           </label>
 
           {error && <div className="authpage-error">{error}</div>}
+
+          <TurnstileBox onToken={setTurnstileToken} attempt={attempt} />
 
           <button type="submit" disabled={busy} className="btn btn-md btn-primary btn--full">
             {busy ? '…' : (multiLang ? `Start talking in ${selectedLang?.name ?? 'German'}` : 'Start talking in German')}

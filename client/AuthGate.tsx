@@ -7,6 +7,8 @@ export type AuthUser = {
   id: string
   email: string
   targetLang?: { code: string; name: string; english: string } | null
+  /** False until the sign-up email link is followed; welcome credits wait on it. */
+  emailVerified?: boolean
   features?: FeatureBundle
 }
 

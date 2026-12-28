@@ -17,6 +17,7 @@ import {
   createFreshAccount,
   getOrCreateSession,
   injectSession,
+  skipBotCheck,
 } from './uat-helpers.js'
 import { throwawayPassword } from '../test-credentials.js'
 
@@ -56,6 +57,7 @@ test('2.2 Successful sign-up', async ({ page }) => {
   const freshEmail = `uat-signup-${ts}@test.invalid`
   const freshPwd = throwawayPassword()
 
+  await skipBotCheck(page)
   await page.goto(`${SITE}/sign-up`, { waitUntil: 'domcontentloaded', timeout: 20_000 })
 
   await page.fill('input[type="email"], input[name="email"]', freshEmail)
@@ -81,6 +83,7 @@ test('2.3 Duplicate email rejected', async ({ page, context }) => {
   // Ensure the established account exists first
   await getOrCreateSession()
 
+  await skipBotCheck(page)
   await page.goto(`${SITE}/sign-up`, { waitUntil: 'domcontentloaded', timeout: 20_000 })
 
   await page.fill('input[type="email"], input[name="email"]', UAT_EMAIL)

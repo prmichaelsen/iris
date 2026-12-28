@@ -39,6 +39,7 @@ function createBillingDb(): D1Database {
   const migrations = [
     '0001_initial.sql',              // users table
     '0017_billing.sql',              // billing tables
+    '0024_email_service.sql',        // email_verified_at (welcome grant waits on it)
     '0033_auto_comp_topup.sql',      // auto_comp_topup column on users
     '0059_turn_usage_cache_tokens.sql', // cache_read / cache_creation columns
     '0060_turn_usage_timing.sql',    // timing + treatment columns
@@ -49,8 +50,8 @@ function createBillingDb(): D1Database {
   }
 
   // Seed a test user
-  raw.prepare(`INSERT INTO users (id, email, password_hash, created_at) VALUES (?,?,?,?)`)
-    .run('user-1', 'a@test.com', 'hash', 1000000)
+  raw.prepare(`INSERT INTO users (id, email, password_hash, created_at, email_verified_at) VALUES (?,?,?,?,?)`)
+    .run('user-1', 'a@test.com', 'hash', 1000000, 1000000)
 
   return wrapAsD1(raw)
 }

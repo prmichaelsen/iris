@@ -184,21 +184,44 @@ export async function grantCredits(
 
 // ---- Welcome grant at signup ----
 
+/** Welcome grants allowed in any 24 hours, across all users. */
+export const WELCOME_GRANT_DAILY_CAP = 50
+
+export type WelcomeGrantResult = 'granted' | 'already' | 'unverified' | 'capped'
+
 /**
- * Grants 1,000 welcome credits to a newly-registered user.
- * Uses INSERT OR IGNORE so calling twice is safe.
+ * Grants 1,000 welcome credits to a user whose email is confirmed, while the
+ * daily cap allows. Safe to call again: a capped or unconfirmed user is
+ * granted by a later call.
  */
-export async function grantWelcomeCredits(db: D1Database, userId: string): Promise<void> {
+export async function grantWelcomeCredits(
+  db: D1Database,
+  userId: string,
+  cap: number = WELCOME_GRANT_DAILY_CAP,
+): Promise<WelcomeGrantResult> {
   const welcomeId = `welcome_${userId}`
   const now = nowSec()
-  await db
+  const user = await db
+    .prepare('SELECT email_verified_at FROM users WHERE id = ?')
+    .bind(userId)
+    .first<{ email_verified_at: number | null }>()
+  if (!user?.email_verified_at) return 'unverified'
+  const has = await db
+    .prepare('SELECT id FROM credit_ledger WHERE id = ?')
+    .bind(welcomeId)
+    .first<{ id: string }>()
+  if (has) return 'already'
+  // The cap is checked inside the INSERT so parallel grants cannot pass it.
+  const res = await db
     .prepare(
       `INSERT OR IGNORE INTO credit_ledger
          (id, user_id, type, credits, source, created_at)
-       VALUES (?, ?, 'grant', 1000, 'welcome', ?)`,
+       SELECT ?, ?, 'grant', 1000, 'welcome', ?
+       WHERE (SELECT COUNT(*) FROM credit_ledger WHERE source = 'welcome' AND created_at > ?) < ?`,
     )
-    .bind(welcomeId, userId, now)
+    .bind(welcomeId, userId, now, now - 86_400, cap)
     .run()
+  return res.meta.changes > 0 ? 'granted' : 'capped'
 }
 
 // ---- Auto-comp top-up ----

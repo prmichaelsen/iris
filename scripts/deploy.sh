@@ -40,11 +40,11 @@ cd "${REPO_DIR}"
 # stops the deploy instead of rolling back a good one afterwards.
 SMOKE=(node "${SCRIPT_DIR}/check-deploy.mjs")
 if [[ -z "${IRIS_SESSION_COOKIE:-}" && ( -z "${IRIS_E2E_EMAIL:-}" || -z "${IRIS_E2E_PASSWORD:-}" ) ]]; then
-  if ! reflect secret check iris.e2e_email >/dev/null 2>&1 || ! reflect secret check iris.e2e_password >/dev/null 2>&1; then
+  if ! reflect secret check iris.e2e_email >/dev/null 2>&1 || ! reflect secret check iris.e2e_password >/dev/null 2>&1 || ! reflect secret check iris.automation_secret >/dev/null 2>&1; then
     echo "[deploy] ERROR: no smoke-check credentials (see the header of this script)." >&2
     exit 1
   fi
-  SMOKE=(reflect secret exec IRIS_E2E_EMAIL=iris.e2e_email IRIS_E2E_PASSWORD=iris.e2e_password -- "${SMOKE[@]}")
+  SMOKE=(reflect secret exec IRIS_E2E_EMAIL=iris.e2e_email IRIS_E2E_PASSWORD=iris.e2e_password IRIS_AUTOMATION_SECRET=iris.automation_secret -- "${SMOKE[@]}")
 fi
 
 # 1. Derive BUILD_ID.

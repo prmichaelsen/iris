@@ -37,6 +37,8 @@ export interface Env {
   MANDRILL_API_KEY?: string
   /** Admin email for provider balance / secret-expiry alert notifications. */
   ADMIN_ALERT_EMAIL?: string
+  TURNSTILE_SECRET?: string
+  IRIS_AUTOMATION_SECRET?: string
   /** JSON object overriding default alert thresholds. See provider-checks.ts. */
   PROVIDER_ALERT_THRESHOLDS_JSON?: string
   /** Bearer token protecting GET /api/admin/secret-expiry. */

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { TurnstileBox } from './TurnstileBox'
 
 type View = 'signin' | 'forgot' | 'forgot-sent'
 
@@ -12,9 +13,15 @@ export default function SignInPage() {
   const [resetEmail, setResetEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
   const onSignIn = async (e: FormEvent) => {
     e.preventDefault()
+    if (!turnstileToken) {
+      setError('Still checking that you are human. Try again in a moment.')
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -22,10 +29,11 @@ export default function SignInPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, turnstileToken }),
       })
       const data = (await res.json().catch(() => ({}))) as { user?: unknown; error?: string }
       if (!res.ok) {
+        setAttempt((n) => n + 1)
         setError(data.error || `Sign in failed (${res.status})`)
         return
       }
@@ -123,6 +131,8 @@ export default function SignInPage() {
               </button>
 
               {error && <div className="authpage-error">{error}</div>}
+
+              <TurnstileBox onToken={setTurnstileToken} attempt={attempt} />
 
               <button type="submit" disabled={busy} className="btn btn-md btn-primary btn--full">
                 {busy ? '…' : 'Sign in'}

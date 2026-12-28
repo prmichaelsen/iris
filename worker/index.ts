@@ -54,6 +54,7 @@ import {
   debitTurn,
   maybeGrantCompTopUp,
   grantWelcomeCredits,
+  WELCOME_GRANT_DAILY_CAP,
   createCheckoutSession,
   handleStripeWebhook,
   getBillingPageData,
@@ -66,6 +67,7 @@ import {
   type PackId,
   type BillingActivityFilter,
 } from './billing'
+import { passesBotCheck, takeTtsAllowance } from './abuse'
 import { findLanguage } from '../client/languages'
 import {
   buildClientBundle,
@@ -667,7 +669,10 @@ interface AuthBody {
   email?: unknown
   password?: unknown
   lang?: unknown
+  turnstileToken?: unknown
 }
+
+const BOT_CHECK_FAILED = 'The bot check did not pass. Please try again.'
 
 async function handleSignup(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   // Rate limit: 15 signups per IP per hour
@@ -684,6 +689,9 @@ async function handleSignup(request: Request, env: Env, ctx: ExecutionContext): 
     body = await request.json()
   } catch {
     return jsonError('Invalid JSON', 400)
+  }
+  if (!await passesBotCheck(env, request, body.turnstileToken)) {
+    return jsonError(BOT_CHECK_FAILED, 403)
   }
   const email = normalizeEmail(body.email)
   const password = validatePassword(body.password)
@@ -736,12 +744,10 @@ async function handleSignup(request: Request, env: Env, ctx: ExecutionContext): 
 
   const token = await createSession(env.DB, userId)
 
-  // Fire-and-forget: grant welcome credits + send confirmation email.
+  // Fire-and-forget: send the confirmation email. Welcome credits are granted
+  // when the link in it is followed (handleConfirmEmail).
   ctx.waitUntil(
     Promise.all([
-      grantWelcomeCredits(env.DB, userId).catch((err) =>
-        console.warn('[iris] welcome credits grant failed for new user:', err),
-      ),
       sendSignupConfirmationEmail(env, userId, email, uiLocale).catch((err) =>
         console.warn('[iris] confirmation email failed for new user:', err),
       ),
@@ -805,6 +811,9 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
     body = await request.json()
   } catch {
     return jsonError('Invalid JSON', 400)
+  }
+  if (!await passesBotCheck(env, request, body.turnstileToken)) {
+    return jsonError(BOT_CHECK_FAILED, 403)
   }
   const email = normalizeEmail(body.email)
   const password = typeof body.password === 'string' ? body.password : null
@@ -1044,6 +1053,34 @@ export async function handlePasswordReset(request: Request, env: Env): Promise<R
  *   - error:     expired token, redirects /?confirm_error=1&ref=<token-id>
  *   - unknown:   no token found, redirects /?confirm_error=1 (no ref)
  */
+async function isEmailVerified(db: D1Database, userId: string): Promise<boolean> {
+  const row = await db
+    .prepare('SELECT email_verified_at FROM users WHERE id = ?')
+    .bind(userId)
+    .first<{ email_verified_at: number | null }>()
+  return !!row?.email_verified_at
+}
+
+/** Welcome grant for a confirmed account; emails the admin when the daily cap blocks it. */
+async function grantWelcomeAndAlert(env: Env, userId: string): Promise<void> {
+  try {
+    if (await grantWelcomeCredits(env.DB, userId) !== 'capped') return
+    console.warn('[iris] welcome grant cap reached; not granted to user', userId)
+    const emailSvc = emailServiceFromEnv(env)
+    if (!emailSvc || !env.ADMIN_ALERT_EMAIL) return
+    // One alert a day, however many sign-ups hit the cap.
+    if (!(await checkRateLimit(env.DB, 'welcome_cap_alert', 1, 86_400)).allowed) return
+    await emailSvc.sendAdminNotice(
+      env.ADMIN_ALERT_EMAIL,
+      'Iris: daily welcome-credit cap reached',
+      `More than ${WELCOME_GRANT_DAILY_CAP} accounts confirmed their email in 24 hours. ` +
+      'Later accounts get their 1,000 credits once the count drops. Check the new sign-ups for abuse.',
+    )
+  } catch (err) {
+    console.warn('[iris] welcome grant failed:', err)
+  }
+}
+
 async function handleConfirmEmail(request: Request, env: Env): Promise<Response> {
   // Rate limit: 15 per IP per hour (token guessing)
   const rawIp = request.headers.get('CF-Connecting-IP') ?? 'unknown'
@@ -1099,6 +1136,8 @@ async function handleConfirmEmail(request: Request, env: Env): Promise<Response>
     env.DB.prepare('UPDATE email_confirmation_tokens SET used_at = ? WHERE id = ?').bind(now, row.id),
     env.DB.prepare('UPDATE users SET email_verified_at = ? WHERE id = ?').bind(now, row.user_id),
   ])
+
+  await grantWelcomeAndAlert(env, row.user_id)
 
   return Response.redirect('https://askiris.chat/?confirmed=1', 302)
 }
@@ -1217,7 +1256,12 @@ async function handleMe(request: Request, env: Env, ctx: ExecutionContext): Prom
     ctx,
   )
   return Response.json({
-    user: { id: session.user.id, email: session.user.email, targetLang },
+    user: {
+      id: session.user.id,
+      email: session.user.email,
+      targetLang,
+      emailVerified: await isEmailVerified(env.DB, session.user.id),
+    },
     features: bundle.features,
   })
 }
@@ -1381,6 +1425,12 @@ async function handleTTSReplay(request: Request, env: Env): Promise<Response> {
   }
   const messageId = typeof body.message_id === 'string' ? body.message_id : null
   const word = typeof body.word === 'string' ? body.word : null
+
+  // TTS costs money per character: only accounts that can afford a turn, and
+  // only up to the daily allowance.
+  if (!(await preflightCheck(env.DB, session.user.id)).ok) return jsonError('out_of_credits', 402)
+  const allowance = await takeTtsAllowance(env.DB, session.user.id)
+  if (!allowance.allowed) return rateLimitResponse(allowance.retryAfterSeconds)
 
   // ---- Word pronunciation path ----
   // POST /api/tts { word: "<lemma-with-article>", speed?: 1.0 }

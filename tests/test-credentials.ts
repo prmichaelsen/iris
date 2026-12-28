@@ -18,3 +18,8 @@ export const UAT_PASSWORD = process.env.IRIS_UAT_PASSWORD ?? `unset-${randomUUID
 export function throwawayPassword(): string {
   return `Tp-${randomUUID()}`
 }
+
+/** Lets API sign-in and sign-up from our own scripts skip the bot check. */
+export const AUTOMATION_HEADERS: Record<string, string> = process.env.IRIS_AUTOMATION_SECRET
+  ? { 'X-Iris-Automation': process.env.IRIS_AUTOMATION_SECRET }
+  : {}

@@ -235,6 +235,18 @@ export class EmailService {
     })
   }
 
+  /** A short plain-text notice to the admin, from the verified reflecttech.ai sender. */
+  async sendAdminNotice(to: string, subject: string, text: string): Promise<SendResult> {
+    return this.transport.send({
+      to,
+      fromEmail: 'noreply@reflecttech.ai',
+      fromName: 'Iris Alerts',
+      subject,
+      html: `<p>${text}</p>`,
+      text,
+    })
+  }
+
   /** Send a single-row instant feedback alert.
    *
    * Uses noreply@reflecttech.ai as the sender (reflecttech.ai is a Mandrill-verified

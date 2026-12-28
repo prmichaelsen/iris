@@ -35,7 +35,11 @@ async function sessionCookie() {
   }
   const res = await fetch(`${SITE}/api/auth/login`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Origin: SITE },
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: SITE,
+      ...(process.env.IRIS_AUTOMATION_SECRET ? { 'X-Iris-Automation': process.env.IRIS_AUTOMATION_SECRET } : {}),
+    },
     body: JSON.stringify({ email, password }),
   })
   const match = /iris_session=([^;]+)/.exec(res.headers.get('set-cookie') ?? '')
