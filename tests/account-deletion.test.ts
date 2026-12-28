@@ -184,6 +184,13 @@ describe('POST /api/account/delete', () => {
     expect(rowsOf('u', 'sessions', 'user_id = ?1')).toBe(1)
   })
 
+  it('never deletes the App Review demo account', async () => {
+    raw.prepare("UPDATE users SET email = 'appreview@askiris.chat' WHERE id = 'u'").run()
+    const res = await post('/api/account/delete', { password: 'right-password' }, 'iris_session=tok')
+    expect(res.status).toBe(403)
+    expect(rowsOf('u', 'sessions', 'user_id = ?1')).toBe(1)
+  })
+
   it('deletes with the right password, after which the account cannot sign in', async () => {
     const res = await post('/api/account/delete', { password: 'right-password' }, 'iris_session=tok')
     expect(res.status).toBe(200)

@@ -67,7 +67,7 @@ import {
   type PackId,
   type BillingActivityFilter,
 } from './billing'
-import { deleteAccountData, ACCOUNT_DELETED_DO_PATH } from './account-deletion'
+import { deleteAccountData, ACCOUNT_DELETED_DO_PATH, PROTECTED_EMAILS } from './account-deletion'
 import { passesBotCheck, takeTtsAllowance } from './abuse'
 import { findLanguage } from '../client/languages'
 import {
@@ -693,6 +693,10 @@ export async function handleAccountDelete(request: Request, env: Env, ctx: Execu
   }
   if (typeof body.password !== 'string' || !await verifyPassword(body.password, password_hash)) {
     return jsonError('That password is not right.', 403)
+  }
+
+  if (PROTECTED_EMAILS.has(email)) {
+    return jsonError('This demo account cannot be deleted. Create a new account to try deletion.', 403)
   }
 
   const locale = await env.DB

@@ -10,6 +10,12 @@
 const OWN_CONVERSATIONS = 'SELECT id FROM conversations WHERE user_id = ?1'
 const OWN_MESSAGES = `SELECT id FROM messages WHERE conversation_id IN (${OWN_CONVERSATIONS})`
 
+/**
+ * Apple's reviewers sign in with this account (A4). It is kept: nothing may
+ * delete it, including the reviewer trying the Delete account button.
+ */
+export const PROTECTED_EMAILS: ReadonlySet<string> = new Set(['appreview@askiris.chat'])
+
 /** Path on the user's Durable Object that closes their open connections. */
 export const ACCOUNT_DELETED_DO_PATH = '/account-deleted'
 
