@@ -27,6 +27,10 @@ import Database from 'better-sqlite3'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { AI_CONSENT_VERSION, hasAiConsent } from '../shared/ai-consent'
+import {
+  needsAiGrading, gradeItemAsync, type QuizItemSpec,
+} from '../worker/tools/generate-quiz'
+import type { GeneratedQuizItemAnswer } from '../shared/types/widgets'
 
 const root = join(__dirname, '..')
 const read = (p: string) => readFileSync(join(root, p), 'utf8')
@@ -122,5 +126,55 @@ describe('Worker endpoints', () => {
     const mint = handler.indexOf('/v1/convai/conversation/token')
     expect(guard).toBeGreaterThan(-1)
     expect(guard).toBeLessThan(mint)
+  })
+})
+
+describe('AI quiz grading waits for consent', () => {
+  const translate: QuizItemSpec = {
+    item_id: 't', kind: 'translate', direction: 'to_en', source: 'Hallo', reference: 'Hello',
+  }
+  const blank: QuizItemSpec = {
+    item_id: 'b', kind: 'fill-blank', sentence: 'Ich ___', expected: 'gehe',
+    translation: 'I go', accepted_answers: ['geh'],
+  }
+
+  it('says which answers would reach Anthropic, matching the grader', async () => {
+    let calls = 0
+    const anthropic = { messages: { create: async () => { calls++; throw new Error('off') } } }
+    const cases: Array<[QuizItemSpec, string, boolean]> = [
+      [translate, 'Hello', true],
+      [translate, '  ', false],
+      [blank, 'gehe', false],
+      [blank, 'geh', false],
+      [blank, 'gehst', true],
+    ]
+    for (const [spec, typed, expected] of cases) {
+      const answer = { item_id: spec.item_id, kind: spec.kind, typed_answer: typed } as GeneratedQuizItemAnswer
+      expect(needsAiGrading(spec, answer)).toBe(expected)
+      calls = 0
+      await gradeItemAsync(spec, answer, anthropic as never)
+      expect(calls > 0).toBe(expected)
+    }
+  })
+
+  it('checks consent before grading and before the finish note', () => {
+    const src = read('worker/durable-objects/IrisConversationDO.ts')
+    const handler = src.slice(src.indexOf('private async handleWidgetAnswer('))
+    const gate = handler.indexOf('needsAiGrading(')
+    expect(gate).toBeGreaterThan(-1)
+    expect(gate).toBeLessThan(handler.indexOf('await gradeWidgetItem('))
+    expect(src).toContain('imperfect.length > 0 && this.aiConsentOk()')
+  })
+
+  it('stacks the consent screen above the quiz overlay', () => {
+    expect(read('client/styles.css')).toMatch(/\.mic-gate-overlay\.ai-consent-overlay \{\s*z-index: 350;/)
+  })
+})
+
+describe('character scene seed admin check', () => {
+  it('reads the user id where getCurrentUser puts it', () => {
+    const src = read('worker/index.ts')
+    expect(src).toContain('adminIds.includes(session.user.id)')
+    expect(src).not.toContain('session.userId')
   })
 })

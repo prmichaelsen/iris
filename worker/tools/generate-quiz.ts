@@ -976,6 +976,25 @@ No prose, no markdown fences. Omit fields that do not apply.`
   }
 }
 
+/**
+ * True when gradeItemAsync would send the learner's typed answer to
+ * Anthropic. Keep in step with its branches; the consent gate in
+ * IrisConversationDO relies on it (Apple 5.1.2(i)).
+ */
+export function needsAiGrading(
+  spec: QuizItemSpec,
+  answer: GeneratedQuizItemAnswer | undefined,
+): boolean {
+  if (spec.kind !== 'fill-blank' && spec.kind !== 'freeform' && spec.kind !== 'translate') return false
+  const typed = answer && answer.kind === spec.kind ? answer.typed_answer : ''
+  if (!typed.trim()) return false
+  if (spec.kind !== 'fill-blank') return true
+  const normalTyped = normalizeGerman(typed)
+  return ![spec.expected, ...(spec.accepted_answers ?? [])].some(
+    (alt) => normalizeGerman(alt) === normalTyped,
+  )
+}
+
 export async function gradeItemAsync(
   spec: QuizItemSpec,
   answer: GeneratedQuizItemAnswer | undefined,

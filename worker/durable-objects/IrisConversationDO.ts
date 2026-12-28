@@ -29,6 +29,7 @@ import {
   storeQuizAttempt, FEATURE_GATED_TOOLS,
   type Env, type QuizItemSpec,
 } from '../tools'
+import { needsAiGrading } from '../tools/generate-quiz'
 import { awardActivityXp } from '../xp'
 import { computeActivityXp } from '../../shared/xp'
 import { AI_CONSENT_VERSION } from '../../shared/ai-consent'
@@ -36,7 +37,7 @@ import {
   gradeWidgetItem, computeFinalScore, buildWidgetResult,
   type WidgetSessionRow,
 } from '../widget-helpers'
-import type { GeneratedQuizItemResult } from '../../shared/types/widgets'
+import type { GeneratedQuizItemAnswer, GeneratedQuizItemResult } from '../../shared/types/widgets'
 import { getCharacter, type Character } from '../characters'
 import {
   getOrCreateConversationState, recordUserResponse,
@@ -1147,6 +1148,24 @@ export class IrisConversationDO extends CoreChatDO {
     try { content = JSON.parse(session.content) as Record<string, unknown> }
     catch { content = {} }
 
+    // A3: a typed answer that needs the AI grader is not sent before consent.
+    // Nothing is stored; the client shows the disclosure and "Try again".
+    if (session.type === 'generated-quiz' && !this.aiConsentOk()) {
+      const spec = (content.specs as QuizItemSpec[] | undefined)?.[itemIndex]
+      if (spec && needsAiGrading(spec, msg.answer as GeneratedQuizItemAnswer | undefined)) {
+        this.rejectForConsent()
+        this.broadcastRaw({
+          type: 'widget_item_graded',
+          widget_id: widgetId,
+          item_index: itemIndex,
+          client_answer_id: clientAnswerId,
+          is_correct: null,
+          grading_data: { verdict: 'error', feedback: 'Accept AI data sharing to have this checked.' },
+        })
+        return
+      }
+    }
+
     const { isCorrect, gradingData } = await gradeWidgetItem(
       session.type, content, itemIndex, msg.answer, this.anthropic,
     )
@@ -1258,7 +1277,8 @@ export class IrisConversationDO extends CoreChatDO {
       const imperfect = items.filter((it) =>
         (it.kind === 'fill-blank' || it.kind === 'freeform') && (!it.correct || it.almost)
       )
-      if (imperfect.length > 0) {
+      // A3: the note sends typed answers to Anthropic, so it needs consent.
+      if (imperfect.length > 0 && this.aiConsentOk()) {
         await Promise.race([
           (async () => {
             try {

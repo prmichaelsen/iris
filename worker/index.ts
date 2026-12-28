@@ -4068,7 +4068,7 @@ async function handleSceneSeed(request: Request, env: Env): Promise<Response> {
   if (!session) return jsonError('unauthorized', 401)
 
   const adminIds = (env.ADMIN_USER_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean)
-  if (!adminIds.includes(session.userId)) return jsonError('forbidden', 403)
+  if (!adminIds.includes(session.user.id)) return jsonError('forbidden', 403)
 
   const { inserted } = await seedPreAuthoredScripts(env.DB)
   return Response.json({ ok: true, inserted })

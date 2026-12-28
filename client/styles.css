@@ -6503,6 +6503,12 @@ footer {
 /* A3 (Apple 5.1.2(i)): AI data-sharing disclosure screen. Reuses the
    mic-gate overlay shell; the provider list can grow, so this overlay
    scrolls from the top instead of centering. */
+/* Above the quiz and widget overlays (z-index 200-300): grading can ask.
+   Two classes, so the later .mic-gate-overlay rule does not override it. */
+.mic-gate-overlay.ai-consent-overlay {
+  z-index: 350;
+}
+
 .ai-consent-overlay {
   justify-content: flex-start;
   overflow-y: auto;
