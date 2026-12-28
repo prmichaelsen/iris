@@ -20,6 +20,7 @@ import { FullScreenTopBar } from './FullScreenTopBar'
 import { PlayButton } from './PlayButton'
 import { SettingsGate } from './SettingsGate'
 import { SPEAKING_SPEED_FEATURE, type FeatureBundle } from './barge-in'
+import { DeleteAccountSheet } from './DeleteAccountSheet'
 
 // ---- Speed options ----
 
@@ -61,6 +62,7 @@ export default function SettingsPage({
   onClose, onSpeedChange, features, textOnlyMode = null, onTextOnlyChange,
 }: SettingsPageProps) {
   const [speed, setSpeed] = useState(1.0)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [sampleLoading, setSampleLoading] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -243,7 +245,21 @@ export default function SettingsPage({
             </div>
           </div>
         </SettingsGate>
+
+        <div className="settings-section">
+          <div className="settings-section-label">ACCOUNT</div>
+          <div className="settings-row">
+            <div className="settings-row-text">
+              <p className="settings-row-label">Your account</p>
+              <p className="settings-row-sub">Permanently delete it and your data</p>
+            </div>
+            <button type="button" className="btn btn-sm btn-ghost settings-delete-account" onClick={() => setDeleteOpen(true)}>
+              Delete account
+            </button>
+          </div>
+        </div>
       </div>
+      {deleteOpen && <DeleteAccountSheet onClose={() => setDeleteOpen(false)} />}
     </div>
   )
 

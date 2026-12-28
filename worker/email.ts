@@ -235,6 +235,19 @@ export class EmailService {
     })
   }
 
+  /** Sent once, to the address the deleted account had. */
+  async sendAccountDeleted(to: string, locale: Locale): Promise<SendResult> {
+    const [subject, text] = locale === 'de'
+      ? ['Dein Iris-Konto wurde gelöscht',
+         'Dein Iris-Konto und deine Daten wurden gelöscht. Abrechnungsdaten bewahren wir für die Buchhaltung auf. Warst du das nicht, schreib an support@askiris.site.']
+      : ['Your Iris account has been deleted',
+         'Your Iris account and its data have been deleted. Billing records are kept for accounting. If this was not you, write to support@askiris.site.']
+    return this.transport.send({
+      to, fromEmail: FROM_EMAIL, fromName: FROM_NAME, subject, text,
+      html: `<p style="font-family: Georgia, serif; font-size: 16px; line-height: 1.5">${text}</p>`,
+    })
+  }
+
   /** A short plain-text notice to the admin, from the verified reflecttech.ai sender. */
   async sendAdminNotice(to: string, subject: string, text: string): Promise<SendResult> {
     return this.transport.send({

@@ -7986,3 +7986,13 @@ mark.help-highlight {
 /* =========================================================================
  * End help page
  * ========================================================================= */
+
+/* Settings > Delete account */
+.settings-delete-account { flex-shrink: 0; color: var(--accent); }
+.delete-account-text {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0 0 14px;
+}
+.delete-account-scrim form { display: flex; flex-direction: column; }

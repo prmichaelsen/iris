@@ -12,7 +12,7 @@ export default function PrivacyPage() {
         <header className="legal-header">
           <a href="/" className="legal-back">← Iris</a>
           <h1>Privacy Policy</h1>
-          <p className="legal-date">Last updated: December 3, 2026</p>
+          <p className="legal-date">Last updated: December 28, 2026</p>
         </header>
 
         <section>
@@ -59,9 +59,9 @@ export default function PrivacyPage() {
           <p>
             We store your credit balance, credit purchase history, and usage
             records (how many credits each conversation turn consumed). We also
-            store a Stripe customer ID that links your account to your payment
-            profile at Stripe. We do <strong>not</strong> store payment card
-            numbers; those are handled entirely by Stripe.
+            store the Stripe payment ID of each purchase. We do{' '}
+            <strong>not</strong> store payment card numbers; those are handled
+            entirely by Stripe.
           </p>
 
           <h3>Pen pal letters</h3>
@@ -127,7 +127,7 @@ export default function PrivacyPage() {
               </tr>
               <tr>
                 <td>Stripe</td>
-                <td>Payment info, email, Stripe customer ID</td>
+                <td>Payment info, email, payment IDs</td>
                 <td><a href="https://stripe.com/privacy" target="_blank" rel="noopener">stripe.com/privacy</a></td>
                 <td>Independent data controller for payment data.</td>
               </tr>
@@ -152,8 +152,10 @@ export default function PrivacyPage() {
           <p>
             We retain your account data, conversation history, learning
             progress, and billing records for as long as your account is
-            active. We do not currently have an in-app account deletion
-            feature. To request deletion of your data, email us at{' '}
+            active. You can delete your account in the app under Settings,
+            Delete account. Your conversations, learning progress and the
+            facts Iris remembered are deleted at once. You can also ask us by
+            email at{' '}
             <a href="mailto:support@askiris.chat">support@askiris.chat</a>; we
             will process requests within 30 days.
           </p>

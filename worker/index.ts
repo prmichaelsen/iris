@@ -67,6 +67,7 @@ import {
   type PackId,
   type BillingActivityFilter,
 } from './billing'
+import { deleteAccountData, ACCOUNT_DELETED_DO_PATH } from './account-deletion'
 import { passesBotCheck, takeTtsAllowance } from './abuse'
 import { findLanguage } from '../client/languages'
 import {
@@ -364,6 +365,9 @@ export default {
     }
     if (url.pathname === '/api/auth/logout' && request.method === 'POST') {
       return handleLogout(request, env)
+    }
+    if (url.pathname === '/api/account/delete' && request.method === 'POST') {
+      return handleAccountDelete(request, env, ctx)
     }
     if (url.pathname === '/api/auth/me' && request.method === 'GET') {
       return handleMe(request, env, ctx)
@@ -670,6 +674,51 @@ interface AuthBody {
   password?: unknown
   lang?: unknown
   turnstileToken?: unknown
+}
+
+/** Delete the signed-in user's account after they re-enter their password. */
+export async function handleAccountDelete(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+  const { id, email, password_hash } = session.user
+
+  const limit = await checkRateLimit(env.DB, `delete_user:${id}`, 5, 900)
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfterSeconds)
+
+  let body: { password?: unknown }
+  try {
+    body = await request.json()
+  } catch {
+    return jsonError('Invalid JSON', 400)
+  }
+  if (typeof body.password !== 'string' || !await verifyPassword(body.password, password_hash)) {
+    return jsonError('That password is not right.', 403)
+  }
+
+  const locale = await env.DB
+    .prepare('SELECT ui_locale FROM users WHERE id = ?')
+    .bind(id)
+    .first<{ ui_locale: string }>()
+  await deleteAccountData(env.DB, id)
+
+  // Best effort from here: the account is already gone.
+  if (env.IRIS_CONVERSATION) {
+    const stub = env.IRIS_CONVERSATION.get(env.IRIS_CONVERSATION.idFromName(id))
+    ctx.waitUntil(
+      stub.fetch(new Request(`https://iris-do${ACCOUNT_DELETED_DO_PATH}`, { method: 'POST' }))
+        .catch((err) => console.warn('[iris] closing connections after deletion failed:', err)),
+    )
+  }
+  const emailSvc = emailServiceFromEnv(env)
+  if (emailSvc) {
+    ctx.waitUntil(
+      emailSvc.sendAccountDeleted(email, normalizeLocale(locale?.ui_locale))
+        .catch((err) => console.warn('[iris] deletion confirmation email failed:', err)),
+    )
+  }
+  return new Response(JSON.stringify({ ok: true }), {
+    headers: { 'Content-Type': 'application/json', 'Set-Cookie': clearSessionCookieHeader() },
+  })
 }
 
 const BOT_CHECK_FAILED = 'The bot check did not pass. Please try again.'

@@ -56,6 +56,7 @@ import { openStreamingTTS, type StreamingTTSHandle } from '../streaming-tts'
 export const TEXT_INPUT_SOURCE = 'text_input'
 import { transcribe, streamTTSBatch, getQuestKeyterms } from '../transcribe'
 import { openRealtimeSTT, type RealtimeSTTHandle } from '../realtime-stt'
+import { ACCOUNT_DELETED_DO_PATH } from '../account-deletion'
 import { openAiSseStream, LIVE_WEBRTC_DO_PATH } from '../live-webrtc'
 import {
   LiveTurnGuard, planCorrection, dropSpeculativeTurn, shouldDebitTurn, heardVerdict,
@@ -275,6 +276,14 @@ export class IrisConversationDO extends CoreChatDO {
     // verified the ElevenLabs Bearer secret and the signed session token.
     if (request.method === 'POST' && new URL(request.url).pathname === LIVE_WEBRTC_DO_PATH) {
       return this.handleLiveWebrtcTurn(request)
+    }
+    // The account was deleted: drop every open connection so no further turn
+    // is run or stored. Only the Worker can reach this object.
+    if (request.method === 'POST' && new URL(request.url).pathname === ACCOUNT_DELETED_DO_PATH) {
+      for (const ws of this.sessions.keys()) {
+        try { ws.close(4001, 'account-deleted') } catch { /* already closed */ }
+      }
+      return new Response(null, { status: 204 })
     }
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected WebSocket upgrade', { status: 426 })
