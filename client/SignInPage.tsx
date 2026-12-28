@@ -3,7 +3,10 @@ import { useState, type FormEvent } from 'react'
 type View = 'signin' | 'forgot' | 'forgot-sent'
 
 export default function SignInPage() {
-  const [view, setView] = useState<View>('signin')
+  // /sign-in?view=forgot opens the request form (used by the expired-link screen).
+  const [view, setView] = useState<View>(
+    () => (new URLSearchParams(window.location.search).get('view') === 'forgot' ? 'forgot' : 'signin'),
+  )
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [resetEmail, setResetEmail] = useState('')

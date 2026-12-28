@@ -367,7 +367,10 @@ export default {
       return handleMe(request, env, ctx)
     }
     if (url.pathname === '/api/auth/reset-request' && request.method === 'POST') {
-      return handlePasswordResetRequest(request, env)
+      return handlePasswordResetRequest(request, env, ctx)
+    }
+    if (url.pathname === '/api/auth/reset' && request.method === 'POST') {
+      return handlePasswordReset(request, env)
     }
     if (url.pathname === '/api/auth/confirm-email' && request.method === 'GET') {
       return handleConfirmEmail(request, env)
@@ -896,7 +899,7 @@ async function handleLogout(request: Request, env: Env): Promise<Response> {
  * returns { error: 'password_reset_unavailable' } so the UI can tell
  * the user to contact support instead.
  */
-async function handlePasswordResetRequest(request: Request, env: Env): Promise<Response> {
+export async function handlePasswordResetRequest(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   // Check if transactional email is configured before doing anything
   if (!env.MANDRILL_API_KEY) {
     return Response.json({ error: 'password_reset_unavailable' }, { status: 503 })
@@ -966,8 +969,11 @@ async function handlePasswordResetRequest(request: Request, env: Env): Promise<R
         .first<{ ui_locale: string }>()
       const locale = normalizeLocale(userLocale?.ui_locale)
       const resetLink = `https://askiris.chat/reset-password?token=${encodeURIComponent(rawToken)}`
-      emailSvc.sendEmail({ to: email, template: 'reset-password', locale, data: { email, resetLink } })
-        .catch((err) => console.warn('[iris] reset email send failed:', err))
+      // waitUntil: without it the Worker may cancel the send once it responds.
+      ctx.waitUntil(
+        emailSvc.sendEmail({ to: email, template: 'reset-password', locale, data: { email, resetLink } })
+          .catch((err) => console.warn('[iris] reset email send failed:', err)),
+      )
       console.log('[iris] password reset email queued for', email)
     } else {
       console.log('[iris] password reset token created (no email service configured)')
@@ -975,6 +981,57 @@ async function handlePasswordResetRequest(request: Request, env: Env): Promise<R
   }
 
   // Always return 200 (don't reveal whether email exists)
+  return Response.json({ ok: true })
+}
+
+/**
+ * Set a new password with the token from the reset email. The token works
+ * once, for one hour; using it signs the account out everywhere.
+ */
+export async function handlePasswordReset(request: Request, env: Env): Promise<Response> {
+  const rawIp = request.headers.get('CF-Connecting-IP') ?? 'unknown'
+  const ipHash = await hashKey(rawIp)
+  const ipCheck = await checkRateLimit(env.DB, `reset_confirm_ip:${ipHash}`, 15, 3600)
+  if (!ipCheck.allowed) {
+    logRateLimitHit('reset', ipHash, 'ip')
+    return rateLimitResponse(ipCheck.retryAfterSeconds)
+  }
+
+  let body: { token?: unknown; password?: unknown }
+  try {
+    body = await request.json()
+  } catch {
+    return jsonError('Invalid JSON', 400)
+  }
+  const password = validatePassword(body.password)
+  if (!password) return jsonError('Password must be 8+ characters', 400)
+  const token = typeof body.token === 'string' ? body.token : ''
+  if (!token || token.length > 200) return jsonError('invalid_or_expired', 400)
+
+  const tokenHash = Array.from(
+    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))),
+  ).map((b) => b.toString(16).padStart(2, '0')).join('')
+  const now = Math.floor(Date.now() / 1000)
+  const passwordHash = await hashPassword(password)
+
+  // Claim the token in one statement, so two requests cannot both use it.
+  const claimed = await env.DB
+    .prepare(
+      `UPDATE password_reset_tokens SET used_at = ?
+       WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
+       RETURNING user_id`,
+    )
+    .bind(now, tokenHash, now)
+    .first<{ user_id: string }>()
+  if (!claimed) return jsonError('invalid_or_expired', 400)
+
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(passwordHash, claimed.user_id),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(claimed.user_id),
+    env.DB
+      .prepare('UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL')
+      .bind(now, claimed.user_id),
+  ])
   return Response.json({ ok: true })
 }
 
