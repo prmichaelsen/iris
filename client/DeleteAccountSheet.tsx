@@ -102,7 +102,8 @@ export function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
             <p className="delete-account-text">
               This deletes your conversations, your progress and everything Iris remembers about you.
               Free credits are lost. Bought credits you have not used are refunded to your card
-              12 months after you bought them. We keep billing records for accounting.
+              12 months after you bought them; Apple handles refunds for credits bought through the
+              App Store. We keep billing records for accounting.
               This cannot be undone.
             </p>
             <label className="authpage-label" htmlFor="delete-account-pw">

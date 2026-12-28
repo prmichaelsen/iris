@@ -21,6 +21,7 @@ import { registerWordStudyCallback, type WordDefinition } from './WordHoverText'
 import { WordStudyView } from './WordStudyView'
 import { ConfirmationSheet, type ConfirmOutcome } from './ConfirmationSheet'
 import BillingPage from './BillingPage'
+import { redeemUnfinished } from './apple-iap'
 import ProgressPage from './ProgressPage'
 import LettersPage from './LettersPage'
 import SettingsPage from './SettingsPage'
@@ -145,6 +146,14 @@ export default function IrisAppShell({
       window.history.replaceState({}, '', '/' + search)
       setBillingOpen(true)
     }
+  }, [])
+
+  // iPhone app: credit Apple purchases that were approved or redeemed late.
+  useEffect(() => {
+    const redeem = () => { if (document.visibilityState === 'visible') void redeemUnfinished() }
+    redeem()
+    document.addEventListener('visibilitychange', redeem)
+    return () => document.removeEventListener('visibilitychange', redeem)
   }, [])
 
   useEffect(() => {

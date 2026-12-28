@@ -23,7 +23,7 @@ export default function TermsPage() {
         <header className="legal-header">
           <a href="/" className="legal-back">← Iris</a>
           <h1>Terms of Service</h1>
-          <p className="legal-date">Last updated: December 3, 2026</p>
+          <p className="legal-date">Last updated: December 28, 2026</p>
         </header>
 
         <section>
@@ -97,8 +97,9 @@ export default function TermsPage() {
             conversation time).
           </p>
           <p>
-            Payments are processed by <strong>Stripe</strong>. We do not store
-            your payment card details. Credits have no cash value and are not
+            Card payments are processed by <strong>Stripe</strong>, and
+            purchases made through the App Store by <strong>Apple</strong>. We
+            do not store your payment card details. Credits have no cash value and are not
             transferable.
           </p>
           <p>
@@ -116,6 +117,9 @@ export default function TermsPage() {
             arrange an alternative refund method. To request a refund of eligible
             unused credits, email{' '}
             <a href="mailto:support@askiris.chat">support@askiris.chat</a>.
+            Credits bought through the App Store are the exception: Apple handles
+            those purchases and their refunds, so request a refund from Apple at{' '}
+            <a href="https://reportaproblem.apple.com">reportaproblem.apple.com</a>.
           </p>
           <p>
             Prices are displayed in US dollars and may change with reasonable
@@ -225,10 +229,10 @@ export default function TermsPage() {
         <section>
           <h2>11. Termination</h2>
           <p>
-            You may stop using Iris at any time. To request deletion of your
-            account and associated data, email{' '}
-            <a href="mailto:support@askiris.chat">support@askiris.chat</a>. We
-            will process deletion requests within 30 days. Note that some data
+            You may stop using Iris at any time. To delete your account and
+            associated data, use Delete account in Settings, or email{' '}
+            <a href="mailto:support@askiris.chat">support@askiris.chat</a> and we
+            will delete it within 30 days. Note that some data
             may be retained for legal or fraud-prevention purposes as permitted
             by law.
           </p>

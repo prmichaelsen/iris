@@ -1,6 +1,10 @@
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { callBreakdownText } from './live-call-summary'
+import { BuyButton, PackPicker } from './PackPicker'
+import AppleTopUp from './AppleTopUp'
+import { isIosApp } from './apple-iap'
+import type { AppleBillingInfo } from '../shared/apple-products'
 
 // ---- Types (mirror server shapes) ----
 
@@ -58,6 +62,8 @@ interface BillingData {
   activity: BillingActivity[]
   next_cursor: number | null
   has_more: boolean
+  /** Set when this account may buy through Apple (iPhone app only). */
+  apple?: AppleBillingInfo | null
 }
 
 // Returned by /api/billing/activity (load-more pages)
@@ -579,6 +585,8 @@ export default function BillingPage({ onClose, liveCalls }: BillingPageProps) {
 
   // Stripe success detection
   const [purchaseSuccess, setPurchaseSuccess] = useState(false)
+  // Bumped after an Apple purchase to fetch the new balance.
+  const [reloadKey, setReloadKey] = useState(0)
 
   // Activity list — cursor-paginated, append-only
   const [items, setItems] = useState<ActivityItem[]>([])
@@ -651,6 +659,7 @@ export default function BillingPage({ onClose, liveCalls }: BillingPageProps) {
           stats:        data.stats,
           month_usage:  data.month_usage,
           activity_counts: data.activity_counts,
+          apple: data.apple,
         })
         setItems(buildPageItems(data.activity))
         setCursor(data.next_cursor)
@@ -664,7 +673,7 @@ export default function BillingPage({ onClose, liveCalls }: BillingPageProps) {
       })
 
     return () => { cancelled = true }
-  }, [filter])
+  }, [filter, reloadKey])
 
   const loadMore = useCallback(async () => {
     if (loadMoreLoading || !hasMore || cursor === null) return
@@ -862,45 +871,19 @@ export default function BillingPage({ onClose, liveCalls }: BillingPageProps) {
             <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <span style={{ fontSize: 12, letterSpacing: '.12em', color: '#a39b8e' }}>TOP UP</span>
 
-              {/* Pack tiles */}
-              <div
-                role="radiogroup"
-                aria-label="Top-up pack"
-                style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}
-              >
-                {PACKS.map((pack) => {
-                  const checked = selectedPack === pack.id
-                  return (
-                    <button
-                      key={pack.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={checked}
-                      onClick={(e) => {
-                        setSelectedPack(pack.id as PackId)
-                        // Blur immediately to prevent iOS from scroll-to-focused-element
-                        // inside the .progress-main overflow container.
-                        ;(e.currentTarget as HTMLButtonElement).blur()
-                      }}
-                      style={{
-                        minHeight: 64, padding: '10px 4px', boxSizing: 'border-box',
-                        borderRadius: 10, cursor: 'pointer',
-                        border: checked ? '2px solid var(--accent)' : '1px solid #3a3631',
-                        background: checked ? 'rgba(199,93,58,.16)' : 'transparent',
-                        color: '#f0ebe1',
-                        fontFamily: "Georgia, 'Iowan Old Style', Palatino, serif",
-                        display: 'flex', flexDirection: 'column',
-                        alignItems: 'center', justifyContent: 'center', gap: 2,
-                      }}
-                    >
-                      <span style={{ fontSize: 18, fontWeight: 700 }}>{pack.credits}</span>
-                      <span style={{ fontSize: 12, color: '#a39b8e', textAlign: 'center' }}>
-                        {pack.price} · {billingHeader?.pack_labels?.[pack.id] ?? ''}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+              {billingHeader.apple && isIosApp() ? (
+                <AppleTopUp
+                  apple={billingHeader.apple}
+                  packLabels={billingHeader.pack_labels}
+                  onCredited={() => { setPurchaseSuccess(true); setReloadKey((k) => k + 1) }}
+                />
+              ) : (
+              <>
+              <PackPicker
+                packs={PACKS.map((p) => ({ ...p, note: billingHeader?.pack_labels?.[p.id] ?? '' }))}
+                selected={selectedPack}
+                onSelect={(id) => setSelectedPack(id as PackId)}
+              />
 
               {/* Custom amount */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
@@ -945,26 +928,17 @@ export default function BillingPage({ onClose, liveCalls }: BillingPageProps) {
               </div>
               <span style={{ fontSize: 13, color: '#a39b8e' }}>Any amount from $5 to $500.</span>
 
-              {/* Buy button */}
-              <button
+              <BuyButton
+                label={buyLoading ? 'Opening checkout…' : buyLabel}
+                busy={buyLoading}
                 onClick={handleBuy}
-                disabled={buyLoading}
-                style={{
-                  height: 56, border: 0, borderRadius: 999,
-                  background: buyLoading ? '#7a4a30' : 'var(--accent)',
-                  color: '#fbf6ee',
-                  fontFamily: "Georgia, 'Iowan Old Style', Palatino, serif",
-                  fontSize: 20, fontStyle: 'italic', cursor: buyLoading ? 'default' : 'pointer',
-                }}
-              >
-                {buyLoading ? 'Opening checkout…' : buyLabel}
-              </button>
-              {buyError && (
-                <p style={{ fontSize: 13, color: '#c87070', margin: 0, textAlign: 'center' }}>{buyError}</p>
-              )}
+                error={buyError}
+              />
               <span style={{ fontSize: 13, color: '#a39b8e', textAlign: 'center' }}>
                 Secure checkout by Stripe. Credits never expire. Purchased credits still unused after 12 months are refunded.
               </span>
+              </>
+              )}
             </section>
 
             {/* Usage this month */}

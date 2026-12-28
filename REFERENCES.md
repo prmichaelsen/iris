@@ -202,6 +202,16 @@ should be auditioned before launch; replacements should update
 
 ---
 
+### Apple App Store Server API and StoreKit 2
+
+| Field       | Value |
+|-------------|-------|
+| URL         | https://developer.apple.com/documentation/appstoreserverapi |
+| License     | Apple Developer Program License Agreement |
+| Purpose     | Sell credit packs inside the iPhone app; read each purchase back from Apple before granting credits; refund notifications |
+| Code        | `worker/apple-iap.ts`, `client/apple-iap.ts`, iris-mobile `ios/App/App/IrisPurchasesPlugin.swift` |
+| First used  | 2026-12-28 (off until the In-App Purchase key is set) |
+
 ### Cloudflare
 
 | Field       | Value |
