@@ -9,7 +9,7 @@
  *   1. KARL bubble (`.turn-assistant .role` = "Karl der Bäcker") appears
  *   2. Screenshot saved to tests/e2e/screenshots/karl-quest-karl-bubble.png
  *
- * Test account: iris-playwright-1796307183@test.invalid / PlaywrightTest123!
+ * Test account: iris-playwright-1796307183@test.invalid
  * Session cookie injected directly (avoids UI login flow).
  *
  * Message injection: worker handles {type:'text_input', text:'...'} to bypass
@@ -20,12 +20,12 @@ import { test, expect, BrowserContext, Page, WebSocket as PWWebSocket } from '@p
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
+import { SESSION_COOKIE } from '../test-credentials'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots')
 
 const SITE = 'https://askiris.chat'
-const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 
 /** Wait for an assistant bubble to appear whose .role text matches the name. */
 async function waitForBubbleByName(page: Page, name: string, timeoutMs = 120_000) {

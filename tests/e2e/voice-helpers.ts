@@ -15,6 +15,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from '@playwri
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
+import { SESSION_COOKIE } from '../test-credentials'
 
 export const __dir = path.dirname(fileURLToPath(import.meta.url))
 export const CLIPS_DIR = path.resolve(__dir, 'clips')
@@ -22,7 +23,7 @@ export const SITE = 'https://askiris.chat'
 
 // Shared test account — same as other E2E specs.
 // Use resetConversation() at start of each test to get a clean slate.
-export const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
+export { SESSION_COOKIE } from '../test-credentials'
 
 /** Load clip manifest. Returns map from clip id → absolute path. */
 export function loadClips(): Map<string, string> {

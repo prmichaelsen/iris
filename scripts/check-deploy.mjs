@@ -7,8 +7,8 @@
  *
  * What it does:
  *   1. Opens a WebSocket to wss://askiris.chat/api/voice-v2 as the E2E test
- *      account (session cookie from env var IRIS_SESSION_COOKIE or the
- *      shared test cookie from tests/e2e/voice-helpers.ts).
+ *      account (IRIS_SESSION_COOKIE, or a sign-in with IRIS_E2E_EMAIL and
+ *      IRIS_E2E_PASSWORD).
  *   2. Waits up to 15 s for a "server_connected" message.
  *   3. Asserts msg.server_version === expected_build_id.
  *   4. Exits 0 on pass, 1 on fail.
@@ -22,10 +22,30 @@ import { WebSocket } from 'ws'
 const SITE = 'https://askiris.chat'
 const WS_URL = 'wss://askiris.chat/api/voice-v2'
 
-// Shared E2E test account session cookie.
-// Override with IRIS_SESSION_COOKIE env var for CI.
-const DEFAULT_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
-const SESSION_COOKIE = process.env.IRIS_SESSION_COOKIE ?? DEFAULT_COOKIE
+// Credentials come from the environment (the repo is public). deploy.sh passes
+// the E2E account's email and password through `reflect secret exec`; this
+// script signs in for a fresh cookie. IRIS_SESSION_COOKIE overrides that.
+async function sessionCookie() {
+  if (process.env.IRIS_SESSION_COOKIE) return process.env.IRIS_SESSION_COOKIE
+  const email = process.env.IRIS_E2E_EMAIL
+  const password = process.env.IRIS_E2E_PASSWORD
+  if (!email || !password) {
+    console.error('[check-deploy] set IRIS_SESSION_COOKIE, or IRIS_E2E_EMAIL and IRIS_E2E_PASSWORD')
+    process.exit(1)
+  }
+  const res = await fetch(`${SITE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: SITE },
+    body: JSON.stringify({ email, password }),
+  })
+  const match = /iris_session=([^;]+)/.exec(res.headers.get('set-cookie') ?? '')
+  if (!res.ok || !match) {
+    console.error(`[check-deploy] E2E sign-in failed: HTTP ${res.status}`)
+    process.exit(1)
+  }
+  return match[1]
+}
+
 const TIMEOUT_MS = 15_000
 
 const expectedBuildId = process.argv[2]
@@ -33,6 +53,8 @@ if (!expectedBuildId) {
   console.error('Usage: node scripts/check-deploy.mjs <expected_build_id>')
   process.exit(1)
 }
+
+const SESSION_COOKIE = await sessionCookie()
 
 console.log(`[check-deploy] expecting server_version=${expectedBuildId}`)
 console.log(`[check-deploy] connecting to ${WS_URL}...`)

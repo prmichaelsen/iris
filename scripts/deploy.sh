@@ -23,8 +23,10 @@
 # Prerequisites:
 #   - CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID must be set.
 #     (Stored at agent/secrets/cloudflare.api_key and cloudflare.account_id.)
-#   - E2E test account session cookie from tests/e2e/voice-helpers.ts
-#     (default baked in; override with IRIS_SESSION_COOKIE env var).
+#   - The smoke check signs in as the E2E test account. Set
+#     IRIS_SESSION_COOKIE, or IRIS_E2E_EMAIL and IRIS_E2E_PASSWORD; with
+#     neither, they are read from the reflect secrets iris.e2e_email and
+#     iris.e2e_password through `reflect secret exec`.
 #   - node >= 18 (native WebSocket via ws package).
 
 set -euo pipefail
@@ -33,6 +35,17 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 cd "${REPO_DIR}"
+
+# Resolve the smoke-check credentials before building, so a missing secret
+# stops the deploy instead of rolling back a good one afterwards.
+SMOKE=(node "${SCRIPT_DIR}/check-deploy.mjs")
+if [[ -z "${IRIS_SESSION_COOKIE:-}" && ( -z "${IRIS_E2E_EMAIL:-}" || -z "${IRIS_E2E_PASSWORD:-}" ) ]]; then
+  if ! reflect secret check iris.e2e_email >/dev/null 2>&1 || ! reflect secret check iris.e2e_password >/dev/null 2>&1; then
+    echo "[deploy] ERROR: no smoke-check credentials (see the header of this script)." >&2
+    exit 1
+  fi
+  SMOKE=(reflect secret exec IRIS_E2E_EMAIL=iris.e2e_email IRIS_E2E_PASSWORD=iris.e2e_password -- "${SMOKE[@]}")
+fi
 
 # 1. Derive BUILD_ID.
 BUILD_ID="$(git rev-parse --short HEAD 2>/dev/null || date -u +%Y%m%dT%H%M%SZ)"
@@ -89,7 +102,7 @@ echo "[deploy] wrangler deploy complete."
 echo "[deploy] running post-deploy check..."
 # Give CF a few seconds to route traffic to the new version.
 sleep 3
-if ! node "${SCRIPT_DIR}/check-deploy.mjs" "${BUILD_ID}"; then
+if ! "${SMOKE[@]}" "${BUILD_ID}"; then
   echo "[deploy] SMOKE CHECK FAILED — rolling back to previous deployment..." >&2
   CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-}" \
   CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-}" \

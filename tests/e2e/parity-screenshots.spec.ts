@@ -4,9 +4,10 @@
  */
 import { test, chromium } from '@playwright/test'
 import path from 'path'
+import { SESSION_COOKIE } from '../test-credentials'
 
 const SITE = 'https://askiris.chat'
-const SESSION_T1 = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
+const SESSION_T1 = SESSION_COOKIE
 const OUT = path.join(import.meta.dirname, 'screenshots/sxs')
 
 test('v2 idle state screenshot', async () => {

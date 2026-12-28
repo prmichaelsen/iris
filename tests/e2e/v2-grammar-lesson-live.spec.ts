@@ -15,11 +15,11 @@
 import { test, expect, Page } from '@playwright/test'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { SESSION_COOKIE } from '../test-credentials'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SHOTS = path.resolve(__dirname, 'screenshots')
 const SITE = 'https://askiris.chat'
-const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 
 async function send(page: Page, text: string) {
   const ok = await page.evaluate(

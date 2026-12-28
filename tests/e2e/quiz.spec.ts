@@ -21,13 +21,13 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
 import { execSync } from 'child_process'
+import { SESSION_COOKIE } from '../test-credentials'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots')
 
 const SITE = 'https://askiris.chat'
 // Shared Playwright test account — same as karl-quest-live.spec.ts
-const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 
 /** Inject WebSocket proxy + __sendToIris into the page before load. */
 const wsInitScript = () => {

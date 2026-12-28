@@ -12,7 +12,7 @@
  *   - Output per run: video.webm, iris-audio.webm, segments.json, summary.json.
  *
  * Test accounts:
- *   - SESSION_COOKIE: shared Playwright test account (COH8V0FdTPh4Yd3_...)
+ *   - SESSION_COOKIE: shared Playwright test account (IRIS_SESSION_COOKIE)
  *   - Each test calls resetConversation() first for a clean slate.
  *
  * Run:

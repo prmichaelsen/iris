@@ -13,7 +13,7 @@
  *
  * Run on both arms: C (no flag) and T1 (?v2=1).
  *
- * Test account: iris-playwright-1796307183@test.invalid / PlaywrightTest123!
+ * Test account: iris-playwright-1796307183@test.invalid
  * Session cookie injected directly (avoids UI login flow).
  *
  * Message injection: worker handles {type:'text_input', text:'...'} to bypass
@@ -29,12 +29,12 @@ import { test, expect, BrowserContext, Page } from '@playwright/test'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
+import { SESSION_COOKIE } from '../test-credentials'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots', 'speaker-switch')
 
 const SITE = 'https://askiris.chat'
-const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 
 /**
  * Berlin dialect markers that Karl uses (from karl.ts BERLINERISCH RULE).

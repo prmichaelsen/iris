@@ -22,11 +22,11 @@ import { test, expect, devices } from '@playwright/test'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
+import { SESSION_COOKIE } from '../test-credentials'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots')
 const SITE = 'https://askiris.chat'
-const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 
 /** WebSocket proxy that captures the iris WS and exposes __injectFromServer. */
 const wsProxyScript = () => {

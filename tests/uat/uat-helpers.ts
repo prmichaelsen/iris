@@ -25,6 +25,7 @@ import * as fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import type { BrowserContext, Page } from '@playwright/test'
+import { UAT_PASSWORD, throwawayPassword } from '../test-credentials.js'
 
 export const __dir = path.dirname(fileURLToPath(import.meta.url))
 export const SITE = 'https://askiris.chat'
@@ -38,7 +39,7 @@ const DRILL_SESSION_FILE = path.join(__dir, '../../test-results/uat-suite/drill-
 
 // Established test account — used for all tests that need an authenticated user.
 export const UAT_EMAIL = 'uat-primary@test.invalid'
-export const UAT_PASSWORD = 'UatSuite2026!'
+export { UAT_PASSWORD }
 
 // German lang object (multi-language disabled in prod; always German)
 export const GERMAN = { code: 'deu', name: 'Deutsch', english: 'German' }
@@ -153,7 +154,7 @@ export async function createFreshAccount(): Promise<{
   // Fallback: direct signup
   const ts = Date.now()
   const email = `uat-fresh-${ts}@test.invalid`
-  const password = 'UatFresh2026!'
+  const password = throwawayPassword()
   const res = await fetch(`${SITE}/api/auth/signup`, {
     method: 'POST',
     headers: {
@@ -192,7 +193,7 @@ export async function getDrillSession(): Promise<string> {
     }
   }
   // Fallback: sign in or create
-  return getOrCreateSession('uat-drills@test.invalid', 'UatDrill2026!')
+  return getOrCreateSession('uat-drills@test.invalid', UAT_PASSWORD)
 }
 
 // ---------------------------------------------------------------------------

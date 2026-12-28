@@ -16,13 +16,13 @@ import { test, expect, BrowserContext, Page } from '@playwright/test'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
+import { SESSION_COOKIE } from '../test-credentials'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots')
 
 const SITE = 'https://askiris.chat'
 // Shared Playwright test account
-const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 
 const wsInitScript = () => {
   const OrigWS = window.WebSocket

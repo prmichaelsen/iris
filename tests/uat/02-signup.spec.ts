@@ -18,6 +18,7 @@ import {
   getOrCreateSession,
   injectSession,
 } from './uat-helpers.js'
+import { throwawayPassword } from '../test-credentials.js'
 
 test.beforeEach(async ({ context }) => {
   await context.addInitScript(wsInitScript)
@@ -53,7 +54,7 @@ test('2.1 Sign-up form renders', async ({ page }) => {
 test('2.2 Successful sign-up', async ({ page }) => {
   const ts = Date.now()
   const freshEmail = `uat-signup-${ts}@test.invalid`
-  const freshPwd = 'UatSignup2026!'
+  const freshPwd = throwawayPassword()
 
   await page.goto(`${SITE}/sign-up`, { waitUntil: 'domcontentloaded', timeout: 20_000 })
 

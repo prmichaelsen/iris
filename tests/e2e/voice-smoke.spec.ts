@@ -14,13 +14,13 @@ import { test, expect, BrowserContext, Page } from '@playwright/test'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
+import { SESSION_COOKIE } from '../test-credentials'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots')
 
 const SITE = 'https://askiris.chat'
 // Test account — shared with other E2E specs
-const SESSION_COOKIE = 'COH8V0FdTPh4Yd3_12rHgruUBaS5kns6okjmLrBvzZE'
 
 /** Inject WS proxy + __sendToIris into the page before load. */
 const wsInitScript = () => {

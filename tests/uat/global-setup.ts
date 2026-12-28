@@ -15,12 +15,12 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { fileURLToPath } from 'url'
+import { UAT_PASSWORD, throwawayPassword } from '../test-credentials.js'
 
 const __dir = path.dirname(fileURLToPath(import.meta.url))
 
 const SITE = 'https://askiris.chat'
 const UAT_EMAIL = 'uat-primary@test.invalid'
-const UAT_PASSWORD = 'UatSuite2026!'
 const GERMAN = { code: 'deu', name: 'Deutsch', english: 'German' }
 
 export const SESSION_FILE = path.join(__dir, '../../test-results/uat-suite/session.json')
@@ -93,7 +93,7 @@ export default async function globalSetup() {
   }
 
   const POOL_SIZE = 5
-  const POOL_PASSWORD = 'UatPool2026!'
+  const POOL_PASSWORD = throwawayPassword()
   const needed = POOL_SIZE - pool.length
   for (let i = 0; i < needed; i++) {
     const email = `uat-pool-${Date.now()}@test.invalid`
@@ -116,7 +116,7 @@ export default async function globalSetup() {
 
   // ── 3. Drill account with vocabulary ────────────────────────────────
   const DRILL_EMAIL = 'uat-drills@test.invalid'
-  const DRILL_PASSWORD = 'UatDrill2026!'
+  const DRILL_PASSWORD = UAT_PASSWORD
   const drillSession = await getOrCreateAccount(DRILL_EMAIL, DRILL_PASSWORD)
 
   // Seed ~15 common German words so Iris has material for flashcard/

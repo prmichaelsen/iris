@@ -34,7 +34,7 @@ implements: ["design.iris-live-webrtc~dd89c0cf"]
 
 import type { Env } from './tools/shared'
 import { getCurrentUser, nowSec } from './auth'
-import { preflightCheck, reduceLotBalance, isE2EBillingBypass } from './billing'
+import { preflightCheck, reduceLotBalance } from './billing'
 import { PREFLIGHT_MIN_CREDITS } from '../shared/billing-constants'
 
 export const LIVE_CALL_START_PATH = '/api/live-webrtc/call-start'
@@ -174,8 +174,6 @@ export async function liveCallPreflight(
     .bind(userId)
     .all<OpenCall>()
   const held = heldCredits(rows.results ?? [], nowS)
-  // E2E accounts bypass the block in preflightCheck; keep that.
-  if (isE2EBillingBypass(userId)) return { ok: true, balance: pf.balance, held }
   return { ok: pf.balance - held >= PREFLIGHT_MIN_CREDITS, balance: pf.balance, held }
 }
 

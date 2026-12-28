@@ -17,13 +17,13 @@ import { test, expect, BrowserContext, Page } from '@playwright/test'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import fs from 'fs'
+import { SESSION_COOKIE } from '../test-credentials'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SCREENSHOTS_DIR = path.resolve(__dirname, 'screenshots')
 fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true })
 
 const SITE = 'https://askiris.chat'
-const SESSION_COOKIE = '82wRgWBC0IzZT9UvmL_JfUDFnueCxCW6bKV6z4EA2jU'
 
 /** Inject WebSocket proxy into the page before load. */
 const wsInitScript = () => {
