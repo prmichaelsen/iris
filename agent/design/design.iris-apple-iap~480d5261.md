@@ -10,7 +10,9 @@ summary: >
   app (originator answer to question 941): a small StoreKit 2 Capacitor
   plugin, server-side redemption checked against Apple's App Store Server
   API, the originator's App Store Connect steps, and the refund and terms
-  changes. Also: in-app purchase, StoreKit, IrisPurchases, appAccountToken,
+  changes. Units 1-3 are built and off until the key is set; the plugin is
+  on iris-mobile branch iris-worker/apple-iap. Also: IRIS_APPLE_IAP,
+  IRIS_APPLE_SANDBOX_USER_IDS, APPLE_IAP_KEY, in-app purchase, StoreKit, IrisPurchases, appAccountToken,
   sandbox, App Store Server Notifications, Paid Apps agreement, Small
   Business Program, credit_lots apple, 12-month refund job.
 rationale: >
@@ -21,7 +23,7 @@ applies: >
   building Iris in-app purchase, changing Iris billing or refunds, preparing
   the App Store submission, setting up App Store Connect for Iris
 extras:
-  lifecycle: proposed
+  lifecycle: decided
 seeded_questions:
   - "How does Iris sell credits in the iPhone app?"
   - "What must the originator do in App Store Connect for Iris purchases?"
@@ -127,6 +129,31 @@ Failure handling: a cancelled sheet changes nothing; a failed or
 unreachable redeem shows a message and retries at the next start; a
 pending "Ask to Buy" purchase is redeemed when it arrives. Web users see no
 change.
+
+## Switches (built 2026-12-28)
+
+| name                          | kind   | meaning                                  |
+|-------------------------------|--------|------------------------------------------|
+| `APPLE_IAP_KEY`               | secret | contents of the In-App Purchase `.p8`    |
+| `APPLE_IAP_KEY_ID`            | secret | its Key ID                               |
+| `APPLE_IAP_ISSUER_ID`         | secret | the Issuer ID                            |
+| `IRIS_APPLE_SANDBOX_USER_IDS` | var    | accounts that may redeem free purchases  |
+| `IRIS_APPLE_IAP`              | var    | `on` shows the Apple packs to everyone   |
+
+Without the three secrets nothing changes anywhere. With them and without
+`IRIS_APPLE_IAP=on`, only the reviewer account and the sandbox ids see the
+Apple packs in the app, so the purchase can be tested on TestFlight first.
+Turn it `on` only after the plugin build is what users run: an older build
+then shows "Update the app to buy credits".
+
+The reviewer account needs no id in the list: it is matched by its address.
+
+iris-mobile branch `iris-worker/apple-iap` holds the plugin. It compiled on
+Codemagic (workflow `ios-compile`, build 6b3268ca, 2026-12-28). It has not
+run on a phone.
+
+The notification URL for App Store Connect (version 2, both production and
+sandbox) is `https://askiris.chat/api/billing/apple/notifications`.
 
 ## What only the originator can do
 
