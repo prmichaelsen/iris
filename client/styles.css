@@ -7996,3 +7996,5 @@ mark.help-highlight {
   margin: 0 0 14px;
 }
 .delete-account-scrim form { display: flex; flex-direction: column; }
+.delete-account-scrim .bs-title { margin-bottom: 8px; }
+.delete-account-scrim .bs-actions { margin-top: 14px; }
