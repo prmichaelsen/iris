@@ -68,7 +68,8 @@ export function TurnstileBox({ onToken, attempt }: { onToken: (token: string) =>
 
   return (
     <>
-      <div ref={box} />
+      {/* Turnstile is at least 300px wide; centre it where the form is narrower. */}
+      <div ref={box} style={{ width: '100%', minWidth: 300, alignSelf: 'center' }} />
       {failed && (
         <div className="authpage-error" role="alert">
           The bot check could not run. Check your connection or content blocker and reload the page.
