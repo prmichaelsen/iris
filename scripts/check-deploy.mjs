@@ -59,7 +59,7 @@ const SESSION_COOKIE = await sessionCookie()
 console.log(`[check-deploy] expecting server_version=${expectedBuildId}`)
 console.log(`[check-deploy] connecting to ${WS_URL}...`)
 
-await new Promise((resolve, reject) => {
+const attempt = () => new Promise((resolve, reject) => {
   const ws = new WebSocket(WS_URL, {
     headers: {
       Cookie: `iris_session=${SESSION_COOKIE}`,
@@ -156,3 +156,18 @@ await new Promise((resolve, reject) => {
     reject(err)
   })
 })
+
+// A warm Durable Object keeps running the previous build for a while after a
+// deploy, so a version mismatch is retried for about two minutes before the
+// deploy is judged bad. Other failures are retried the same way.
+const ATTEMPTS = 12
+for (let i = 1; ; i++) {
+  try {
+    await attempt()
+    break
+  } catch (err) {
+    if (i >= ATTEMPTS) throw err
+    console.log(`[check-deploy] attempt ${i}/${ATTEMPTS} failed: ${err.message.split('\n')[0]} — retrying in 10 s`)
+    await new Promise((r) => setTimeout(r, 10_000))
+  }
+}
