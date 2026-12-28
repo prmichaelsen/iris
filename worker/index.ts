@@ -67,6 +67,7 @@ import {
   type PackId,
   type BillingActivityFilter,
 } from './billing'
+import { appleBillingInfo, handleAppleRedeem, handleAppleNotification } from './apple-iap'
 import { deleteAccountData, ACCOUNT_DELETED_DO_PATH, PROTECTED_EMAILS } from './account-deletion'
 import { passesBotCheck, takeTtsAllowance } from './abuse'
 import { findLanguage } from '../client/languages'
@@ -486,6 +487,12 @@ export default {
     }
     if (url.pathname === '/api/billing/webhook' && request.method === 'POST') {
       return handleBillingWebhook(request, env)
+    }
+    if (url.pathname === '/api/billing/apple/redeem' && request.method === 'POST') {
+      return handleBillingAppleRedeem(request, env)
+    }
+    if (url.pathname === '/api/billing/apple/notifications' && request.method === 'POST') {
+      return handleAppleNotification(env, request)
     }
     if (url.pathname === '/api/progress' && request.method === 'GET') {
       return handleProgress(request, env)
@@ -2257,8 +2264,11 @@ async function handleBilling(request: Request, env: Env): Promise<Response> {
   if (!session) return jsonError('unauthorized', 401)
   const url = new URL(request.url)
   const filter = parseFilter(url.searchParams.get('filter'))
-  const data = await getBillingPageData(env.DB, session.user.id, { filter })
-  return Response.json(data)
+  const [data, apple] = await Promise.all([
+    getBillingPageData(env.DB, session.user.id, { filter }),
+    appleBillingInfo(env, session.user.id),
+  ])
+  return Response.json({ ...data, apple })
 }
 
 async function handleBillingActivity(request: Request, env: Env): Promise<Response> {
@@ -2312,6 +2322,12 @@ async function handleBillingCheckout(request: Request, env: Env): Promise<Respon
     console.error('[iris] billing checkout error:', err)
     return jsonError('Failed to create checkout session', 502)
   }
+}
+
+async function handleBillingAppleRedeem(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return jsonError('unauthorized', 401)
+  return handleAppleRedeem(env, session.user.id, request)
 }
 
 async function handleBillingWebhook(request: Request, env: Env): Promise<Response> {

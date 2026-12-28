@@ -69,7 +69,7 @@ export const DELETED_TABLES: ReadonlyArray<readonly [string, string]> = [
 export const RETAINED_TABLES: Readonly<Record<string, string>> = {
   users: 'Emptied of personal data; the billing rows reference it.',
   credit_ledger: 'Accounting record of credits granted, bought and spent.',
-  credit_lots: 'Accounting record of purchases; unused bought credits are still refunded after 12 months.',
+  credit_lots: 'Accounting record of purchases; unused credits bought by card are still refunded after 12 months.',
   turn_usage: 'What each charge in the ledger was for (counts only, no text).',
   live_calls: 'Billing record of live calls (times and cost, no text).',
   gemini_live_usage: 'Provider cost record (counts only, no text).',
@@ -87,7 +87,7 @@ export async function deleteAccountData(db: D1Database, userId: string): Promise
       `UPDATE users SET email = 'deleted-' || id || '@deleted.invalid', password_hash = 'deleted',
          email_verified_at = NULL, auto_comp_topup = 0, target_lang_code = NULL,
          target_lang_name = NULL, target_lang_english = NULL, tutorial_memory = NULL,
-         ai_consent_version = 0, ai_consent_at = NULL
+         ai_consent_version = 0, ai_consent_at = NULL, apple_account_token = NULL
        WHERE id = ?1`,
     ).bind(userId),
     db.prepare('INSERT OR REPLACE INTO account_deletions (user_id, requested_at, completed_at) VALUES (?1, ?2, ?2)')

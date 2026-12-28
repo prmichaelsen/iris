@@ -34,6 +34,14 @@ export interface Env {
   IRIS_GEMINI_LIVE_CAP_USD?: string
   STRIPE_SECRET_KEY?: string
   STRIPE_WEBHOOK_SECRET?: string
+  /** Apple in-app purchase (worker/apple-iap.ts). Off until all three are set. */
+  APPLE_IAP_KEY?: string
+  APPLE_IAP_KEY_ID?: string
+  APPLE_IAP_ISSUER_ID?: string
+  /** "on" offers Apple purchases to everyone in the iPhone app. */
+  IRIS_APPLE_IAP?: string
+  /** Comma-separated user ids that may redeem sandbox purchases. */
+  IRIS_APPLE_SANDBOX_USER_IDS?: string
   MANDRILL_API_KEY?: string
   /** Admin email for provider balance / secret-expiry alert notifications. */
   ADMIN_ALERT_EMAIL?: string

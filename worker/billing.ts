@@ -602,8 +602,11 @@ export async function handleStripeWebhook(
   return false
 }
 
-/** Idempotently grant purchased credits + insert lot. Returns true on first grant. */
-async function grantPurchase(
+/**
+ * Idempotently grant purchased credits + insert lot. Returns true on first
+ * grant. piId is a Stripe payment intent, or 'apple:<transactionId>'.
+ */
+export async function grantPurchase(
   db: D1Database,
   piId: string,
   userId: string,
@@ -636,7 +639,7 @@ async function grantPurchase(
 }
 
 /** Mark a lot as refunded and debit any remaining credits from the ledger. */
-async function processRefund(
+export async function processRefund(
   db: D1Database,
   piId: string,
   amountRefundedCents: number,
@@ -663,10 +666,10 @@ async function processRefund(
     await db
       .prepare(
         `INSERT INTO credit_ledger
-           (id, user_id, type, credits, source, created_at)
-         VALUES (?, ?, 'refund', ?, 'refund', ?)`,
+           (id, user_id, type, credits, source, lot_id, created_at)
+         VALUES (?, ?, 'refund', ?, 'refund', ?, ?)`,
       )
-      .bind(ledgerId, lot.user_id, -lot.remaining_credits, now)
+      .bind(ledgerId, lot.user_id, -lot.remaining_credits, lot.id, now)
       .run()
     console.info(
       `[iris billing] refund processed: lot ${lot.id} user ${lot.user_id} ` +
@@ -1146,6 +1149,8 @@ export interface ExpiredCreditRefundResult {
  * credits and issues Stripe refunds for each. Called from the Worker's
  * scheduled handler (daily cron).
  *
+ * Lots bought through Apple are left alone: only Apple can refund them.
+ *
  * Idempotent: lots already refunded (refunded_at IS NOT NULL) are not
  * re-processed. The lot and ledger updates happen atomically after each
  * successful Stripe refund — a crash between the Stripe call and the DB
@@ -1182,6 +1187,7 @@ export async function runExpiredCreditRefunds(
        WHERE refunded_at IS NULL
          AND remaining_credits > 0
          AND stripe_payment_intent_id IS NOT NULL
+         AND stripe_payment_intent_id NOT LIKE 'apple:%'  -- Apple refunds its own sales
          AND purchased_at <= ?
        ORDER BY purchased_at ASC`,
     )
