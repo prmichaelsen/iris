@@ -40,6 +40,8 @@ import { useScenePlayback } from './hooks/useScenePlayback'
 import { SceneBar, SceneLineTurnBubble } from './SceneTranscriptTurns'
 import { CutDash, applyCutDash } from './CutDash'
 import { Recorder, LiveRecorder, unlockAudioPlayback, playBlob, stopActivePlayback, type PlaybackHandle } from './audio'
+import { AiConsentScreen } from './AiConsentScreen'
+import { AI_CONSENT_VERSION, hasAiConsent } from '../shared/ai-consent'
 import { appendEvent } from './client-event-log'
 import { isBargeinEnabled, type FeatureBundle } from './barge-in'
 import { isLiveWebrtcEnabled, startLiveWebrtc, type LiveWebrtcHandle } from './live-webrtc'
@@ -1087,23 +1089,77 @@ export default function IrisAppV2({ user, signOut }: Props) {
   })
   const textOnlyModeRef = useRef(false)
   useEffect(() => { textOnlyModeRef.current = textOnlyMode === true }, [textOnlyMode])
+
+  // A3 (Apple 5.1.2(i)): AI data-sharing consent. Source of truth is
+  // users.ai_consent_version via /api/settings; localStorage only seeds
+  // the first paint. null = not known yet; the gate treats unknown as
+  // "not consented" so no audio or typed text leaves before acceptance.
+  const consentCacheKey = `iris.aiConsent.${user.id}`
+  const consentDeclinedCacheKey = `iris.aiConsentDeclined.${user.id}`
+  const [aiConsentVersion, setAiConsentVersionState] = useState<number | null>(() => {
+    try {
+      const v = localStorage.getItem(consentCacheKey)
+      return v === null ? null : Number(v)
+    } catch { return null }
+  })
+  const aiConsentVersionRef = useRef<number | null>(aiConsentVersion)
+  const setAiConsentVersion = useCallback((v: number | null) => {
+    aiConsentVersionRef.current = v
+    setAiConsentVersionState(v)
+  }, [])
+  const [aiConsentDeclined, setAiConsentDeclined] = useState<boolean>(() => {
+    try { return localStorage.getItem(consentDeclinedCacheKey) === '1' } catch { return false }
+  })
+  const [consentScreenOpen, setConsentScreenOpen] = useState(false)
+  const [consentBusy, setConsentBusy] = useState(false)
+  const [consentError, setConsentError] = useState<string | null>(null)
+  // The voice/chat action that opened the screen; runs after Accept.
+  type ConsentAction =
+    | { kind: 'talk' } | { kind: 'live' } | { kind: 'enable-mic' }
+    | { kind: 'text'; text: string }
+  const pendingConsentActionRef = useRef<ConsentAction | null>(null)
+  // Gate for every action that sends the learner's voice or text to a
+  // third-party AI. Returns true when the action may proceed; otherwise
+  // opens the disclosure screen and remembers the action for Accept.
+  const requireAiConsent = useCallback((action: ConsentAction): boolean => {
+    if (hasAiConsent(aiConsentVersionRef.current)) return true
+    pendingConsentActionRef.current = action
+    setConsentError(null)
+    setConsentScreenOpen(true)
+    return false
+  }, [])
+
+  // Lock body scroll while the consent screen is open (mic-gate pattern).
+  useEffect(() => {
+    if (!consentScreenOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prevOverflow }
+  }, [consentScreenOpen])
   useEffect(() => {
     let cancelled = false
     fetch('/api/settings', { credentials: 'include' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: unknown) => {
         if (cancelled) return
-        const on = !!(d && (d as { text_only_mode?: unknown }).text_only_mode === true)
+        const settings = d as { text_only_mode?: unknown; ai_consent_version?: unknown } | null
+        const on = !!(settings && settings.text_only_mode === true)
         setTextOnlyModeState(on)
         try { localStorage.setItem(textOnlyCacheKey, on ? '1' : '0') } catch { /* private mode */ }
+        const v = typeof settings?.ai_consent_version === 'number' ? settings.ai_consent_version : 0
+        setAiConsentVersion(v)
+        try { localStorage.setItem(consentCacheKey, String(v)) } catch { /* private mode */ }
       })
       // Fetch failed: fall back to voice (the gate's "Type instead" still works).
       .catch(() => { if (!cancelled) setTextOnlyModeState((v) => v ?? false) })
     return () => { cancelled = true }
-  }, [textOnlyCacheKey])
+  }, [textOnlyCacheKey, consentCacheKey, setAiConsentVersion])
 
+  // Consent comes before the mic-permission gate: no point asking for the
+  // microphone before the learner accepted AI data sharing.
   const micGateVisible =
     micPermState !== 'checking' && micPermState !== 'granted' && textOnlyMode === false
+    && hasAiConsent(aiConsentVersion)
 
   // Lock document scroll while the mic gate is visible.
   // On iOS Safari a touch-drag on a position:fixed overlay propagates to
@@ -1149,6 +1205,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
   }, [])
 
   const handleEnableMic = useCallback(async () => {
+    if (!requireAiConsent({ kind: 'enable-mic' })) return
     // Must be sync before any await — iOS loses gesture context otherwise.
     unlockAudioPlayback()
     try {
@@ -1358,6 +1415,13 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
   // Wire WebSocket → state machine + store.
   const { send, sendBinary, wsRef } = useWebSocket({
+    // A3: the DO refused audio/text for lack of consent (stale page or
+    // version bump). Show the current disclosure before anything else.
+    onConsentRequired: () => {
+      setAiConsentVersion(0)
+      setConsentError(null)
+      setConsentScreenOpen(true)
+    },
     url: '/api/voice-v2',
     queue,
     activeSpeakerRef,
@@ -1621,6 +1685,8 @@ export default function IrisAppV2({ user, signOut }: Props) {
     // blob that creates an extra user bubble and shatters Iris's reply.
     // Belt-and-suspenders alongside e.preventDefault() on onTouchStart.
     if (recorderRef.current) return
+    // A3: no microphone before AI data-sharing consent.
+    if (!requireAiConsent({ kind: 'talk' })) return
     // Must be SYNC before any await — iOS forgets the gesture across
     // microtask boundaries. Matches C's startTalk (IrisAppV1.tsx ~L1286).
     unlockAudioPlayback()
@@ -1730,6 +1796,8 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
   const enterLive = useCallback(async () => {
     if (liveActive || liveStarting) return
+    // A3: no microphone (PCM or WebRTC) before AI data-sharing consent.
+    if (!requireAiConsent({ kind: 'live' })) return
     appendEvent('live_start')
     // Must be SYNC before any await — iOS loses gesture context otherwise.
     // Matches C's enterLive (IrisAppV1.tsx ~L1320).
@@ -2075,12 +2143,66 @@ export default function IrisAppV2({ user, signOut }: Props) {
   // minus STT). Returns false when the turn cannot start, keeping the draft.
   const sendTypedTurn = useCallback((text: string): boolean => {
     if (useConversationStore.getState().machineState.status !== 'Idle') return false
+    // A3: typed text goes to Anthropic — same consent as voice.
+    if (!requireAiConsent({ kind: 'text', text })) return false
     unlockAudioPlayback()
     setError(null)
     store.send({ type: 'sendText' })
     send({ type: 'text_input', text })
     return true
-  }, [send, store])
+  }, [send, store, requireAiConsent])
+
+  // A3: Accept stores the decision server-side, then runs the action that
+  // opened the screen. unlockAudioPlayback stays SYNC in the tap so iOS
+  // keeps the gesture for the pending mic action across the POST await.
+  const acceptAiConsent = useCallback(async () => {
+    unlockAudioPlayback()
+    setConsentBusy(true)
+    setConsentError(null)
+    try {
+      const r = await fetch('/api/consent/ai', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision: 'accept', version: AI_CONSENT_VERSION }),
+      })
+      if (!r.ok) throw new Error(`consent post ${r.status}`)
+      setAiConsentVersion(AI_CONSENT_VERSION)
+      setAiConsentDeclined(false)
+      try {
+        localStorage.setItem(consentCacheKey, String(AI_CONSENT_VERSION))
+        localStorage.removeItem(consentDeclinedCacheKey)
+      } catch { /* private mode */ }
+      setConsentScreenOpen(false)
+      // Refresh the DO's cached version from D1 (it re-reads, not trusts).
+      send({ type: 'ai_consent', version: AI_CONSENT_VERSION })
+      const p = pendingConsentActionRef.current
+      pendingConsentActionRef.current = null
+      if (p?.kind === 'talk') startTalk().catch(console.error)
+      else if (p?.kind === 'live') enterLive().catch(console.error)
+      else if (p?.kind === 'text') sendTypedTurn(p.text)
+      else if (p?.kind === 'enable-mic') handleEnableMic().catch(console.error)
+    } catch {
+      setConsentError('Could not save your choice. Check your connection and try again.')
+    } finally {
+      setConsentBusy(false)
+    }
+  }, [send, startTalk, enterLive, sendTypedTurn, handleEnableMic, consentCacheKey, consentDeclinedCacheKey, setAiConsentVersion])
+
+  // A3: Decline is local-first — voice and chat stay off even if the log
+  // call fails. The footer offers a way back to the disclosure.
+  const declineAiConsent = useCallback(() => {
+    fetch('/api/consent/ai', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision: 'decline', version: AI_CONSENT_VERSION }),
+    }).catch(() => { /* the decline stands locally regardless */ })
+    pendingConsentActionRef.current = null
+    setAiConsentDeclined(true)
+    try { localStorage.setItem(consentDeclinedCacheKey, '1') } catch { /* private mode */ }
+    setConsentScreenOpen(false)
+  }, [consentDeclinedCacheKey])
 
   const textComposer = (
     <TextComposer
@@ -2188,6 +2310,26 @@ export default function IrisAppV2({ user, signOut }: Props) {
     </>
   )
 
+  // A3: after Decline, voice and chat are off (text chat also goes to a
+  // third-party AI, so text mode is not a consent-free fallback). The
+  // footer says why and opens the disclosure again on tap.
+  const consentDeclinedFooter = (
+    <button
+      type="button"
+      className="live-toggle ai-consent-review"
+      data-testid="ai-consent-review"
+      onClick={() => {
+        pendingConsentActionRef.current = null
+        setConsentError(null)
+        setConsentScreenOpen(true)
+      }}
+      title="Voice and chat need AI data sharing. Review the disclosure."
+    >
+      AI sharing declined — review
+    </button>
+  )
+  const consentBlocksFooter = aiConsentDeclined && !hasAiConsent(aiConsentVersion)
+
   return (
     <IrisAppShell
       user={user}
@@ -2207,7 +2349,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
           send({ type: 'language', code: meta.code, name: meta.name, english: meta.english })
         }
       }}
-      footer={showTextComposer ? textComposer : talkButton}
+      footer={consentBlocksFooter ? consentDeclinedFooter : showTextComposer ? textComposer : talkButton}
       textOnlyMode={textOnlyMode}
       onTextOnlyChange={setTextOnlyMode}
       onSpeedChange={(speed) => send({ type: 'tts_speed', speed })}
@@ -2835,6 +2977,15 @@ export default function IrisAppV2({ user, signOut }: Props) {
 
       {/* Mic permission gate — shown when permission is not yet granted.
           Checked on every mount; no localStorage cache (browser may revoke). */}
+      {consentScreenOpen && (
+        <AiConsentScreen
+          onAccept={() => { acceptAiConsent().catch(console.error) }}
+          onDecline={declineAiConsent}
+          busy={consentBusy}
+          error={consentError}
+        />
+      )}
+
       {micGateVisible && (
         <div ref={micGateOverlayRef} className="mic-gate-overlay" role="dialog" aria-label="Microphone access required">
           {/* Lucide Mic icon */}

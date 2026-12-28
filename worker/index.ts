@@ -12,6 +12,7 @@ import type {
   GeneratedQuizItemResult,
 } from '../shared/types/widgets'
 import { isJson } from '../shared/utils'
+import { AI_CONSENT_VERSION } from '../shared/ai-consent'
 import {
   clearSessionCookieHeader,
   createSession,
@@ -620,6 +621,11 @@ export default {
     }
     if (url.pathname === '/api/settings' && request.method === 'POST') {
       return handleSettingsSet(request, env)
+    }
+
+    // ---- AI data-sharing consent (A3, Apple 5.1.2(i)) ----
+    if (url.pathname === '/api/consent/ai' && request.method === 'POST') {
+      return handleAiConsent(request, env)
     }
 
     if (url.pathname === '/api/menu-feedback' && request.method === 'POST') {
@@ -3632,12 +3638,16 @@ async function handleSettingsGet(request: Request, env: Env): Promise<Response> 
   if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
 
   const row = await env.DB
-    .prepare('SELECT tts_speed, text_only_mode FROM users WHERE id = ?')
+    .prepare('SELECT tts_speed, text_only_mode, ai_consent_version FROM users WHERE id = ?')
     .bind(session.user.id)
-    .first<{ tts_speed: number | null; text_only_mode: number | null }>()
+    .first<{ tts_speed: number | null; text_only_mode: number | null; ai_consent_version: number | null }>()
 
   const ttsSpeed = row?.tts_speed ?? 1.0
-  return Response.json({ tts_speed: ttsSpeed, text_only_mode: row?.text_only_mode === 1 })
+  return Response.json({
+    tts_speed: ttsSpeed,
+    text_only_mode: row?.text_only_mode === 1,
+    ai_consent_version: row?.ai_consent_version ?? 0,
+  })
 }
 
 async function handleSettingsSet(request: Request, env: Env): Promise<Response> {
@@ -3684,6 +3694,49 @@ async function handleSettingsSet(request: Request, env: Env): Promise<Response> 
   }
 
   return Response.json(out)
+}
+
+// ---- POST /api/consent/ai (A3, Apple 5.1.2(i)) ----
+// Records the learner's decision on the AI data-sharing disclosure.
+// Accept stores the version and a server-generated timestamp on users;
+// every decision (accept or decline) is appended to ai_consent_log.
+// A version other than the current disclosure is refused so a stale
+// page cannot record consent to text the learner never saw.
+
+export async function handleAiConsent(request: Request, env: Env): Promise<Response> {
+  const session = await getCurrentUser(env.DB, request)
+  if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 })
+
+  let body: { decision?: unknown; version?: unknown }
+  try {
+    body = await request.json() as { decision?: unknown; version?: unknown }
+  } catch {
+    return Response.json({ error: 'invalid JSON' }, { status: 400 })
+  }
+  const decision = body.decision
+  if (decision !== 'accept' && decision !== 'decline') {
+    return Response.json({ error: 'decision must be accept or decline' }, { status: 400 })
+  }
+  const version = body.version
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+    return Response.json({ error: 'version must be a positive integer' }, { status: 400 })
+  }
+  if (version !== AI_CONSENT_VERSION) {
+    return Response.json({ error: 'stale_version', current: AI_CONSENT_VERSION }, { status: 409 })
+  }
+
+  if (decision === 'accept') {
+    await env.DB
+      .prepare("UPDATE users SET ai_consent_version = ?, ai_consent_at = datetime('now') WHERE id = ?")
+      .bind(version, session.user.id)
+      .run()
+  }
+  await env.DB
+    .prepare('INSERT INTO ai_consent_log (user_id, version, decision) VALUES (?, ?, ?)')
+    .bind(session.user.id, version, decision)
+    .run()
+
+  return Response.json({ ok: true, decision, version })
 }
 
 // ---- POST /api/menu-feedback ----

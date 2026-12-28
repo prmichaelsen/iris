@@ -32,6 +32,7 @@ implements: ["design.iris-live-webrtc~dd89c0cf"]
 import type { Env } from './tools/shared'
 import { getCurrentUser } from './auth'
 import { evaluateFeature } from './weblab'
+import { AI_CONSENT_VERSION } from '../shared/ai-consent'
 import { liveCallPreflight, recordCallSession, callIdFromSessionToken } from './live-call-billing'
 
 export const LIVE_WEBRTC_FEATURE = 'iris-live-webrtc'
@@ -201,6 +202,16 @@ export async function handleLiveWebrtcSession(request: Request, env: Env): Promi
   const userId = session.user.id
   const wl = await evaluateFeature(env.DB, LIVE_WEBRTC_FEATURE, { userId, email: session.user.email })
   if (wl.treatment !== 'T1') return json({ error: 'not_enrolled' }, 403)
+  // A3 (Apple 5.1.2(i)): no conversation token before the learner accepted
+  // the current AI data-sharing disclosure — the WebRTC mic sends audio
+  // straight to ElevenLabs, so this endpoint is the server-side gate.
+  const consent = await env.DB
+    .prepare('SELECT ai_consent_version FROM users WHERE id = ?')
+    .bind(userId)
+    .first<{ ai_consent_version: number | null }>()
+  if ((consent?.ai_consent_version ?? 0) < AI_CONSENT_VERSION) {
+    return json({ error: 'consent_required' }, 403)
+  }
   if (!env.IRIS_LIVE_AGENT_ID || !env.IRIS_LIVE_LLM_SECRET) {
     return json({ error: 'not_configured' }, 503)
   }

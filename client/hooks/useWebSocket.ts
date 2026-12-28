@@ -238,6 +238,9 @@ interface UseWebSocketOpts {
    * playback sequence.  Gated by iris-character-scenes weblab.
    */
   onScene?: (scene: SceneEventPayload) => void
+  /** A3 (Apple 5.1.2(i)): the DO refused audio or text because the current
+   *  AI data-sharing disclosure has not been accepted. Show the screen. */
+  onConsentRequired?: () => void
 }
 
 export function useWebSocket({
@@ -248,7 +251,7 @@ export function useWebSocket({
   onWidgetSessions, onWidgetAbandoned, onBlobFallback, onPttCaptionStarted,
   onConnected, onBalanceUpdate,
   onPronunciationResult, onPronunciationComplete, onPronunciationSkipped, onPronunciationStarted,
-  onScene,
+  onScene, onConsentRequired,
 }: UseWebSocketOpts) {
   const onLiveStartedRef = useRef(onLiveStarted)
   const onLiveClosedRef = useRef(onLiveClosed)
@@ -271,6 +274,8 @@ export function useWebSocket({
   const onBalanceUpdateRef = useRef(onBalanceUpdate)
   const onPronunciationResultRef = useRef(onPronunciationResult)
   const onSceneRef = useRef(onScene)
+  const onConsentRequiredRef = useRef(onConsentRequired)
+  onConsentRequiredRef.current = onConsentRequired
   const onPronunciationCompleteRef = useRef(onPronunciationComplete)
   const onPronunciationSkippedRef = useRef(onPronunciationSkipped)
   const onPronunciationStartedRef = useRef(onPronunciationStarted)
@@ -392,6 +397,12 @@ export function useWebSocket({
 
       const s = storeRef.current
       switch (msg.type) {
+        case 'consent_required': {
+          // A3: the server will not forward audio or run a typed turn
+          // until the current disclosure is accepted.
+          onConsentRequiredRef.current?.()
+          break
+        }
         case 'server_connected': {
           // Record build_id and conversation_id in the event log singleton so
           // Report a Problem submissions can correlate to server logs.

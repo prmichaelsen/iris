@@ -17,6 +17,7 @@ vi.mock('./hooks/useWebSocket', () => ({
 }))
 
 import IrisAppV2 from './IrisAppV2'
+import { AI_CONSENT_VERSION } from '../shared/ai-consent'
 import { useConversationStore } from './store/conversation'
 
 const user = {
@@ -32,7 +33,15 @@ async function goLive() {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) })))
+  // A3: the consent gate reads /api/settings; this suite tests the call
+  // controls, so the account starts with a current acceptance. Every
+  // other fetch keeps the old 404 behaviour the suite was written with.
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url === '/api/settings') {
+      return { ok: true, status: 200, json: async () => ({ ai_consent_version: AI_CONSENT_VERSION }) }
+    }
+    return { ok: false, status: 404, json: async () => ({}) }
+  }))
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }))
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
   Element.prototype.scrollTo = () => {}

@@ -31,6 +31,7 @@ import {
 } from '../tools'
 import { awardActivityXp } from '../xp'
 import { computeActivityXp } from '../../shared/xp'
+import { AI_CONSENT_VERSION } from '../../shared/ai-consent'
 import {
   gradeWidgetItem, computeFinalScore, buildWidgetResult,
   type WidgetSessionRow,
@@ -170,6 +171,14 @@ export class IrisConversationDO extends CoreChatDO {
    * button still fetches audio on demand via /api/tts.
    */
   private textOnlyMode = false
+
+  /**
+   * A3 (Apple 5.1.2(i)): the AI data-sharing disclosure version the
+   * learner accepted (users.ai_consent_version). Below AI_CONSENT_VERSION,
+   * no audio frame is forwarded to any STT/AI provider and no typed turn
+   * runs. Loaded on connect; refreshed from D1 on an ai_consent message.
+   */
+  private aiConsentVersion = 0
 
   // ---- Tutorial state ----
   /** Current tutorial memory (plain English progress note); null = not yet started. */
@@ -590,14 +599,14 @@ export class IrisConversationDO extends CoreChatDO {
       .prepare(`SELECT target_lang_code AS code, target_lang_name AS name,
                        target_lang_english AS english,
                        tutorial_memory, tutorial_complete, tts_speed,
-                       text_only_mode, email
+                       text_only_mode, email, ai_consent_version
                 FROM users WHERE id = ?`)
       .bind(userId)
       .first<{
         code: string | null; name: string | null; english: string | null
         tutorial_memory: string | null; tutorial_complete: number | null
         tts_speed: number | null; text_only_mode: number | null
-        email: string | null
+        email: string | null; ai_consent_version: number | null
       }>()
     this.userEmail = savedLang?.email ?? ''
 
@@ -638,6 +647,7 @@ export class IrisConversationDO extends CoreChatDO {
     this.speakingSpeedEnabled = speedResult.treatment === 'T1'
     this.userTtsSpeed = this.speakingSpeedEnabled ? savedLang?.tts_speed ?? 1.0 : 1.0
     this.textOnlyMode = savedLang?.text_only_mode === 1
+    this.aiConsentVersion = savedLang?.ai_consent_version ?? 0
 
     // Character / quest state.
     const ss = await this.env.DB
@@ -683,6 +693,17 @@ export class IrisConversationDO extends CoreChatDO {
     }
   }
 
+  // ---- AI data-sharing consent guard (A3, Apple 5.1.2(i)) ----
+
+  private aiConsentOk(): boolean {
+    return this.aiConsentVersion >= AI_CONSENT_VERSION
+  }
+
+  /** Tell the page the current disclosure must be accepted first. */
+  private rejectForConsent(): void {
+    this.broadcastRaw({ type: 'consent_required', version: AI_CONSENT_VERSION })
+  }
+
   // ---- onMessage() dispatcher ----
 
   protected async onMessage(
@@ -697,6 +718,14 @@ export class IrisConversationDO extends CoreChatDO {
     }
 
     // Binary frame: PCM chunk from either PTT blob or live mic stream.
+    // A3: no audio reaches any third-party AI before the learner accepted
+    // the current disclosure. Wait for the D1 load so a consenting user's
+    // first chunk is not dropped on a connect race.
+    await this.connectReady
+    if (!this.aiConsentOk()) {
+      this.rejectForConsent()
+      return
+    }
     try {
       const buf = data instanceof Blob
         ? await (data as Blob).arrayBuffer()
@@ -783,6 +812,7 @@ export class IrisConversationDO extends CoreChatDO {
     catch { return }
 
     if (msg.type === 'live_start') {
+      if (!this.aiConsentOk()) { this.rejectForConsent(); return }
       await this.handleLiveStart()
     } else if (msg.type === 'live_stop') {
       this.handleLiveStop()
@@ -792,6 +822,7 @@ export class IrisConversationDO extends CoreChatDO {
     ) {
       await this.handleLiveWebrtcCorrection(msg.original, msg.corrected)
     } else if (msg.type === 'ptt_caption_start') {
+      if (!this.aiConsentOk()) { this.rejectForConsent(); return }
       await this.handlePttCaptionStart()
     } else if (msg.type === 'ptt_caption_stop') {
       this.handlePttCaptionStop()
@@ -800,6 +831,8 @@ export class IrisConversationDO extends CoreChatDO {
       this.broadcastRaw({ type: 'activity_cancel_ack' })
     } else if (msg.type === 'text_input' && typeof msg.text === 'string' && msg.text.trim()) {
       // Typed turn: no speech was transcribed, so no STT is billed.
+      // A3: typed text goes to Anthropic, so it needs the same consent.
+      if (!this.aiConsentOk()) { this.rejectForConsent(); return }
       await this.runTurn(msg.text.trim(), TEXT_INPUT_SOURCE)
     } else if (msg.type === 'script_mode' && typeof msg.mode === 'string') {
       this.scriptMode = msg.mode as 'native' | 'romanized' | 'both'
@@ -875,6 +908,14 @@ export class IrisConversationDO extends CoreChatDO {
       // Live update from Settings / the mic gate. D1 is written by
       // POST /api/settings; this only refreshes the cached value.
       this.textOnlyMode = msg.enabled
+    } else if (msg.type === 'ai_consent') {
+      // The learner accepted on this page (POST /api/consent/ai wrote D1).
+      // Re-read the stored version — the client's claim is not trusted.
+      const row = await this.env.DB
+        .prepare('SELECT ai_consent_version FROM users WHERE id = ?')
+        .bind(userId)
+        .first<{ ai_consent_version: number | null }>()
+      this.aiConsentVersion = row?.ai_consent_version ?? 0
     } else if (msg.type === 'reset') {
       // Item 10: gate reset to E2E test accounts only.
       const allowedIds = (this.env.IRIS_E2E_USER_IDS ?? '')
