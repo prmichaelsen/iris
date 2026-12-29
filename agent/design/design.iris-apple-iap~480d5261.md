@@ -14,7 +14,8 @@ summary: >
   on iris-mobile branch iris-worker/apple-iap. Also: IRIS_APPLE_IAP,
   IRIS_APPLE_SANDBOX_USER_IDS, APPLE_IAP_KEY, in-app purchase, StoreKit, IrisPurchases, appAccountToken,
   sandbox, App Store Server Notifications, Paid Apps agreement, Small
-  Business Program, credit_lots apple, 12-month refund job.
+  Business Program, credit_lots apple, 12-month refund job, in-app credit
+  amounts, fewer credits per dollar, question 1230, question 1256.
 rationale: >
   The pieces are spread over three systems, and two of them (the 12-month
   refund job and the sandbox used by App Review) lose money or fail review
@@ -28,6 +29,7 @@ seeded_questions:
   - "How does Iris sell credits in the iPhone app?"
   - "What must the originator do in App Store Connect for Iris purchases?"
   - "iris apple in-app purchase design receipt validation"
+  - "How many credits does an Iris in-app pack give?"
   - "Are Apple purchases refunded by the 12-month job?"
 @scry.entry.end -->
 
@@ -100,16 +102,27 @@ balance per account, whichever shop sold them.
 ## Products
 
 Consumable in-app purchases, created through the App Store Connect API
-once the agreements are signed. Proposed prices match the web:
+once the agreements are signed. Prices match the web. The originator
+chose fewer credits per dollar in the app, to cover Apple's share
+(question 1230, 2026-12-29). The exact amounts are question 1256 and are
+not yet picked:
 
-| product id                  | credits | price  | you get at 15% | at 30% |
-|-----------------------------|---------|--------|----------------|--------|
-| chat.askiris.app.pack1000   | 1,000   | $9.99  | $8.49          | $6.99  |
-| chat.askiris.app.pack2500   | 2,500   | $24.99 | $21.24         | $17.49 |
-| chat.askiris.app.pack5000   | 5,000   | $49.99 | $42.49         | $34.99 |
+| set | $9.99 | $24.99 | $49.99 | covers Apple keeping |
+|-----|-------|--------|--------|----------------------|
+| A   | 850   | 2,100  | 4,250  | 15% (recommended)    |
+| B   | 800   | 2,000  | 4,000  | about 20%            |
+| C   | 700   | 1,750  | 3,500  | 30%                  |
 
-At the billing design's 2.5x markup, 1,000 credits cost about $4 upstream,
-so each pack stays above cost at either rate. Before tax.
+Apple pays out $8.49, $21.24 and $42.49 at 15%, and $6.99, $17.49 and
+$34.99 at 30%, before tax. At the billing design's 2.5x markup, 1,000
+credits cost about $4 upstream, so every set stays above cost.
+
+Product ids carry the credit amount (`chat.askiris.app.pack850` for set
+A) and cannot be reused, so no product is created before the pick. The
+code still sells the web amounts under `pack1000`, `pack2500` and
+`pack5000` (`shared/apple-products.ts`, `PACKS` in `worker/billing.ts`).
+Unit 4 changes the ids, the credits granted for an Apple purchase and
+the amounts the iPhone Billing page shows; web packs do not change.
 
 ## Build units
 
