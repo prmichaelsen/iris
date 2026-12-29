@@ -4,7 +4,7 @@ import { callBreakdownText } from './live-call-summary'
 import { BuyButton, PackPicker } from './PackPicker'
 import AppleTopUp from './AppleTopUp'
 import { isIosApp } from './apple-iap'
-import type { AppleBillingInfo } from '../shared/apple-products'
+import { APPLE_PRODUCTS, type AppleBillingInfo } from '../shared/apple-products'
 
 // ---- Types (mirror server shapes) ----
 
@@ -169,6 +169,11 @@ function entryTag(row: BillingActivity): string | null {
 }
 
 function entrySub(row: BillingActivity): string | null {
+  // Apple packs cost more per credit and the price varies by storefront.
+  if (row.source === 'apple_refund') return 'Refunded by Apple'
+  if (row.source === 'refund_reversed') return 'Apple reversed a refund'
+  const applePack = Object.values(APPLE_PRODUCTS).find((p) => p.pack === row.source)
+  if (applePack) return `${applePack.credits.toLocaleString('en-US')}-credit pack · App Store`
   if (row.type === 'refund') {
     const dollars = (Math.abs(row.credits) / 100).toFixed(2)
     return `$${dollars} returned to card`

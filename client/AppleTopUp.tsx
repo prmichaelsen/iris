@@ -7,7 +7,6 @@ import { APPLE_PRODUCTS, type AppleBillingInfo, type AppleProductId } from '../s
 import { purchasesPlugin, redeemPurchase, redeemUnfinished, withTimeout } from './apple-iap'
 import { BuyButton, PackPicker, type PackTile } from './PackPicker'
 
-const CREDITS: Record<string, string> = { pack_1000: '1,000', pack_2500: '2,500', pack_5000: '5,000' }
 const PRODUCTS_TIMEOUT_MS = 15_000
 
 const noteStyle = { fontSize: 13, color: '#a39b8e', textAlign: 'center' } as const
@@ -24,7 +23,7 @@ export default function AppleTopUp({ apple, packLabels, onCredited }: AppleTopUp
   const plugin = purchasesPlugin()
   const [prices, setPrices] = useState<Record<string, string> | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
-  const [selected, setSelected] = useState<string>('pack_2500')
+  const [selected, setSelected] = useState<string>('apple_2100')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [waiting, setWaiting] = useState(false)
@@ -35,7 +34,7 @@ export default function AppleTopUp({ apple, packLabels, onCredited }: AppleTopUp
     withTimeout(plugin.products({ ids: apple.product_ids }), 'timeout', PRODUCTS_TIMEOUT_MS)
       .then(({ products }) => {
         if (products.length === 0) throw new Error('no products')
-        setPrices(Object.fromEntries(products.map((p) => [APPLE_PRODUCTS[p.id as AppleProductId], p.displayPrice])))
+        setPrices(Object.fromEntries(products.map((p) => [APPLE_PRODUCTS[p.id as AppleProductId].pack, p.displayPrice])))
       })
       .catch(() => setLoadFailed(true))
   }, [plugin, apple.product_ids])
@@ -61,12 +60,14 @@ export default function AppleTopUp({ apple, packLabels, onCredited }: AppleTopUp
 
   const packs: PackTile[] = apple.product_ids
     .map((productId) => APPLE_PRODUCTS[productId])
-    .filter((pack) => prices[pack])
-    .map((pack) => ({ id: pack, credits: CREDITS[pack], price: prices[pack], note: packLabels[pack] ?? '' }))
+    .filter(({ pack }) => prices[pack])
+    .map(({ pack, credits }) => ({
+      id: pack, credits: credits.toLocaleString('en-US'), price: prices[pack], note: packLabels[pack] ?? '',
+    }))
   const current = packs.find((p) => p.id === selected) ?? packs[0]
 
   const buy = async () => {
-    const productId = apple.product_ids.find((id) => APPLE_PRODUCTS[id] === current.id)!
+    const productId = apple.product_ids.find((id) => APPLE_PRODUCTS[id].pack === current.id)!
     setMessage(null)
     setWaiting(false)
     setBusy(true)

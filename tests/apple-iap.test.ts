@@ -75,7 +75,7 @@ function apple(production: Tx[], sandbox: Tx[] = [], productionStatus?: number) 
 
 async function bought(userId: string, over: Tx = {}): Promise<Tx> {
   return {
-    transactionId: '2000001', bundleId: 'chat.askiris.app', productId: 'chat.askiris.app.pack1000',
+    transactionId: '2000001', bundleId: 'chat.askiris.app', productId: 'chat.askiris.app.pack850',
     appAccountToken: (await token(userId)).toUpperCase(), environment: 'Production', quantity: 1, ...over,
   }
 }
@@ -118,12 +118,14 @@ describe('off switch', () => {
 describe('redeem', () => {
   it('grants the pack Apple names, once', async () => {
     const fetcher = apple([await bought('u1')])
-    expect((await redeem('u1', fetcher)).body).toEqual({ status: 'credited', finish: true, credits: 1000 })
+    expect((await redeem('u1', fetcher)).body).toEqual({ status: 'credited', finish: true, credits: 850 })
     expect((await redeem('u1', fetcher)).body).toMatchObject({ status: 'credited', finish: true })
-    expect(await getBalance(DB, 'u1')).toBe(1000)
+    expect(await getBalance(DB, 'u1')).toBe(850)
     const lot = raw.prepare('SELECT * FROM credit_lots').all() as Array<Record<string, unknown>>
     expect(lot).toHaveLength(1)
-    expect(lot[0]).toMatchObject({ stripe_payment_intent_id: 'apple:2000001', source: 'pack_1000' })
+    expect(lot[0]).toMatchObject({ stripe_payment_intent_id: 'apple:2000001', amount_credits: 850 })
+    const ledger = raw.prepare('SELECT source, credits FROM credit_ledger').all()
+    expect(ledger).toEqual([{ source: 'apple_850', credits: 850 }])
   })
 
   it('does not credit another account', async () => {
@@ -146,7 +148,7 @@ describe('redeem', () => {
     expect((await redeem('u1', apple([], [tx]))).body).toEqual({ status: 'rejected', finish: false })
     env.IRIS_APPLE_SANDBOX_USER_IDS = 'u1'
     expect((await redeem('u1', apple([], [tx]))).body.status).toBe('credited')
-    expect(await getBalance(DB, 'u1')).toBe(1000)
+    expect(await getBalance(DB, 'u1')).toBe(850)
   })
 
   it('falls back to the sandbox when production answers 401 (unreleased app)', async () => {
@@ -188,16 +190,17 @@ describe('refunds', () => {
     expect(await getBalance(DB, 'u1')).toBe(0)
     await notify('REFUND', apple([{ ...tx, revocationDate: 5 }]))
     expect(await getBalance(DB, 'u1')).toBe(0)
+    expect(raw.prepare("SELECT source FROM credit_ledger WHERE type = 'refund'").all()).toEqual([{ source: 'apple_refund' }])
     await notify('REFUND_REVERSED', apple([tx]))
     await notify('REFUND_REVERSED', apple([tx]))
-    expect(await getBalance(DB, 'u1')).toBe(1000)
+    expect(await getBalance(DB, 'u1')).toBe(850)
   })
 
   it('ignores a forged refund: Apple does not call it revoked', async () => {
     const tx = await bought('u1')
     await redeem('u1', apple([tx]))
     await notify('REFUND', apple([tx]))
-    expect(await getBalance(DB, 'u1')).toBe(1000)
+    expect(await getBalance(DB, 'u1')).toBe(850)
   })
 
   it('does not ask Apple about a purchase it does not hold', async () => {
@@ -232,7 +235,9 @@ describe('routes', () => {
 
   it('GET /api/billing carries the Apple info, or null when off', async () => {
     const get = async () => (await (await call('/api/billing', { headers: { Cookie: 'iris_session=tok-u1' } })).json()) as { apple: unknown }
-    expect((await get()).apple).toMatchObject({ product_ids: expect.arrayContaining(['chat.askiris.app.pack2500']) })
+    const data = await (await call('/api/billing', { headers: { Cookie: 'iris_session=tok-u1' } })).json() as { pack_labels: Record<string, string> }
+    expect(Object.keys(data.pack_labels)).toEqual(expect.arrayContaining(['pack_1000', 'apple_850', 'apple_2100', 'apple_4250']))
+    expect((await get()).apple).toMatchObject({ product_ids: expect.arrayContaining(['chat.askiris.app.pack2100']) })
     env = { DB } as unknown as Env
     expect((await get()).apple).toBeNull()
   })

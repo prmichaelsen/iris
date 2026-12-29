@@ -18,7 +18,7 @@ import {
   type AppleProductId,
   type AppleRedeemResult,
 } from '../shared/apple-products'
-import { PACKS, grantPurchase, processRefund } from './billing'
+import { grantPurchase, processRefund } from './billing'
 import { PROTECTED_EMAILS } from './account-deletion'
 import { nowSec } from './auth'
 
@@ -187,8 +187,8 @@ export async function handleAppleRedeem(
   const reply = (result: AppleRedeemResult) => json(result)
   if (!tx) return json({ error: 'Apple does not know this purchase.' }, 404)
 
-  const pack = APPLE_PRODUCTS[tx.productId as AppleProductId]
-  if (tx.bundleId !== APPLE_BUNDLE_ID || !pack) {
+  const product = APPLE_PRODUCTS[tx.productId as AppleProductId]
+  if (tx.bundleId !== APPLE_BUNDLE_ID || !product) {
     console.warn(`[iris apple] rejected transaction ${id}: ${tx.bundleId} ${tx.productId}`)
     return reply({ status: 'rejected', finish: false })
   }
@@ -205,8 +205,8 @@ export async function handleAppleRedeem(
   }
   if (tx.revocationDate) return reply({ status: 'refunded', finish: true })
 
-  const credits = PACKS[pack].credits * (tx.quantity ?? 1)
-  await grantPurchase(env.DB, applePaymentId(tx.transactionId), userId, pack, credits)
+  const credits = product.credits * (tx.quantity ?? 1)
+  await grantPurchase(env.DB, applePaymentId(tx.transactionId), userId, product.pack, credits)
   return reply({ status: 'credited', finish: true, credits })
 }
 
@@ -253,7 +253,7 @@ export async function handleAppleNotification(
 
   if (tx.revocationDate) {
     const product = APPLE_PRODUCTS[tx.productId as AppleProductId]
-    await processRefund(env.DB, applePaymentId(id), product ? PACKS[product].amount_cents : 0)
+    await processRefund(env.DB, applePaymentId(id), product ? product.usd_cents : 0)
   } else if (lot.refunded_at) {
     await restoreLot(env.DB, lot.id, lot.user_id)
   }

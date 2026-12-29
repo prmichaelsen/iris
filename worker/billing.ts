@@ -20,6 +20,7 @@
 
 import { newId, nowSec } from './auth'
 import { PREFLIGHT_MIN_CREDITS } from '../shared/billing-constants'
+import { APPLE_PRODUCTS } from '../shared/apple-products'
 
 // ---- Pricing constants ----
 
@@ -616,6 +617,10 @@ export async function grantPurchase(
   const lotId = newId()
   const now   = nowSec()
 
+  // credit_lots.source allows only the web pack ids and 'custom' (CHECK in
+  // 0017_billing.sql). An Apple lot is known by its 'apple:' payment id.
+  const lotSource = piId.startsWith('apple:') ? 'custom' : source
+
   // Insert lot (idempotent via UNIQUE stripe_payment_intent_id)
   await db
     .prepare(
@@ -624,7 +629,7 @@ export async function grantPurchase(
           purchased_at, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(lotId, userId, source, piId, credits, credits, now, now)
+    .bind(lotId, userId, lotSource, piId, credits, credits, now, now)
     .run()
 
   // Resolve actual lot id (may already exist on duplicate webhook)
@@ -667,9 +672,9 @@ export async function processRefund(
       .prepare(
         `INSERT INTO credit_ledger
            (id, user_id, type, credits, source, lot_id, created_at)
-         VALUES (?, ?, 'refund', ?, 'refund', ?, ?)`,
+         VALUES (?, ?, 'refund', ?, ?, ?, ?)`,
       )
-      .bind(ledgerId, lot.user_id, -lot.remaining_credits, lot.id, now)
+      .bind(ledgerId, lot.user_id, -lot.remaining_credits, piId.startsWith('apple:') ? 'apple_refund' : 'refund', lot.id, now)
       .run()
     console.info(
       `[iris billing] refund processed: lot ${lot.id} user ${lot.user_id} ` +
@@ -796,8 +801,8 @@ export interface BillingPageData {
   balance:          number
   /** Dynamic label: "~N exchanges · about X min". */
   approx_label:     string
-  /** Pack time labels keyed by pack id. */
-  pack_labels:      Record<PackId, string>
+  /** Pack time labels keyed by pack id, web and Apple. */
+  pack_labels:      Record<string, string>
   stats:            RollingStats
   month_usage:      MonthUsage
   activity_counts:  ActivityCounts  // total row counts (for filter chips)
@@ -1093,12 +1098,16 @@ export async function getBillingPageData(
     : 'No conversation credits remaining'
 
   // Per-pack labels (dynamic)
+  const allPacks = [
+    ...Object.entries(PACKS).map(([id, p]) => [id, p.credits] as const),
+    ...Object.values(APPLE_PRODUCTS).map((p) => [p.pack, p.credits] as const),
+  ]
   const packLabels = Object.fromEntries(
-    Object.entries(PACKS).map(([k, v]) => [
-      k,
-      creditsToLabel(v.credits, credits_per_exchange, minutes_per_1000_credits),
+    allPacks.map(([id, credits]) => [
+      id,
+      creditsToLabel(credits, credits_per_exchange, minutes_per_1000_credits),
     ]),
-  ) as Record<PackId, string>
+  )
 
   return {
     balance,

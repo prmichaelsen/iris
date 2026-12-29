@@ -15,7 +15,7 @@ summary: >
   IRIS_APPLE_SANDBOX_USER_IDS, APPLE_IAP_KEY, in-app purchase, StoreKit, IrisPurchases, appAccountToken,
   sandbox, App Store Server Notifications, Paid Apps agreement, Small
   Business Program, credit_lots apple, 12-month refund job, in-app credit
-  amounts, fewer credits per dollar, question 1230, question 1256.
+  amounts, fewer credits per dollar, question 1230, question 1256, pack850, pack2100, pack4250, apple_850.
 rationale: >
   The pieces are spread over three systems, and two of them (the 12-month
   refund job and the sandbox used by App Review) lose money or fail review
@@ -30,6 +30,7 @@ seeded_questions:
   - "What must the originator do in App Store Connect for Iris purchases?"
   - "iris apple in-app purchase design receipt validation"
   - "How many credits does an Iris in-app pack give?"
+  - "What are the Iris Apple product ids?"
   - "Are Apple purchases refunded by the 12-month job?"
 @scry.entry.end -->
 
@@ -102,27 +103,27 @@ balance per account, whichever shop sold them.
 ## Products
 
 Consumable in-app purchases, created through the App Store Connect API
-once the agreements are signed. Prices match the web. The originator
-chose fewer credits per dollar in the app, to cover Apple's share
-(question 1230, 2026-12-29). The exact amounts are question 1256 and are
-not yet picked:
+once the agreements are signed. Prices match the web. Each pack buys
+fewer credits than on the web, to cover Apple's share (question 1230);
+the originator picked the amounts (question 1256, 2026-12-29):
 
-| set | $9.99 | $24.99 | $49.99 | covers Apple keeping |
-|-----|-------|--------|--------|----------------------|
-| A   | 850   | 2,100  | 4,250  | 15% (recommended)    |
-| B   | 800   | 2,000  | 4,000  | about 20%            |
-| C   | 700   | 1,750  | 3,500  | 30%                  |
+| price  | product id                   | app credits | web credits |
+|--------|------------------------------|-------------|-------------|
+| $9.99  | `chat.askiris.app.pack850`   | 850         | 1,000       |
+| $24.99 | `chat.askiris.app.pack2100`  | 2,100       | 2,500       |
+| $49.99 | `chat.askiris.app.pack4250`  | 4,250       | 5,000       |
 
-Apple pays out $8.49, $21.24 and $42.49 at 15%, and $6.99, $17.49 and
-$34.99 at 30%, before tax. At the billing design's 2.5x markup, 1,000
-credits cost about $4 upstream, so every set stays above cost.
+The amounts give at least a web credit's earnings per credit when Apple
+keeps 15% (the Small Business Program). Apple pays out $8.49, $21.24 and
+$42.49 at 15%, and $6.99, $17.49 and $34.99 at 30%, before tax. At the
+billing design's 2.5x markup, 1,000 credits cost about $4 upstream, so the
+packs stay above cost at either rate.
 
-Product ids carry the credit amount (`chat.askiris.app.pack850` for set
-A) and cannot be reused, so no product is created before the pick. The
-code still sells the web amounts under `pack1000`, `pack2500` and
-`pack5000` (`shared/apple-products.ts`, `PACKS` in `worker/billing.ts`).
-Unit 4 changes the ids, the credits granted for an Apple purchase and
-the amounts the iPhone Billing page shows; web packs do not change.
+Product ids carry the credit amount and cannot be reused. The code sells
+these amounts (`shared/apple-products.ts`). In the database an Apple
+purchase has ledger source `apple_850`, `apple_2100` or `apple_4250`; its
+lot has source `custom`, because `credit_lots.source` has a CHECK for the
+web pack ids, and its payment id `apple:<transactionId>` marks it as Apple.
 
 ## Build units
 

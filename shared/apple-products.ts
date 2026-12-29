@@ -1,14 +1,16 @@
 /**
- * Apple in-app purchase products (design.iris-apple-iap~480d5261). Each one
- * sells the same credits as the web pack of the same name. Prices live in
- * App Store Connect; the app shows the price StoreKit returns.
+ * Apple in-app purchase products (design.iris-apple-iap~480d5261). The prices
+ * match the web packs and each buys fewer credits, to cover Apple's share
+ * (questions 1230 and 1256). Prices live in App Store Connect; the app shows
+ * the price StoreKit returns. A product id carries its credit amount and
+ * cannot be reused once created.
  */
 export const APPLE_BUNDLE_ID = 'chat.askiris.app'
 
 export const APPLE_PRODUCTS = {
-  'chat.askiris.app.pack1000': 'pack_1000',
-  'chat.askiris.app.pack2500': 'pack_2500',
-  'chat.askiris.app.pack5000': 'pack_5000',
+  'chat.askiris.app.pack850': { pack: 'apple_850', credits: 850, usd_cents: 999 },
+  'chat.askiris.app.pack2100': { pack: 'apple_2100', credits: 2_100, usd_cents: 2_499 },
+  'chat.askiris.app.pack4250': { pack: 'apple_4250', credits: 4_250, usd_cents: 4_999 },
 } as const
 
 export type AppleProductId = keyof typeof APPLE_PRODUCTS
