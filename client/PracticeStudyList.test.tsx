@@ -117,7 +117,7 @@ async function waitForDataLoad() {
 
 /** Click the "Study list" pill and wait for it to become active. */
 async function switchToStudyPill() {
-  const studyPill = screen.getByRole('button', { name: /study list/i })
+  const studyPill = screen.getByRole('button', { name: 'Study list' })
   fireEvent.click(studyPill)
   await waitFor(() => {
     expect(studyPill.getAttribute('aria-pressed')).toBe('true')

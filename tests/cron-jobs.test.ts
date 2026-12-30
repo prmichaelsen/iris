@@ -5,6 +5,7 @@
  *   - The "0 2 * * *" trigger dispatches only runExpiredCreditRefunds.
  *   - The "10 2 * * *" trigger dispatches only runProviderAlerts.
  *   - The "20 2 * * *" trigger dispatches only runFeedbackDigest.
+ *   - The "0 3 * * *" trigger dispatches only runValidatorSeeder.
  *   - An unknown cron string dispatches nothing.
  *   - A throwing runExpiredCreditRefunds does not prevent runProviderAlerts
  *     or runFeedbackDigest from running on their own separate triggers.
@@ -24,11 +25,15 @@ vi.mock('../worker/provider-checks', () => ({
 vi.mock('../worker/feedback-digest', () => ({
   runFeedbackDigest: vi.fn().mockResolvedValue(undefined),
 }))
+vi.mock('../worker/content-validator', () => ({
+  runValidatorSeeder: vi.fn().mockResolvedValue(undefined),
+}))
 
 import { dispatchCronJob, CRON_JOBS } from '../worker/cron-jobs'
 import { runExpiredCreditRefunds } from '../worker/billing'
 import { runProviderAlerts } from '../worker/provider-checks'
 import { runFeedbackDigest } from '../worker/feedback-digest'
+import { runValidatorSeeder } from '../worker/content-validator'
 
 type MockFn = ReturnType<typeof vi.fn>
 
@@ -40,14 +45,15 @@ const ENV_STUB = {
 } as Parameters<typeof dispatchCronJob>[1]
 
 describe('CRON_JOBS registry', () => {
-  it('registers exactly three entries', () => {
-    expect(Object.keys(CRON_JOBS)).toHaveLength(3)
+  it('registers exactly four entries', () => {
+    expect(Object.keys(CRON_JOBS)).toHaveLength(4)
   })
 
   it('covers the expected trigger strings', () => {
     expect(CRON_JOBS).toHaveProperty('0 2 * * *')
     expect(CRON_JOBS).toHaveProperty('10 2 * * *')
     expect(CRON_JOBS).toHaveProperty('20 2 * * *')
+    expect(CRON_JOBS).toHaveProperty('0 3 * * *')
   })
 })
 
@@ -75,6 +81,14 @@ describe('dispatchCronJob — routing', () => {
     expect(runFeedbackDigest as MockFn).toHaveBeenCalledOnce()
     expect(runExpiredCreditRefunds as MockFn).not.toHaveBeenCalled()
     expect(runProviderAlerts as MockFn).not.toHaveBeenCalled()
+  })
+
+  it('"0 3 * * *" calls runValidatorSeeder and nothing else', async () => {
+    await dispatchCronJob('0 3 * * *', ENV_STUB)
+    expect(runValidatorSeeder as MockFn).toHaveBeenCalledOnce()
+    expect(runExpiredCreditRefunds as MockFn).not.toHaveBeenCalled()
+    expect(runProviderAlerts as MockFn).not.toHaveBeenCalled()
+    expect(runFeedbackDigest as MockFn).not.toHaveBeenCalled()
   })
 
   it('unknown cron string dispatches nothing', async () => {

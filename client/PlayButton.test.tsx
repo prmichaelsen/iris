@@ -27,6 +27,11 @@ function collectTs(dir: string): string[] {
   return out
 }
 
+/** True when a className literal holds `name` as a whole class. */
+function usesClass(src: string, name: string): boolean {
+  return new RegExp(`className=["'](?:[^"']*\\s)?${name}(?:\\s[^"']*)?["']`).test(src)
+}
+
 /** Files that are explicitly exempt from the check. */
 const EXEMPT = new Set([
   path.resolve(CLIENT_DIR, 'PlayButton.tsx'),
@@ -36,11 +41,17 @@ const EXEMPT = new Set([
 describe('PlayButton regression guard', () => {
   const files = collectTs(CLIENT_DIR).filter((f) => !EXEMPT.has(f))
 
+  it('matches the whole class only', () => {
+    expect(usesClass('<b className="replay">', 'replay')).toBe(true)
+    expect(usesClass('<b className="a replay b">', 'replay')).toBe(true)
+    expect(usesClass('<b className="cs-scene-chip cs-scene-replay">', 'replay')).toBe(false)
+  })
+
   it('no .replay class outside PlayButton', () => {
     const violations: string[] = []
     for (const file of files) {
       const src = fs.readFileSync(file, 'utf8')
-      if (/className=["'][^"']*\breplay\b/.test(src)) {
+      if (usesClass(src, 'replay')) {
         violations.push(path.relative(CLIENT_DIR, file))
       }
     }
@@ -51,7 +62,7 @@ describe('PlayButton regression guard', () => {
     const violations: string[] = []
     for (const file of files) {
       const src = fs.readFileSync(file, 'utf8')
-      if (/className=["'][^"']*\bword-play\b/.test(src)) {
+      if (usesClass(src, 'word-play')) {
         violations.push(path.relative(CLIENT_DIR, file))
       }
     }

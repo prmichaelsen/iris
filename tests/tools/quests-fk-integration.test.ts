@@ -31,6 +31,8 @@ const SKIP_MIGRATIONS = new Set([
   // suppressed). lesson_vocab.vocab_item_id FKs reference vocab_items which are
   // only seeded by 0004 (skipped above). Skip 0050 for the same reason as 0004.
   '0050_goethe_a1_chapters.sql',
+  // 0072 seeds lesson_vocab for A1, A2 and B1 the same way; skip it too.
+  '0072_goethe_v3_chapters.sql',
 ])
 
 /** Build a better-sqlite3 DB with ALL migrations applied and FK enforcement ON. */

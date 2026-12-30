@@ -3,7 +3,7 @@
  * All screens are static (no audio, no API calls).
  */
 import { LiveCallControls } from './LiveCallControls'
-import './PlayButton.css'
+import { PlayButton } from './PlayButton'
 
 /** Three-dot more button matching app-header */
 export function MoreBtn() {
@@ -20,15 +20,7 @@ export function MoreBtn() {
 
 /** Static play button (no audio — demo only) */
 export function PlayBtn({ label = 'Play' }: { label?: string }) {
-  return (
-    <button className="iris-play-btn" aria-label={label} onClick={() => {}}>
-      <span className="iris-play-btn__circle">
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <polygon points="5,3 19,12 5,21"/>
-        </svg>
-      </span>
-    </button>
-  )
+  return <PlayButton playing={false} onClick={() => {}} label={label} />
 }
 
 /** Translate swap button (globe icon) */

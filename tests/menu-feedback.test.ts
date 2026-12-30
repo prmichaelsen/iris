@@ -102,6 +102,10 @@ function createDb(): { d1: D1Database; raw: Database.Database } {
   return { d1: wrapAsD1(raw), raw }
 }
 
+// The handler hands the alert email to ctx.waitUntil; with no
+// ADMIN_ALERT_EMAIL in env the alert returns without sending.
+const CTX = { waitUntil: () => {}, passThroughOnException: () => {} } as unknown as ExecutionContext
+
 const USER_ID = 'test-user-id-abc'
 const SESSION_TOKEN = 'test-session-abc123'
 const FAR_FUTURE = Math.floor(Date.now() / 1000) + 86400 * 30
@@ -140,7 +144,7 @@ describe('POST /api/menu-feedback', () => {
   it('returns 401 when unauthenticated', async () => {
     const { d1 } = createDb()
     const req = makeRequest({ body: { kind: 'other', text: 'hello' } })
-    const res = await handleMenuFeedback(req, { DB: d1 })
+    const res = await handleMenuFeedback(req, { DB: d1 }, CTX)
     expect(res.status).toBe(401)
   })
 
@@ -151,7 +155,7 @@ describe('POST /api/menu-feedback', () => {
       cookie: `iris_session=${SESSION_TOKEN}`,
       body: { kind: 'other', text: '' },
     })
-    const res = await handleMenuFeedback(req, { DB: d1 })
+    const res = await handleMenuFeedback(req, { DB: d1 }, CTX)
     expect(res.status).toBe(400)
   })
 
@@ -162,7 +166,7 @@ describe('POST /api/menu-feedback', () => {
       cookie: `iris_session=${SESSION_TOKEN}`,
       body: { kind: 'other', text: '   \n\t  ' },
     })
-    const res = await handleMenuFeedback(req, { DB: d1 })
+    const res = await handleMenuFeedback(req, { DB: d1 }, CTX)
     expect(res.status).toBe(400)
   })
 
@@ -173,7 +177,7 @@ describe('POST /api/menu-feedback', () => {
       cookie: `iris_session=${SESSION_TOKEN}`,
       body: { kind: 'other', text: 'x'.repeat(4001) },
     })
-    const res = await handleMenuFeedback(req, { DB: d1 })
+    const res = await handleMenuFeedback(req, { DB: d1 }, CTX)
     expect(res.status).toBe(400)
   })
 
@@ -184,7 +188,7 @@ describe('POST /api/menu-feedback', () => {
       cookie: `iris_session=${SESSION_TOKEN}`,
       body: { kind: 'other', text: 'Love the app!' },
     })
-    const res = await handleMenuFeedback(req, { DB: d1 })
+    const res = await handleMenuFeedback(req, { DB: d1 }, CTX)
     expect(res.status).toBe(200)
     const body = await res.json() as { ok: boolean }
     expect(body.ok).toBe(true)
@@ -212,7 +216,7 @@ describe('POST /api/menu-feedback', () => {
         client_ts: Date.now(),
       },
     })
-    const res = await handleMenuFeedback(req, { DB: d1 })
+    const res = await handleMenuFeedback(req, { DB: d1 }, CTX)
     expect(res.status).toBe(200)
 
     const rows = raw.prepare('SELECT * FROM feedback').all() as any[]
@@ -237,7 +241,7 @@ describe('POST /api/menu-feedback', () => {
         cookie,
         body: { kind: 'other', text: `Feedback number ${i + 1}` },
       })
-      const res = await handleMenuFeedback(req, { DB: d1 })
+      const res = await handleMenuFeedback(req, { DB: d1 }, CTX)
       expect(res.status).toBe(200)
     }
 
@@ -246,7 +250,7 @@ describe('POST /api/menu-feedback', () => {
       cookie,
       body: { kind: 'other', text: 'One more' },
     })
-    const res = await handleMenuFeedback(req, { DB: d1 })
+    const res = await handleMenuFeedback(req, { DB: d1 }, CTX)
     expect(res.status).toBe(429)
   })
 
@@ -264,7 +268,7 @@ describe('POST /api/menu-feedback', () => {
         crash_route: '/chat',
       },
     })
-    const res = await handleMenuFeedback(req, { DB: d1 })
+    const res = await handleMenuFeedback(req, { DB: d1 }, CTX)
     expect(res.status).toBe(200)
 
     const rows = raw.prepare('SELECT * FROM feedback').all() as any[]
@@ -293,7 +297,7 @@ describe('POST /api/menu-feedback', () => {
         client_ts: Date.now(),
       },
     })
-    const res = await handleMenuFeedback(req, { DB: d1 })
+    const res = await handleMenuFeedback(req, { DB: d1 }, CTX)
     expect(res.status).toBe(200)
 
     const rows = raw.prepare('SELECT * FROM feedback').all() as any[]
@@ -320,7 +324,7 @@ describe('POST /api/menu-feedback', () => {
         cookie,
         body: { kind: 'other', text: `Menu feedback ${i + 1}` },
       })
-      const res = await handleMenuFeedback(req, { DB: d1 })
+      const res = await handleMenuFeedback(req, { DB: d1 }, CTX)
       expect(res.status).toBe(200)
     }
 
@@ -329,7 +333,7 @@ describe('POST /api/menu-feedback', () => {
       cookie,
       body: { kind: 'crash', text: '', crash_error: 'test crash' },
     })
-    const crashRes = await handleMenuFeedback(crashReq, { DB: d1 })
+    const crashRes = await handleMenuFeedback(crashReq, { DB: d1 }, CTX)
     expect(crashRes.status).toBe(200)
   })
 
@@ -344,7 +348,7 @@ describe('POST /api/menu-feedback', () => {
         cookie,
         body: { kind: 'crash', text: '', crash_error: `crash ${i + 1}` },
       })
-      const res = await handleMenuFeedback(req, { DB: d1 })
+      const res = await handleMenuFeedback(req, { DB: d1 }, CTX)
       expect(res.status).toBe(200)
     }
 
@@ -353,7 +357,7 @@ describe('POST /api/menu-feedback', () => {
       cookie,
       body: { kind: 'crash', text: '', crash_error: 'one more crash' },
     })
-    const res = await handleMenuFeedback(req, { DB: d1 })
+    const res = await handleMenuFeedback(req, { DB: d1 }, CTX)
     expect(res.status).toBe(429)
   })
 })
