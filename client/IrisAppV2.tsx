@@ -1915,10 +1915,15 @@ export default function IrisAppV2({ user, signOut }: Props) {
     } catch (err) {
       // Mic access denied or AudioWorklet failure. Undo the pending start.
       // Mirrors C's enterLive catch (IrisAppV1.tsx ~L1342-1347).
-      appendEvent('live_closed', { reason: 'gum_error', detail: (err as Error)?.name ?? '' })
+      const name = (err as Error)?.name ?? ''
+      appendEvent('live_closed', { reason: 'gum_error', detail: name })
       liveRecorderRef.current?.stop()
       liveRecorderRef.current = null
       setLiveStarting(false)
+      // Say what happened: a refused mic opens the mic gate (as hold to
+      // talk does), anything else shows the error banner.
+      if (name === 'NotAllowedError' || name === 'SecurityError') setMicPermState('denied')
+      else setError('Could not start live mode')
       // No live_stop needed here — live_start was not sent yet.
       throw err
     }

@@ -10,8 +10,10 @@
  * summary: >
  *   Tests that the Iris page shows the server's {type:'error'} WebSocket
  *   frames and live WebRTC start failures in the error banner, and clears
- *   the banner when the user starts a new turn. Also: No speech detected,
- *   Could not start live mode, silent failure, useWebSocket onError.
+ *   the banner when the user starts a new turn, and that a mic failure on
+ *   the PCM live path shows the mic gate or the banner. Also: No speech
+ *   detected, Could not start live mode, silent failure, useWebSocket
+ *   onError, go live microphone denied, gum_error, NotAllowedError.
  * rationale: >
  *   Both kinds of failure were dropped silently until 2026-12-30.
  * applies: >
@@ -20,14 +22,21 @@
  * seeded_questions:
  *   - "Why does the iris page not show a server error?"
  *   - "iris error banner test live mode start failure"
+ *   - "What does iris show when go live cannot get the microphone?"
  * @scry.entry.end
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, renderHook, cleanup, act, fireEvent } from '@testing-library/react'
 
 const startLive = vi.fn()
+const webrtc = vi.hoisted(() => ({ on: true }))
+const pcmStart = vi.hoisted(() => vi.fn())
+vi.mock('./audio', async (original) => ({
+  ...(await original<typeof import('./audio')>()),
+  LiveRecorder: class { start = pcmStart; stop() {} setMuted() {} },
+}))
 vi.mock('./live-webrtc', () => ({
-  isLiveWebrtcEnabled: () => true,
+  isLiveWebrtcEnabled: () => webrtc.on,
   startLiveWebrtc: (cb: unknown) => startLive(cb),
 }))
 
@@ -63,6 +72,7 @@ const goLive = () =>
   act(async () => { fireEvent.click(document.querySelector('footer .live-toggle')!) })
 
 beforeEach(() => {
+  webrtc.on = true
   vi.stubGlobal('WebSocket', FakeSocket)
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (url === '/api/settings') {
@@ -128,5 +138,28 @@ describe('iris error banner', () => {
     const talk = document.querySelector('footer .mic') as HTMLElement
     await act(async () => { fireEvent.mouseDown(talk) })
     expect(banner()).toBeNull()
+  })
+})
+
+describe('go live on the PCM path when the mic fails', () => {
+  const fails = (name: string) =>
+    pcmStart.mockRejectedValueOnce(Object.assign(new Error('mic'), { name }))
+
+  it('shows the mic gate, with a way out, when the mic is refused', async () => {
+    webrtc.on = false
+    fails('NotAllowedError')
+    await renderIdle()
+    await goLive()
+    expect(document.querySelector('.mic-gate-error')).toBeTruthy()
+    expect(document.querySelector('[data-testid="mic-gate-type-instead"]')).toBeTruthy()
+  })
+
+  it('says live mode could not start for any other failure', async () => {
+    webrtc.on = false
+    fails('NotReadableError')
+    await renderIdle()
+    await goLive()
+    expect(banner()).toBe('Could not start live mode')
+    expect(document.querySelector('.mic-gate-error')).toBeNull()
   })
 })
