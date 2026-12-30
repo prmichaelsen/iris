@@ -881,6 +881,13 @@ export function useWebSocket({
           break
         }
 
+        case 'error': {
+          // A failed turn or live start (no speech, voice playback, provider).
+          const serverMsg = msg.message as string | undefined
+          if (serverMsg) onErrorRef.current?.(serverMsg)
+          break
+        }
+
         case 'error_code': {
           // Server-signalled error (e.g. out_of_credits).
           const code = msg.code as string | undefined

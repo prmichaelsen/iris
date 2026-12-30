@@ -1696,6 +1696,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
     // so the turn proceeds correctly even when audio was mid-stream.
     // (Live-mode barge-in in onLiveCaption remains separately gated.)
     stopActivePlayback()
+    setError(null)
     appendEvent('ptt_start')
     store.send({ type: 'startTalk' })
     setRecording(true)
@@ -1802,6 +1803,7 @@ export default function IrisAppV2({ user, signOut }: Props) {
     // Must be SYNC before any await — iOS loses gesture context otherwise.
     // Matches C's enterLive (IrisAppV1.tsx ~L1320).
     unlockAudioPlayback()
+    setError(null)
     setLiveStarting(true)
     setLiveCaption('')
     // iris-live-webrtc T1: ElevenLabs owns mic, echo cancellation, turn-
@@ -1854,6 +1856,9 @@ export default function IrisAppV2({ user, signOut }: Props) {
         appendEvent('live_closed', { reason: 'webrtc_start_error', detail: (err as Error)?.message ?? '' })
         liveWebrtcRef.current = null
         setLiveStarting(false)
+        setError((err as Error)?.message === 'billing_blocked'
+          ? "You've run out of credits. Visit Billing to top up."
+          : 'Could not start live mode')
         throw err
       }
       return
