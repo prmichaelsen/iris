@@ -321,7 +321,8 @@ export function QuizChatEntry({
   } else if (notStarted) {
     metaLine = [`${total} ${questionWord}`, widget.cefr_level, topicPart].filter(Boolean).join(' · ')
   } else {
-    metaLine = `${currentIndex + 1}/${total} questions · ${widget.cefr_level}`
+    // A resumed quiz with every item answered has currentIndex === total.
+    metaLine = `${Math.min(currentIndex + 1, total)}/${total} questions · ${widget.cefr_level}`
   }
 
   return (

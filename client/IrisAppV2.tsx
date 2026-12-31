@@ -1585,6 +1585,17 @@ export default function IrisAppV2({ user, signOut }: Props) {
         }
         return n
       })
+      // A quiz with every item answered that is still in progress lost its
+      // widget_finish (app closed or socket down). Finish it so the score is
+      // stored and the card shows it. quiet: Iris does not talk about it now.
+      // A quiz submitted on this page is resent by QuizResultsScreen's path.
+      for (const s of sessions) {
+        if (s.session_type !== 'generated-quiz' || quizSubmittedIds.has(s.widget_id)) continue
+        const items = (s.widget_payload as { items?: unknown[] } | undefined)?.items
+        if (items?.length && new Set(s.answers.map((a) => a.item_index)).size >= items.length) {
+          send({ type: 'widget_finish', widget_id: s.widget_id, quiet: true })
+        }
+      }
       // Store in-progress resume data for inline exercise rendering.
       setWidgetInProgress((m) => {
         const n = new Map(m)

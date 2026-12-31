@@ -1386,6 +1386,9 @@ export class IrisConversationDO extends CoreChatDO {
     const debriefScore = (widgetResult as Record<string, unknown>).score as number ?? 0
     const debriefTotal = (widgetResult as Record<string, unknown>).total as number ?? 0
     const debriefText = `[widget_finished: ${JSON.stringify({ widget_id: widgetId, score: debriefScore, total: debriefTotal })}]`
+    // quiet: the client is closing out a quiz that was answered in an earlier
+    // visit; store the result without Iris speaking about it.
+    if (msg.quiet === true) return
     await this.runTurn(debriefText, 'widget', { silent: true, msgCharacter: '__widget_finish__' })
   }
 
